@@ -1237,6 +1237,10 @@ export interface UserPrincipalRes {
   emailVerified?: boolean | null;
   roles?: string[] | null;
   extraRoles?: string[] | null;
+  // HAND-ADDED (zinc booking-email opt-out) pending swagger regeneration —
+  // false when the user turned booking emails off; the ticket-bought email
+  // is always sent regardless
+  emailNotifications?: boolean | null;
 }
 
 export interface UserRes {
