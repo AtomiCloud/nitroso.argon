@@ -16,6 +16,7 @@
     import {api} from "../../store";
     import {toResult} from "$lib/utility";
     import {toast} from "svelte-sonner";
+    import {invalidateAll} from "$app/navigation";
 
     const landscape = config.app.landscape;
 
@@ -39,8 +40,12 @@
             () => $api.vUserEmailNotificationsUpdate(id, "1", {enabled: next}),
             $_("profile.emailNotificationsError", {locale: $lang}),
         ).match({
-            ok: () => {
-                toast.success($_(next ? "profile.emailNotificationsOn" : "profile.emailNotificationsOff", {locale: $lang}));
+            ok: (saved) => {
+                // show what zinc stored, and refresh the layout's cached user so
+                // returning to Profile starts from the saved value
+                emailNotifications = saved?.emailNotifications !== false;
+                toast.success($_(emailNotifications ? "profile.emailNotificationsOn" : "profile.emailNotificationsOff", {locale: $lang}));
+                invalidateAll();
             },
             err: () => {
                 emailNotifications = previous;
