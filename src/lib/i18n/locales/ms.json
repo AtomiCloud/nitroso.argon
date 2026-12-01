@@ -1129,7 +1129,13 @@
     "jwtAccessTitle": "Token Akses JWT",
     "jwtAccessDesc": "Token Akses untuk pembangunan",
     "jwtIdTitle": "Token ID JWT",
-    "jwtIdDesc": "Token ID untuk pembangunan"
+    "jwtIdDesc": "Token ID untuk pembangunan",
+    "emailNotificationsTitle": "E-mel tempahan",
+    "emailNotificationsDesc": "Terima e-mel apabila tempahan dibatalkan, dibayar balik, ditamatkan atau memerlukan perhatian.",
+    "emailNotificationsTicketNote": "E-mel tiket sentiasa dihantar kerana ia mengandungi tiket anda.",
+    "emailNotificationsOn": "E-mel tempahan dihidupkan",
+    "emailNotificationsOff": "E-mel tempahan dimatikan",
+    "emailNotificationsError": "Tidak dapat menyimpan tetapan e-mel anda. Sila cuba lagi."
   },
   "auth": {
     "userNotFound": "Pengguna tidak dijumpai",

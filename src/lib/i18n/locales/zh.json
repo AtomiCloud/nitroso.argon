@@ -1129,7 +1129,13 @@
     "jwtAccessTitle": "JWT 访问令牌",
     "jwtAccessDesc": "用于开发的访问令牌",
     "jwtIdTitle": "JWT ID 令牌",
-    "jwtIdDesc": "用于开发的 ID 令牌"
+    "jwtIdDesc": "用于开发的 ID 令牌",
+    "emailNotificationsTitle": "预订邮件",
+    "emailNotificationsDesc": "当预订被取消、退款、终止或需要处理时，向您发送邮件。",
+    "emailNotificationsTicketNote": "车票邮件始终会发送，因为其中包含您的车票。",
+    "emailNotificationsOn": "已开启预订邮件",
+    "emailNotificationsOff": "已关闭预订邮件",
+    "emailNotificationsError": "无法保存您的邮件设置，请重试。"
   },
   "auth": {
     "userNotFound": "未找到用户",
