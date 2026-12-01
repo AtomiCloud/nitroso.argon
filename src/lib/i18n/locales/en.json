@@ -1129,7 +1129,13 @@
     "jwtAccessTitle": "JWT Access Token",
     "jwtAccessDesc": "Access Token for development",
     "jwtIdTitle": "JWT ID Token",
-    "jwtIdDesc": "ID Token for development"
+    "jwtIdDesc": "ID Token for development",
+    "emailNotificationsTitle": "Booking emails",
+    "emailNotificationsDesc": "Get an email when a booking is cancelled, refunded, terminated or needs attention.",
+    "emailNotificationsTicketNote": "Ticket emails are always sent, because they carry your ticket.",
+    "emailNotificationsOn": "Booking emails turned on",
+    "emailNotificationsOff": "Booking emails turned off",
+    "emailNotificationsError": "Could not save your email setting. Please try again."
   },
   "auth": {
     "userNotFound": "User not found",

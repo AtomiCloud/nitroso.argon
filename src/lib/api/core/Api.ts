@@ -2094,6 +2094,31 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (zinc booking-email opt-out) pending swagger regeneration —
+   * turn the user's booking emails on or off. The user themselves or an
+   * admin. The ticket-bought email is always sent regardless.
+   *
+   * @tags User
+   * @name VUserEmailNotificationsUpdate
+   * @request PUT:/api/v{version}/User/{id}/email-notifications
+   * @secure
+   */
+  vUserEmailNotificationsUpdate = (
+    id: string,
+    version: string,
+    data: { enabled: boolean },
+    params: RequestParams = {},
+  ) =>
+    this.request<UserPrincipalRes, any>({
+      path: `/api/v${version}/User/${id}/email-notifications`,
+      method: 'PUT',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
    * HAND-ADDED (zinc user-wipe, v1.64.x) pending swagger regeneration —
    * irreversibly wipe a user's personal data for a PDPA request: passengers
    * (names/passports), booking ticket PDFs and the account identity (username
