@@ -12,6 +12,10 @@
     import * as Avatar from "$lib/components/ui/avatar";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
+    import {Switch} from "$lib/components/ui/switch";
+    import {api} from "../../store";
+    import {toResult} from "$lib/utility";
+    import {toast} from "svelte-sonner";
 
     const landscape = config.app.landscape;
 
@@ -19,6 +23,32 @@
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const session: Session | any = $page.data.session;
+
+    // booking-email opt-out (default on; missing = on). The ticket-bought email
+    // is always sent, so the switch only covers the other booking emails.
+    let emailNotifications: boolean = $page.data.user?.principal?.emailNotifications !== false;
+    let savingEmailNotifications = false;
+
+    async function setEmailNotifications(next: boolean) {
+        const id = $page.data.user?.principal?.id;
+        if (id == null || savingEmailNotifications) return;
+        const previous = emailNotifications;
+        emailNotifications = next;
+        savingEmailNotifications = true;
+        await toResult(
+            () => $api.vUserEmailNotificationsUpdate(id, "1", {enabled: next}),
+            $_("profile.emailNotificationsError", {locale: $lang}),
+        ).match({
+            ok: () => {
+                toast.success($_(next ? "profile.emailNotificationsOn" : "profile.emailNotificationsOff", {locale: $lang}));
+            },
+            err: () => {
+                emailNotifications = previous;
+                toast.error($_("profile.emailNotificationsError", {locale: $lang}));
+            },
+        });
+        savingEmailNotifications = false;
+    }
 
 
 </script>
@@ -103,6 +133,26 @@
                 </Card.Content>
                 <Card.Footer class="bg-muted rounded-b-lg p-4">
                     <Card.Description>{$_('profile.emailSource', { locale: $lang })}</Card.Description>
+                </Card.Footer>
+            </Card.Root>
+            <Card.Root class="shadow-xl dark:border-muted-foreground dark:bg-background">
+                <div class="flex justify-between items-center gap-4">
+                    <div>
+                        <Card.Header>
+                            <Card.Title>{$_('profile.emailNotificationsTitle', { locale: $lang })}</Card.Title>
+                        </Card.Header>
+                        <Card.Content>
+                            <Card.Description>{$_('profile.emailNotificationsDesc', { locale: $lang })}</Card.Description>
+                        </Card.Content>
+                    </div>
+                    <Switch class="m-8 shrink-0"
+                            checked={emailNotifications}
+                            disabled={savingEmailNotifications}
+                            aria-label={$_('profile.emailNotificationsTitle', { locale: $lang })}
+                            onCheckedChange={(next) => setEmailNotifications(next === true)}/>
+                </div>
+                <Card.Footer class="bg-muted rounded-b-lg p-4">
+                    <Card.Description>{$_('profile.emailNotificationsTicketNote', { locale: $lang })}</Card.Description>
                 </Card.Footer>
             </Card.Root>
 
