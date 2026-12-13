@@ -138,6 +138,16 @@
 
     $: currDate = toZincDate(bindDate);
 
+    // The slot list on screen was loaded for the date/direction in the URL.
+    // The toggle/date picker (bindDirection/bindDate) change instantly, before
+    // that reload lands, so building the purchase link from them could pair a
+    // time from the old list with the new direction — e.g. a WToJ-only 20:00
+    // bought as JToW. Purchase links must use what the list was loaded for.
+    $: slotDate = $page.url.searchParams.get("date") ?? currDate;
+    $: slotDirection = $page.url.searchParams.get("direction") ?? "WToJ";
+    // the loaded date as a calendar value, for what each slot card shows
+    $: slotCal = toCalDate(slotDate);
+
     // ---- ADMIN-only live odds ----
     // Hidden entirely for non-admins. Historical BookingStatRes rows are
     // fetched ONCE per page load (range: latest milestone → today, matching
@@ -193,8 +203,8 @@
     });
 
     // day-of-week of the displayed travel date, as zinc's English day name
-    $: slotDay = bindDate == null ? "" :
-        DAYS[(calendarDateForDisplay(bindDate).getDay() + 6) % 7];
+    $: slotDay = slotCal == null ? "" :
+        DAYS[(calendarDateForDisplay(slotCal).getDay() + 6) % 7];
 
     // lead bucket from (slot departure SGT − now), zinc's ladder; recomputed
     // per pricing refresh tick via the currDate/timings reactive chain
@@ -284,7 +294,7 @@
                                         <div class="flex flex-wrap gap-2 justify-center items-center">
                                             <div class="flex flex-col gap-2">
                                                 <div class="w-24 text-center">{displayTime(time)}</div>
-                                                <div class="w-24 text-center text-slate-500 text-sm">{bindDate ? formatCalendarDate(calendarDateForDisplay(bindDate), $lang, {dateStyle: "medium"}) : ""}</div>
+                                                <div class="w-24 text-center text-slate-500 text-sm">{slotCal ? formatCalendarDate(calendarDateForDisplay(slotCal), $lang, {dateStyle: "medium"}) : ""}</div>
                                             </div>
                                             <div class="flex flex-col gap-2 items-center">
                                                 <!-- queue badge: total + (when new zinc served the
@@ -313,7 +323,7 @@
                                                          not change prediction inputs), lead bucket from
                                                          departure SGT − now -->
                                                     <OddsStat rows={statRows}
-                                                              ctx={{dayOfWeek: slotDay, time, direction: bindDirection, demandBucket: demandBucketOf(count.total), leadBucket: slotLeadBucket(currDate, time)}}
+                                                              ctx={{dayOfWeek: slotDay, time, direction: slotDirection, demandBucket: demandBucketOf(count.total), leadBucket: slotLeadBucket(slotDate, time)}}
                                                               rangeMilestone={statRangeMilestone}/>
                                                 {/if}
                                             </div>
@@ -393,7 +403,7 @@
                                         {#if slot != null}
                                             <hr>
                                             <Button on:click={track} class="w-full max-w-24"
-                                                    href="/bookings/purchase?date={currDate}&direction={bindDirection}&time={time}&userId={$page.data.user.principal.id}">
+                                                    href="/bookings/purchase?date={slotDate}&direction={slotDirection}&time={time}&userId={$page.data.user.principal.id}">
                                                 {$_("schedules.buy", { locale: $lang })}
                                             </Button>
                                         {/if}

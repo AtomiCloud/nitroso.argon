@@ -30,6 +30,22 @@ export const load = (async ({
   }
 
   const api = NewApi({ data: { session }, fetch });
+
+  // Only real trains: the time must be in this direction's timetable. A stale
+  // or hand-edited link (e.g. a WToJ-only time with direction=JToW) goes back
+  // to the schedule instead of offering a booking for a train that does not
+  // run. zinc enforces the same rule (plus the day's exclusions) at purchase;
+  // if the timetable read fails we let zinc decide rather than block.
+  if (date && time && direction) {
+    const timetable = await api
+      .vTimingDetail(direction, '1')
+      .then(r => r.data.principal?.timings ?? null)
+      .catch(() => null);
+    if (timetable != null && timetable.length > 0 && !timetable.includes(time)) {
+      throw redirect(302, `/schedules?${new URLSearchParams({ date, direction })}`);
+    }
+  }
+
   const userId = session.roles?.includes('admin') ? undefined : (user?.principal.id ?? '');
 
   const passengers = await toResult(
