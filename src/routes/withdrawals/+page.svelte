@@ -30,10 +30,12 @@
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
     import ApproveWithdrawal from "$lib/components/entities/Withdrawals/ApproveWithdrawal.svelte";
+    import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import CompleteWithdrawalManual from "$lib/components/entities/Withdrawals/CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
+    import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import {isCardRefund, cardRefundTitleI18nKey} from "$lib/components/entities/Withdrawals/withdrawal";
     import {
         WITHDRAWAL_PAGE_SIZE,
@@ -76,6 +78,10 @@
         }) satisfies Promise<WithdrawalPrincipalRes[]>)
 
     let userId = $page.url.searchParams.get("userId") ?? "";
+
+    function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
+        withdrawals = withdrawals.then(rows => rows.map(row => row.id === fresh.id ? fresh : row));
+    }
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -346,7 +352,7 @@
             {@const pageRows = paginateWithdrawals(filtered, safePage, WITHDRAWAL_PAGE_SIZE)}
             <Page notFoundMessage={$_('withdrawals.list.notFound', { locale: $lang })} empty={filtered.length === 0}>
                 <div class="flex flex-col gap-4 my-4">
-                    {#each pageRows as w}
+                    {#each pageRows as w (w.id)}
                         <Card.Root>
                             <Card.Header>
                                 <Card.Title>
@@ -366,6 +372,9 @@
                                 {#if w.payout}
                                     <WithdrawalPayoutDetails payout={w.payout} compact/>
                                 {/if}
+                                {#if !isCardRefund(w.record)}
+                                    <PayoutStatus withdrawal={w} admin={session?.roles?.includes("admin") ?? false} compact/>
+                                {/if}
 
                             </Card.Header>
                             <Card.Content>
@@ -374,15 +383,16 @@
                                     <div class="flex flex-1 flex-wrap gap-4">
                                         {#if w.status.status?.toLowerCase() == "pending"}
                                             {#if session?.roles?.includes("admin") ?? false}
-                                                <!-- auto-approve is card-refund only until Airwallex
-                                                     PayNow payouts go live (see Withdrawal.svelte) -->
-                                                {#if isCardRefund(w.record)}
-                                                    <ApproveWithdrawal withdrawal={w}/>
+                                                <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
+                                                <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
+                                                {#if pendingActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
+                                                    <CompleteWithdrawalManual withdrawal={w}/>
                                                 {/if}
-                                                <CompleteWithdrawalManual withdrawal={w}/>
-                                                <RejectWithdrawal withdrawal={w}/>
+                                                {#if pendingNonPaymentActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
+                                                    <RejectWithdrawal withdrawal={w}/>
+                                                {/if}
                                             {/if}
-                                            {#if $page.data.user}
+                                            {#if $page.data.user && pendingNonPaymentActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                 <CancelWithdrawal withdrawal={w}
                                                                   userId={$page.data.user.principal.id}/>
                                             {/if}
