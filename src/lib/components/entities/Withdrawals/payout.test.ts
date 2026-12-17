@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canRefreshPayout,
+  canResolveFailedPayNow,
   isPayeeNameInvalid,
   isPostSettlementFailure,
   isPayeeNameRequired,
@@ -59,8 +60,9 @@ describe('payoutStage', () => {
     expect(payoutStage(w('Processing', { transferId: 't', gatewayStatus: g }))).toBe('failed');
   });
 
-  it('manual-intervention status is failed', () => {
-    expect(payoutStage(w('RequireManualIntervention', null))).toBe('failed');
+  it('manual-intervention status without authoritative failure is unknown', () => {
+    expect(payoutStage(w('RequireManualIntervention', null))).toBe('unknown');
+    expect(payoutStage(w('RequireManualIntervention', { definitivelyFailed: true }))).toBe('failed');
   });
 
   it('a transient lastError does not turn a live payout into failed', () => {
@@ -100,6 +102,35 @@ describe('canRefreshPayout', () => {
     expect(canRefreshPayout(w('Completed', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Pending'))).toBe(false);
     expect(canRefreshPayout(w('Processing', null, 'CardRefund'))).toBe(false);
+    expect(canRefreshPayout(w('RequireManualIntervention'))).toBe(true);
+    expect(canRefreshPayout(w('RequireManualIntervention', { postSettlementFailure: true }))).toBe(true);
+  });
+});
+
+describe('parked PayNow resolution', () => {
+  it.each([
+    null,
+    {},
+    { lastError: 'lookup timeout' },
+    { gatewayStatus: 'PROCESSING' },
+    { gatewayStatus: 'NOT_FOUND' },
+    { gatewayStatus: 'FAILED' },
+  ])('does not invite another payment with unknown evidence %j', payout => {
+    const parked = w('RequireManualIntervention', payout);
+    expect(canResolveFailedPayNow(parked)).toBe(false);
+    expect(payoutStage(parked)).toBe('unknown');
+    expect(canRefreshPayout(parked)).toBe(true);
+  });
+
+  it('requires explicit definitive pre-settlement failure and parked PayNow', () => {
+    const failed = { gatewayStatus: 'FAILED', definitivelyFailed: true };
+    expect(canResolveFailedPayNow(w('RequireManualIntervention', failed))).toBe(true);
+    expect(canResolveFailedPayNow(w('RequireManualIntervention', { ...failed, postSettlementFailure: true }))).toBe(
+      false,
+    );
+    expect(canResolveFailedPayNow(w('Pending', failed))).toBe(false);
+    expect(canResolveFailedPayNow(w('Processing', failed))).toBe(false);
+    expect(canResolveFailedPayNow(w('RequireManualIntervention', failed, 'CardRefund'))).toBe(false);
   });
 });
 

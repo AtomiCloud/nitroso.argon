@@ -1332,6 +1332,8 @@ export interface WithdrawalPayoutRes {
    * must reconcile by hand. Defaults to false when absent.
    */
   postSettlementFailure?: boolean;
+  /** Authoritative pre-settlement gateway failure; absent/false is unsafe to retry. */
+  definitivelyFailed?: boolean;
 }
 
 /**

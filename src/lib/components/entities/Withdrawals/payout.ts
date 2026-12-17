@@ -14,9 +14,10 @@ import { isCardRefund } from './withdrawal';
  * - awaitingApproval: the transfer exists but someone must approve it in the
  *   Airwallex portal (gateway status IN_APPROVAL)
  * - paid: Airwallex confirms the money was sent
- * - failed: Airwallex rejected/failed it, or zinc recorded an error
+ * - failed: Airwallex definitively rejected/failed it
+ * - unknown: parked after inconclusive checks; the transfer may still be live
  */
-export type PayoutStage = 'none' | 'sending' | 'awaitingApproval' | 'paid' | 'failed';
+export type PayoutStage = 'none' | 'sending' | 'awaitingApproval' | 'paid' | 'failed' | 'unknown';
 
 const PAID_STATES = new Set(['PAID', 'SETTLED']);
 const FAILED_STATES = new Set(['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'RETURNED', 'DECLINED', 'EXPIRED']);
@@ -24,8 +25,21 @@ const FAILED_STATES = new Set(['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'R
 type StageInput = {
   status: Pick<WithdrawalPrincipalRes['status'], 'status'>;
   record: Pick<WithdrawalPrincipalRes['record'], 'method'>;
-  payout?: Pick<WithdrawalPayoutRes, 'transferId' | 'gatewayStatus' | 'lastError' | 'postSettlementFailure'> | null;
+  payout?: Pick<
+    WithdrawalPayoutRes,
+    'transferId' | 'gatewayStatus' | 'lastError' | 'postSettlementFailure' | 'definitivelyFailed'
+  > | null;
 };
+
+/** Missing evidence is never permission to send or mark another payment. */
+export function canResolveFailedPayNow(w: StageInput): boolean {
+  return (
+    !isCardRefund(w.record) &&
+    w.status.status === 'RequireManualIntervention' &&
+    w.payout?.definitivelyFailed === true &&
+    w.payout?.postSettlementFailure !== true
+  );
+}
 
 /**
  * Pure: the stage of a PayNow withdrawal's payout. Completed always wins
@@ -46,7 +60,8 @@ export function payoutStage(w: StageInput): PayoutStage {
   // lastError alone does NOT make an in-flight payout failed: zinc also
   // records transient lookup failures there while the transfer is still live,
   // so only a parked withdrawal or a failed gateway state counts
-  if (status === 'RequireManualIntervention' || FAILED_STATES.has(gateway)) return 'failed';
+  if (status === 'RequireManualIntervention') return canResolveFailedPayNow(w) ? 'failed' : 'unknown';
+  if (FAILED_STATES.has(gateway)) return 'failed';
   if (PAID_STATES.has(gateway)) return 'paid';
   if (gateway === 'IN_APPROVAL') return 'awaitingApproval';
   // Processing: no transfer yet, or any other in-flight state
@@ -59,6 +74,7 @@ export const PAYOUT_STAGE_I18N: Record<Exclude<PayoutStage, 'none'>, string> = {
   awaitingApproval: 'withdrawals.payout.stage.awaitingApproval',
   paid: 'withdrawals.payout.stage.paid',
   failed: 'withdrawals.payout.stage.failed',
+  unknown: 'withdrawals.payout.stage.unknown',
 };
 
 export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = {
@@ -66,14 +82,18 @@ export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = 
   awaitingApproval: 'bg-amber-500',
   paid: 'bg-green-500',
   failed: 'bg-rose-600',
+  unknown: 'bg-amber-500',
 };
 
-/** The admin can ask Airwallex for fresh status only while a payout is in flight. */
+/** In-flight and parked PayNow attempts can be reconciled without another payment. */
 export function canRefreshPayout(w: StageInput): boolean {
   const stage = payoutStage(w);
   // any Processing PayNow withdrawal can be re-checked (even one whose gateway
   // state reads failed without a transfer id, after an ambiguous re-drive)
-  return !isCardRefund(w.record) && w.status.status === 'Processing' && stage !== 'paid';
+  return (
+    !isCardRefund(w.record) &&
+    (w.status.status === 'RequireManualIntervention' || (w.status.status === 'Processing' && stage !== 'paid'))
+  );
 }
 
 /**

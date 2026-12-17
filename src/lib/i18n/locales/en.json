@@ -1737,7 +1737,8 @@
       },
       "sendsNow": "This sends {net} to PayNow {payNowNumber} now.",
       "payeeInvalid": "The payee name was rejected. Check it and try again.",
-      "netNotPositive": "The net payout must be above zero. Check the withdrawal fee before approving."
+      "netNotPositive": "The net payout must be above zero. Check the withdrawal fee before approving.",
+      "statusUnknown": "Status unknown — refresh before approving again."
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -1840,9 +1841,9 @@
       "title": "Manual intervention required",
       "description": "The automated payout could not be confirmed after repeated checks ({attempts} reconcile attempts). Verify the transfer in the Airwallex dashboard before taking any action.",
       "confirmationLine": "Airwallex confirmation no.:",
-      "noConfirmation": "No confirmation number was recorded — the payout most likely never left Airwallex.",
+      "noConfirmation": "No confirmation number was recorded. The transfer may still exist; refresh its status before taking any action.",
       "sliceErrors": "Refund creation failed for {count, plural, one {# refund slice} other {# refund slices}} — see the reason on each slice under Refund evidence above.",
-      "chooseAction": "If the money left Airwallex, force complete. If no transfer exists, reject & refund the user, or requeue to retry the automated payout.",
+      "chooseAction": "The original transfer failed. Requeue for another automated attempt, mark an existing manual payment as paid with its receipt, or reject and release the reserve.",
       "reject": "Reject & refund",
       "forceComplete": {
         "trigger": "Force complete",
@@ -1861,8 +1862,9 @@
         "failed": "Failed to requeue withdrawal"
       },
       "chooseActionCard": "Card refunds have no confirmation number, so they cannot be force completed. If the full net amount already reached the user by hand (e.g. a refund on the Airwallex dashboard plus PayNow for the rest), complete manually with the receipt. If no money left, reject & refund the user, or requeue to retry the automated refund.",
-      "payoutFailedHint": "The PayNow payout failed. Check the Airwallex portal first. Retry (requeue) only if no money left; if you paid it by hand, mark it as paid with a receipt. If Airwallex shows the transfer was paid, use Force complete.",
-      "postSettlement": "Airwallex reported this transfer as paid and then failed it (late bank rejection). The ledger was already collected, so it cannot be retried, marked paid, force completed or rejected from here. Manual finance reconciliation is required."
+      "payoutFailedHint": "Airwallex definitively failed this transfer before settlement. Refresh status before requeueing or marking a payment made by hand. The server checks the original transfer again before allowing either action.",
+      "postSettlement": "Airwallex reported this transfer as paid and then failed it (late bank rejection). The ledger was already collected, so it cannot be retried, marked paid, force completed or rejected from here. Manual finance reconciliation is required.",
+      "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first."
     },
     "export": {
       "trigger": "Export CSV",
@@ -1878,7 +1880,8 @@
         "sending": "Sending",
         "awaitingApproval": "Waiting for approval in Airwallex",
         "paid": "Paid",
-        "failed": "Failed"
+        "failed": "Failed",
+        "unknown": "Outcome unknown"
       },
       "awaitingHint": "The transfer exists in Airwallex but someone must approve it in the Airwallex portal before it is sent.",
       "transferId": "Transfer ID:",

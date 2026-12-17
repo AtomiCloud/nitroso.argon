@@ -13,6 +13,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
+    import {ApprovalSafety, type ApprovalState} from "./approval";
     import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
@@ -22,6 +23,21 @@
     let dialogOpen = false;
 
     let submitting = false;
+    const safety = new ApprovalSafety(withdrawal.id);
+    let approvalState: ApprovalState = 'ready';
+
+    async function refreshStatus() {
+        const reload = safety.refresh(async () => {
+            const res = await $api.vWithdrawalDetail2(withdrawal.id, "1.0", undefined, {cache: 'no-store'});
+            if (!res.ok || !res.data?.principal) throw new Error('Withdrawal reload failed');
+            return res.data.principal;
+        });
+        approvalState = safety.state;
+        const fresh = await reload;
+        if (fresh) withdrawal = fresh;
+        approvalState = safety.state;
+        if (fresh) void invalidateAll().catch(() => {});
+    }
 
     // PayNow only: the payee's legal name, prefilled from a name already
     // stored on the withdrawal. The admin must confirm it before any money
@@ -65,7 +81,7 @@
     $: fee = feeInfo != null ? calcFee(feeInfo, amount) : null;
     $: net = withdrawalNet(amount, fee);
     $: blocked = isPostSettlementFailure(withdrawal);
-    $: canSubmit = !submitting && !blocked && (!payNow || (payeeError == null && net != null && net > 0));
+    $: canSubmit = !submitting && !blocked && approvalState === 'ready' && safety.canSubmit(withdrawal) && (!payNow || (payeeError == null && net != null && net > 0));
 
     // Triggers the Airwallex payout for the net amount (amount − fee) NOW: a
     // PayNow transfer (sent immediately; carries the confirmed payee name), or
@@ -78,15 +94,25 @@
         payeeTouched = true;
         serverPayeeError = null;
         if (!canSubmit) return;
+        if (!safety.begin(withdrawal)) return;
+        approvalState = safety.state;
         submitting = true;
         const body = payNow ? { payeeName: normalizePayeeName(payeeName) } : undefined;
         await toResult(() => $api.vWithdrawalApproveCreate(withdrawal.id, "1.0", body
         ), $_('withdrawals.approve.failed', { locale: $lang })).match({
-            ok: (res) => {
+            ok: async (res) => {
+                // Even a 2xx with missing/stale Pending data needs a new GET.
+                if (res?.id !== withdrawal.id || !['Processing', 'Completed', 'RequireManualIntervention'].includes(res?.status?.status ?? '')) {
+                    safety.fail();
+                    await refreshStatus();
+                    return;
+                }
+                safety.finish();
+                approvalState = safety.state;
                 // a 2xx can still be a payout zinc already parked (the gateway
                 // refused it): never announce success for that
                 const lastError = res?.payout?.lastError?.trim();
-                if (payNow && (res?.status?.status === 'RequireManualIntervention' || (res?.status?.status === 'Pending' && lastError))) {
+                if (payNow && res.status.status === 'RequireManualIntervention') {
                     toast.error(lastError ?? $_('withdrawals.approve.failed', { locale: $lang }));
                     dialogOpen = false;
                     invalidateAll();
@@ -103,16 +129,20 @@
                 dialogOpen = false;
                 invalidateAll();
             },
-            err: (e) => {
+            err: async (e) => {
+                // Lock before doing anything else, including validation errors:
+                // the response may not describe the request that moved money.
+                safety.fail();
+                approvalState = safety.state;
                 console.error(e);
                 if (isPayeeNameRequired(e) || isPayeeNameInvalid(e)) {
                     // show it inline, next to the field, and keep the dialog open
                     serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
+                    await refreshStatus();
                     return;
                 }
                 // any other failure may have changed the withdrawal on the
                 // server (e.g. parked, or an updated payout error): refresh
-                invalidateAll();
                 // 409 insufficient_refundable_pool: the pool shrank (e.g. a
                 // funding payment aged out of the window) between request and
                 // approval — surface the concrete numbers instead of the raw
@@ -129,16 +159,23 @@
                 } else {
                     toast.error(e.detail);
                 }
+                await refreshStatus();
             }
         })
         submitting = false;
     }
 </script>
 <Dialog.Root bind:open={dialogOpen} {onOpenChange}>
-    <Dialog.Trigger class="w-full lg:max-w-56  {buttonVariants({ variant: 'default' })}">
+    <Dialog.Trigger disabled={approvalState !== 'ready' || !safety.canSubmit(withdrawal)} class="w-full lg:max-w-56  {buttonVariants({ variant: 'default' })}">
         {$_(payNow ? 'withdrawals.approve.triggerPayNow' : 'withdrawals.approve.trigger', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
+        {#if approvalState === 'unknown' || approvalState === 'blocked' || approvalState === 'refreshing'}
+            <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', { locale: $lang })}</p>
+            <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
+                {$_('withdrawals.payout.refresh', { locale: $lang })}
+            </Button>
+        {/if}
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.approve.title', { locale: $lang })}</Dialog.Title>
             <Dialog.Description>
@@ -206,3 +243,11 @@
         </Dialog.Header>
     </Dialog.Content>
 </Dialog.Root>
+{#if !dialogOpen && (approvalState === 'unknown' || approvalState === 'blocked' || approvalState === 'refreshing')}
+    <div class="flex flex-col gap-2 text-sm">
+        <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', { locale: $lang })}</p>
+        <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
+            {$_('withdrawals.payout.refresh', { locale: $lang })}
+        </Button>
+    </div>
+{/if}

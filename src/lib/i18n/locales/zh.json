@@ -1737,7 +1737,8 @@
       },
       "sendsNow": "这将立即向 PayNow {payNowNumber} 发送 {net}。",
       "payeeInvalid": "收款人姓名被拒绝，请检查后重试。",
-      "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。"
+      "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。",
+      "statusUnknown": "状态未知 — 请先刷新，再重新批准。"
     },
     "cancel": {
       "title": "取消提款",
@@ -1840,9 +1841,9 @@
       "title": "需要人工处理",
       "description": "自动付款经过多次检查（{attempts} 次对账）仍无法确认。请先在 Airwallex 控制台核实转账，再执行任何操作。",
       "confirmationLine": "Airwallex 确认编号：",
-      "noConfirmation": "未记录确认编号——付款很可能从未离开 Airwallex。",
+      "noConfirmation": "尚未记录确认号。转账可能仍然存在；采取任何操作前请先刷新状态。",
       "sliceErrors": "{count} 笔退款分段的退款创建失败——请在上方“退款凭证”中查看每个分段的原因。",
-      "chooseAction": "如果款项已从 Airwallex 转出，请强制完成；如果不存在转账，请拒绝并退款给用户，或重新排队以重试自动付款。",
+      "chooseAction": "原转账已失败。可重新排队以再次自动付款、上传收据以标记已有人工付款，或拒绝并释放预留余额。",
       "reject": "拒绝并退款",
       "forceComplete": {
         "trigger": "强制完成",
@@ -1861,8 +1862,9 @@
         "failed": "重新排队提款失败"
       },
       "chooseActionCard": "银行卡退款没有确认编号，因此无法强制完成。如果完整的净额已经通过人工方式到达用户（例如在 Airwallex 控制台退款，其余部分通过 PayNow 支付），请上传收据并手动完成。如果没有任何款项转出，请拒绝并退款给用户，或重新排队以重试自动退款。",
-      "payoutFailedHint": "PayNow 付款失败。请先查看 Airwallex 后台。仅在确认没有资金转出时才重试（重新排队）；如果已手动付款，请上传收据标记为已付款。 如果 Airwallex 显示转账已付款，请使用“强制完成”。",
-      "postSettlement": "Airwallex 先报告该转账已付款，随后又判定失败（银行延迟退回）。账目已入账，因此无法在此重试、标记已付款、强制完成或拒绝。需要财务人员手动对账。"
+      "payoutFailedHint": "Airwallex 已确认此转账在结算前失败。重新排队或标记人工付款前，请先刷新状态。服务器会再次检查原转账后才允许操作。",
+      "postSettlement": "Airwallex 先报告该转账已付款，随后又判定失败（银行延迟退回）。账目已入账，因此无法在此重试、标记已付款、强制完成或拒绝。需要财务人员手动对账。",
+      "outcomeUnknown": "付款结果未知，原转账可能仍在处理中。请勿再次付款、重新排队、标记已付款或拒绝。请先刷新状态并核对原转账。"
     },
     "export": {
       "trigger": "导出 CSV",
@@ -1878,7 +1880,8 @@
         "sending": "发送中",
         "awaitingApproval": "等待在 Airwallex 中批准",
         "paid": "已付款",
-        "failed": "失败"
+        "failed": "失败",
+        "unknown": "结果未知"
       },
       "awaitingHint": "转账已在 Airwallex 创建，但需要有人在 Airwallex 后台批准后才会发出。",
       "transferId": "转账编号：",

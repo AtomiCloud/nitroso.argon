@@ -1737,7 +1737,8 @@
       },
       "sendsNow": "Ini akan menghantar {net} ke PayNow {payNowNumber} sekarang.",
       "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi.",
-      "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan."
+      "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan.",
+      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -1840,9 +1841,9 @@
       "title": "Campur tangan manual diperlukan",
       "description": "Pembayaran automatik tidak dapat disahkan selepas semakan berulang ({attempts} percubaan penyesuaian). Sila sahkan pemindahan di papan pemuka Airwallex sebelum mengambil sebarang tindakan.",
       "confirmationLine": "No. pengesahan Airwallex:",
-      "noConfirmation": "Tiada nombor pengesahan direkodkan — pembayaran berkemungkinan besar tidak pernah keluar dari Airwallex.",
+      "noConfirmation": "Tiada nombor pengesahan direkodkan. Pindahan mungkin masih wujud; muat semula status sebelum mengambil tindakan.",
       "sliceErrors": "Penciptaan bayaran balik gagal untuk {count} bahagian bayaran balik — lihat sebab pada setiap bahagian di atas dalam Bukti bayaran balik.",
-      "chooseAction": "Jika wang telah keluar dari Airwallex, selesaikan secara paksa. Jika tiada pemindahan wujud, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula pembayaran automatik.",
+      "chooseAction": "Pindahan asal gagal. Bariskan semula untuk percubaan automatik baharu, tandakan bayaran manual sedia ada dengan resitnya, atau tolak dan lepaskan baki rizab.",
       "reject": "Tolak & pulangkan wang",
       "forceComplete": {
         "trigger": "Selesaikan secara paksa",
@@ -1861,8 +1862,9 @@
         "failed": "Gagal mengatur semula pengeluaran"
       },
       "chooseActionCard": "Bayaran balik kad tiada nombor pengesahan, jadi ia tidak boleh diselesaikan secara paksa. Jika jumlah bersih penuh telah sampai kepada pengguna secara manual (cth. bayaran balik di papan pemuka Airwallex serta PayNow untuk bakinya), selesaikan secara manual dengan resit. Jika tiada wang keluar, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula bayaran balik automatik.",
-      "payoutFailedHint": "Bayaran PayNow gagal. Semak portal Airwallex dahulu. Cuba semula (requeue) hanya jika tiada wang keluar; jika anda telah membayar secara manual, tandakan sebagai dibayar dengan resit. Jika Airwallex menunjukkan pemindahan telah dibayar, gunakan Force complete.",
-      "postSettlement": "Airwallex melaporkan pemindahan ini sebagai dibayar dan kemudian gagal (penolakan bank lewat). Lejar telah pun dikutip, jadi ia tidak boleh dicuba semula, ditandakan dibayar, dilengkapkan paksa atau ditolak dari sini. Penyesuaian kewangan secara manual diperlukan."
+      "payoutFailedHint": "Airwallex mengesahkan pindahan ini gagal sebelum penyelesaian. Muat semula status sebelum membariskan semula atau menandakan bayaran manual. Pelayan menyemak semula pindahan asal sebelum membenarkan tindakan.",
+      "postSettlement": "Airwallex melaporkan pemindahan ini sebagai dibayar dan kemudian gagal (penolakan bank lewat). Lejar telah pun dikutip, jadi ia tidak boleh dicuba semula, ditandakan dibayar, dilengkapkan paksa atau ditolak dari sini. Penyesuaian kewangan secara manual diperlukan.",
+      "outcomeUnknown": "Keputusan pembayaran tidak diketahui dan pindahan mungkin masih aktif. Jangan bayar lagi, bariskan semula, tandakan dibayar atau tolak. Muat semula status dan semak pindahan asal dahulu."
     },
     "export": {
       "trigger": "Eksport CSV",
@@ -1878,7 +1880,8 @@
         "sending": "Sedang dihantar",
         "awaitingApproval": "Menunggu kelulusan di Airwallex",
         "paid": "Dibayar",
-        "failed": "Gagal"
+        "failed": "Gagal",
+        "unknown": "Keputusan tidak diketahui"
       },
       "awaitingHint": "Pemindahan wujud di Airwallex tetapi seseorang mesti meluluskannya di portal Airwallex sebelum dihantar.",
       "transferId": "ID pemindahan:",
