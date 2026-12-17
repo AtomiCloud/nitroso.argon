@@ -30,7 +30,7 @@
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
     import ApproveWithdrawal from "$lib/components/entities/Withdrawals/ApproveWithdrawal.svelte";
-    import {approvalStates, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
+    import {approvalStates, approvalStateFor, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import CompleteWithdrawalManual from "$lib/components/entities/Withdrawals/CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
@@ -385,12 +385,12 @@
                                             {#if session?.roles?.includes("admin") ?? false}
                                                 <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
                                                 <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
-                                                {#if pendingActionsAllowed(w, $approvalStates[w.id] ?? 'ready')}
+                                                {#if pendingActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                     <CompleteWithdrawalManual withdrawal={w}/>
                                                     <RejectWithdrawal withdrawal={w}/>
                                                 {/if}
                                             {/if}
-                                            {#if $page.data.user && pendingActionsAllowed(w, $approvalStates[w.id] ?? 'ready')}
+                                            {#if $page.data.user && pendingActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                 <CancelWithdrawal withdrawal={w}
                                                                   userId={$page.data.user.principal.id}/>
                                             {/if}

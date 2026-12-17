@@ -13,7 +13,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
-    import {ApprovalSafety, approvalStates, canApproveWithdrawal} from "./approval";
+    import {ApprovalSafety, approvalStates, approvalStateFor, canApproveWithdrawal, confirmedApprovalResponse} from "./approval";
     import {createEventDispatcher} from "svelte";
     import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
     import {_} from "svelte-i18n";
@@ -26,7 +26,7 @@
     let submitting = false;
     const safety = new ApprovalSafety(withdrawal.id);
     const dispatch = createEventDispatcher<{updated: WithdrawalPrincipalRes}>();
-    $: approvalState = $approvalStates[withdrawal.id] ?? 'ready';
+    $: approvalState = approvalStateFor(withdrawal.id, $approvalStates);
     $: needsStatusRefresh = approvalState !== 'submitting' && (approvalState !== 'ready' || !canApproveWithdrawal(withdrawal));
 
     async function refreshStatus() {
@@ -111,13 +111,14 @@
         ), $_('withdrawals.approve.failed', { locale: $lang })).match({
             ok: async (res) => {
                 // Even a 2xx with missing/stale Pending data needs a new GET.
-                if (res?.id !== withdrawal.id || !['Processing', 'Completed', 'RequireManualIntervention'].includes(res?.status?.status ?? '')) {
+                const confirmed = confirmedApprovalResponse(res, withdrawal.id);
+                if (!confirmed) {
                     safety.fail();
                     await refreshStatus();
                     return;
                 }
                 safety.finish();
-                dispatch('updated', res);
+                dispatch('updated', confirmed);
                 // a 2xx can still be a payout zinc already parked (the gateway
                 // refused it): never announce success for that
                 const lastError = res?.payout?.lastError?.trim();

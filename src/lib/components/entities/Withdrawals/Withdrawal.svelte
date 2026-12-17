@@ -20,7 +20,7 @@
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
     import {canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
-    import {approvalStates, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
+    import {approvalStates, approvalStateFor, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import {toResult} from "$lib/utility";
@@ -47,7 +47,7 @@
     // force-complete / reject is safe, only manual finance reconciliation
     $: postSettlement = isPostSettlementFailure(withdrawal.principal);
     $: canResolve = isCardRefund(withdrawal.principal.record) || canResolveFailedPayNow(withdrawal.principal);
-    $: pendingActions = pendingActionsAllowed(withdrawal.principal, $approvalStates[withdrawal.principal.id] ?? 'ready');
+    $: pendingActions = pendingActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
 
     // Admin escape hatch on "Processing": ask the backend to re-check the
     // payout against Airwallex right now instead of waiting for the next
