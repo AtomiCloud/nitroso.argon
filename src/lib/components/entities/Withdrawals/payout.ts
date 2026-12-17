@@ -1,0 +1,132 @@
+import type { WithdrawalPayoutRes, WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
+import { isCardRefund } from './withdrawal';
+
+/**
+ * Pure helpers for the Airwallex PayNow payout shown on a withdrawal: the
+ * status → label mapping, PayNow masking, payee-name validation. Kept free of
+ * Svelte/i18n so they are unit-testable; components translate the keys.
+ */
+
+/**
+ * Where a PayNow payout is, in the words an admin cares about.
+ * - none: nothing to show (card refund, or not approved yet)
+ * - sending: approved; the transfer is being created or is in flight
+ * - awaitingApproval: the transfer exists but someone must approve it in the
+ *   Airwallex portal (gateway status IN_APPROVAL)
+ * - paid: Airwallex confirms the money was sent
+ * - failed: Airwallex rejected/failed it, or zinc recorded an error
+ */
+export type PayoutStage = 'none' | 'sending' | 'awaitingApproval' | 'paid' | 'failed';
+
+const PAID_STATES = new Set(['PAID', 'SETTLED']);
+const FAILED_STATES = new Set(['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'RETURNED', 'DECLINED', 'EXPIRED']);
+
+type StageInput = {
+  status: Pick<WithdrawalPrincipalRes['status'], 'status'>;
+  record: Pick<WithdrawalPrincipalRes['record'], 'method'>;
+  payout?: Pick<WithdrawalPayoutRes, 'transferId' | 'gatewayStatus' | 'lastError'> | null;
+};
+
+/**
+ * Pure: the stage of a PayNow withdrawal's payout. Completed always wins
+ * (zinc only completes once the money is paid or an admin marked it paid);
+ * after that, a failed gateway state or a recorded error beats an in-flight
+ * one, so a stale "PROCESSING" can never hide a failure.
+ */
+export function payoutStage(w: StageInput): PayoutStage {
+  if (isCardRefund(w.record)) return 'none';
+  const status = w.status.status ?? '';
+  if (status === 'Completed') return w.payout ? 'paid' : 'none';
+  if (status === 'Pending' || status === 'Cancel' || status === 'Rejected') return 'none';
+
+  const gateway = (w.payout?.gatewayStatus ?? '').trim().toUpperCase();
+  if (status === 'RequireManualIntervention' || FAILED_STATES.has(gateway) || !!w.payout?.lastError?.trim()) {
+    return 'failed';
+  }
+  if (PAID_STATES.has(gateway)) return 'paid';
+  if (gateway === 'IN_APPROVAL') return 'awaitingApproval';
+  // Processing: no transfer yet, or any other in-flight state
+  // (PROCESSING / SENT / DISPATCHED / ...)
+  return status === 'Processing' ? 'sending' : 'none';
+}
+
+export const PAYOUT_STAGE_I18N: Record<Exclude<PayoutStage, 'none'>, string> = {
+  sending: 'withdrawals.payout.stage.sending',
+  awaitingApproval: 'withdrawals.payout.stage.awaitingApproval',
+  paid: 'withdrawals.payout.stage.paid',
+  failed: 'withdrawals.payout.stage.failed',
+};
+
+export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = {
+  sending: 'bg-blue-500',
+  awaitingApproval: 'bg-amber-500',
+  paid: 'bg-green-500',
+  failed: 'bg-rose-600',
+};
+
+/** The admin can ask Airwallex for fresh status only while a payout is in flight. */
+export function canRefreshPayout(w: StageInput): boolean {
+  const stage = payoutStage(w);
+  return (
+    !isCardRefund(w.record) && w.status.status === 'Processing' && (stage === 'sending' || stage === 'awaitingApproval')
+  );
+}
+
+/**
+ * Mask a PayNow mobile number for display: `+65-XXXX1234` (last four visible).
+ * Anything that is not an 8-digit number is masked to its last four digits
+ * (or fully, if shorter) rather than echoed in full.
+ */
+export function maskPayNow(number: string | null | undefined): string {
+  const digits = (number ?? '').replace(/\D/g, '');
+  if (digits.length === 0) return '';
+  const last4 = digits.length >= 4 ? digits.slice(-4) : '';
+  return `+65-XXXX${last4}`;
+}
+
+export const PAYEE_NAME_MIN = 2;
+export const PAYEE_NAME_MAX = 140;
+// letters (any script), combining marks, spaces and . , ' - / @ & ( )
+const PAYEE_NAME_CHARS = /^[\p{L}\p{M}\s.,'’\-/@&()]+$/u;
+
+export type PayeeNameError = 'required' | 'tooShort' | 'tooLong' | 'invalidChars';
+
+/**
+ * Mirrors zinc's payee-name rule (2–140 chars; letters, spaces and . , ' - / @ & ( )).
+ * Returns null when valid. The server re-validates; this is instant feedback.
+ */
+export function validatePayeeName(name: string | null | undefined): PayeeNameError | null {
+  const v = (name ?? '').trim();
+  if (v.length === 0) return 'required';
+  if (v.length < PAYEE_NAME_MIN) return 'tooShort';
+  if (v.length > PAYEE_NAME_MAX) return 'tooLong';
+  if (!PAYEE_NAME_CHARS.test(v)) return 'invalidChars';
+  return null;
+}
+
+/** Collapse repeated whitespace so " Tan   Ah Kow " is sent as "Tan Ah Kow". */
+export function normalizePayeeName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+/** True when a problem-details error is zinc's `payee_name_required`. */
+export function isPayeeNameRequired(e: { type?: string | null } | null | undefined): boolean {
+  return !!e?.type?.includes('payee_name_required');
+}
+
+/** True when a problem-details error is zinc's `payee_name_invalid`. */
+export function isPayeeNameInvalid(e: { type?: string | null } | null | undefined): boolean {
+  return !!e?.type?.includes('payee_name_invalid');
+}
+
+/** The signed payout-receipt PDF url, or null when no receipt has been generated. */
+export function payoutReceiptUrl(w: Pick<WithdrawalPrincipalRes, 'payoutReceipt'>): string | null {
+  const url = w.payoutReceipt?.url?.trim();
+  return url ? url : null;
+}
+
+/** Trimmed `lastError`, or null. */
+export function payoutError(payout: Pick<WithdrawalPayoutRes, 'lastError'> | null | undefined): string | null {
+  const msg = payout?.lastError?.trim();
+  return msg ? msg : null;
+}
