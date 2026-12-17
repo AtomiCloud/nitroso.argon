@@ -36,6 +36,10 @@
         payeeName = withdrawal.payeeName ?? "";
         payeeTouched = false;
         serverPayeeError = null;
+        // zinc recomputes the fee on every approval: refetch on each open
+        feeInfo = null;
+        feeLoadFailed = false;
+        feeRequested = false;
     }
     $: payeeError = payNow ? validatePayeeName(payeeName) : null;
 
@@ -93,7 +97,7 @@
                 const successKey = isCardRefund(withdrawal.record)
                     ? 'withdrawals.approve.successCard'
                     : 'withdrawals.approve.success';
-                toast.info($_(successKey, { locale: $lang, values: { amount: formatMoney(withdrawal.record?.amount ?? 0, $lang) } }));
+                toast.info($_(successKey, { locale: $lang, values: { amount: formatMoney(payNow && net != null ? net : (withdrawal.record?.amount ?? 0), $lang) } }));
                 dialogOpen = false;
                 invalidateAll();
             },
@@ -104,6 +108,9 @@
                     serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
                     return;
                 }
+                // any other failure may have changed the withdrawal on the
+                // server (e.g. parked, or an updated payout error): refresh
+                invalidateAll();
                 // 409 insufficient_refundable_pool: the pool shrank (e.g. a
                 // funding payment aged out of the window) between request and
                 // approval — surface the concrete numbers instead of the raw
