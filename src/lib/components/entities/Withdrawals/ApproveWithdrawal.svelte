@@ -49,6 +49,8 @@
     // every open starts from the name stored on THIS withdrawal, so a reused
     // component instance can never carry one withdrawal's payee to another
     function onOpenChange(open: boolean) {
+        // Ignore fee responses belonging to an earlier dialog opening.
+        feeGeneration++;
         if (!open) return;
         payeeName = withdrawal.payeeName ?? "";
         payeeTouched = false;
@@ -68,14 +70,18 @@
     let feeInfo: FeeRes | null = null;
     let feeRequested = false;
     let feeLoadFailed = false;
+    let feeGeneration = 0;
     $: if (dialogOpen && payNow && !feeRequested) {
         feeRequested = true;
         loadFeeInfo();
     }
     async function loadFeeInfo() {
+        const generation = ++feeGeneration;
         feeLoadFailed = false;
-        feeInfo = await loadFee($api, "Withdrawal", $_('withdrawals.completeManual.feeLoadFailed', { locale: $lang }));
-        feeLoadFailed = feeInfo == null;
+        const loaded = await loadFee($api, "Withdrawal", $_('withdrawals.completeManual.feeLoadFailed', { locale: $lang }));
+        if (generation !== feeGeneration) return;
+        feeInfo = loaded;
+        feeLoadFailed = loaded == null;
     }
     $: amount = withdrawal.record.amount;
     $: fee = feeInfo != null ? calcFee(feeInfo, amount) : null;
