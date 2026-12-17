@@ -70,9 +70,9 @@ export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = 
 /** The admin can ask Airwallex for fresh status only while a payout is in flight. */
 export function canRefreshPayout(w: StageInput): boolean {
   const stage = payoutStage(w);
-  return (
-    !isCardRefund(w.record) && w.status.status === 'Processing' && (stage === 'sending' || stage === 'awaitingApproval')
-  );
+  // any Processing PayNow withdrawal can be re-checked (even one whose gateway
+  // state reads failed without a transfer id, after an ambiguous re-drive)
+  return !isCardRefund(w.record) && w.status.status === 'Processing' && stage !== 'paid';
 }
 
 /**

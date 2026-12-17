@@ -1861,7 +1861,7 @@
         "failed": "Gagal mengatur semula pengeluaran"
       },
       "chooseActionCard": "Bayaran balik kad tiada nombor pengesahan, jadi ia tidak boleh diselesaikan secara paksa. Jika jumlah bersih penuh telah sampai kepada pengguna secara manual (cth. bayaran balik di papan pemuka Airwallex serta PayNow untuk bakinya), selesaikan secara manual dengan resit. Jika tiada wang keluar, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula bayaran balik automatik.",
-      "payoutFailedHint": "Bayaran PayNow gagal. Semak portal Airwallex dahulu. Cuba semula (requeue) hanya jika tiada wang keluar; jika anda telah membayar secara manual, tandakan sebagai dibayar dengan resit."
+      "payoutFailedHint": "Bayaran PayNow gagal. Semak portal Airwallex dahulu. Cuba semula (requeue) hanya jika tiada wang keluar; jika anda telah membayar secara manual, tandakan sebagai dibayar dengan resit. Jika Airwallex menunjukkan pemindahan telah dibayar, gunakan Force complete."
     },
     "export": {
       "trigger": "Eksport CSV",

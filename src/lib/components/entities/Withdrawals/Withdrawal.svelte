@@ -197,7 +197,7 @@
                     {/if}
                 {/if}
                 {#if !isCardRefund(withdrawal.principal.record)}
-                    {#if payoutError(withdrawal.principal.payout)}
+                    {#if admin && payoutError(withdrawal.principal.payout)}
                         <p class="break-words">
                             {$_('withdrawals.payout.lastError', { locale: $lang, values: { message: payoutError(withdrawal.principal.payout) } })}
                         </p>

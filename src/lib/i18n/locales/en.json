@@ -1861,7 +1861,7 @@
         "failed": "Failed to requeue withdrawal"
       },
       "chooseActionCard": "Card refunds have no confirmation number, so they cannot be force completed. If the full net amount already reached the user by hand (e.g. a refund on the Airwallex dashboard plus PayNow for the rest), complete manually with the receipt. If no money left, reject & refund the user, or requeue to retry the automated refund.",
-      "payoutFailedHint": "The PayNow payout failed. Check the Airwallex portal first. Retry (requeue) only if no money left; if you paid it by hand, mark it as paid with a receipt."
+      "payoutFailedHint": "The PayNow payout failed. Check the Airwallex portal first. Retry (requeue) only if no money left; if you paid it by hand, mark it as paid with a receipt. If Airwallex shows the transfer was paid, use Force complete."
     },
     "export": {
       "trigger": "Export CSV",

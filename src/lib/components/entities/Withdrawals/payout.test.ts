@@ -82,7 +82,8 @@ describe('canRefreshPayout', () => {
   it('only while a PayNow payout is in flight', () => {
     expect(canRefreshPayout(w('Processing', { gatewayStatus: 'IN_APPROVAL' }))).toBe(true);
     expect(canRefreshPayout(w('Processing'))).toBe(true);
-    expect(canRefreshPayout(w('Processing', { gatewayStatus: 'FAILED' }))).toBe(false);
+    expect(canRefreshPayout(w('Processing', { gatewayStatus: 'FAILED' }))).toBe(true);
+    expect(canRefreshPayout(w('Processing', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Completed', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Pending'))).toBe(false);
     expect(canRefreshPayout(w('Processing', null, 'CardRefund'))).toBe(false);
