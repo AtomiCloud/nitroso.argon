@@ -37,12 +37,15 @@ export function payoutStage(w: StageInput): PayoutStage {
   if (isCardRefund(w.record)) return 'none';
   const status = w.status.status ?? '';
   if (status === 'Completed') return w.payout ? 'paid' : 'none';
-  if (status === 'Pending' || status === 'Cancel' || status === 'Rejected') return 'none';
-
   const gateway = (w.payout?.gatewayStatus ?? '').trim().toUpperCase();
-  if (status === 'RequireManualIntervention' || FAILED_STATES.has(gateway) || !!w.payout?.lastError?.trim()) {
-    return 'failed';
-  }
+  // zinc returns a withdrawal to Pending when the gateway definitively refused
+  // to create the transfer; surface that error so the admin can fix and retry
+  if (status === 'Pending') return w.payout?.lastError?.trim() ? 'failed' : 'none';
+  if (status === 'Cancel' || status === 'Rejected') return 'none';
+  // lastError alone does NOT make an in-flight payout failed: zinc also
+  // records transient lookup failures there while the transfer is still live,
+  // so only a parked withdrawal or a failed gateway state counts
+  if (status === 'RequireManualIntervention' || FAILED_STATES.has(gateway)) return 'failed';
   if (PAID_STATES.has(gateway)) return 'paid';
   if (gateway === 'IN_APPROVAL') return 'awaitingApproval';
   // Processing: no transfer yet, or any other in-flight state
@@ -86,8 +89,10 @@ export function maskPayNow(number: string | null | undefined): string {
 
 export const PAYEE_NAME_MIN = 2;
 export const PAYEE_NAME_MAX = 140;
-// letters (any script), combining marks, spaces and . , ' - / @ & ( )
-const PAYEE_NAME_CHARS = /^[\p{L}\p{M}\s.,'’\-/@&()]+$/u;
+// letters (any script), plain spaces and . , ' - / @ & ( ), at least one letter
+// (mirrors zinc's \A[\p{L} .,'/@&()\-]+\z — a plain space only, straight apostrophe)
+const PAYEE_NAME_CHARS = /^[\p{L} .,'/@&()-]+$/u;
+const HAS_LETTER = /\p{L}/u;
 
 export type PayeeNameError = 'required' | 'tooShort' | 'tooLong' | 'invalidChars';
 
@@ -100,7 +105,7 @@ export function validatePayeeName(name: string | null | undefined): PayeeNameErr
   if (v.length === 0) return 'required';
   if (v.length < PAYEE_NAME_MIN) return 'tooShort';
   if (v.length > PAYEE_NAME_MAX) return 'tooLong';
-  if (!PAYEE_NAME_CHARS.test(v)) return 'invalidChars';
+  if (!PAYEE_NAME_CHARS.test(v) || !HAS_LETTER.test(v)) return 'invalidChars';
   return null;
 }
 

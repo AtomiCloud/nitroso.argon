@@ -58,10 +58,23 @@ describe('payoutStage', () => {
     expect(payoutStage(w('Processing', { transferId: 't', gatewayStatus: g }))).toBe('failed');
   });
 
-  it('a recorded error or manual-intervention status is failed', () => {
-    expect(payoutStage(w('Processing', { gatewayStatus: 'PROCESSING', lastError: 'boom' }))).toBe('failed');
+  it('manual-intervention status is failed', () => {
     expect(payoutStage(w('RequireManualIntervention', null))).toBe('failed');
-    expect(payoutStage(w('Processing', { lastError: '   ' }))).toBe('sending');
+  });
+
+  it('a transient lastError does not turn a live payout into failed', () => {
+    expect(payoutStage(w('Processing', { gatewayStatus: 'PROCESSING', lastError: 'lookup timed out' }))).toBe(
+      'sending',
+    );
+    expect(payoutStage(w('Processing', { gatewayStatus: 'IN_APPROVAL', lastError: 'lookup timed out' }))).toBe(
+      'awaitingApproval',
+    );
+    expect(canRefreshPayout(w('Processing', { gatewayStatus: 'PROCESSING', lastError: 'x' }))).toBe(true);
+  });
+
+  it('a Pending withdrawal returned with an error shows failed; without one shows nothing', () => {
+    expect(payoutStage(w('Pending', { lastError: 'invalid beneficiary' }))).toBe('failed');
+    expect(payoutStage(w('Pending', { lastError: ' ' }))).toBe('none');
   });
 });
 
@@ -108,6 +121,9 @@ describe('validatePayeeName', () => {
     expect(validatePayeeName("Tan Ah Kow s/o O'Brien-Lee, Jr. (Pte) & Co @ Home")).toBeNull();
     expect(validatePayeeName('陈大文')).toBeNull();
     expect(validatePayeeName('José Muñoz')).toBeNull();
+    expect(validatePayeeName('--')).toBe('invalidChars');
+    expect(validatePayeeName('O’Brien')).toBe('invalidChars');
+    expect(validatePayeeName('Tan\tAh')).toBe('invalidChars');
   });
   it('rejects other characters', () => {
     expect(validatePayeeName('Bob <script>')).toBe('invalidChars');

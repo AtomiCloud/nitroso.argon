@@ -91,7 +91,8 @@
                 {$_('withdrawals.payout.notChecked', {locale: $lang})}
             {/if}
         </div>
-        {#if error}
+        <!-- raw gateway errors are operator-only -->
+        {#if error && admin}
             <div class="text-destructive font-medium break-words">
                 {$_('withdrawals.payout.lastError', {locale: $lang, values: {message: error}})}
             </div>

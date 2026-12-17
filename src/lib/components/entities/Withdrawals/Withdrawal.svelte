@@ -235,6 +235,7 @@
                         <Card.Title>{$_(`withdrawals.status.${withdrawal.principal.status.status ?? ''}`, { locale: $lang })}</Card.Title>
                         <Card.Description>{formatDateTime(withdrawal.principal.complete.completedAt, $lang)}</Card.Description>
                     </div>
+                    {#if withdrawal.completer}
                     <div class="flex flex-wrap gap-2">
                         {$_('withdrawals.card.completer', { locale: $lang })}
                         <HoverCard.Root>
@@ -257,6 +258,7 @@
                             </HoverCard.Content>
                         </HoverCard.Root>
                     </div>
+                    {/if}
                 </div>
 
 
@@ -267,9 +269,6 @@
                         <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                     {/if}
                     <p>{withdrawal.principal?.complete?.note ?? $_('withdrawals.card.noNote', { locale: $lang })}</p>
-                    {#if !isCardRefund(withdrawal.principal.record)}
-                        <PayoutReceiptLink withdrawal={withdrawal.principal}/>
-                    {/if}
                     {#if withdrawal.principal?.complete?.receipt != null}
                         <img src="{withdrawal.principal.complete.receipt}" alt={$_('withdrawals.card.receiptAlt', { locale: $lang })} class="w-full">
                     {/if}

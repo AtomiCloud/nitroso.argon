@@ -347,7 +347,7 @@
             {@const pageRows = paginateWithdrawals(filtered, safePage, WITHDRAWAL_PAGE_SIZE)}
             <Page notFoundMessage={$_('withdrawals.list.notFound', { locale: $lang })} empty={filtered.length === 0}>
                 <div class="flex flex-col gap-4 my-4">
-                    {#each pageRows as w}
+                    {#each pageRows as w (w.id)}
                         <Card.Root>
                             <Card.Header>
                                 <Card.Title>

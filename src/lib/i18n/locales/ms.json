@@ -1736,7 +1736,8 @@
         "invalidChars": "Gunakan huruf, ruang dan . , ' - / @ & ( ) sahaja"
       },
       "sendsNow": "Ini akan menghantar {net} ke PayNow {payNowNumber} sekarang.",
-      "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi."
+      "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi.",
+      "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -1821,6 +1822,13 @@
         "instructions": "Gunakan hanya apabila jumlah bersih PENUH di bawah telah sampai kepada pengguna secara manual — contohnya bayaran balik di papan pemuka Airwallex serta pemindahan PayNow untuk bakinya. Tiada wang dihantar dari sini. Hanya satu fail boleh dimuat naik, jadi gabungkan resit atau tangkapan skrin setiap bayaran manual ke dalam satu imej sebagai bukti. Bahagian bayaran balik yang belum dihantar akan dibatalkan; jika sesuatu bahagian masih aktif di Airwallex, penyelesaian akan ditolak.",
         "netLine": "Sahkan pengguna menerima tepat: {net}",
         "complete": "Sahkan dibayar & selesaikan"
+      },
+      "handPaidPayNow": {
+        "trigger": "Tandakan sebagai dibayar (bayar secara manual)",
+        "title": "Tandakan pengeluaran PayNow sebagai dibayar",
+        "instructions": "Gunakan hanya apabila JUMLAH BERSIH PENUH di bawah telah sampai kepada pengguna (contohnya anda membayar secara manual, atau portal Airwallex menunjukkan pemindahan telah dibayar). Tiada apa dihantar dari sini. Muat naik resit atau tangkapan skrin sebagai bukti. Jika pemindahan asal masih boleh selesai, pengesahan ini mungkin membayar pengguna dua kali — semak portal Airwallex dahulu.",
+        "netLine": "Sahkan pengguna menerima tepat: {net}",
+        "complete": "Sahkan dibayar & selesai"
       }
     },
     "reconcile": {

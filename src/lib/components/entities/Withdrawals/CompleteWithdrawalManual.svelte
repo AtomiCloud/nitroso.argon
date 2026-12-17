@@ -56,7 +56,11 @@
     // A parked card refund was already paid by hand: the dialog asks the
     // admin to confirm the net reached the user, not to send a transfer now
     $: handPaid = isParkedCardRefund(withdrawal);
-    $: copy = completeManualI18nPrefix(withdrawal);
+    // a PayNow payout parked for manual intervention may still have left
+    // Airwallex: the admin must confirm it was already paid, not be told to
+    // send money from here
+    $: parkedPayNow = withdrawal.status.status === 'RequireManualIntervention' && !isCardRefund(withdrawal.record);
+    $: copy = parkedPayNow ? 'withdrawals.completeManual.handPaidPayNow' : completeManualI18nPrefix(withdrawal);
 
     // Manual fallback when Airwallex payouts are unavailable: the admin
     // transfers via PayNow themselves and uploads the receipt screenshot.
@@ -100,8 +104,8 @@
                                 <div>{$_('withdrawals.completeManual.feeLine', { locale: $lang, values: { fee: formatMoney(fee, $lang) } })}</div>
                             {/if}
                             <div class="font-bold">
-                                {#if handPaid}
-                                    {$_('withdrawals.completeManual.handPaid.netLine', { locale: $lang, values: { net: formatMoney(net, $lang) } })}
+                                {#if handPaid || parkedPayNow}
+                                    {$_(`${copy}.netLine`, { locale: $lang, values: { net: formatMoney(net, $lang) } })}
                                 {:else if isCardRefund(withdrawal.record)}
                                     {$_('withdrawals.completeManual.transferExactlyCard', { locale: $lang, values: { net: formatMoney(net, $lang) } })}
                                 {:else}

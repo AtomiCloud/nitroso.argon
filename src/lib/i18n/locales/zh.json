@@ -1736,7 +1736,8 @@
         "invalidChars": "仅可使用字母、空格以及 . , ' - / @ & ( )"
       },
       "sendsNow": "这将立即向 PayNow {payNowNumber} 发送 {net}。",
-      "payeeInvalid": "收款人姓名被拒绝，请检查后重试。"
+      "payeeInvalid": "收款人姓名被拒绝，请检查后重试。",
+      "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。"
     },
     "cancel": {
       "title": "取消提款",
@@ -1821,6 +1822,13 @@
         "instructions": "仅在下方完整的净额已经通过人工方式到达用户时使用——例如在 Airwallex 控制台退款，其余部分通过 PayNow 转账。此操作不会转出任何款项。只能上传一个文件，请将每笔人工付款的收据或截图合并为一张图片作为凭证。未发送的退款分段将被取消；如果某个分段在 Airwallex 仍在处理中，将拒绝完成。",
         "netLine": "确认用户已准确收到：{net}",
         "complete": "确认已支付并完成"
+      },
+      "handPaidPayNow": {
+        "trigger": "标记为已付款（手动付款）",
+        "title": "将 PayNow 提款标记为已付款",
+        "instructions": "仅当下方的全部净额已到达用户时使用（例如您已手动付款，或 Airwallex 后台显示该转账已付款）。此处不会发送任何款项。请上传收据或截图作为凭证。如果原转账仍可能完成，此操作可能导致重复付款——请先检查 Airwallex 后台。",
+        "netLine": "确认用户已收到：{net}",
+        "complete": "确认已付款并完成"
       }
     },
     "reconcile": {

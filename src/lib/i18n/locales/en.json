@@ -1736,7 +1736,8 @@
         "invalidChars": "Use only letters, spaces and . , ' - / @ & ( )"
       },
       "sendsNow": "This sends {net} to PayNow {payNowNumber} now.",
-      "payeeInvalid": "The payee name was rejected. Check it and try again."
+      "payeeInvalid": "The payee name was rejected. Check it and try again.",
+      "netNotPositive": "The net payout must be above zero. Check the withdrawal fee before approving."
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -1819,6 +1820,13 @@
         "trigger": "Complete manually (paid by hand)",
         "title": "Complete parked card refund by hand",
         "instructions": "Use this only when the FULL net amount below has already reached the user by hand — for example a refund on the Airwallex dashboard plus a PayNow transfer for the rest. Nothing is sent from here. Only one file can be uploaded, so combine the receipts or screenshots of every hand payment into a single image as evidence. Unsent refund slices are cancelled; if a slice is still live at Airwallex, completion is refused.",
+        "netLine": "Confirm the user received exactly: {net}",
+        "complete": "Confirm paid & complete"
+      },
+      "handPaidPayNow": {
+        "trigger": "Mark as paid (paid by hand)",
+        "title": "Mark PayNow withdrawal as paid",
+        "instructions": "Use this only when the FULL net amount below has already reached the user (for example you paid it by hand, or the Airwallex portal shows the transfer was paid). Nothing is sent from here. Upload the receipt or screenshot as evidence. If the original transfer could still settle, completing this may pay the user twice — check the Airwallex portal first.",
         "netLine": "Confirm the user received exactly: {net}",
         "complete": "Confirm paid & complete"
       }
