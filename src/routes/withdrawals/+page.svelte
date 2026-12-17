@@ -30,6 +30,7 @@
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
     import ApproveWithdrawal from "$lib/components/entities/Withdrawals/ApproveWithdrawal.svelte";
+    import {approvalStates, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import CompleteWithdrawalManual from "$lib/components/entities/Withdrawals/CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
@@ -77,6 +78,10 @@
         }) satisfies Promise<WithdrawalPrincipalRes[]>)
 
     let userId = $page.url.searchParams.get("userId") ?? "";
+
+    function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
+        withdrawals = withdrawals.then(rows => rows.map(row => row.id === fresh.id ? fresh : row));
+    }
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -379,11 +384,13 @@
                                         {#if w.status.status?.toLowerCase() == "pending"}
                                             {#if session?.roles?.includes("admin") ?? false}
                                                 <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
-                                                <ApproveWithdrawal withdrawal={w}/>
-                                                <CompleteWithdrawalManual withdrawal={w}/>
-                                                <RejectWithdrawal withdrawal={w}/>
+                                                <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
+                                                {#if pendingActionsAllowed(w, $approvalStates[w.id] ?? 'ready')}
+                                                    <CompleteWithdrawalManual withdrawal={w}/>
+                                                    <RejectWithdrawal withdrawal={w}/>
+                                                {/if}
                                             {/if}
-                                            {#if $page.data.user}
+                                            {#if $page.data.user && pendingActionsAllowed(w, $approvalStates[w.id] ?? 'ready')}
                                                 <CancelWithdrawal withdrawal={w}
                                                                   userId={$page.data.user.principal.id}/>
                                             {/if}

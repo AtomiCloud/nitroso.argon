@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
-import { ApprovalSafety, canApproveWithdrawal } from './approval';
+import { ApprovalSafety, canApproveWithdrawal, pendingActionsAllowed } from './approval';
 
-const pending: WithdrawalPrincipalRes = {
+const initial: WithdrawalPrincipalRes = {
   id: 'withdrawal-1',
   createAt: '',
   status: { status: 'Pending' },
@@ -10,6 +10,11 @@ const pending: WithdrawalPrincipalRes = {
   complete: null,
   payout: null,
 };
+let pending: WithdrawalPrincipalRes;
+let sequence = 0;
+beforeEach(() => {
+  pending = { ...initial, id: `withdrawal-${++sequence}` };
+});
 
 describe('approval recovery after errors or lost responses', () => {
   it('locks stale Pending through the entire reload, then permits a verified retry', async () => {
@@ -45,6 +50,55 @@ describe('approval recovery after errors or lost responses', () => {
     expect(safety.begin(pending)).toBe(false);
     await safety.refresh(async () => pending);
     expect(safety.begin(pending)).toBe(true);
+  });
+
+  it('preserves the lock and hides manual payment/rejection when a cached row remounts', async () => {
+    const first = new ApprovalSafety(pending.id);
+    first.begin(pending);
+    expect(pendingActionsAllowed(pending, first.state)).toBe(false);
+    first.fail();
+    await first.refresh(async () => {
+      throw new Error('offline');
+    });
+
+    // Paging away/back or switching list/detail constructs another instance.
+    const remounted = new ApprovalSafety(pending.id);
+    expect(remounted.state).toBe('unknown');
+    expect(remounted.begin(pending)).toBe(false);
+    expect(pendingActionsAllowed(pending, remounted.state)).toBe(false);
+
+    const unrelated = { ...pending, id: 'unrelated-withdrawal' };
+    expect(new ApprovalSafety(unrelated.id).canSubmit(unrelated)).toBe(true);
+    await remounted.refresh(async () => pending);
+    expect(first.canSubmit(pending)).toBe(true);
+    expect(pendingActionsAllowed(pending, first.state)).toBe(true);
+  });
+
+  it('shares an in-progress GET across remounts and never unlocks stale Pending for a live payout', async () => {
+    const first = new ApprovalSafety(pending.id);
+    first.begin(pending);
+    first.fail();
+    let resolve!: (w: WithdrawalPrincipalRes) => void;
+    const reload = first.refresh(
+      () =>
+        new Promise(r => {
+          resolve = r;
+        }),
+    );
+    const remounted = new ApprovalSafety(pending.id);
+    expect(remounted.state).toBe('refreshing');
+    expect(remounted.begin(pending)).toBe(false);
+    expect(pendingActionsAllowed(pending, remounted.state)).toBe(false);
+    let duplicateGet = false;
+    await remounted.refresh(async () => {
+      duplicateGet = true;
+      return pending;
+    });
+    expect(duplicateGet).toBe(false);
+    resolve({ ...pending, status: { status: 'Processing' } });
+    await reload;
+    expect(remounted.state).toBe('blocked');
+    expect(pendingActionsAllowed(pending, remounted.state)).toBe(false);
   });
 
   it.each(['Processing', 'Completed', 'RequireManualIntervention'])(

@@ -20,6 +20,7 @@
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
     import {canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
+    import {approvalStates, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import {toResult} from "$lib/utility";
@@ -46,6 +47,7 @@
     // force-complete / reject is safe, only manual finance reconciliation
     $: postSettlement = isPostSettlementFailure(withdrawal.principal);
     $: canResolve = isCardRefund(withdrawal.principal.record) || canResolveFailedPayNow(withdrawal.principal);
+    $: pendingActions = pendingActionsAllowed(withdrawal.principal, $approvalStates[withdrawal.principal.id] ?? 'ready');
 
     // Admin escape hatch on "Processing": ask the backend to re-check the
     // payout against Airwallex right now instead of waiting for the next
@@ -169,11 +171,17 @@
                 {#if admin}
                     <!-- Approve pays NOW: a PayNow withdrawal is sent through
                          Airwallex the moment the admin confirms the payee name -->
-                    <ApproveWithdrawal withdrawal={withdrawal.principal}/>
-                    <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
-                    <RejectWithdrawal withdrawal={withdrawal.principal}/>
+                    {#key withdrawal.principal.id}
+                        <ApproveWithdrawal withdrawal={withdrawal.principal} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
+                    {/key}
+                    {#if pendingActions}
+                        <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
+                        <RejectWithdrawal withdrawal={withdrawal.principal}/>
+                    {/if}
                 {/if}
-                <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal?.user?.id ?? ''}/>
+                {#if pendingActions}
+                    <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal?.user?.id ?? ''}/>
+                {/if}
             </div>
         </Card.Content>
 
