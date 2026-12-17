@@ -7,6 +7,7 @@ import {
   confirmedApprovalResponse,
   parseWithdrawalPrincipal,
   pendingActionsAllowed,
+  pendingNonPaymentActionsAllowed,
   type ApprovalStorage,
 } from './approval';
 
@@ -36,6 +37,68 @@ beforeEach(() => {
 });
 
 describe('approval recovery after errors or lost responses', () => {
+  it('allows Pending card refunds to retain bookkeeping after pool rejection or requeue', async () => {
+    const card: WithdrawalPrincipalRes = {
+      ...pending,
+      record: { ...pending.record, method: 'CardRefund', payNowNumber: null },
+      payout: {
+        fee: 4,
+        reconcileAttempts: 0,
+        attempt: 1,
+        confirmationNumber: null,
+        transferId: null,
+        gatewayStatus: null,
+        definitivelyFailed: false,
+        postSettlementFailure: false,
+      },
+    };
+    expect(canApproveWithdrawal(card)).toBe(true);
+    expect(pendingActionsAllowed(card, 'ready')).toBe(true);
+    expect(pendingNonPaymentActionsAllowed(card, 'ready')).toBe(true);
+    expect(pendingActionsAllowed(card, 'unknown')).toBe(false);
+    expect(pendingNonPaymentActionsAllowed(card, 'unknown')).toBe(false);
+
+    const safety = new ApprovalSafety(card.id, storage);
+    expect(safety.begin(card)).toBe(true);
+    safety.fail();
+    await safety.refresh(async () => card);
+    expect(safety.state).toBe('ready');
+    expect(safety.canSubmit(card)).toBe(true);
+    expect(approvalStateFor(card.id, {}, storage)).toBe('ready');
+  });
+
+  it('keeps PayNow payment blocked without retirement proof while preserving reject/cancel', async () => {
+    const payNow: WithdrawalPrincipalRes = {
+      ...pending,
+      payout: {
+        fee: 4,
+        reconcileAttempts: 0,
+        attempt: 1,
+        confirmationNumber: null,
+        transferId: null,
+        gatewayStatus: null,
+        definitivelyFailed: false,
+        postSettlementFailure: false,
+      },
+    };
+    expect(canApproveWithdrawal(payNow)).toBe(false);
+    expect(pendingActionsAllowed(payNow, 'ready')).toBe(false);
+    expect(pendingNonPaymentActionsAllowed(payNow, 'ready')).toBe(true);
+    expect(pendingNonPaymentActionsAllowed(payNow, 'unknown')).toBe(false);
+
+    const safety = new ApprovalSafety(payNow.id, storage);
+    await safety.refresh(async () => payNow);
+    expect(safety.state).toBe('blocked');
+    expect(pendingActionsAllowed(payNow, safety.state)).toBe(false);
+    expect(pendingNonPaymentActionsAllowed(payNow, safety.state)).toBe(true);
+    expect(
+      pendingNonPaymentActionsAllowed(
+        { ...payNow, payout: { ...payNow.payout, postSettlementFailure: true } },
+        'blocked',
+      ),
+    ).toBe(false);
+  });
+
   it('persists unresolved attempts across a document reload until a full safe detail GET', async () => {
     const safety = new ApprovalSafety(pending.id, storage);
     safety.begin(pending);

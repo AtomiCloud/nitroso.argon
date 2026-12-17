@@ -121,14 +121,28 @@ export function confirmedApprovalResponse(value: unknown, id: string): Withdrawa
 /** Pending alone is insufficient when a previous transfer may still exist. */
 export function canApproveWithdrawal(w: WithdrawalPrincipalRes): boolean {
   if (!parseWithdrawalPrincipal(w)) return false;
-  if (w.status.status !== 'Pending' || w.payout?.postSettlementFailure === true) return false;
+  if (w.status.status !== 'Pending') return false;
+  // Card-refund requeue/pool rejection retains old payout bookkeeping. That
+  // record is not evidence of a PayNow transfer; the server checks fragments.
+  if (w.record.method === 'CardRefund') return true;
+  if (w.payout?.postSettlementFailure === true) return false;
   const p = w.payout;
   return p === null || p?.definitivelyFailed === true;
 }
 
-/** Applies to Approve, manual payment and rejection on both list and detail. */
+/** Applies to Approve and manual payment on both list and detail. */
 export function pendingActionsAllowed(w: WithdrawalPrincipalRes, state: ApprovalState = 'ready'): boolean {
   return state === 'ready' && canApproveWithdrawal(w);
+}
+
+/** Reject/cancel do not send a payment; zinc revalidates retirement before releasing funds. */
+export function pendingNonPaymentActionsAllowed(w: WithdrawalPrincipalRes, state: ApprovalState): boolean {
+  return (
+    (state === 'ready' || state === 'blocked') &&
+    parseWithdrawalPrincipal(w) !== null &&
+    w.status.status === 'Pending' &&
+    (w.record.method === 'CardRefund' || w.payout?.postSettlementFailure !== true)
+  );
 }
 
 /** An approve response can be lost after money moves. Only a fresh GET unlocks it. */

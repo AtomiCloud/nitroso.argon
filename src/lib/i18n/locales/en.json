@@ -1864,7 +1864,9 @@
       "chooseActionCard": "Card refunds have no confirmation number, so they cannot be force completed. If the full net amount already reached the user by hand (e.g. a refund on the Airwallex dashboard plus PayNow for the rest), complete manually with the receipt. If no money left, reject & refund the user, or requeue to retry the automated refund.",
       "payoutFailedHint": "Airwallex definitively failed this transfer before settlement. Refresh status before requeueing or marking a payment made by hand. The server checks the original transfer again before allowing either action.",
       "postSettlement": "Airwallex reported this transfer as paid and then failed it (late bank rejection). The ledger was already collected, so it cannot be retried, marked paid, force completed or rejected from here. Manual finance reconciliation is required.",
-      "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first."
+      "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first.",
+      "customerTitle": "Withdrawal update",
+      "customerStatus": "We are processing your withdrawal; we will email you when it completes."
     },
     "export": {
       "trigger": "Export CSV",

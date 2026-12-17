@@ -20,7 +20,7 @@
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
     import {canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
-    import {approvalStates, approvalStateFor, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
+    import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import {toResult} from "$lib/utility";
@@ -48,6 +48,7 @@
     $: postSettlement = isPostSettlementFailure(withdrawal.principal);
     $: canResolve = isCardRefund(withdrawal.principal.record) || canResolveFailedPayNow(withdrawal.principal);
     $: pendingActions = pendingActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
+    $: pendingNonPaymentActions = pendingNonPaymentActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
 
     // Admin escape hatch on "Processing": ask the backend to re-check the
     // payout against Airwallex right now instead of waiting for the next
@@ -176,10 +177,12 @@
                     {/key}
                     {#if pendingActions}
                         <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
+                    {/if}
+                    {#if pendingNonPaymentActions}
                         <RejectWithdrawal withdrawal={withdrawal.principal}/>
                     {/if}
                 {/if}
-                {#if pendingActions}
+                {#if pendingNonPaymentActions}
                     <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal?.user?.id ?? ''}/>
                 {/if}
             </div>
@@ -192,8 +195,9 @@
 <div>
     <Alert.Root variant="destructive">
         <AlertTriangle class="h-4 w-4"/>
-        <Alert.Title>{$_('withdrawals.rmi.title', { locale: $lang })}</Alert.Title>
+        <Alert.Title>{$_(admin ? 'withdrawals.rmi.title' : 'withdrawals.rmi.customerTitle', { locale: $lang })}</Alert.Title>
         <Alert.Description>
+            {#if admin}
             <div class="flex flex-col gap-3">
                 <p class="text-justify">
                     {$_('withdrawals.rmi.description', { locale: $lang, values: { attempts: withdrawal.principal.payout?.reconcileAttempts ?? 0 } })}
@@ -236,6 +240,9 @@
                     </div>
                 {/if}
             </div>
+            {:else}
+                <p>{$_('withdrawals.rmi.customerStatus', { locale: $lang })}</p>
+            {/if}
         </Alert.Description>
     </Alert.Root>
 </div>

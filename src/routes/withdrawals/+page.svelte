@@ -30,7 +30,7 @@
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
     import ApproveWithdrawal from "$lib/components/entities/Withdrawals/ApproveWithdrawal.svelte";
-    import {approvalStates, approvalStateFor, pendingActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
+    import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import CompleteWithdrawalManual from "$lib/components/entities/Withdrawals/CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
@@ -387,10 +387,12 @@
                                                 <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
                                                 {#if pendingActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                     <CompleteWithdrawalManual withdrawal={w}/>
+                                                {/if}
+                                                {#if pendingNonPaymentActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                     <RejectWithdrawal withdrawal={w}/>
                                                 {/if}
                                             {/if}
-                                            {#if $page.data.user && pendingActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
+                                            {#if $page.data.user && pendingNonPaymentActionsAllowed(w, approvalStateFor(w.id, $approvalStates))}
                                                 <CancelWithdrawal withdrawal={w}
                                                                   userId={$page.data.user.principal.id}/>
                                             {/if}
