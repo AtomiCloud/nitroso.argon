@@ -135,14 +135,9 @@ export function pendingActionsAllowed(w: WithdrawalPrincipalRes, state: Approval
   return state === 'ready' && canApproveWithdrawal(w);
 }
 
-/** Reject/cancel do not send a payment; zinc revalidates retirement before releasing funds. */
+/** PayNow reject/cancel release the reserve, so they require the same retirement evidence. */
 export function pendingNonPaymentActionsAllowed(w: WithdrawalPrincipalRes, state: ApprovalState): boolean {
-  return (
-    (state === 'ready' || state === 'blocked') &&
-    parseWithdrawalPrincipal(w) !== null &&
-    w.status.status === 'Pending' &&
-    (w.record.method === 'CardRefund' || w.payout?.postSettlementFailure !== true)
-  );
+  return (state === 'ready' || state === 'blocked') && canApproveWithdrawal(w);
 }
 
 /** An approve response can be lost after money moves. Only a fresh GET unlocks it. */

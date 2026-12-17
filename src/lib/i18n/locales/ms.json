@@ -1866,7 +1866,7 @@
       "postSettlement": "Airwallex melaporkan pemindahan ini sebagai dibayar dan kemudian gagal (penolakan bank lewat). Lejar telah pun dikutip, jadi ia tidak boleh dicuba semula, ditandakan dibayar, dilengkapkan paksa atau ditolak dari sini. Penyesuaian kewangan secara manual diperlukan.",
       "outcomeUnknown": "Keputusan pembayaran tidak diketahui dan pindahan mungkin masih aktif. Jangan bayar lagi, bariskan semula, tandakan dibayar atau tolak. Muat semula status dan semak pindahan asal dahulu.",
       "customerTitle": "Kemas kini pengeluaran",
-      "customerStatus": "Kami sedang memproses pengeluaran anda; kami akan menghantar e-mel apabila ia selesai."
+      "customerStatus": "Kami sedang memproses pengeluaran anda."
     },
     "export": {
       "trigger": "Eksport CSV",

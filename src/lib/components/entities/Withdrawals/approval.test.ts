@@ -67,7 +67,7 @@ describe('approval recovery after errors or lost responses', () => {
     expect(approvalStateFor(card.id, {}, storage)).toBe('ready');
   });
 
-  it('keeps PayNow payment blocked without retirement proof while preserving reject/cancel', async () => {
+  it('hides PayNow payment and reserve-release actions for admins/customers without retirement proof', async () => {
     const payNow: WithdrawalPrincipalRes = {
       ...pending,
       payout: {
@@ -83,14 +83,21 @@ describe('approval recovery after errors or lost responses', () => {
     };
     expect(canApproveWithdrawal(payNow)).toBe(false);
     expect(pendingActionsAllowed(payNow, 'ready')).toBe(false);
-    expect(pendingNonPaymentActionsAllowed(payNow, 'ready')).toBe(true);
+    expect(pendingNonPaymentActionsAllowed(payNow, 'ready')).toBe(false);
     expect(pendingNonPaymentActionsAllowed(payNow, 'unknown')).toBe(false);
 
     const safety = new ApprovalSafety(payNow.id, storage);
     await safety.refresh(async () => payNow);
     expect(safety.state).toBe('blocked');
     expect(pendingActionsAllowed(payNow, safety.state)).toBe(false);
-    expect(pendingNonPaymentActionsAllowed(payNow, safety.state)).toBe(true);
+    expect(pendingNonPaymentActionsAllowed(payNow, safety.state)).toBe(false);
+    expect(pendingNonPaymentActionsAllowed(pending, 'ready')).toBe(true);
+    expect(
+      pendingNonPaymentActionsAllowed(
+        { ...payNow, payout: { ...payNow.payout, gatewayStatus: 'REJECTED', definitivelyFailed: true } },
+        'ready',
+      ),
+    ).toBe(true);
     expect(
       pendingNonPaymentActionsAllowed(
         { ...payNow, payout: { ...payNow.payout, postSettlementFailure: true } },

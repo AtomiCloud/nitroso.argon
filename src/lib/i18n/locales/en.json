@@ -1866,7 +1866,7 @@
       "postSettlement": "Airwallex reported this transfer as paid and then failed it (late bank rejection). The ledger was already collected, so it cannot be retried, marked paid, force completed or rejected from here. Manual finance reconciliation is required.",
       "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first.",
       "customerTitle": "Withdrawal update",
-      "customerStatus": "We are processing your withdrawal; we will email you when it completes."
+      "customerStatus": "We are processing your withdrawal."
     },
     "export": {
       "trigger": "Export CSV",
