@@ -4,12 +4,15 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
+    import {calcFee, loadFee} from "$lib/api/fee";
+    import {Input} from "$lib/components/ui/input";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
-    import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
+    import type {FeeRes, WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
-    import {isCardRefund} from "./withdrawal";
+    import {isCardRefund, withdrawalNet} from "./withdrawal";
+    import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
 
@@ -19,14 +22,56 @@
 
     let submitting = false;
 
-    // Triggers the automated Airwallex payout for the net amount (amount −
-    // fee): a PayNow transfer, or — for CardRefund withdrawals — refunds
-    // fragmented oldest-first across the funding card payments. The withdrawal
-    // moves to "Processing" and completes automatically once Airwallex
-    // confirms via webhook.
+    // PayNow only: the payee's legal name, prefilled from a name already
+    // stored on the withdrawal. The admin must confirm it before any money
+    // moves, so the field is required and the server re-validates it.
+    $: payNow = !isCardRefund(withdrawal.record);
+    let payeeName = "";
+    let payeeTouched = false;
+    let serverPayeeError: 'required' | 'invalid' | null = null;
+    let prefilled = false;
+    $: if (dialogOpen && !prefilled) {
+        prefilled = true;
+        payeeName = withdrawal.payeeName ?? "";
+    }
+    $: payeeError = payNow ? validatePayeeName(payeeName) : null;
+
+    // The fee the user is charged: the snapshot on an earlier payout attempt
+    // if there is one, otherwise the live rate. The net payout (amount - fee)
+    // is what actually leaves Airwallex, so approval is blocked while it is
+    // unknown rather than showing a guess.
+    let feeInfo: FeeRes | null = null;
+    let feeRequested = false;
+    let feeLoadFailed = false;
+    $: snapshotFee = withdrawal.payout?.fee ?? null;
+    $: if (dialogOpen && payNow && !feeRequested && snapshotFee == null) {
+        feeRequested = true;
+        loadFeeInfo();
+    }
+    async function loadFeeInfo() {
+        feeLoadFailed = false;
+        feeInfo = await loadFee($api, "Withdrawal", $_('withdrawals.completeManual.feeLoadFailed', { locale: $lang }));
+        feeLoadFailed = feeInfo == null;
+    }
+    $: amount = withdrawal.record.amount;
+    $: fee = snapshotFee ?? (feeInfo != null ? calcFee(feeInfo, amount) : null);
+    $: net = withdrawalNet(amount, fee);
+    $: canSubmit = !submitting && (!payNow || (payeeError == null && net != null));
+
+    // Triggers the Airwallex payout for the net amount (amount − fee) NOW: a
+    // PayNow transfer (sent immediately; carries the confirmed payee name), or
+    // — for CardRefund withdrawals — refunds fragmented oldest-first across
+    // the funding card payments. The withdrawal moves to "Processing" and
+    // completes once Airwallex confirms.
     async function approveWithdrawal() {
+        // guard against a double click before the disabled state re-renders
+        if (submitting) return;
+        payeeTouched = true;
+        serverPayeeError = null;
+        if (!canSubmit) return;
         submitting = true;
-        await toResult(() => $api.vWithdrawalApproveCreate(withdrawal.id, "1.0"
+        const body = payNow ? { payeeName: normalizePayeeName(payeeName) } : undefined;
+        await toResult(() => $api.vWithdrawalApproveCreate(withdrawal.id, "1.0", body
         ), $_('withdrawals.approve.failed', { locale: $lang })).match({
             ok: () => {
                 // PayNow and CardRefund share the trigger button but produce
@@ -42,6 +87,11 @@
             },
             err: (e) => {
                 console.error(e);
+                if (isPayeeNameRequired(e) || isPayeeNameInvalid(e)) {
+                    // show it inline, next to the field, and keep the dialog open
+                    serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
+                    return;
+                }
                 // 409 insufficient_refundable_pool: the pool shrank (e.g. a
                 // funding payment aged out of the window) between request and
                 // approval — surface the concrete numbers instead of the raw
@@ -65,7 +115,7 @@
 </script>
 <Dialog.Root bind:open={dialogOpen}>
     <Dialog.Trigger class="w-full lg:max-w-56  {buttonVariants({ variant: 'default' })}">
-        {$_('withdrawals.approve.trigger', { locale: $lang })}
+        {$_(payNow ? 'withdrawals.approve.triggerPayNow' : 'withdrawals.approve.trigger', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
         <Dialog.Header>
@@ -76,10 +126,53 @@
                         {#if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.approve.instructionsCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
-                            {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: withdrawal.record.payNowNumber } })}
+                            {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}
                         {/if}
                     </p>
-                    <Button on:click={approveWithdrawal} disabled={submitting === true}>
+                    {#if payNow}
+                        <div class="flex flex-col gap-1 text-sm">
+                            <div>{$_('withdrawals.approve.amountLine', { locale: $lang, values: { amount: formatMoney(amount, $lang) } })}</div>
+                            {#if fee != null && net != null}
+                                {#if fee !== 0}
+                                    <div>{$_('withdrawals.approve.feeLine', { locale: $lang, values: { fee: formatMoney(fee, $lang) } })}</div>
+                                {/if}
+                                <div class="font-bold">{$_('withdrawals.approve.netLine', { locale: $lang, values: { net: formatMoney(net, $lang) } })}</div>
+                                <div>{$_('withdrawals.approve.payNowLine', { locale: $lang, values: { payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}</div>
+                            {:else if feeLoadFailed}
+                                <div class="text-destructive">{$_('withdrawals.completeManual.feeUnavailable', { locale: $lang })}</div>
+                                <Button variant="outline" size="sm" class="self-start" on:click={loadFeeInfo}>
+                                    {$_('actions.retry', { locale: $lang })}
+                                </Button>
+                            {:else}
+                                <div class="flex items-center gap-2 text-muted-foreground">
+                                    <LucideLoader class="h-4 w-4 animate-spin"/>
+                                    {$_('withdrawals.completeManual.feeLoading', { locale: $lang })}
+                                </div>
+                            {/if}
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label for="payee-name-{withdrawal.id}" class="text-sm font-medium text-foreground">
+                                {$_('withdrawals.approve.payeeLabel', { locale: $lang })}
+                            </label>
+                            <Input id="payee-name-{withdrawal.id}" type="text" autocomplete="off" maxlength={200}
+                                   bind:value={payeeName} on:blur={() => payeeTouched = true}
+                                   on:input={() => serverPayeeError = null}
+                                   placeholder={$_('withdrawals.approve.payeePlaceholder', { locale: $lang })}
+                                   aria-invalid={(payeeTouched && payeeError != null) || serverPayeeError != null}/>
+                            <p class="text-xs text-muted-foreground">{$_('withdrawals.approve.payeeHint', { locale: $lang })}</p>
+                            {#if serverPayeeError}
+                                <p class="text-xs text-destructive" role="alert">{$_(serverPayeeError === 'required' ? 'withdrawals.approve.payeeRequired' : 'withdrawals.approve.payeeInvalid', { locale: $lang })}</p>
+                            {:else if payeeTouched && payeeError}
+                                <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.approve.payeeError.${payeeError}`, { locale: $lang })}</p>
+                            {/if}
+                        </div>
+                        {#if net != null}
+                            <p class="text-destructive font-medium text-sm">
+                                {$_('withdrawals.approve.sendsNow', { locale: $lang, values: { net: formatMoney(net, $lang), payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}
+                            </p>
+                        {/if}
+                    {/if}
+                    <Button on:click={approveWithdrawal} disabled={!canSubmit}>
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}

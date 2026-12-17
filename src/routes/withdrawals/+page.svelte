@@ -34,6 +34,7 @@
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
+    import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import {isCardRefund, cardRefundTitleI18nKey} from "$lib/components/entities/Withdrawals/withdrawal";
     import {
         WITHDRAWAL_PAGE_SIZE,
@@ -366,6 +367,9 @@
                                 {#if w.payout}
                                     <WithdrawalPayoutDetails payout={w.payout} compact/>
                                 {/if}
+                                {#if !isCardRefund(w.record)}
+                                    <PayoutStatus withdrawal={w} admin={session?.roles?.includes("admin") ?? false} compact/>
+                                {/if}
 
                             </Card.Header>
                             <Card.Content>
@@ -374,11 +378,8 @@
                                     <div class="flex flex-1 flex-wrap gap-4">
                                         {#if w.status.status?.toLowerCase() == "pending"}
                                             {#if session?.roles?.includes("admin") ?? false}
-                                                <!-- auto-approve is card-refund only until Airwallex
-                                                     PayNow payouts go live (see Withdrawal.svelte) -->
-                                                {#if isCardRefund(w.record)}
-                                                    <ApproveWithdrawal withdrawal={w}/>
-                                                {/if}
+                                                <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
+                                                <ApproveWithdrawal withdrawal={w}/>
                                                 <CompleteWithdrawalManual withdrawal={w}/>
                                                 <RejectWithdrawal withdrawal={w}/>
                                             {/if}

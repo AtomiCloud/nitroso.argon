@@ -18,6 +18,9 @@
     import ForceCompleteWithdrawal from "$lib/components/entities/Withdrawals/ForceCompleteWithdrawal.svelte";
     import RequeueWithdrawal from "$lib/components/entities/Withdrawals/RequeueWithdrawal.svelte";
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
+    import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
+    import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
+    import {payoutError} from "$lib/components/entities/Withdrawals/payout";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import {toResult} from "$lib/utility";
@@ -93,7 +96,15 @@
                     <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                 </div>
             {/if}
-            {#if admin && withdrawal.principal.status.status === "Processing"}
+            {#if !isCardRefund(withdrawal.principal.record)}
+                <div class="pb-4 flex flex-col gap-3">
+                    <PayoutStatus withdrawal={withdrawal.principal} {admin}/>
+                    <div class="flex flex-wrap gap-4">
+                        <PayoutReceiptLink withdrawal={withdrawal.principal}/>
+                    </div>
+                </div>
+            {/if}
+            {#if admin && isCardRefund(withdrawal.principal.record) && withdrawal.principal.status.status === "Processing"}
                 <div class="pb-4">
                     <Button variant="outline" size="sm" on:click={reconcile} disabled={reconciling}>
                         {#if reconciling}
@@ -152,14 +163,9 @@
         <Card.Content>
             <div class="flex flex-1 flex-wrap gap-4">
                 {#if admin}
-                    <!-- PayNow payouts (Beta) are not enabled on the Airwallex
-                         account: auto-approving a PayNow withdrawal only bounces
-                         off the gateway, so the automated rail is offered for
-                         card refunds only — PayNow is completed manually with a
-                         receipt. Drop this gate when payouts go live. -->
-                    {#if isCardRefund(withdrawal.principal.record)}
-                        <ApproveWithdrawal withdrawal={withdrawal.principal}/>
-                    {/if}
+                    <!-- Approve pays NOW: a PayNow withdrawal is sent through
+                         Airwallex the moment the admin confirms the payee name -->
+                    <ApproveWithdrawal withdrawal={withdrawal.principal}/>
                     <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
                     <RejectWithdrawal withdrawal={withdrawal.principal}/>
                 {/if}
@@ -190,6 +196,14 @@
                         <p>{$_('withdrawals.rmi.noConfirmation', { locale: $lang })}</p>
                     {/if}
                 {/if}
+                {#if !isCardRefund(withdrawal.principal.record)}
+                    {#if payoutError(withdrawal.principal.payout)}
+                        <p class="break-words">
+                            {$_('withdrawals.payout.lastError', { locale: $lang, values: { message: payoutError(withdrawal.principal.payout) } })}
+                        </p>
+                    {/if}
+                    <p>{$_('withdrawals.rmi.payoutFailedHint', { locale: $lang })}</p>
+                {/if}
                 {#if rejectedSlices.length > 0}
                     <p>{$_('withdrawals.rmi.sliceErrors', { locale: $lang, values: { count: rejectedSlices.length } })}</p>
                 {/if}
@@ -199,7 +213,7 @@
                         {#if rmi.forceComplete}
                             <ForceCompleteWithdrawal withdrawal={withdrawal.principal}/>
                         {/if}
-                        {#if rmi.completeManual}
+                        {#if rmi.completeManual || !isCardRefund(withdrawal.principal.record)}
                             <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
                         {/if}
                         <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
@@ -253,6 +267,9 @@
                         <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                     {/if}
                     <p>{withdrawal.principal?.complete?.note ?? $_('withdrawals.card.noNote', { locale: $lang })}</p>
+                    {#if !isCardRefund(withdrawal.principal.record)}
+                        <PayoutReceiptLink withdrawal={withdrawal.principal}/>
+                    {/if}
                     {#if withdrawal.principal?.complete?.receipt != null}
                         <img src="{withdrawal.principal.complete.receipt}" alt={$_('withdrawals.card.receiptAlt', { locale: $lang })} class="w-full">
                     {/if}

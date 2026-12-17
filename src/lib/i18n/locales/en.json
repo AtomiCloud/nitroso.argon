@@ -1714,12 +1714,29 @@
     "approve": {
       "trigger": "Auto approve (Airwallex)",
       "title": "Approve withdrawal",
-      "instructions": "Approving will initiate an automated PayNow payout via Airwallex to {payNowNumber} for the net amount ({amount} minus the withdrawal fee). The withdrawal will move to \"Processing\" and complete automatically once Airwallex confirms the transfer.",
+      "instructions": "Approving sends the PayNow payout via Airwallex to {payNowNumber} immediately for the net amount ({amount} minus the withdrawal fee). The withdrawal moves to \"Processing\" and completes once Airwallex confirms the transfer.",
       "instructionsCard": "Approving will INITIATE a card refund of the net amount ({amount} minus the withdrawal fee), oldest first, back onto the card payments that funded this wallet, via Airwallex. The withdrawal will move to \"Processing\" and will only move to \"Completed\" once Airwallex confirms every refund settled — that can take several business days, and how quickly the credit appears on the card depends on the cardholder's issuing bank.",
       "poolShrank": "The refundable pool can no longer cover this withdrawal: {required} needed, only {available} refundable. Ask the user to cancel and re-request a smaller amount.",
-      "success": "Payout initiated for the withdrawal of {amount}. It will complete automatically once Airwallex confirms.",
+      "success": "Payout of {amount} sent to Airwallex. The status will update as Airwallex processes it.",
       "successCard": "Card refund initiated for the withdrawal of {amount}. The cards will only be credited once Airwallex settles — how quickly that shows up depends on the cardholder's bank.",
-      "failed": "Failed to approve withdrawal"
+      "failed": "Failed to approve withdrawal",
+      "triggerPayNow": "Approve & pay now",
+      "amountLine": "Withdrawal amount: {amount}",
+      "feeLine": "Withdrawal fee: −{fee}",
+      "netLine": "Net payout: {net}",
+      "payNowLine": "PayNow number: {payNowNumber}",
+      "payeeLabel": "Payee full legal name",
+      "payeePlaceholder": "Name exactly as registered with the bank",
+      "payeeHint": "Confirm the name of the PayNow account holder. It is sent to Airwallex with the payout.",
+      "payeeRequired": "A payee name is required before this PayNow payout can be sent.",
+      "payeeError": {
+        "required": "Enter the payee full legal name.",
+        "tooShort": "The name must be at least 2 characters.",
+        "tooLong": "The name cannot be longer than 140 characters.",
+        "invalidChars": "Use only letters, spaces and . , ' - / @ & ( )"
+      },
+      "sendsNow": "This sends {net} to PayNow {payNowNumber} now.",
+      "payeeInvalid": "The payee name was rejected. Check it and try again."
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -1835,7 +1852,8 @@
         "success": "Withdrawal of {amount} requeued for automated payout.",
         "failed": "Failed to requeue withdrawal"
       },
-      "chooseActionCard": "Card refunds have no confirmation number, so they cannot be force completed. If the full net amount already reached the user by hand (e.g. a refund on the Airwallex dashboard plus PayNow for the rest), complete manually with the receipt. If no money left, reject & refund the user, or requeue to retry the automated refund."
+      "chooseActionCard": "Card refunds have no confirmation number, so they cannot be force completed. If the full net amount already reached the user by hand (e.g. a refund on the Airwallex dashboard plus PayNow for the rest), complete manually with the receipt. If no money left, reject & refund the user, or requeue to retry the automated refund.",
+      "payoutFailedHint": "The PayNow payout failed. Check the Airwallex portal first. Retry (requeue) only if no money left; if you paid it by hand, mark it as paid with a receipt."
     },
     "export": {
       "trigger": "Export CSV",
@@ -1844,6 +1862,24 @@
       "unavailable": "Withdrawal export is not available in this environment yet.",
       "failed": "Failed to export withdrawals",
       "searchHint": "Export uses the server-side filters and does not include the text search."
+    },
+    "payout": {
+      "label": "PayNow payout:",
+      "stage": {
+        "sending": "Sending",
+        "awaitingApproval": "Waiting for approval in Airwallex",
+        "paid": "Paid",
+        "failed": "Failed"
+      },
+      "awaitingHint": "The transfer exists in Airwallex but someone must approve it in the Airwallex portal before it is sent.",
+      "transferId": "Transfer ID:",
+      "reference": "Reference:",
+      "gatewayStatus": "Airwallex status:",
+      "checkedAt": "Last checked {at} (SGT)",
+      "notChecked": "Not checked with Airwallex yet",
+      "lastError": "Last error: {message}",
+      "refresh": "Refresh status",
+      "downloadReceipt": "Download receipt (PDF)"
     }
   },
   "status": {
