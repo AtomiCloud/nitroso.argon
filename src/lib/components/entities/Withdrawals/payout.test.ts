@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canRefreshPayout,
   isPayeeNameInvalid,
+  isPostSettlementFailure,
   isPayeeNameRequired,
   maskPayNow,
   normalizePayeeName,
@@ -75,6 +76,18 @@ describe('payoutStage', () => {
   it('a Pending withdrawal returned with an error shows failed; without one shows nothing', () => {
     expect(payoutStage(w('Pending', { lastError: 'invalid beneficiary' }))).toBe('failed');
     expect(payoutStage(w('Pending', { lastError: ' ' }))).toBe('none');
+  });
+});
+
+describe('post-settlement failure', () => {
+  it('is failed and has no receipt, even if the gateway looks paid', () => {
+    const p = { gatewayStatus: 'PAID', postSettlementFailure: true };
+    expect(payoutStage(w('RequireManualIntervention', p))).toBe('failed');
+    expect(payoutStage(w('Processing', p))).toBe('failed');
+    expect(isPostSettlementFailure(w('RequireManualIntervention', p))).toBe(true);
+    expect(isPostSettlementFailure(w('RequireManualIntervention', { postSettlementFailure: false }))).toBe(false);
+    expect(isPostSettlementFailure(w('RequireManualIntervention', p, 'CardRefund'))).toBe(false);
+    expect(payoutReceiptUrl({ payout: p, payoutReceipt: { key: 'k', url: 'https://s/r.pdf' } })).toBeNull();
   });
 });
 

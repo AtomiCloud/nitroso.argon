@@ -12,6 +12,7 @@
     import type {FeeRes, WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
+    import {isPostSettlementFailure} from "./payout";
     import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
@@ -63,7 +64,8 @@
     $: amount = withdrawal.record.amount;
     $: fee = feeInfo != null ? calcFee(feeInfo, amount) : null;
     $: net = withdrawalNet(amount, fee);
-    $: canSubmit = !submitting && (!payNow || (payeeError == null && net != null && net > 0));
+    $: blocked = isPostSettlementFailure(withdrawal);
+    $: canSubmit = !submitting && !blocked && (!payNow || (payeeError == null && net != null && net > 0));
 
     // Triggers the Airwallex payout for the net amount (amount − fee) NOW: a
     // PayNow transfer (sent immediately; carries the confirmed payee name), or

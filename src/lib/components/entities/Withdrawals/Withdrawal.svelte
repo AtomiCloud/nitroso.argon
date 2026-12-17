@@ -20,7 +20,7 @@
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
-    import {payoutError} from "$lib/components/entities/Withdrawals/payout";
+    import {isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import {toResult} from "$lib/utility";
@@ -42,6 +42,10 @@
     // card refunds have no confirmation number: their alert swaps the PayNow
     // force complete for the manual (receipt upload) completion
     $: rmi = rmiActions(withdrawal.principal);
+
+    // Airwallex paid and then failed the transfer: no retry / mark-paid /
+    // force-complete / reject is safe, only manual finance reconciliation
+    $: postSettlement = isPostSettlementFailure(withdrawal.principal);
 
     // Admin escape hatch on "Processing": ask the backend to re-check the
     // payout against Airwallex right now instead of waiting for the next
@@ -202,12 +206,16 @@
                             {$_('withdrawals.payout.lastError', { locale: $lang, values: { message: payoutError(withdrawal.principal.payout) } })}
                         </p>
                     {/if}
-                    <p>{$_('withdrawals.rmi.payoutFailedHint', { locale: $lang })}</p>
+                    {#if postSettlement}
+                        <p class="font-semibold">{$_('withdrawals.rmi.postSettlement', { locale: $lang })}</p>
+                    {:else}
+                        <p>{$_('withdrawals.rmi.payoutFailedHint', { locale: $lang })}</p>
+                    {/if}
                 {/if}
                 {#if rejectedSlices.length > 0}
                     <p>{$_('withdrawals.rmi.sliceErrors', { locale: $lang, values: { count: rejectedSlices.length } })}</p>
                 {/if}
-                {#if admin}
+                {#if admin && !postSettlement}
                     <p class="text-justify">{$_(rmi.chooseActionKey, { locale: $lang })}</p>
                     <div class="flex flex-wrap gap-4">
                         {#if rmi.forceComplete}

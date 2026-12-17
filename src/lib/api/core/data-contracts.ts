@@ -1325,6 +1325,13 @@ export interface WithdrawalPayoutRes {
   lastError?: string | null;
   reference?: string | null;
   remarks?: string | null;
+  /**
+   * HAND-ADDED (zinc safety contract): Airwallex reported PAID and then
+   * FAILED (a late bank rejection). The ledger was already collected, so the
+   * payout cannot be safely retried or marked paid automatically: finance
+   * must reconcile by hand. Defaults to false when absent.
+   */
+  postSettlementFailure?: boolean;
 }
 
 /**

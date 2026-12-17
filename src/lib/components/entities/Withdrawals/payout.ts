@@ -24,7 +24,7 @@ const FAILED_STATES = new Set(['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'R
 type StageInput = {
   status: Pick<WithdrawalPrincipalRes['status'], 'status'>;
   record: Pick<WithdrawalPrincipalRes['record'], 'method'>;
-  payout?: Pick<WithdrawalPayoutRes, 'transferId' | 'gatewayStatus' | 'lastError'> | null;
+  payout?: Pick<WithdrawalPayoutRes, 'transferId' | 'gatewayStatus' | 'lastError' | 'postSettlementFailure'> | null;
 };
 
 /**
@@ -35,6 +35,7 @@ type StageInput = {
  */
 export function payoutStage(w: StageInput): PayoutStage {
   if (isCardRefund(w.record)) return 'none';
+  if (w.payout?.postSettlementFailure === true) return 'failed';
   const status = w.status.status ?? '';
   if (status === 'Completed') return w.payout ? 'paid' : 'none';
   const gateway = (w.payout?.gatewayStatus ?? '').trim().toUpperCase();
@@ -124,8 +125,26 @@ export function isPayeeNameInvalid(e: { type?: string | null } | null | undefine
   return !!e?.type?.includes('payee_name_invalid');
 }
 
+/**
+ * Airwallex paid the transfer and then failed it (late bank rejection). Every
+ * automatic or one-click money action must stay off: only manual finance
+ * reconciliation can resolve it.
+ */
+export function isPostSettlementFailure(w: {
+  record: Pick<WithdrawalPrincipalRes['record'], 'method'>;
+  payout?: Pick<WithdrawalPayoutRes, 'postSettlementFailure'> | null;
+}): boolean {
+  return !isCardRefund(w.record) && w.payout?.postSettlementFailure === true;
+}
+
 /** The signed payout-receipt PDF url, or null when no receipt has been generated. */
-export function payoutReceiptUrl(w: Pick<WithdrawalPrincipalRes, 'payoutReceipt'>): string | null {
+export function payoutReceiptUrl(
+  w: Pick<WithdrawalPrincipalRes, 'payoutReceipt'> & {
+    payout?: Pick<WithdrawalPayoutRes, 'postSettlementFailure'> | null;
+  },
+): string | null {
+  // a receipt for a payout that was later rejected would be misleading
+  if (w.payout?.postSettlementFailure === true) return null;
   const url = w.payoutReceipt?.url?.trim();
   return url ? url : null;
 }
