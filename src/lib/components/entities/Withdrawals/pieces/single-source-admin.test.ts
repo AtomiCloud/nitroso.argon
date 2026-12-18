@@ -36,6 +36,7 @@ const { default: ApprovePiecesWithdrawal } = await import('./ApprovePiecesWithdr
 const { default: LegCard } = await import('./LegCard.svelte');
 const { default: LegActions } = await import('./LegActions.svelte');
 const legs = await import('./legs');
+const { default: PiecesWithdrawal } = await import('./PiecesWithdrawal.svelte');
 
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
@@ -120,9 +121,14 @@ describe('admin Approve of a single-source withdrawal', () => {
 });
 
 describe('a single-source card leg that definitively failed (not yet returned)', () => {
-  const failed = () => {
+  /** Z8: Processing + card_refund_returning while Airwallex confirms; parked RMI + card_refund_return_stuck after 3 days */
+  const failed = (
+    status: 'Processing' | 'RequireManualIntervention' = 'RequireManualIntervention',
+    manualReason: string | null = 'card_refund_return_stuck',
+  ) => {
     const w = WITHDRAWALS[WID.singleCard]();
-    w.principal.status = { status: 'RequireManualIntervention' };
+    w.principal.status = { status };
+    w.principal.manualReason = manualReason;
     const l = w.legs![0];
     l.status = 'Failed';
     l.definitivelyFailed = true;
@@ -137,14 +143,58 @@ describe('a single-source card leg that definitively failed (not yet returned)',
     return w;
   };
 
-  it('tells the admin to Re-sync first (zinc returns the money), Mark paid only if truly paid by hand; no switch', () => {
-    const w = failed();
+  it('while the money is returning (card_refund_returning) Mark paid is BLOCKED', () => {
+    const w = failed('Processing', 'card_refund_returning');
+    expect(legs.isReturningToWallet(w)).toBe(true);
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({ allowed: false, reason: 'returning' });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    const trigger = document.querySelector<HTMLButtonElement>('[data-testid="markpaid-trigger"]')!;
+    expect(trigger.disabled).toBe(true);
+    expect(document.querySelector('[data-testid="markpaid-returning"]')!.textContent).toContain(
+      'locked while the money is being returned to the wallet',
+    );
+    expect(document.querySelector('[data-testid="switch-trigger"]')).toBeNull();
+  });
+
+  it('once parked (card_refund_return_stuck) Mark paid is allowed again; the hint says Re-sync first', () => {
+    const w = failed('RequireManualIntervention', 'card_refund_return_stuck');
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({ allowed: true, reason: null });
     mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
     const t = document.body.textContent ?? '';
-    expect(t).toContain('Press "Re-sync" first so the money is returned to the customer\'s wallet');
-    expect(t).toContain('Use "Mark paid" only if it was truly paid by hand');
+    expect(t).toContain('press "Re-sync" to retry the return');
+    expect(t).toContain('use "Mark paid" only if it was truly paid by hand');
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="markpaid-trigger"]')!.disabled).toBe(false);
+    expect(document.querySelector('[data-testid="markpaid-returning"]')).toBeNull();
     expect(document.querySelector('[data-testid="switch-trigger"]')).toBeNull();
-    expect(document.querySelector('[data-testid="markpaid-trigger"]')).not.toBeNull();
+  });
+
+  it('any other reason is not blocked by the returning rule', () => {
+    const w = failed('RequireManualIntervention', 'payout_unknown');
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready').allowed).toBe(true);
+  });
+
+  it('detail page: an info note while returning (admin wording / plain customer wording)', () => {
+    mount(PiecesWithdrawal as never, { withdrawal: failed('Processing', 'card_refund_returning'), admin: true });
+    expect(document.querySelector('[data-testid="pieces-returning"]')!.textContent).toContain(
+      'Card refund failed; the money returns to the wallet once Airwallex confirms the failure (retried every 6 hours).',
+    );
+    while (mounted.length) mounted.pop()!.$destroy();
+    document.body.innerHTML = '';
+    mount(PiecesWithdrawal as never, { withdrawal: failed('Processing', 'card_refund_returning'), admin: false });
+    expect(document.querySelector('[data-testid="pieces-returning"]')!.textContent).toContain(
+      'Your card refund failed. The money is going back to your wallet; you can then withdraw it by PayNow.',
+    );
+  });
+
+  it('detail page: a parked return explains card_refund_return_stuck to the admin', () => {
+    mount(PiecesWithdrawal as never, {
+      withdrawal: failed('RequireManualIntervention', 'card_refund_return_stuck'),
+      admin: true,
+    });
+    expect(document.querySelector('[data-testid="pieces-returning"]')).toBeNull();
+    expect(document.querySelector('[data-testid="pieces-return-stuck"]')!.textContent).toContain(
+      'Airwallex has not confirmed the failure for 3 days. Press Re-sync to retry the return, or Mark paid only if it was paid by hand.',
+    );
   });
 });
 

@@ -2129,9 +2129,13 @@
       "detailsReadOnly": "As entered by the customer. To correct them, use the PayNow details form on this withdrawal while it is Pending.",
       "returnedAdmin": "Card refund failed: money returned to the customer's wallet",
       "returnedCustomer": "The refund to your card did not go through, so this money is back in your wallet. You can withdraw it by PayNow.",
-      "failedHintSingle": "This card refund definitively failed. Press \"Re-sync\" first so the money is returned to the customer's wallet. Use \"Mark paid\" only if it was truly paid by hand.",
+      "failedHintSingle": "This card refund definitively failed. The money is returned to the customer's wallet automatically once Airwallex confirms the failure; \"Mark paid\" stays locked meanwhile. If it is parked as stuck, press \"Re-sync\" to retry the return, and use \"Mark paid\" only if it was truly paid by hand.",
       "railChangedHintSingle": "The card can no longer take this refund, and this withdrawal cannot switch to PayNow. Reject it so the customer can request it again by PayNow.",
-      "unsure": "We are not sure yet whether your withdrawal went through. Trying again is safe: it re-sends the same request, so it can never withdraw twice."
+      "unsure": "We are not sure yet whether your withdrawal went through. Trying again is safe: it re-sends the same request, so it can never withdraw twice.",
+      "returningAdmin": "Card refund failed; the money returns to the wallet once Airwallex confirms the failure (retried every 6 hours).",
+      "returningCustomer": "Your card refund failed. The money is going back to your wallet; you can then withdraw it by PayNow.",
+      "returnStuckAdmin": "Airwallex has not confirmed the failure for 3 days. Press Re-sync to retry the return, or Mark paid only if it was paid by hand.",
+      "markPaidReturning": "\"Mark paid\" is locked while the money is being returned to the wallet (paying by hand now could pay twice)."
     }
   },
   "status": {

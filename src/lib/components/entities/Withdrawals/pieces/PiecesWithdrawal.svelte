@@ -20,7 +20,7 @@
     import LegActions from "./LegActions.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
-    import {customerCanCancelPieces, legsOf, needsPayNowDetailsForm, withdrawalSource} from "./legs";
+    import {CARD_REFUND_RETURN_STUCK, customerCanCancelPieces, isReturningToWallet, legsOf, needsPayNowDetailsForm, withdrawalSource} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let withdrawal: WithdrawalRes;
@@ -74,6 +74,13 @@
         </Card.Root>
     {/if}
 
+    {#if status === 'Processing' && isReturningToWallet(withdrawal)}
+        <Alert.Root data-testid="pieces-returning">
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Description>{$_(admin ? 'withdrawals.sources.returningAdmin' : 'withdrawals.sources.returningCustomer', {locale: $lang})}</Alert.Description>
+        </Alert.Root>
+    {/if}
+
     {#if status === 'RequireManualIntervention'}
         <Alert.Root variant="destructive" data-testid="pieces-rmi">
             <AlertTriangle class="h-4 w-4"/>
@@ -81,6 +88,8 @@
             <Alert.Description>
                 {#if showDetailsForm}
                     <PayNowDetailsForm withdrawalId={p.id} on:updated={(e) => (withdrawal = e.detail)}/>
+                {:else if admin && p.manualReason === CARD_REFUND_RETURN_STUCK}
+                    <p data-testid="pieces-return-stuck">{$_('withdrawals.sources.returnStuckAdmin', {locale: $lang})}</p>
                 {:else if admin}
                     <p>{$_('withdrawals.pieces.rmi.admin', {locale: $lang, values: {reason: p.manualReason ?? '-'}})}</p>
                 {:else}

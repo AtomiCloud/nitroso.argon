@@ -47,6 +47,19 @@ export const isSingleSource = (w: Pick<WithdrawalRes, 'principal'> | null | unde
   return object(src) && typeof src.key === 'string' && src.key !== '';
 };
 
+/**
+ * Z8: a single-source card leg whose refund definitively failed is returned to the wallet automatically.
+ * While Airwallex has not yet confirmed the failure the withdrawal stays Processing with this reason
+ * (tin retries every 6 hours); after 3 days it parks as RequireManualIntervention with
+ * {@link CARD_REFUND_RETURN_STUCK}.
+ */
+export const CARD_REFUND_RETURNING = 'card_refund_returning';
+export const CARD_REFUND_RETURN_STUCK = 'card_refund_return_stuck';
+
+/** The money of a failed card leg is on its way back to the wallet: nothing may be paid by hand now. */
+export const isReturningToWallet = (w: Pick<WithdrawalRes, 'principal'>): boolean =>
+  w.principal.manualReason === CARD_REFUND_RETURNING;
+
 /** Where a single-source withdrawal goes: the card ("Visa •••• 4242", '' if unknown) or PayNow; null for older ones. */
 export function withdrawalSource(
   w: Pick<WithdrawalRes, 'principal'>,
@@ -303,7 +316,9 @@ export type LegActionBlockReason =
   | 'locked'
   | 'unverified'
   /** v2.0: a single-source withdrawal never switches a card leg to PayNow */
-  | 'singleSource';
+  | 'singleSource'
+  /** the failed card money is being returned to the wallet automatically: paying by hand now could pay twice */
+  | 'returning';
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -329,6 +344,8 @@ export function legActionGate(
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
+  // locked until zinc either returns the money or parks it as card_refund_return_stuck
+  if (action === 'markPaid' && isReturningToWallet(w)) return no('returning');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
   if (action === 'switchToPayNow' && isSingleSource(w)) return no('singleSource');
   // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)

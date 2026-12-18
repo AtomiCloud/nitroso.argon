@@ -2129,9 +2129,13 @@
       "detailsReadOnly": "Seperti yang dimasukkan oleh pelanggan. Untuk membetulkannya, gunakan borang butiran PayNow pada pengeluaran ini semasa ia Belum Selesai.",
       "returnedAdmin": "Bayaran balik kad gagal: wang dikembalikan ke dompet pelanggan",
       "returnedCustomer": "Bayaran balik ke kad anda tidak berjaya, jadi wang ini kembali ke dompet anda. Anda boleh mengeluarkannya melalui PayNow.",
-      "failedHintSingle": "Bayaran balik kad ini gagal sepenuhnya. Tekan \"Segerak semula\" dahulu supaya wang dikembalikan ke dompet pelanggan. Gunakan \"Tandakan dibayar\" hanya jika ia benar-benar dibayar secara manual.",
+      "failedHintSingle": "Bayaran balik kad ini gagal sepenuhnya. Wang dikembalikan ke dompet pelanggan secara automatik sebaik sahaja Airwallex mengesahkan kegagalan; \"Tandakan dibayar\" dikunci sementara itu. Jika ia diletakkan sebagai tersekat, tekan \"Segerak semula\" untuk mencuba semula pemulangan, dan gunakan \"Tandakan dibayar\" hanya jika ia benar-benar dibayar secara manual.",
       "railChangedHintSingle": "Kad ini tidak lagi boleh menerima bayaran balik ini, dan pengeluaran ini tidak boleh beralih ke PayNow. Tolaknya supaya pelanggan boleh memohon semula melalui PayNow.",
-      "unsure": "Kami belum pasti sama ada pengeluaran anda berjaya. Mencuba lagi adalah selamat: ia menghantar semula permintaan yang sama, jadi ia tidak akan mengeluarkan dua kali."
+      "unsure": "Kami belum pasti sama ada pengeluaran anda berjaya. Mencuba lagi adalah selamat: ia menghantar semula permintaan yang sama, jadi ia tidak akan mengeluarkan dua kali.",
+      "returningAdmin": "Bayaran balik kad gagal; wang akan kembali ke dompet sebaik sahaja Airwallex mengesahkan kegagalan (dicuba semula setiap 6 jam).",
+      "returningCustomer": "Bayaran balik ke kad anda gagal. Wang sedang dikembalikan ke dompet anda; anda kemudian boleh mengeluarkannya melalui PayNow.",
+      "returnStuckAdmin": "Airwallex belum mengesahkan kegagalan selama 3 hari. Tekan Segerak semula untuk mencuba semula pemulangan, atau Tandakan dibayar hanya jika ia dibayar secara manual.",
+      "markPaidReturning": "\"Tandakan dibayar\" dikunci semasa wang sedang dikembalikan ke dompet (membayar secara manual sekarang boleh menyebabkan bayaran dua kali)."
     }
   },
   "status": {

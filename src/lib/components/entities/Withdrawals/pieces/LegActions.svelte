@@ -19,7 +19,7 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
-    import {isSingleSource, legActionGate, legsOf, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
+    import {isReturningToWallet, isSingleSource, legActionGate, legsOf, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {isDefinitiveRejection, problemI18nKey, type ProblemLike} from "./problem";
 
@@ -48,6 +48,8 @@
     $: single = isSingleSource(withdrawal);
     // a leg whose money went back to the wallet has nothing left to resolve here
     $: failedHere = leg.definitivelyFailed && leg.status !== 'ReturnedToWallet';
+    // Z8: the money is on its way back to the wallet (Airwallex has not confirmed the failure yet): Mark paid is locked
+    $: returning = isReturningToWallet(withdrawal);
 
     async function reload(): Promise<boolean> {
         const res = await $api.vWithdrawalDetail2(wid, "1.0", undefined, {cache: 'no-store'});
@@ -165,7 +167,8 @@
                 </Dialog.Root>
             {/if}
             <Dialog.Root bind:open={markOpen}>
-                <Dialog.Trigger disabled={!markGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger">
+                <Dialog.Trigger disabled={!markGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger"
+                                title={returning ? $_('withdrawals.sources.markPaidReturning', {locale: $lang}) : undefined}>
                     {$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}
                 </Dialog.Trigger>
                 <Dialog.Content>
@@ -185,6 +188,9 @@
                 </Dialog.Content>
             </Dialog.Root>
         </div>
+        {#if returning && failedHere}
+            <p class="text-xs text-muted-foreground" data-testid="markpaid-returning">{$_('withdrawals.sources.markPaidReturning', {locale: $lang})}</p>
+        {/if}
         {#if locked}
             <div class="flex flex-col gap-2 text-sm">
                 <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
