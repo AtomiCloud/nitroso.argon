@@ -114,14 +114,6 @@
             });
     }
 
-    // form validations — rebuilt per method / pool / locale so bounds and
-    // messages always match the current state
-    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
-        usable: wallet.usable,
-        method,
-        pool: refundable?.pool ?? null,
-    });
-
     type Withdrawal = { amount: number; payNowNumber?: string };
 
     const val: Withdrawal = {
@@ -144,10 +136,6 @@
             errors = [];
         }
     }
-
-    // re-validate when the schema itself changes (method switch, pool arriving,
-    // locale switch) so a stale bound never gates or un-gates the submit
-    $: revalidateOnSchema(createWithdrawalSchema);
 
     function revalidateOnSchema(_schema: ReturnType<typeof makeCreateWithdrawalSchema>) {
         if (Object.keys(taints).length === 0) return;
@@ -199,16 +187,38 @@
     // reconcileMethod): flip PayNow back to card when the fallback re-locks,
     // and move card → PayNow when card can't be used but PayNow can (policy
     // off, or nothing refundable to a card — PayNow is then the default).
-    $: reconcileSelection(availability);
+    //
+    // ORDER MATTERS. Svelte 4 runs `$:` statements once per tick, sorted by
+    // the assignments it can SEE — it cannot see an assignment hidden inside a
+    // called function. So this must stay a visible `method = …` assignment
+    // (re-runs only when `availability` changes; `method` itself is not a
+    // dependency of its own assignment), and the schema + revalidation below
+    // must stay after it. Otherwise the schema is built for the old method in
+    // the same tick the method flips and never rebuilt (pool 0 → PayNow shown
+    // selected but validated with the card schema → Request stuck disabled).
+    // CreateWithdrawal.test.ts mounts the component to pin this.
+    $: method = reconcileSelection(availability);
 
-    function reconcileSelection(a: ReturnType<typeof methodAvailability>) {
+    function reconcileSelection(a: ReturnType<typeof methodAvailability>): WithdrawalMethod {
         const r = reconcileMethod(method, a);
-        if (r.method === method) return;
-        method = r.method;
         if (r.announceBackToCard) {
             toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
         }
+        return r.method;
     }
+
+    // form validations — rebuilt per method / pool / locale so bounds and
+    // messages always match the current state (must come after the method
+    // reconcile above — see the note there)
+    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
+        usable: wallet.usable,
+        method,
+        pool: refundable?.pool ?? null,
+    });
+
+    // re-validate when the schema itself changes (method switch, pool arriving,
+    // locale switch) so a stale bound never gates or un-gates the submit
+    $: revalidateOnSchema(createWithdrawalSchema);
 
     // the card option additionally needs the refundable pool to be loaded and
     // positive; when it failed to load (or is 0 with PayNow hidden) the option
