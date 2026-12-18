@@ -1970,26 +1970,18 @@
     },
     "pieces": {
       "title": "Withdraw your money",
-      "intro": "Pick how much of each payment you want back. Card payments are refunded to the same card. Anything that cannot go back to a card is paid out by PayNow.",
       "loadFailed": "We could not load your withdrawal options.",
       "loading": "Loading your payments…",
       "none": "You have nothing to withdraw right now.",
-      "selectAll": "Select all",
       "balance": "Available: {amount}",
-      "depositedOn": "paid {date}",
       "amountLabel": "Amount to withdraw",
       "upTo": "up to {max}",
-      "cardUntil": "Refund to card possible until {date}",
       "unverifiedNote": "We could not double-check these payments with the payment provider just now. You can still request a withdrawal, but it will only be paid once we have verified it.",
       "refreshQuote": "Refresh amounts",
       "confirm": "Confirm withdrawal",
       "confirmChanged": "Confirm new amounts",
       "created": "Withdrawal requested. You will receive {amount}.",
-      "ambiguous": "We are not sure whether your request went through. Nothing else can be created until this one is settled. Trying again is safe: it can never create a second withdrawal.",
-      "badge": {
-        "card": "{card} — refunds to this card",
-        "payNow": "PayNow — {reason}"
-      },
+      "ambiguous": "You cannot start a different withdrawal until this one is settled.",
       "reason": {
         "paynow_deposit": "you paid by PayNow",
         "admin_credit": "credit added by our team",
@@ -2000,17 +1992,11 @@
         "card_refund_disabled": "card refunds are switched off right now",
         "unknown": "paid out by PayNow"
       },
-      "blocked": {
-        "promo": "Not withdrawable (promo credit)",
-        "paynow_disabled": "Not withdrawable right now (PayNow payouts are switched off)",
-        "unknown": "Not withdrawable"
-      },
       "amountError": {
         "required": "Enter an amount",
         "invalid": "Enter a valid amount, for example 12.50",
         "tooManyDecimals": "Use at most 2 decimal places",
-        "notPositive": "The amount must be more than zero",
-        "exceedsAvailable": "That is more than is available on this payment"
+        "notPositive": "The amount must be more than zero"
       },
       "quote": {
         "title": "Your withdrawal",
@@ -2027,9 +2013,7 @@
       },
       "changed": {
         "title": "Your balance changed",
-        "body": "Your payments changed while you were deciding. The amounts above are the new ones. Please check them before you confirm.",
-        "ack": "I have checked the new amounts",
-        "selection": "Your balance changed, please check your selection. Amounts were adjusted to what is available now."
+        "ack": "I have checked the new amounts"
       },
       "details": {
         "title": "PayNow details",
@@ -2065,7 +2049,10 @@
         "amount_below_fee": "That amount is too small: the fee would take all of it.",
         "beneficiary_changed": "The PayNow name or number changed while you were reviewing. Nothing was sent. Please review again.",
         "idempotency_conflict": "This request was already used for a different withdrawal.",
-        "wallet_busy": "Busy, please try again in a moment. Nothing was changed."
+        "wallet_busy": "Busy, please try again in a moment. Nothing was changed.",
+        "source_not_found": "That option is no longer available. Please choose again.",
+        "use_sources": "Withdrawals have been updated. Please close this window and start again.",
+        "not_supported_for_single_source": "This action is not available for a withdrawal from a single source."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2107,7 +2094,8 @@
         "Failed": "Failed",
         "SwitchedToPayNow": "Switched to PayNow",
         "Cancelled": "Cancelled",
-        "Skipped": "Not needed"
+        "Skipped": "Not needed",
+        "ReturnedToWallet": "Returned to wallet"
       },
       "approve": {
         "instructions": "Approving starts every part below at once: card refunds are requested and the PayNow payout is sent now.",
@@ -2129,10 +2117,12 @@
         "inFlight": "A payment on this withdrawal has already started.",
         "needsLegResolution": "A card refund failed. Switch it to PayNow or mark it paid first.",
         "postSettlement": "A payout was paid and then failed. Finance must reconcile it by hand.",
-        "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
+        "unverified": "A part is not verified with Airwallex yet. Press \"Re-sync\" first.",
         "noDetails": "The PayNow name or number is missing.",
         "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first.",
-        "nothingToPay": "No part of this withdrawal is waiting to be paid."
+        "nothingToPay": "No part of this withdrawal is waiting to be paid.",
+        "needsLegResolutionSingle": "A card refund failed. Press \"Re-sync\" first so the money is returned to the customer's wallet. Use \"Mark paid\" only if it was truly paid by hand.",
+        "railChangedSingle": "The card can no longer take this refund. Reject this withdrawal so the customer can request it again by PayNow."
       },
       "admin": {
         "title": "Admin",
@@ -2188,9 +2178,35 @@
         "none": "The request was not accepted and nothing was reserved. You can start again.",
         "failed": "We still could not confirm it. Please try again."
       },
-      "retryLost": "Try the same request again",
+      "retryLost": "Try again",
       "creating": "Sending your request…",
       "conflictNote": "This request belongs to a withdrawal that already exists. Please review it first."
+    },
+    "sources": {
+      "intro": "Choose where your money goes back to. You can withdraw from one place at a time: a card you paid with (refunded to that card) or PayNow.",
+      "pick": "Where your money goes",
+      "cardRow": "{card}: up to {amount} back to this card",
+      "payNowRow": "Up to {amount} by PayNow",
+      "cardUntil": "Card refunds possible until {date}, after that it moves to PayNow",
+      "emptyCard": "Nothing left to refund to this card right now",
+      "emptyPayNow": "Nothing to withdraw by PayNow right now",
+      "exceedsAvailable": "That is more than is available here",
+      "nameLabel": "Full legal name (as registered with PayNow)",
+      "quoteAmount": "Amount",
+      "changed": "The amounts changed while you were deciding. The quote above is the new one. Please check it before you confirm.",
+      "failedSafe": "Your withdrawal did not go through. Nothing was withdrawn. Please try again.",
+      "sourceCard": "Back to {card}",
+      "sourcePayNow": "By PayNow",
+      "detailsReadOnly": "As entered by the customer. To correct them, use the PayNow details form on this withdrawal while it is Pending.",
+      "returnedAdmin": "Card refund failed: money returned to the customer's wallet",
+      "returnedCustomer": "The refund to your card did not go through, so this money is back in your wallet. You can withdraw it by PayNow.",
+      "failedHintSingle": "This card refund definitively failed. The money is returned to the customer's wallet automatically once Airwallex confirms the failure; \"Mark paid\" stays locked meanwhile. If it is parked as stuck, press \"Re-sync\" to retry the return, and use \"Mark paid\" only if it was truly paid by hand.",
+      "railChangedHintSingle": "The card can no longer take this refund, and this withdrawal cannot switch to PayNow. Reject it so the customer can request it again by PayNow.",
+      "unsure": "We are not sure yet whether your withdrawal went through. Trying again is safe: it re-sends the same request, so it can never withdraw twice.",
+      "returningAdmin": "Card refund failed; the money returns to the wallet once Airwallex confirms the failure (retried every 6 hours).",
+      "returningCustomer": "Your card refund failed. The money is going back to your wallet; you can then withdraw it by PayNow.",
+      "returnStuckAdmin": "Airwallex has not confirmed the failure for 3 days. Press Re-sync to retry the return, or Mark paid only if it was paid by hand.",
+      "markPaidReturning": "\"Mark paid\" is locked while the money is being returned to the wallet (paying by hand now could pay twice)."
     }
   },
   "status": {
@@ -2218,7 +2234,8 @@
       "WithdrawRejected": "Withdraw Rejected",
       "Promotional": "Promotional",
       "Transfer": "Transfer",
-      "BookingDuplicate": "Booking Duplicate"
+      "BookingDuplicate": "Booking Duplicate",
+      "WithdrawReturned": "Withdraw Returned"
     },
     "discountType": {
       "Percentage": "Percentage",

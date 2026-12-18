@@ -20,12 +20,56 @@ import { attemptUnresolved, readApproveAttempt, writeApproveAttempt } from './ap
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const LEG_STATUSES = ['Pending', 'Processing', 'Completed', 'Failed', 'SwitchedToPayNow', 'Cancelled', 'Skipped'];
-const RETIRED_LEG_STATUSES = new Set(['SwitchedToPayNow', 'Cancelled', 'Skipped']);
+const LEG_STATUSES = [
+  'Pending',
+  'Processing',
+  'Completed',
+  'Failed',
+  'SwitchedToPayNow',
+  'Cancelled',
+  'Skipped',
+  // contract v2.0: a card refund definitively failed and its gross went back to the wallet (same pieces)
+  'ReturnedToWallet',
+];
+/** legs that will never carry money again: never executed, never counted as live */
+const RETIRED_LEG_STATUSES = new Set(['SwitchedToPayNow', 'Cancelled', 'Skipped', 'ReturnedToWallet']);
 const TERMINAL_WITHDRAWAL = new Set(['Completed', 'Cancel', 'Rejected']);
 
 export const isPiecesWithdrawal = (w: { principal: { flow?: unknown } } | null | undefined): boolean =>
   isPiecesFlow(w?.principal);
+
+/**
+ * Contract v2.0: a withdrawal made from ONE source (a card, or PayNow) names it on
+ * `principal.source`. Such a withdrawal never mixes rails: a failed card leg goes back to the
+ * wallet (ReturnedToWallet) and is never switched to PayNow.
+ */
+export const isSingleSource = (w: Pick<WithdrawalRes, 'principal'> | null | undefined): boolean => {
+  const src = (w?.principal as { source?: unknown } | undefined)?.source;
+  return object(src) && typeof src.key === 'string' && src.key !== '';
+};
+
+/**
+ * Z8: a single-source card leg whose refund definitively failed is returned to the wallet automatically.
+ * While Airwallex has not yet confirmed the failure the withdrawal stays Processing with this reason
+ * (tin retries every 6 hours); after 3 days it parks as RequireManualIntervention with
+ * {@link CARD_REFUND_RETURN_STUCK}.
+ */
+export const CARD_REFUND_RETURNING = 'card_refund_returning';
+export const CARD_REFUND_RETURN_STUCK = 'card_refund_return_stuck';
+
+/** The money of a failed card leg is on its way back to the wallet: nothing may be paid by hand now. */
+export const isReturningToWallet = (w: Pick<WithdrawalRes, 'principal'>): boolean =>
+  w.principal.manualReason === CARD_REFUND_RETURNING;
+
+/** Where a single-source withdrawal goes: the card ("Visa •••• 4242", '' if unknown) or PayNow; null for older ones. */
+export function withdrawalSource(
+  w: Pick<WithdrawalRes, 'principal'>,
+): { kind: 'card'; cardLabel: string } | { kind: 'paynow' } | null {
+  if (!isSingleSource(w)) return null;
+  const src = w.principal.source!;
+  if (src.kind === 'paynow' || src.key === 'paynow') return { kind: 'paynow' };
+  return { kind: 'card', cardLabel: cardLabel(src.card) };
+}
 
 function validRefund(r: unknown): boolean {
   return (
@@ -69,8 +113,9 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   // a leg that carries money has money; a PayNow beneficiary is two well-formed strings
   if (!leg.absorbedByFee && !(c(leg.gross as number) > 0)) return false;
   if (leg.payNow != null && !validBeneficiary(leg.payNow)) return false;
-  // an ordinary leg is funded by slices that add up to its gross (a leg moved to PayNow keeps only its fee)
-  if (!leg.absorbedByFee && leg.status !== 'SwitchedToPayNow') {
+  // an ordinary leg is funded by slices that add up to its gross (a leg moved to PayNow keeps only its fee;
+  // a leg returned to the wallet gave its slices back)
+  if (!leg.absorbedByFee && leg.status !== 'SwitchedToPayNow' && leg.status !== 'ReturnedToWallet') {
     const total = (leg.slices as { amount: number }[]).reduce((acc, x) => acc + c(x.amount), 0);
     if (total !== c(leg.gross as number)) return false;
   }
@@ -81,7 +126,7 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (leg.rail === 'PayNow' && leg.refund != null) return false;
   // `definitivelyFailed` is THE server-computed failure signal: only a Failed leg has it, never a Completed one
   if (leg.definitivelyFailed) {
-    if (leg.status !== 'Failed') return false;
+    if (leg.status !== 'Failed' && leg.status !== 'ReturnedToWallet') return false;
     if ((leg.refund as { status?: string } | null)?.status === 'Settled') return false;
   }
   return true;
@@ -130,7 +175,10 @@ export function parsePiecesWithdrawal(value: unknown): WithdrawalRes | null {
   // PayNow keeps only the fee it had been charged (its net now sits in the leg that took it over, fee 0)
   const carried = legs.filter(l => l.status !== 'SwitchedToPayNow').reduce((acc, l) => acc + c(l.gross), 0);
   const keptFees = legs.filter(l => l.status === 'SwitchedToPayNow').reduce((acc, l) => acc + c(l.fee), 0);
-  if (carried + keptFees !== c(principal.record.amount)) return null;
+  // v2.0 leaves open whether record.amount keeps the gross of a leg returned to the wallet: accept either reading
+  const returned = legs.filter(l => l.status === 'ReturnedToWallet').reduce((acc, l) => acc + c(l.gross), 0);
+  const total = c(principal.record.amount);
+  if (carried + keptFees !== total && !(returned > 0 && carried - returned + keptFees === total)) return null;
   return value as unknown as WithdrawalRes;
 }
 
@@ -147,7 +195,11 @@ export type ApproveBlockReason =
   | 'nothingToPay'
   | 'inFlight'
   | 'needsLegResolution'
+  /** v2.0 single source: a failed card leg can only be marked paid (no switch to PayNow) */
+  | 'needsLegResolutionSingle'
   | 'railChanged'
+  /** v2.0 single source: the card can no longer take the refund and cannot be switched to PayNow */
+  | 'railChangedSingle'
   | 'postSettlement'
   | 'unverified'
   | 'noDetails';
@@ -214,10 +266,12 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   // contract: on a Processing / parked withdrawal at least one non-absorbed leg must still be Pending
   if (status !== 'Pending' && !exec.some(l => l.status === 'Pending')) return blocked('nothingToPay');
   // a Pending card leg that can no longer use the card: switch it first
-  if (exec.some(l => l.rail === 'Card' && l.railChanged === true)) return blocked('railChanged');
+  const single = isSingleSource(w);
+  if (exec.some(l => l.rail === 'Card' && l.railChanged === true))
+    return blocked(single ? 'railChangedSingle' : 'railChanged');
   // a failed card leg of a still-Pending withdrawal is resolved (switch / mark paid) before paying the rest
   if (status === 'Pending' && live.some(l => l.rail === 'Card' && l.definitivelyFailed))
-    return blocked('needsLegResolution');
+    return blocked(single ? 'needsLegResolutionSingle' : 'needsLegResolution');
   if (exec.some(l => !l.verified)) return blocked('unverified');
   if (exec.some(l => l.rail === 'PayNow' && !legBeneficiary(l))) return blocked('noDetails');
   return { allowed: true, reason: null };
@@ -274,7 +328,11 @@ export type LegActionBlockReason =
   | 'wrongRail'
   | 'postSettlement'
   | 'locked'
-  | 'unverified';
+  | 'unverified'
+  /** v2.0: a single-source withdrawal never switches a card leg to PayNow */
+  | 'singleSource'
+  /** the failed card money is being returned to the wallet automatically: paying by hand now could pay twice */
+  | 'returning';
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -300,7 +358,10 @@ export function legActionGate(
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
+  // locked until zinc either returns the money or parks it as card_refund_return_stuck
+  if (action === 'markPaid' && isReturningToWallet(w)) return no('returning');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
+  if (action === 'switchToPayNow' && isSingleSource(w)) return no('singleSource');
   // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)
   const railChangedPending =
     action === 'switchToPayNow' &&
@@ -380,6 +441,8 @@ export interface LegView {
   net: number;
   statusKey: string;
   completed: boolean;
+  /** v2.0: the card refund failed and the money went back to the customer's wallet */
+  returnedToWallet: boolean;
   completedAt: string | null;
   refund: RefundProgress | null;
   payout: PayoutStage | null;
@@ -419,6 +482,7 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
     net: leg.net,
     statusKey: `withdrawals.pieces.legStatus.${leg.status}`,
     completed: leg.status === 'Completed',
+    returnedToWallet: leg.status === 'ReturnedToWallet',
     completedAt: leg.completedAt ?? null,
     refund,
     payout: leg.rail === 'PayNow' ? legPayoutStage(leg) : null,

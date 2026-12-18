@@ -1,7 +1,7 @@
-import type { CreatePiecesWithdrawalReq, WithdrawalPickReq } from '$lib/api/core/data-contracts';
+import type { CreatePiecesWithdrawalReq, CreateSourceWithdrawalReq } from '$lib/api/core/data-contracts';
 import type { PiecesCall } from './call';
 import { parseCreated } from './problem';
-import { classifyCreateError, type CreateOutcome } from './quote';
+import { classifyCreateError, type CreateOutcome, type FreshQuoteCheck } from './quote';
 
 /**
  * Classify the answer to one POST /Withdrawal. Only a body that really is THIS withdrawal
@@ -11,16 +11,17 @@ import { classifyCreateError, type CreateOutcome } from './quote';
  */
 export function classifyCreateCall(
   call: PiecesCall<unknown>,
-  req: CreatePiecesWithdrawalReq,
+  req: CreatePiecesWithdrawalReq | CreateSourceWithdrawalReq,
   totalGross: number,
-  picks: readonly WithdrawalPickReq[],
+  check: FreshQuoteCheck,
   localDetail: string,
 ): CreateOutcome {
-  if (call.kind === 'problem') return classifyCreateError(call.problem, picks);
+  if (call.kind === 'problem') return classifyCreateError(call.problem, check);
   const expect = {
     quoteHash: req.quoteHash,
     clientRequestId: req.clientRequestId,
     totalGross,
+    ...('source' in req && typeof req.source === 'string' ? { source: req.source } : {}),
     ...(call.status === 201 ? { status: 'Pending' } : {}),
   };
   const ok = (call.status === 200 || call.status === 201) && parseCreated(call.data, expect) !== null;

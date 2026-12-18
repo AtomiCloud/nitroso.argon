@@ -1,8 +1,18 @@
 import type { CreatePiecesWithdrawalReq, WithdrawalPickReq, WithdrawalQuoteRes } from '$lib/api/core/data-contracts';
 import { readable, writable, type Readable } from 'svelte/store';
 import { cardLabel, payNowReasonKey } from './badges';
-import { isDefinitiveRejection, problemCode, quoteFromProblem, type ProblemLike } from './problem';
-import { picksKey } from './selection';
+import {
+  isDefinitiveRejection,
+  problemCode,
+  quoteFromProblem,
+  quoteFromProblemWith,
+  type ProblemLike,
+} from './problem';
+import { toCents } from './validation';
+
+/** A stable string for "these exact picks": a quote is only valid for the picks it priced. */
+export const picksKey = (picks: readonly WithdrawalPickReq[]): string =>
+  picks.map(p => `${p.lotId}:${toCents(p.amount)}`).join('|');
 
 /**
  * Everything the quote panel shows. Every number is copied straight from the
@@ -72,26 +82,36 @@ export type QuoteState =
 
 const IDLE: QuoteState = { status: 'idle', quote: null, picksKey: null, problem: null };
 
-export interface QuoteController {
+/**
+ * `R` is what is priced: the picks of the v1 flow (the default), or one source + amount (v2.0).
+ * A null request or empty picks resets to idle. `keyOf` names a request: a quote is only ever
+ * shown for the request with the same key.
+ */
+export interface QuoteController<R = WithdrawalPickReq[]> {
   state: Readable<QuoteState>;
-  /** The picks changed. Empty picks reset to idle; otherwise a quote is requested after the debounce. */
-  update(picks: readonly WithdrawalPickReq[]): void;
-  /** Re-request now for the last picks (e.g. after expiry, or Retry). */
+  /** The request changed. Empty resets to idle; otherwise a quote is requested after the debounce. */
+  update(req: R | null): void;
+  /** Re-request now for the last request (e.g. after expiry, or Retry). */
   refresh(): void;
-  /** Use a quote the server handed back (409 quote_changed) for exactly these picks. */
-  adopt(picks: readonly WithdrawalPickReq[], quote: WithdrawalQuoteRes): void;
+  /** Use a quote the server handed back (409 quote_changed) for exactly this request. */
+  adopt(req: R, quote: WithdrawalQuoteRes): void;
   destroy(): void;
 }
 
-export function createQuoteController(opts: {
-  request: (picks: WithdrawalPickReq[]) => Promise<QuoteOutcome>;
+const isEmptyRequest = (req: unknown): boolean => req == null || (Array.isArray(req) && req.length === 0);
+const copyRequest = <R>(req: R): R => (Array.isArray(req) ? ([...req] as R) : req);
+
+export function createQuoteController<R = WithdrawalPickReq[]>(opts: {
+  request: (req: R) => Promise<QuoteOutcome>;
+  keyOf?: (req: R) => string;
   delayMs?: number;
-}): QuoteController {
+}): QuoteController<R> {
   const delay = opts.delayMs ?? 400;
+  const keyOf = opts.keyOf ?? ((req: R) => picksKey(req as unknown as WithdrawalPickReq[]));
   const store = writable<QuoteState>(IDLE);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let generation = 0;
-  let current: WithdrawalPickReq[] = [];
+  let current: R | null = null;
   let destroyed = false;
 
   const clear = () => {
@@ -99,11 +119,11 @@ export function createQuoteController(opts: {
     timer = undefined;
   };
 
-  async function run(picks: WithdrawalPickReq[], gen: number) {
-    const key = picksKey(picks);
+  async function run(req: R, gen: number) {
+    const key = keyOf(req);
     let outcome: QuoteOutcome;
     try {
-      outcome = await opts.request(picks);
+      outcome = await opts.request(req);
     } catch (e) {
       outcome = { kind: 'problem', problem: { detail: e instanceof Error ? e.message : String(e), status: 0 } };
     }
@@ -116,19 +136,20 @@ export function createQuoteController(opts: {
     );
   }
 
-  function schedule(picks: WithdrawalPickReq[], immediate: boolean) {
+  function schedule(req: R | null, immediate: boolean) {
     clear();
     const gen = ++generation;
-    current = [...picks];
-    if (picks.length === 0) {
+    current = req == null ? null : copyRequest(req);
+    if (current == null || isEmptyRequest(current)) {
       store.set(IDLE);
       return;
     }
-    // never keep showing an old quote as if it priced the new picks
-    store.set({ status: 'loading', quote: null, picksKey: picksKey(picks), problem: null });
+    const pending = current;
+    // never keep showing an old quote as if it priced the new request
+    store.set({ status: 'loading', quote: null, picksKey: keyOf(pending), problem: null });
     const fire = () => {
       timer = undefined;
-      void run(current, gen);
+      void run(pending, gen);
     };
     if (immediate) fire();
     else timer = setTimeout(fire, delay);
@@ -136,13 +157,13 @@ export function createQuoteController(opts: {
 
   return {
     state: { subscribe: store.subscribe },
-    update: picks => schedule([...picks], false),
+    update: req => schedule(req, false),
     refresh: () => schedule(current, true),
-    adopt(picks, quote) {
+    adopt(req, quote) {
       clear();
       generation++;
-      current = [...picks];
-      store.set({ status: 'ready', quote, picksKey: picksKey(picks), problem: null });
+      current = copyRequest(req);
+      store.set({ status: 'ready', quote, picksKey: keyOf(req), problem: null });
     },
     destroy() {
       destroyed = true;
@@ -202,6 +223,12 @@ export function confirmBlocker(input: {
   return null;
 }
 
+/**
+ * What a fresh quote in a 409 quote_changed must match: the picks it was for (v1), or a
+ * parser that checks it against the request (v2.0: one source + amount).
+ */
+export type FreshQuoteCheck = readonly WithdrawalPickReq[] | ((value: unknown) => WithdrawalQuoteRes | null);
+
 export function buildCreateReq(
   picks: readonly WithdrawalPickReq[],
   quote: WithdrawalQuoteRes,
@@ -236,8 +263,8 @@ export type CreateOutcome =
   /** unknown whether the withdrawal was created (network error, 5xx, ...) */
   | { kind: 'ambiguous'; problem: ProblemLike };
 
-export function classifyCreateError(e: ProblemLike, picks?: readonly WithdrawalPickReq[]): CreateOutcome {
-  const fresh = quoteFromProblem(e, picks);
+export function classifyCreateError(e: ProblemLike, check?: FreshQuoteCheck): CreateOutcome {
+  const fresh = typeof check === 'function' ? quoteFromProblemWith(e, check) : quoteFromProblem(e, check);
   if (fresh) return { kind: 'quoteChanged', quote: fresh };
   if (e.status === 409 && problemCode(e) === 'quote_changed') return { kind: 'quoteChangedNoQuote' };
   if (problemCode(e) === 'idempotency_conflict' && e.status === 409) {

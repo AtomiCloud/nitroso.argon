@@ -46,6 +46,11 @@
         {/if}
     </Card.Header>
     <Card.Content class="flex flex-col gap-2 text-sm">
+        {#if v.returnedToWallet}
+            <p class="text-destructive font-medium" data-testid="leg-returned">
+                {$_(admin ? 'withdrawals.sources.returnedAdmin' : 'withdrawals.sources.returnedCustomer', {locale: $lang})}
+            </p>
+        {/if}
         {#if v.absorbedByFee}
             <p data-testid="leg-absorbed" class="text-muted-foreground">{$_('withdrawals.pieces.leg.absorbed', {locale: $lang})}</p>
         {/if}

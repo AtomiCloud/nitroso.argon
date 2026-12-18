@@ -1970,26 +1970,18 @@
     },
     "pieces": {
       "title": "提取您的资金",
-      "intro": "选择每笔付款您想取回多少。银行卡付款会退回同一张卡。无法退回银行卡的部分将通过 PayNow 支付。",
       "loadFailed": "无法加载您的提现选项。",
       "loading": "正在加载您的付款…",
       "none": "您目前没有可提取的金额。",
-      "selectAll": "全选",
       "balance": "可用：{amount}",
-      "depositedOn": "{date} 付款",
       "amountLabel": "提现金额",
       "upTo": "最多 {max}",
-      "cardUntil": "可退回银行卡的期限：{date}",
       "unverifiedNote": "我们暂时无法与支付服务商核对这些付款。您仍可提交提现，但需核实后才会付款。",
       "refreshQuote": "刷新金额",
       "confirm": "确认提现",
       "confirmChanged": "确认新金额",
       "created": "已提交提现。您将收到 {amount}。",
-      "ambiguous": "我们无法确定您的请求是否已提交。在此请求确定之前无法创建其他提现。重试是安全的：绝不会创建第二笔提现。",
-      "badge": {
-        "card": "{card} — 退回此卡",
-        "payNow": "PayNow — {reason}"
-      },
+      "ambiguous": "在此请求处理完成之前，您无法发起其他提现。",
       "reason": {
         "paynow_deposit": "您是通过 PayNow 付款的",
         "admin_credit": "由我们的团队添加的额度",
@@ -2000,17 +1992,11 @@
         "card_refund_disabled": "银行卡退款目前已关闭",
         "unknown": "通过 PayNow 支付"
       },
-      "blocked": {
-        "promo": "不可提现（促销额度）",
-        "paynow_disabled": "暂时不可提现（PayNow 付款已关闭）",
-        "unknown": "不可提现"
-      },
       "amountError": {
         "required": "请输入金额",
         "invalid": "请输入有效金额，例如 12.50",
         "tooManyDecimals": "最多 2 位小数",
-        "notPositive": "金额必须大于零",
-        "exceedsAvailable": "超过此笔付款的可用金额"
+        "notPositive": "金额必须大于零"
       },
       "quote": {
         "title": "您的提现",
@@ -2027,9 +2013,7 @@
       },
       "changed": {
         "title": "您的余额已变化",
-        "body": "您在决定期间付款发生了变化。上面显示的是新金额。确认前请核对。",
-        "ack": "我已核对新金额",
-        "selection": "您的余额已变化，请检查您的选择。金额已调整为当前可用金额。"
+        "ack": "我已核对新金额"
       },
       "details": {
         "title": "PayNow 信息",
@@ -2065,7 +2049,10 @@
         "amount_below_fee": "金额太小：手续费会将其全部扣完。",
         "beneficiary_changed": "您查看期间 PayNow 姓名或号码发生了变化。未发送任何款项。请重新查看。",
         "idempotency_conflict": "此请求已用于另一笔提现。",
-        "wallet_busy": "系统繁忙，请稍后再试。未做任何更改。"
+        "wallet_busy": "系统繁忙，请稍后再试。未做任何更改。",
+        "source_not_found": "该选项已不可用。请重新选择。",
+        "use_sources": "提现功能已更新。请关闭此窗口并重新开始。",
+        "not_supported_for_single_source": "此操作不适用于单一来源的提现。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2107,7 +2094,8 @@
         "Failed": "失败",
         "SwitchedToPayNow": "已改用 PayNow",
         "Cancelled": "已取消",
-        "Skipped": "无需处理"
+        "Skipped": "无需处理",
+        "ReturnedToWallet": "已退回钱包"
       },
       "approve": {
         "instructions": "批准后，下面每个部分会立即开始：发起银行卡退款，并立即发送 PayNow 付款。",
@@ -2132,7 +2120,9 @@
         "unverified": "有一部分尚未与 Airwallex 核实。请先点击重新同步。",
         "noDetails": "缺少 PayNow 姓名或号码。",
         "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。",
-        "nothingToPay": "此提现没有等待支付的部分。"
+        "nothingToPay": "此提现没有等待支付的部分。",
+        "needsLegResolutionSingle": "一笔退款到卡失败。请先按\"重新同步\"，让资金退回客户钱包。仅在确实已手动支付时才使用\"标记为已付\"。",
+        "railChangedSingle": "此卡已无法接受这笔退款。请拒绝此提现，以便客户通过 PayNow 重新申请。"
       },
       "admin": {
         "title": "管理员",
@@ -2188,9 +2178,35 @@
         "none": "请求未被接受，也没有预留任何款项。您可以重新开始。",
         "failed": "我们仍无法确认。请重试。"
       },
-      "retryLost": "再次尝试同一请求",
+      "retryLost": "重试",
       "creating": "正在发送您的请求…",
       "conflictNote": "此请求属于一笔已存在的提现。请先查看它。"
+    },
+    "sources": {
+      "intro": "选择您的钱退回到哪里。每次只能从一个地方提取：您付款时使用的银行卡（退回到该卡）或 PayNow。",
+      "pick": "您的钱退回到哪里",
+      "cardRow": "{card}：最多可退回 {amount} 到此卡",
+      "payNowRow": "最多 {amount} 通过 PayNow",
+      "cardUntil": "在 {date} 之前可退回到卡，之后将改为 PayNow",
+      "emptyCard": "此卡目前没有可退款的金额",
+      "emptyPayNow": "目前没有可通过 PayNow 提取的金额",
+      "exceedsAvailable": "该金额超过此处的可用金额",
+      "nameLabel": "法定全名（与 PayNow 登记的一致）",
+      "quoteAmount": "金额",
+      "changed": "在您决定期间金额已变化。上方报价为最新报价。请在确认前核对。",
+      "failedSafe": "您的提现未成功。没有任何资金被提取。请重试。",
+      "sourceCard": "退回到 {card}",
+      "sourcePayNow": "通过 PayNow",
+      "detailsReadOnly": "由客户填写。如需更正，请在此提现为待处理状态时使用 PayNow 资料表单。",
+      "returnedAdmin": "退款到卡失败：资金已退回客户钱包",
+      "returnedCustomer": "退款到您的卡未成功，这笔钱已退回您的钱包。您可以通过 PayNow 提取。",
+      "failedHintSingle": "此卡退款已确定失败。Airwallex 确认失败后，资金会自动退回客户钱包；在此期间\"标记为已付\"保持锁定。如果已被标记为卡住，请按\"重新同步\"重试退回，并且仅在确实已手动支付时才使用\"标记为已付\"。",
+      "railChangedHintSingle": "此卡已无法接受这笔退款，且此提现不能改为 PayNow。请拒绝此提现，以便客户通过 PayNow 重新申请。",
+      "unsure": "我们尚不确定您的提现是否成功。重试是安全的：它会重新发送同一请求，因此绝不会重复提取。",
+      "returningAdmin": "退款到卡失败；Airwallex 确认失败后资金将退回钱包（每 6 小时重试一次）。",
+      "returningCustomer": "退款到您的卡失败了。这笔钱正在退回您的钱包；之后您可以通过 PayNow 提取。",
+      "returnStuckAdmin": "Airwallex 已 3 天未确认失败。请按\"重新同步\"重试退回，或仅在已手动支付时使用\"标记为已付\"。",
+      "markPaidReturning": "资金退回钱包期间，\"标记为已付\"保持锁定（此时手动支付可能导致重复付款）。"
     }
   },
   "status": {
@@ -2218,7 +2234,8 @@
       "WithdrawRejected": "提款被拒",
       "Promotional": "促销",
       "Transfer": "转账",
-      "BookingDuplicate": "预订重复"
+      "BookingDuplicate": "预订重复",
+      "WithdrawReturned": "提款退回"
     },
     "discountType": {
       "Percentage": "百分比",
