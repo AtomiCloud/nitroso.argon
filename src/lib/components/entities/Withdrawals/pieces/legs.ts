@@ -15,6 +15,7 @@ import {
 import { payoutReceiptUrl, type PayoutStage } from '../payout';
 import { refundProgress, type RefundProgress } from '../withdrawal';
 import { cardLabel } from './badges';
+import { attemptUnresolved, readApproveAttempt, writeApproveAttempt } from './approve-attempt';
 
 const object = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -107,6 +108,8 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   // gross - fee = net, exactly, in cents
   if (c(leg.gross) - c(leg.fee) !== c(leg.net)) return false;
   if (!Array.isArray(leg.slices) || !leg.slices.every(validSlice)) return false;
+  // absorbed by the fee <=> nothing left of it
+  if (leg.absorbedByFee && c(leg.net as number) !== 0) return false;
   // a leg that carries money has money; a PayNow beneficiary is two well-formed strings
   if (!leg.absorbedByFee && !(c(leg.gross as number) > 0)) return false;
   if (leg.payNow != null && !validBeneficiary(leg.payNow)) return false;
@@ -130,7 +133,10 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
 }
 
 function validBeneficiary(b: unknown): boolean {
-  return object(b) && typeof b.fullName === 'string' && typeof b.phone === 'string' && /^\+65-[89]\d{7}$/.test(b.phone);
+  if (!object(b)) return false;
+  // zinc sends {fullName: null, phone: null} when no beneficiary is stored (e.g. a fee-absorbed PayNow leg): that is "no details", not malformed
+  if (b.fullName == null && b.phone == null) return true;
+  return typeof b.fullName === 'string' && typeof b.phone === 'string' && /^\+65-[89]\d{7}$/.test(b.phone);
 }
 
 /** Cents of a leg, for the completeness check only. */
@@ -280,7 +286,15 @@ export function legBeneficiary(leg: WithdrawalLegRes): { fullName: string; phone
 
 export const piecesApprovalPolicy: ApprovalPolicy<WithdrawalRes> = {
   parse: parsePiecesWithdrawal,
-  canApprove: w => piecesApproveGate(w).allowed,
+  canApprove: w => {
+    // an earlier attempt that this snapshot does not show settling keeps Approve closed, on EVERY refresh path
+    const attempt = readApproveAttempt(w.principal.id);
+    if (attempt) {
+      if (attemptUnresolved(w, attempt, l => isExecutableLeg(l))) return false;
+      writeApproveAttempt(w.principal.id, null);
+    }
+    return piecesApproveGate(w).allowed;
+  },
   idOf: w => w.principal.id,
 };
 

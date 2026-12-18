@@ -26,6 +26,7 @@
     import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
     import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
+    import {problemMessage} from "$lib/problem-message";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -65,7 +66,7 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(problemMessage(e, $_('withdrawals.reconcile.failed', { locale: $lang })));
             }
         })
         reconciling = false;

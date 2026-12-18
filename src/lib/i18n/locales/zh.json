@@ -27,7 +27,8 @@
     "analysis": "销售分析",
     "partners": "合作伙伴",
     "invoices": "账单",
-    "pnl": "损益"
+    "pnl": "损益",
+    "repairPayments": "修复付款"
   },
   "theme": {
     "toggle": "切换主题"
@@ -380,6 +381,64 @@
           "hint": "规则从上到下评估——第一个所有条件均匹配的规则即决定。无匹配时，升级将被拒绝。",
           "invalid": "请修正标记的策略：每条策略需要名称、配对的时间窗口、有效的小时范围（截止 > 起始）、有效的费用（固定 ≤ 10,000 / 百分比 ≤ 100）和整数的名额上限。"
         }
+      }
+    },
+    "repairPayments": {
+      "title": "修复付款",
+      "description": "修复钱包已入账、但存储状态被回退的付款。先检查（试运行），核对列表，再执行。",
+      "count": "需要修复的付款：{count}",
+      "countFailed": "无法加载需要修复的付款数量",
+      "refreshCount": "刷新数量",
+      "check": "检查（试运行）",
+      "noMoneyMoves": "恢复只会修正付款状态；不会转移任何资金，也不会改变任何余额。",
+      "expiredTitle": "请重新检查",
+      "expired": "此检查已过期，或付款在检查后发生了变化。请重新运行检查（试运行），核对后再执行。",
+      "errorTitle": "出错了",
+      "requestFailed": "修复请求失败",
+      "applyUnknown": "执行可能成功也可能没有成功，因此“执行”已锁定。系统没有自动重试。请重新检查以查看剩余项目。",
+      "planSummary": "{count} 笔付款将恢复为 SUCCEEDED（合计 {total}）。",
+      "humanLookSummary": "{count} 笔付款需要人工检查，不会被修改。",
+      "appliedSummary": "完成：已恢复 {applied} 笔，跳过 {skipped} 笔。",
+      "colPaymentId": "付款 ID",
+      "colAmount": "金额",
+      "colStatus": "状态变更",
+      "colCurrentStatus": "当前状态",
+      "colOutcome": "结果",
+      "colReason": "原因",
+      "outcome": {
+        "planned": "将恢复",
+        "applied": "已恢复",
+        "skipped": "已跳过"
+      },
+      "nothingToRestore": "此页没有可以自动恢复的付款。",
+      "humanLookTitle": "需要人工检查",
+      "humanLookDescription": "这些付款不会被修改。复制 Airwallex 付款意图，在 Airwallex 中查找，如有需要请手动处理。",
+      "apply": "执行（{count}）",
+      "nextPageHint": "跳过后本页保持不变。如需恢复这些付款，请先执行。",
+      "confirmTitle": "恢复这些付款？",
+      "confirmBody": "{count} 笔付款将设为 SUCCEEDED（合计 {total}）。",
+      "confirmApply": "确认恢复",
+      "colIntent": "Airwallex 付款意图",
+      "colDeposit": "钱包入账",
+      "colGatewayCaptured": "Airwallex 实收",
+      "copy": "复制",
+      "copied": "已复制",
+      "paymentLabel": "付款",
+      "airwallexStatus": "Airwallex：{status}",
+      "pageLabel": "第 {page} 页 · 每页最多 {size} 笔付款",
+      "skipToNextPage": "跳到下一页",
+      "moreTitle": "还有更多付款需要检查",
+      "moreBody": "第 {page} 页已完成。检查接下来的 {size} 笔。",
+      "checkNextPage": "检查下一页",
+      "lastPage": "这是最后一页。可随时重新检查，确认没有剩余项目。",
+      "reasons": {
+        "gateway_not_found": "Airwallex 没有此付款的记录",
+        "gateway_not_paid": "我们的账本已入账，但 Airwallex 显示没有收款",
+        "amount_mismatch": "Airwallex 实收金额与钱包入账金额不同",
+        "missed_credit": "Airwallex 已收款，但钱包从未入账",
+        "unexpected_state": "Airwallex 显示的状态不在修复范围内",
+        "unverified": "目前无法检查 Airwallex（请稍后再试）",
+        "other": "需要检查"
       }
     }
   },
@@ -1798,8 +1857,20 @@
       "amountExceedsPool": "金额不能超过可退回银行卡的额度",
       "amountFinite": "金额必须是有限的数字",
       "invalidPayNow": "PayNow 号码必须是 8 位数字",
+      "payeeLabel": "法定全名（与银行账户一致）",
+      "payeeHint": "请填写与此 PayNow 号码绑定的银行账户上的准确姓名。姓名错误可能导致付款失败。",
+      "payeeName": {
+        "required": "请输入您的法定全名。",
+        "tooShort": "姓名至少需要 2 个字符。",
+        "tooLong": "姓名不能超过 140 个字符。",
+        "invalidChars": "只能使用字母、空格以及 . , ' -"
+      },
+      "payeeServerRequired": "申请 PayNow 提款前，请输入您的法定全名。",
+      "payeeServerInvalid": "此姓名未被接受。请使用银行账户上的准确姓名（仅限字母、空格以及 . , ' -）。",
       "success": "已成功从您的可用余额申请提款 {amount}。",
       "failed": "申请提款失败",
+      "rejected": "{reason} 未提取任何款项。",
+      "unconfirmed": "我们无法确认您的提款。请先查看您的提款列表，再决定是否重试。",
       "feeLine": "提款手续费（{desc}）：−{fee}",
       "youReceive": "您将收到：{net}",
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
@@ -2037,7 +2108,7 @@
         "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。",
         "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。",
         "release": "我确认未发送：解锁",
-        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁，否则付款可能重复。仍要解锁吗？"
+        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁：没有发起退款，也没有创建新的 PayNow 转账尝试（重试的付款同样算）。否则付款可能重复。仍要解锁吗？"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",

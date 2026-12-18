@@ -722,3 +722,32 @@ describe('round-5 validation and gate additions', () => {
     expect(piecesApproveGate(redriveOnly).reason).toBe('nothingToPay');
   });
 });
+
+describe('round-6 additions', () => {
+  it('zinc sends {fullName: null, phone: null} for a PayNow leg with no stored beneficiary: that is "no details", not malformed', () => {
+    const absorbedPayNow = withLegs(mixed(), l => [
+      l[0],
+      {
+        ...l[1],
+        absorbedByFee: true,
+        fee: l[1].gross,
+        net: 0,
+        status: 'Skipped' as const,
+        executable: false,
+        payNow: { fullName: null as never, phone: null as never },
+      },
+    ]);
+    expect(parsePiecesWithdrawal(absorbedPayNow)).not.toBeNull();
+    expect(piecesApproveGate(absorbedPayNow)).toEqual({ allowed: true, reason: null });
+    // an EXECUTABLE PayNow leg without a beneficiary still cannot be approved
+    const executableWithout = withLegs(mixed(), l => [
+      l[0],
+      { ...l[1], payNow: { fullName: null as never, phone: null as never } },
+    ]);
+    expect(piecesApproveGate(executableWithout).reason).toBe('noDetails');
+  });
+  it('an absorbed leg must have nothing left of it', () => {
+    const bad = withLegs(mixed(), l => [l[0], { ...l[1], absorbedByFee: true }]);
+    expect(parsePiecesWithdrawal(bad)).toBeNull();
+  });
+});

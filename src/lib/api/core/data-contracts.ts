@@ -949,6 +949,13 @@ export interface CreateWithdrawalReq {
    * or "CardRefund". PayNow requires payNowNumber; CardRefund forbids it.
    */
   method?: string | null;
+  /**
+   * HAND-ADDED (zinc PR feat/legacy-withdrawal-payee-name) pending swagger
+   * regeneration: the PayNow user's full legal name (as on their bank
+   * account). Required for PayNow (400 payee_name_required when missing,
+   * payee_name_invalid when malformed); not sent for CardRefund.
+   */
+  payeeName?: string | null;
 }
 
 export interface DiscountMatchReq {
@@ -1205,6 +1212,91 @@ export interface TransferReq {
   /** @format double */
   amount: number;
   desc?: string | null;
+}
+
+/**
+ * HAND-ADDED (zinc fix/airwallex-background-rate-limit) pending swagger
+ * regeneration. GET Admin/payments/resync/credited/count.
+ */
+export interface ResyncCountRes {
+  /** @format int32 */
+  count: number;
+}
+
+/**
+ * HAND-ADDED pending swagger regeneration. Body of POST Admin/payments/resync.
+ */
+export interface ResyncPaymentsReq {
+  /** "credited", "all" or a user id */
+  scope: string;
+  /** report only (default); false applies, and needs confirm */
+  dryRun: boolean;
+  /** the confirmToken of a dry run of the same scope, cursor and pageSize (at most 30 minutes old) */
+  confirm?: string | null;
+  /** the nextCursor of the previous page (omit for the first) */
+  cursor?: string | null;
+  /**
+   * rows per page, 1..200
+   * @format int32
+   */
+  pageSize: number;
+}
+
+/** HAND-ADDED pending swagger regeneration. One planned / applied repair. */
+export interface ResyncRepairRes {
+  /**
+   * restore-succeeded | missed-credit | amount-mismatch | unexpected-state |
+   * gateway-not-found | gateway-not-paid | unverified
+   */
+  kind: string;
+  /** @format uuid */
+  paymentId: string;
+  intentId: string;
+  oldStatus: string;
+  /** @format double */
+  oldCaptured: number;
+  newStatus: string;
+  /** @format double */
+  newCaptured: number;
+  /** gateway facts as text, e.g. "intent=… intent-captured=… captured=… deposit=… attempts=…" */
+  evidence: string;
+  verified: boolean;
+  /** planned | applied | skipped: <reason> | report-only */
+  disposition: string;
+  /** set by the "credited" scope: this row is never auto-repaired, a person must check it */
+  needsHumanLook?: boolean;
+  /**
+   * gateway_not_found | gateway_not_paid | amount_mismatch | missed_credit |
+   * unexpected_state | unverified; null when needsHumanLook is false
+   */
+  needsHumanLookReason?: string | null;
+}
+
+/** HAND-ADDED pending swagger regeneration. A row that moved before the write. */
+export interface ResyncSkippedRes {
+  /** @format uuid */
+  paymentId: string;
+  intentId: string;
+  reason: string;
+}
+
+/** HAND-ADDED pending swagger regeneration. Response of POST Admin/payments/resync. */
+export interface ResyncPaymentsRes {
+  scope: string;
+  dryRun: boolean;
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  /** @format int32 */
+  walletsScanned: number;
+  /** @format int32 */
+  applied: number;
+  confirmToken: string;
+  nextCursor?: string | null;
+  /** @format int32 */
+  pageSize: number;
+  repairs: ResyncRepairRes[];
+  skipped: ResyncSkippedRes[];
 }
 
 export interface UpdateDiscountReq {

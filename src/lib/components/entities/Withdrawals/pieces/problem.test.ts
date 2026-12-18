@@ -207,7 +207,7 @@ describe('parseCreated (operation-specific)', () => {
       payNowFullName: 'TAN',
       payNowPhone: '+65-91234567',
     },
-    legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 20 }],
+    legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 20, fee: 0, net: 20, absorbedByFee: false }],
   });
   it('accepts a real withdrawal that matches the request', () => {
     expect(
@@ -231,6 +231,15 @@ describe('parseCreated (operation-specific)', () => {
     expect(parseCreated({ ...ok(), legs: [null] })).toBeNull();
     expect(parseCreated({ ...ok(), legs: [{ id: 'l', rail: 'Wire', status: 'Pending', gross: 1 }] })).toBeNull();
     expect(parseCreated({ ...ok(), legs: [] })).toBeNull();
+    // money on every leg must be sane: an empty id, a negative gross, gross-fee!=net, absorbed with money left
+    const leg = (over: object) => ({ ...ok(), legs: [{ ...ok().legs[0], ...over }] });
+    expect(parseCreated(leg({ id: '' }))).toBeNull();
+    expect(parseCreated(leg({ gross: -1, net: -1 }))).toBeNull();
+    expect(parseCreated(leg({ net: 19 }))).toBeNull();
+    expect(parseCreated(leg({ absorbedByFee: true }))).toBeNull();
+    expect(parseCreated(leg({ gross: 0, net: 0 }))).toBeNull();
+    expect(parseCreated(leg({ gross: 20.005, net: 20.005 }))).toBeNull();
+    expect(parseCreated(leg({ gross: 20, fee: 20, net: 0, absorbedByFee: true }))).toEqual({ id: 'w1' });
     const weird = ok();
     weird.principal.status.status = 'Weird';
     expect(parseCreated(weird)).toBeNull();

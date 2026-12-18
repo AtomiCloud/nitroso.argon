@@ -4,6 +4,7 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
+    import {problemMessage} from "$lib/problem-message";
     import {calcFee, loadFee} from "$lib/api/fee";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
@@ -75,7 +76,7 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail);
+                toast.error(problemMessage(e, $_('withdrawals.completeManual.failed', { locale: $lang })));
             }
         })
         submitting = false;

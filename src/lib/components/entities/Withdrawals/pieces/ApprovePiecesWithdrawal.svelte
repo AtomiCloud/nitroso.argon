@@ -22,6 +22,7 @@
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
     import {callPieces} from "./call";
+    import {attemptLegOf, legStarted, readApproveAttempt, writeApproveAttempt, type AttemptLeg} from "./approve-attempt";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
@@ -57,6 +58,8 @@
         signature: string;
         views: ReturnType<typeof legView>[];
         executableIds: string[];
+        /** what each submitted leg looked like (status, payout attempt, refund/payout present) */
+        evidence: AttemptLeg[];
         redriveIds: Set<string>;
         expectedLegs: ReturnType<typeof expectedLegsFor>;
         /** the beneficiary shown for each PayNow leg (and sent with it) */
@@ -69,6 +72,7 @@
             signature: legsSignature(w),
             views: exec.map(l => legView(l, {admin: true})),
             executableIds: exec.map(l => l.id),
+            evidence: exec.map(attemptLegOf),
             // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
             redriveIds: new Set(exec.filter(l => l.status === 'Processing').map(l => l.id)),
             expectedLegs: expectedLegsFor(w),
@@ -98,30 +102,13 @@
         return res.data;
     }
 
-    // The evidence of an approve attempt: the executable set that was submitted. A fresh read that still shows
-    // exactly that set proves nothing (the request may still be completing), so it never re-opens Approve by itself.
-    const attemptKey = `withdrawal-approve-attempt:${id}`;
-    const readAttempt = (): string | null => {
-        try { return sessionStorage.getItem(attemptKey); } catch { return null; }
-    };
-    const writeAttempt = (sig: string | null) => {
-        try { if (sig === null) sessionStorage.removeItem(attemptKey); else sessionStorage.setItem(attemptKey, sig); } catch { /* fail closed below */ }
-    };
-    let unchangedAfterAttempt = readAttempt() !== null;
+    // the durable evidence of an attempt lives in approve-attempt.ts and is enforced by the approval policy itself
+    const hasOpenAttempt = (_w: WithdrawalRes, state: string): boolean =>
+        (state === 'unknown' || state === 'blocked') && readApproveAttempt(id) !== null;
+    $: attemptOpen = hasOpenAttempt(withdrawal, approvalState);
 
     async function refreshStatus(): Promise<WithdrawalRes | null> {
         const fresh = await safety.refresh(load);
-        const attempt = readAttempt();
-        if (fresh && attempt !== null) {
-            if (legsSignature(fresh) === attempt) {
-                // still exactly what was submitted: unresolved, keep Approve locked until evidence changes or the operator releases it
-                safety.fail();
-                unchangedAfterAttempt = true;
-            } else {
-                writeAttempt(null);
-                unchangedAfterAttempt = false;
-            }
-        }
         if (fresh) {
             withdrawal = fresh;
             dispatch('updated', fresh);
@@ -133,8 +120,7 @@
     // the operator confirms the previous attempt did not go through: the only way to re-open Approve on an unchanged snapshot
     async function releaseAttempt() {
         if (!window.confirm($_('withdrawals.pieces.approve.releaseConfirm', {locale: $lang}))) return;
-        writeAttempt(null);
-        unchangedAfterAttempt = false;
+        writeApproveAttempt(id, null);
         await refreshStatus();
     }
 
@@ -148,7 +134,7 @@
             return;
         }
         if (!safety.begin(withdrawal)) return;
-        writeAttempt(review.signature);
+        writeApproveAttempt(id, {legs: review.evidence});
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
@@ -164,13 +150,13 @@
         const fresh = await refreshStatus();
         submitting = false;
         if (accepted) {
-            // trust only the fresh GET, and only the legs that were reviewed: each (re-sent ones aside) must have left the executable set
-            const stillExec = fresh ? new Set(executableLegs(fresh).map(l => l.id)) : null;
-            const fresh1 = reviewedNow.executableIds.filter(x => !reviewedNow.redriveIds.has(x));
-            if (stillExec && fresh1.length > 0 && fresh1.every(x => !stillExec.has(x))) {
+            // trust only the fresh GET, and only for the reviewed legs (re-sent ones aside): each must show a start (status moved on, or a refund / payout now exists)
+            const toStart = reviewedNow.evidence.filter(l => !reviewedNow.redriveIds.has(l.id));
+            const started = fresh ? toStart.filter(l => legStarted(fresh, l)) : [];
+            if (fresh && toStart.length > 0 && started.length === toStart.length) {
                 toast.info($_('withdrawals.pieces.approve.started', {locale: $lang}));
                 dialogOpen = false;
-            } else if (stillExec && fresh1.some(x => !stillExec.has(x))) {
+            } else if (fresh && started.length > 0) {
                 toast.error($_('withdrawals.pieces.approve.partial', {locale: $lang}));
             } else {
                 toast.error($_('withdrawals.approve.statusUnknown', {locale: $lang}));
@@ -194,7 +180,7 @@
                 <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                     {$_('withdrawals.payout.refresh', {locale: $lang})}
                 </Button>
-                {#if unchangedAfterAttempt}
+                {#if attemptOpen}
                     <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
                 {/if}
             {/if}
@@ -274,7 +260,7 @@
             <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                 {$_('withdrawals.payout.refresh', {locale: $lang})}
             </Button>
-            {#if unchangedAfterAttempt}
+            {#if attemptOpen}
                 <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
             {/if}
         </div>

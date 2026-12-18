@@ -27,7 +27,8 @@
     "analysis": "Analisis",
     "partners": "Rakan kongsi",
     "invoices": "Invois",
-    "pnl": "Untung Rugi"
+    "pnl": "Untung Rugi",
+    "repairPayments": "Baiki pembayaran"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -380,6 +381,64 @@
           "hint": "Peraturan dinilai dari atas ke bawah — peraturan pertama yang semua syaratnya sepadan membuat keputusan. Jika tiada yang sepadan, naik taraf ditolak.",
           "invalid": "Betulkan polisi yang ditanda: setiap polisi perlukan nama, tetingkap masa berpasangan, had jam yang sah (Hingga > Dari), fi yang sah (tetap ≤ 10,000 / peratus ≤ 100) dan had slot nombor bulat."
         }
+      }
+    },
+    "repairPayments": {
+      "title": "Baiki pembayaran",
+      "description": "Baiki pembayaran yang status simpanannya berundur selepas dompet sudah dikreditkan. Semak dahulu (larian cubaan), semak senarai, kemudian laksanakan.",
+      "count": "Pembayaran yang perlu dibaiki: {count}",
+      "countFailed": "Tidak dapat memuatkan bilangan pembayaran yang perlu dibaiki",
+      "refreshCount": "Muat semula bilangan",
+      "check": "Semak (larian cubaan)",
+      "noMoneyMoves": "Memulihkan hanya membetulkan status pembayaran; tiada wang dipindahkan dan tiada baki berubah.",
+      "expiredTitle": "Jalankan semakan semula",
+      "expired": "Semakan ini sudah terlalu lama atau pembayaran telah berubah sejak ia dijalankan. Jalankan semakan (larian cubaan) semula, semak, kemudian laksanakan.",
+      "errorTitle": "Ada masalah",
+      "requestFailed": "Permintaan pembaikan gagal",
+      "applyUnknown": "Pelaksanaan mungkin berjaya atau tidak, jadi Laksanakan dikunci. Tiada cubaan semula dibuat. Jalankan semakan semula untuk melihat baki yang tinggal.",
+      "planSummary": "{count} pembayaran akan dipulihkan kepada SUCCEEDED (jumlah {total}).",
+      "humanLookSummary": "{count} pembayaran perlu disemak oleh manusia dan tidak akan diubah.",
+      "appliedSummary": "Selesai: {applied} dipulihkan, {skipped} dilangkau.",
+      "colPaymentId": "ID Pembayaran",
+      "colAmount": "Jumlah",
+      "colStatus": "Perubahan status",
+      "colCurrentStatus": "Status semasa",
+      "colOutcome": "Keputusan",
+      "colReason": "Sebab",
+      "outcome": {
+        "planned": "Akan dipulihkan",
+        "applied": "Dipulihkan",
+        "skipped": "Dilangkau"
+      },
+      "nothingToRestore": "Tiada pembayaran di halaman ini yang boleh dipulihkan secara automatik.",
+      "humanLookTitle": "Perlu disemak oleh manusia",
+      "humanLookDescription": "Pembayaran ini tidak diubah. Salin niat pembayaran Airwallex, cari di Airwallex, dan baiki secara manual jika perlu.",
+      "apply": "Laksanakan ({count})",
+      "nextPageHint": "Melangkau membiarkan halaman ini seperti sedia ada. Laksanakan dahulu jika anda mahu pembayaran ini dipulihkan.",
+      "confirmTitle": "Pulihkan pembayaran ini?",
+      "confirmBody": "{count} pembayaran akan ditetapkan kepada SUCCEEDED (jumlah {total}).",
+      "confirmApply": "Ya, pulihkan",
+      "colIntent": "Niat pembayaran Airwallex",
+      "colDeposit": "Dikreditkan ke dompet",
+      "colGatewayCaptured": "Diambil Airwallex",
+      "copy": "Salin",
+      "copied": "Disalin",
+      "paymentLabel": "Pembayaran",
+      "airwallexStatus": "Airwallex: {status}",
+      "pageLabel": "Halaman {page} · sehingga {size} pembayaran setiap halaman",
+      "skipToNextPage": "Langkau ke halaman seterusnya",
+      "moreTitle": "Masih ada pembayaran untuk disemak",
+      "moreBody": "Halaman {page} selesai. Semak {size} yang seterusnya.",
+      "checkNextPage": "Semak halaman seterusnya",
+      "lastPage": "Itu halaman terakhir. Jalankan semakan semula bila-bila masa untuk memastikan tiada yang tinggal.",
+      "reasons": {
+        "gateway_not_found": "Airwallex tiada rekod pembayaran ini",
+        "gateway_not_paid": "Dikreditkan dalam lejar kami tetapi Airwallex menunjukkan tiada wang diambil",
+        "amount_mismatch": "Airwallex mengambil jumlah yang berbeza daripada yang dikreditkan ke dompet",
+        "missed_credit": "Airwallex mengambil wang tetapi dompet tidak pernah dikreditkan",
+        "unexpected_state": "Airwallex menunjukkan keadaan yang tidak dikendalikan oleh pembaikan",
+        "unverified": "Airwallex tidak dapat disemak sekarang (cuba lagi kemudian)",
+        "other": "Perlu disemak"
       }
     }
   },
@@ -1798,8 +1857,20 @@
       "amountExceedsPool": "Jumlah mesti dalam lingkungan yang boleh dibayar balik ke kad anda",
       "amountFinite": "Jumlah mesti nombor terhingga",
       "invalidPayNow": "Nombor PayNow mestilah tepat 8 digit",
+      "payeeLabel": "Nama penuh sah (seperti dalam akaun bank anda)",
+      "payeeHint": "Gunakan nama tepat pada akaun bank yang dipautkan kepada nombor PayNow ini. Nama yang salah boleh menyebabkan pembayaran gagal.",
+      "payeeName": {
+        "required": "Masukkan nama penuh sah anda.",
+        "tooShort": "Nama anda mestilah sekurang-kurangnya 2 aksara.",
+        "tooLong": "Nama anda tidak boleh melebihi 140 aksara.",
+        "invalidChars": "Gunakan huruf, ruang dan . , ' - sahaja"
+      },
+      "payeeServerRequired": "Masukkan nama penuh sah anda sebelum meminta pengeluaran PayNow.",
+      "payeeServerInvalid": "Nama ini tidak diterima. Gunakan nama tepat pada akaun bank anda (huruf, ruang dan . , ' - sahaja).",
       "success": "Berjaya memohon pengeluaran {amount} daripada baki BOLEH GUNA anda.",
       "failed": "Gagal membuat pengeluaran",
+      "rejected": "{reason} Tiada wang yang dikeluarkan.",
+      "unconfirmed": "Kami tidak dapat mengesahkan pengeluaran anda. Sila semak senarai pengeluaran anda sebelum mencuba lagi.",
       "feeLine": "Yuran pengeluaran ({desc}): −{fee}",
       "youReceive": "Anda akan menerima: {net}",
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
@@ -2037,7 +2108,7 @@
         "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi.",
         "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
         "release": "Saya sahkan ia tidak dihantar: buka kunci",
-        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses. Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
+        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",

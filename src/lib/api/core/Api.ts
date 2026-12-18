@@ -64,6 +64,9 @@ import type {
   PrioritySettingsRes,
   RefundablePoolRes,
   RejectWithdrawalReq,
+  ResyncCountRes,
+  ResyncPaymentsReq,
+  ResyncPaymentsRes,
   ScheduleBulkUpdateReq,
   SchedulePrincipalRes,
   ScheduleRecordReq,
@@ -152,6 +155,47 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
   vAdminPromoCreate = (userId: string, version: string, data: TransferReq, params: RequestParams = {}) =>
     this.request<WalletPrincipalRes, any>({
       path: `/api/v${version}/Admin/promo/${userId}`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * @description HAND-ADDED (zinc fix/airwallex-background-rate-limit) pending
+   * swagger regeneration. How many stored payments the "credited" resync scope
+   * would look at: rows whose wallet was credited but whose stored status went
+   * backwards (OnlyAdmin).
+   *
+   * @tags Admin
+   * @name VAdminPaymentsResyncCreditedCountList
+   * @request GET:/api/v{version}/Admin/payments/resync/credited/count
+   * @secure
+   */
+  vAdminPaymentsResyncCreditedCountList = (version: string, params: RequestParams = {}) =>
+    this.request<ResyncCountRes, any>({
+      path: `/api/v${version}/Admin/payments/resync/credited/count`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * @description HAND-ADDED pending swagger regeneration. Reconcile stored
+   * payments against Airwallex (GET only) and repair rows an out-of-order
+   * webhook regressed. dryRun (default) returns the plan plus a confirmToken;
+   * applying needs dryRun=false AND that token, for the same scope / cursor /
+   * pageSize, at most 30 minutes old (409 otherwise). OnlyAdmin.
+   *
+   * @tags Admin
+   * @name VAdminPaymentsResyncCreate
+   * @request POST:/api/v{version}/Admin/payments/resync
+   * @secure
+   */
+  vAdminPaymentsResyncCreate = (version: string, data: ResyncPaymentsReq, params: RequestParams = {}) =>
+    this.request<ResyncPaymentsRes, any>({
+      path: `/api/v${version}/Admin/payments/resync`,
       method: 'POST',
       body: data,
       secure: true,
