@@ -1971,7 +1971,8 @@
         },
         "submit": "Simpan butiran PayNow",
         "saved": "Butiran PayNow disimpan.",
-        "failed": "Kami tidak dapat menyimpan butiran PayNow anda."
+        "failed": "Kami tidak dapat menyimpan butiran PayNow anda.",
+        "retrySame": "Cuba simpan butiran yang sama sekali lagi"
       },
       "problem": {
         "pieces_not_enabled": "Pengeluaran mengikut bayaran belum tersedia.",
@@ -2045,7 +2046,9 @@
         "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai.",
         "redriveNote": "Belum disahkan oleh Airwallex: ia dihantar semula dengan rujukan pembayaran yang sama, bukan sebagai pembayaran kedua.",
         "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi.",
-        "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang."
+        "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
+        "release": "Saya sahkan ia tidak dihantar: buka kunci",
+        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses. Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",

@@ -63,6 +63,14 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   // gross - fee = net, exactly, in cents
   if (c(leg.gross) - c(leg.fee) !== c(leg.net)) return false;
   if (!Array.isArray(leg.slices) || !leg.slices.every(validSlice)) return false;
+  // a leg that carries money has money; a PayNow beneficiary is two well-formed strings
+  if (!leg.absorbedByFee && !(c(leg.gross as number) > 0)) return false;
+  if (leg.payNow != null && !validBeneficiary(leg.payNow)) return false;
+  // an ordinary leg is funded by slices that add up to its gross (a leg moved to PayNow keeps only its fee)
+  if (!leg.absorbedByFee && leg.status !== 'SwitchedToPayNow') {
+    const total = (leg.slices as { amount: number }[]).reduce((acc, x) => acc + c(x.amount), 0);
+    if (total !== c(leg.gross as number)) return false;
+  }
   if (leg.refund != null && !validRefund(leg.refund)) return false;
   if (leg.payout != null && !payoutIsValid(leg.payout)) return false;
   // contract v1.9: a refund exists only on a card leg, a payout only on a PayNow leg
@@ -74,6 +82,10 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
     if ((leg.refund as { status?: string } | null)?.status === 'Settled') return false;
   }
   return true;
+}
+
+function validBeneficiary(b: unknown): boolean {
+  return object(b) && typeof b.fullName === 'string' && typeof b.phone === 'string' && /^\+65-[89]\d{7}$/.test(b.phone);
 }
 
 /** Cents of a leg, for the completeness check only. */
@@ -98,6 +110,7 @@ export function parsePiecesWithdrawal(value: unknown): WithdrawalRes | null {
   if (new Set(legs.map(l => l.id)).size !== legs.length) return null;
   // principal.verified is informational (v1.14); what gates Approve is each executable leg's own flag
   if (principal.verified != null && typeof principal.verified !== 'boolean') return null;
+  if (!centsAmount(principal.record.amount)) return null;
   // render-bound beneficiary fields must be what they claim to be
   if (
     !nullableText(principal.payNowFullName) ||
@@ -192,6 +205,8 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
     return blocked('postSettlement');
   const exec = executableLegs(w);
   if (exec.length === 0) return blocked('nothingToPay');
+  // contract: on a Processing / parked withdrawal at least one non-absorbed leg must still be Pending
+  if (status !== 'Pending' && !exec.some(l => l.status === 'Pending')) return blocked('nothingToPay');
   // a Pending card leg that can no longer use the card: switch it first
   if (exec.some(l => l.rail === 'Card' && l.railChanged === true)) return blocked('railChanged');
   // a failed card leg of a still-Pending withdrawal is resolved (switch / mark paid) before paying the rest
@@ -315,7 +330,7 @@ export const reevaluatePiecesApproval = (id: string, load: () => Promise<unknown
  * has a live PayNow leg (the contract lets the customer correct the details until it is approved).
  */
 export function needsPayNowDetailsForm(w: Pick<WithdrawalRes, 'principal' | 'legs'>, admin: boolean): boolean {
-  if (admin || !isPiecesFlow(w.principal)) return false;
+  if (!isPiecesFlow(w.principal)) return false;
   const status = w.principal.status.status;
   const payNow = (w.legs ?? []).filter(l => l.rail === 'PayNow' && !l.absorbedByFee);
   // v1.11: the details are frozen once ANY PayNow leg has a transfer created (a persisted attempt counts), whatever the status

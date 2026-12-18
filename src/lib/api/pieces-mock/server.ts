@@ -527,7 +527,10 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
                 if (pending) {
                   pending.gross = (cents(pending.gross) + cents(l.net)) / 100;
                   pending.net = (cents(pending.net) + cents(l.net)) / 100;
-                  pending.slices = [...pending.slices, ...l.slices];
+                  pending.slices = [
+                    ...pending.slices,
+                    ...(l.slices.length > 0 ? [{ ...l.slices[0], amount: l.net }] : []),
+                  ];
                 } else {
                   (w.legs ??= []).push(
                     samplePayNowLeg({
@@ -535,7 +538,8 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
                       gross: l.net,
                       fee: 0,
                       net: l.net,
-                      slices: l.slices,
+                      // the net moves over (a fee-bearing leg keeps its fee): the new leg is funded by net slices
+                      slices: l.slices.length > 0 ? [{ ...l.slices[0], amount: l.net }] : [],
                     }),
                   );
                 }

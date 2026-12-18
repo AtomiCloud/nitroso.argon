@@ -258,7 +258,7 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
     expect(piecesApproveGate(withLegs(mixed(), l => [l[0], { ...l[1], payNow: null }])).reason).toBe('noDetails');
     expect(
       piecesApproveGate(withLegs(mixed(), l => [l[0], { ...l[1], payNow: { fullName: '', phone: '' } }])).reason,
-    ).toBe('noDetails');
+    ).toBe('invalid');
     // no legs at all cannot add up to the withdrawal's total: unreadable, never "nothing to do"
     expect(piecesApproveGate(withLegs(mixed(), () => [])).reason).toBe('invalid');
     const allAbsorbed = withLegs(mixed(), l =>
@@ -473,7 +473,8 @@ describe('customer-only affordances', () => {
   it('the PayNow details form appears only for the customer on a paynow_details_required RMI', () => {
     const d = w(WID.detailsRequired);
     expect(needsPayNowDetailsForm(d, false)).toBe(true);
-    expect(needsPayNowDetailsForm(d, true)).toBe(false);
+    // the admin corrects names through the same PUT (v1.14: no override on approve)
+    expect(needsPayNowDetailsForm(d, true)).toBe(true);
     expect(needsPayNowDetailsForm(w(WID.cardFailed), false)).toBe(false);
     // a Pending withdrawal with a live PayNow leg lets the customer correct the details (PUT, contract v1.8)
     expect(needsPayNowDetailsForm(setPrincipal(d, { status: { status: 'Pending' } }), false)).toBe(true);
@@ -687,5 +688,37 @@ describe('v1.12 beneficiary per leg', () => {
           false,
         ),
       ).toBe(false);
+  });
+});
+
+describe('round-5 validation and gate additions', () => {
+  it('rejects a malformed beneficiary (numeric or non-canonical phone), a zero-gross live leg, and slices that do not add up', () => {
+    const bad = (over: Partial<WithdrawalLegRes>) =>
+      parsePiecesWithdrawal(withLegs(mixed(), l => [l[0], { ...l[1], ...over }]));
+    expect(bad({ payNow: { fullName: 'A B', phone: 91234567 as never } })).toBeNull();
+    expect(bad({ payNow: { fullName: 'A B', phone: '91234567' } })).toBeNull();
+    expect(bad({ payNow: { fullName: 'A B', phone: '+65-61234567' } })).toBeNull();
+    expect(bad({ payNow: { fullName: 'A B', phone: '+65-91234567' } })).not.toBeNull();
+    // gross 26 funded by a single SGD 1 slice: Mark paid would show a payout that nothing backs
+    expect(
+      bad({ slices: [{ lotId: 'x', amount: 1, source: 'PayNow', pieceCreatedAt: '2026-11-02T10:00:00Z' }] }),
+    ).toBeNull();
+    expect(
+      parsePiecesWithdrawal(
+        setPrincipal(mixed(), { record: { amount: 46.005, method: 'Pieces', payNowNumber: null } }),
+      ),
+    ).toBeNull();
+  });
+  it('Processing / parked needs at least one leg still Pending: a re-drive alone is not an approval', () => {
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    const redriveOnly = setPrincipal(
+      withLegs(mixed(), l => [
+        { ...l[0], status: 'Processing' as const, executable: true, redrivableUntil: until },
+        { ...l[1], status: 'Processing' as const, executable: false },
+      ]),
+      { status: { status: 'Processing' } },
+    );
+    expect(executableLegs(redriveOnly)).toHaveLength(1);
+    expect(piecesApproveGate(redriveOnly).reason).toBe('nothingToPay');
   });
 });

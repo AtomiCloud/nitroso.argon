@@ -59,9 +59,14 @@
     }
 
     /** what makes a leg visibly different after an action: status, failure flag and whether a refund/payout exists */
-    const legSig = (l: WithdrawalLegRes): string =>
-        `${l.status}|${l.definitivelyFailed}|${l.executable}|${l.refund != null}|${l.payout != null}`;
-    const liveLeg = () => legsOf(withdrawal).find(x => x.id === leg.id);
+    // The marker keeps the ACTION; only the transition that action causes counts as its outcome
+    // (Switch -> SwitchedToPayNow, Mark paid -> Completed), not any incidental change of the leg
+    const TARGET: Record<string, string> = {switchToPayNow: 'SwitchedToPayNow', markPaid: 'Completed'};
+    const legSig = (action: string): string => `${action}|${leg.status}`;
+    const reached = (before: string): boolean => {
+        const now = legsOf(withdrawal).find(x => x.id === leg.id);
+        return now != null && now.status === TARGET[before.split('|')[0]];
+    };
 
     async function run(action: LegAction, call: () => Promise<CallResult>) {
         if (busy) return;
@@ -83,11 +88,8 @@
                 return isDefinitiveRejection(r.problem) ? {kind: 'rejected'} : {kind: 'ambiguous'};
             },
             reload,
-            legSig(leg),
-            before => {
-                const now = liveLeg();
-                return now ? legSig(now) !== before : true;
-            },
+            legSig(action),
+            reached,
         );
         busy = false;
         if (result === 'done') {
@@ -119,10 +121,7 @@
 
     async function resolveUnclear() {
         // only an UNRESOLVED lock can be resolved from here, never one still running, and only if the leg visibly moved
-        const ok = await guard.resolve(legLockKey(wid, leg.id), reload, before => {
-            const now = liveLeg();
-            return now ? legSig(now) !== before : true;
-        });
+        const ok = await guard.resolve(legLockKey(wid, leg.id), reload, reached);
         unclear = !ok;
     }
 

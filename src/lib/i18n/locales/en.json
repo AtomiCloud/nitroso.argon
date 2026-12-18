@@ -1971,7 +1971,8 @@
         },
         "submit": "Save PayNow details",
         "saved": "PayNow details saved.",
-        "failed": "We could not save your PayNow details."
+        "failed": "We could not save your PayNow details.",
+        "retrySame": "Try saving the same details again"
       },
       "problem": {
         "pieces_not_enabled": "Withdrawing by payment is not available yet.",
@@ -2045,7 +2046,9 @@
         "legBusy": "A change to one of the legs is still in progress. Wait for it to finish.",
         "redriveNote": "Not yet confirmed by Airwallex: it is re-sent with the same payment reference, never as a second payment.",
         "partial": "Some legs started and some did not. Refresh and review before pressing again.",
-        "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now."
+        "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now.",
+        "release": "I confirm it was not sent: unlock",
+        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed. Otherwise a payment may be repeated. Unlock anyway?"
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",

@@ -1971,7 +1971,8 @@
         },
         "submit": "保存 PayNow 信息",
         "saved": "PayNow 信息已保存。",
-        "failed": "无法保存您的 PayNow 信息。"
+        "failed": "无法保存您的 PayNow 信息。",
+        "retrySame": "再次尝试保存相同的信息"
       },
       "problem": {
         "pieces_not_enabled": "按付款提现功能尚未开放。",
@@ -2045,7 +2046,9 @@
         "legBusy": "某一部分的变更仍在进行中。请等待其完成。",
         "redriveNote": "Airwallex 尚未确认：将以相同的付款参考号重新发送，绝不会成为第二笔付款。",
         "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。",
-        "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。"
+        "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。",
+        "release": "我确认未发送：解锁",
+        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁，否则付款可能重复。仍要解锁吗？"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",

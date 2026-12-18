@@ -92,14 +92,44 @@
         return res.data;
     }
 
+    // The evidence of an approve attempt: the executable set that was submitted. A fresh read that still shows
+    // exactly that set proves nothing (the request may still be completing), so it never re-opens Approve by itself.
+    const attemptKey = `withdrawal-approve-attempt:${id}`;
+    const readAttempt = (): string | null => {
+        try { return sessionStorage.getItem(attemptKey); } catch { return null; }
+    };
+    const writeAttempt = (sig: string | null) => {
+        try { if (sig === null) sessionStorage.removeItem(attemptKey); else sessionStorage.setItem(attemptKey, sig); } catch { /* fail closed below */ }
+    };
+    let unchangedAfterAttempt = readAttempt() !== null;
+
     async function refreshStatus(): Promise<WithdrawalRes | null> {
         const fresh = await safety.refresh(load);
+        const attempt = readAttempt();
+        if (fresh && attempt !== null) {
+            if (legsSignature(fresh) === attempt) {
+                // still exactly what was submitted: unresolved, keep Approve locked until evidence changes or the operator releases it
+                safety.fail();
+                unchangedAfterAttempt = true;
+            } else {
+                writeAttempt(null);
+                unchangedAfterAttempt = false;
+            }
+        }
         if (fresh) {
             withdrawal = fresh;
             dispatch('updated', fresh);
             void invalidateAll().catch(() => {});
         }
         return fresh;
+    }
+
+    // the operator confirms the previous attempt did not go through: the only way to re-open Approve on an unchanged snapshot
+    async function releaseAttempt() {
+        if (!window.confirm($_('withdrawals.pieces.approve.releaseConfirm', {locale: $lang}))) return;
+        writeAttempt(null);
+        unchangedAfterAttempt = false;
+        await refreshStatus();
     }
 
     async function approve() {
@@ -112,6 +142,7 @@
             return;
         }
         if (!safety.begin(withdrawal)) return;
+        writeAttempt(review.signature);
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
@@ -157,6 +188,9 @@
                 <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                     {$_('withdrawals.payout.refresh', {locale: $lang})}
                 </Button>
+                {#if unchangedAfterAttempt}
+                    <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+                {/if}
             {/if}
             <Dialog.Header>
                 <Dialog.Title>{$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.title', {locale: $lang})}</Dialog.Title>
@@ -170,7 +204,7 @@
                                         {#if v.rail === 'Card'}
                                             {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                                         {:else}
-                                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {review.beneficiaries.get(v.id)?.fullName ?? ''} {maskPayNow(review.beneficiaries.get(v.id)?.phone)}
+                                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {review.beneficiaries.get(v.id)?.fullName ?? ''} {review.beneficiaries.get(v.id)?.phone ?? ''}
                                         {/if}
                                     </span>
                                     {#if redriveIds.has(v.id)}
@@ -185,7 +219,7 @@
                         {#if payNowLeg}
                             {#each payNowLegs as l (l.id)}
                                 <p class="text-destructive font-medium text-sm" data-testid="sends-now">
-                                    {$_('withdrawals.pieces.approve.sendsTo', {locale: $lang, values: {net: formatMoney(l.net, $lang), name: review.beneficiaries.get(l.id)?.fullName ?? '', phone: maskPayNow(review.beneficiaries.get(l.id)?.phone)}})}
+                                    {$_('withdrawals.pieces.approve.sendsTo', {locale: $lang, values: {net: formatMoney(l.net, $lang), name: review.beneficiaries.get(l.id)?.fullName ?? '', phone: review.beneficiaries.get(l.id)?.phone ?? ''}})}
                                 </p>
                             {/each}
                         {/if}
@@ -212,6 +246,9 @@
             <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                 {$_('withdrawals.payout.refresh', {locale: $lang})}
             </Button>
+            {#if unchangedAfterAttempt}
+                <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+            {/if}
         </div>
     {/if}
 </div>

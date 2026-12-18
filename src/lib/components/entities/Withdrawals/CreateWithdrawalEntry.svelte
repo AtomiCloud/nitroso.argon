@@ -19,6 +19,7 @@
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
     import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
     import UnresolvedCreate from "./pieces/UnresolvedCreate.svelte";
+    import {createLock, syncCreateLock} from "./pieces/create-lock";
     import {callPieces} from "./pieces/call";
     import {parsePieces, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
 
@@ -54,12 +55,16 @@
         mode = "error";
     }
 
+    // this user's unresolved Pieces create must be settled before ANY other create (legacy included) can start
+    syncCreateLock(userId);
     onMount(probe);
 </script>
 
 <!-- recovery of a lost create is available whatever the create mode is (even if the flag was turned off meanwhile) -->
 <UnresolvedCreate owner={userId}/>
-{#if mode === "legacy"}
+{#if mode === "legacy" && $createLock !== null}
+    <Button class="w-full max-w-80" disabled data-testid="legacy-blocked">{$_('withdrawals.create.trigger', {locale: $lang})}</Button>
+{:else if mode === "legacy"}
     <CreateWithdrawal {userId} {wallet}/>
 {:else if mode === "pieces" && initial}
     <CreatePiecesWithdrawal {initial} owner={userId}/>
