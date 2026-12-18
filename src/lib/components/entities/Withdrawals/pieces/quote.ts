@@ -226,6 +226,11 @@ export type CreateOutcome =
   | { kind: 'quoteChanged'; quote: WithdrawalQuoteRes }
   /** the quote_changed 409 had no usable fresh quote: re-quote */
   | { kind: 'quoteChangedNoQuote' }
+  /**
+   * 409 idempotency_conflict: this key already belongs to a committed withdrawal (named in
+   * `data.withdrawalId`) whose body differs. Never proof that nothing was reserved.
+   */
+  | { kind: 'conflict'; withdrawalId: string | null }
   /** the server definitively refused; nothing was reserved */
   | { kind: 'rejected'; problem: ProblemLike }
   /** unknown whether the withdrawal was created (network error, 5xx, ...) */
@@ -235,6 +240,12 @@ export function classifyCreateError(e: ProblemLike, picks?: readonly WithdrawalP
   const fresh = quoteFromProblem(e, picks);
   if (fresh) return { kind: 'quoteChanged', quote: fresh };
   if (e.status === 409 && problemCode(e) === 'quote_changed') return { kind: 'quoteChangedNoQuote' };
+  if (problemCode(e) === 'idempotency_conflict' && e.status === 409) {
+    const id = (e.data as { withdrawalId?: unknown } | null | undefined)?.withdrawalId;
+    return { kind: 'conflict', withdrawalId: typeof id === 'string' ? id : null };
+  }
+  // the flag being off says nothing about whether an EARLIER attempt with this key committed: keep it unresolved
+  if (problemCode(e) === 'pieces_not_enabled') return { kind: 'ambiguous', problem: e };
   if (isDefinitiveRejection(e)) return { kind: 'rejected', problem: e };
   return { kind: 'ambiguous', problem: e };
 }

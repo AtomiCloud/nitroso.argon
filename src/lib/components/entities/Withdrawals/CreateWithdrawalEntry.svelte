@@ -18,6 +18,7 @@
     import {lang} from "$lib/i18n";
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
     import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
+    import UnresolvedCreate from "./pieces/UnresolvedCreate.svelte";
     import {callPieces} from "./pieces/call";
     import {parsePieces, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
 
@@ -56,10 +57,12 @@
     onMount(probe);
 </script>
 
+<!-- recovery of a lost create is available whatever the create mode is (even if the flag was turned off meanwhile) -->
+<UnresolvedCreate owner={userId}/>
 {#if mode === "legacy"}
     <CreateWithdrawal {userId} {wallet}/>
 {:else if mode === "pieces" && initial}
-    <CreatePiecesWithdrawal {initial}/>
+    <CreatePiecesWithdrawal {initial} owner={userId}/>
 {:else if mode === "error"}
     <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
         <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>

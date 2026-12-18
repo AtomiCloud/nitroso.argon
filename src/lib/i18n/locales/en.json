@@ -2022,7 +2022,9 @@
         "unclear": "We could not confirm what happened. Actions stay locked until the status is refreshed.",
         "railChangedHint": "The card can no longer take this refund. Switch it to PayNow.",
         "railChanged": "Card refund no longer possible: {reason}",
-        "arn": "Bank reference (ARN):"
+        "arn": "Bank reference (ARN):",
+        "release": "I confirm it was not done: unlock",
+        "releaseConfirm": "Only unlock if you are sure the first attempt was NOT completed (nothing was sent or paid). Otherwise you may pay twice. Unlock anyway?"
       },
       "legStatus": {
         "Pending": "Pending",
@@ -2040,7 +2042,8 @@
         "instructionsRemaining": "Approving now pays only the parts below that are still waiting. Parts already paid or in progress are left alone.",
         "changed": "The legs changed since you opened this. Nothing was sent. Please review again.",
         "legBusy": "A change to one of the legs is still in progress. Wait for it to finish.",
-        "redriveNote": "Not yet confirmed by Airwallex: it is re-sent with the same payment reference, never as a second payment."
+        "redriveNote": "Not yet confirmed by Airwallex: it is re-sent with the same payment reference, never as a second payment.",
+        "partial": "Some legs started and some did not. Refresh and review before pressing again."
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",
@@ -2108,7 +2111,9 @@
         "none": "The request was not accepted and nothing was reserved. You can start again.",
         "failed": "We still could not confirm it. Please try again."
       },
-      "retryLost": "Try the same request again"
+      "retryLost": "Try the same request again",
+      "creating": "Sending your request…",
+      "conflictNote": "This request belongs to a withdrawal that already exists. Please review it first."
     }
   },
   "status": {

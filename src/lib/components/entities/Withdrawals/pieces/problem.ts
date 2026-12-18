@@ -214,7 +214,7 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
     typeof value.verified !== 'boolean' ||
     !validDate(value.syncedAt) ||
     !isObject(value.totals) ||
-    !['available', 'card', 'payNow', 'blocked'].every(k => nonNeg((value.totals as Record<string, unknown>)[k])) ||
+    !['available', 'card', 'payNow', 'blocked'].every(k => isCents((value.totals as Record<string, unknown>)[k])) ||
     !isObject(value.feeSpec) ||
     !nonNeg(value.feeSpec.percentage) ||
     !nonNeg(value.feeSpec.flatAmount) ||
@@ -250,25 +250,49 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
   return value as unknown as WithdrawalPiecesRes;
 }
 
+const WITHDRAWAL_STATUSES = ['Pending', 'Processing', 'Completed', 'RequireManualIntervention', 'Cancel', 'Rejected'];
+const LEG_STATUSES = ['Pending', 'Processing', 'Completed', 'Failed', 'SwitchedToPayNow', 'Cancelled', 'Skipped'];
+
 /**
- * A Pieces withdrawal as returned by a mutation. `expect` ties it to the request:
- * the id of the withdrawal acted on, the quote it was created from, its total, and
- * the status it should now be in. Anything else is not proof the action happened.
+ * A Pieces withdrawal as returned by a mutation. `expect` ties it to the request: the id of the
+ * withdrawal acted on, the quote it was created from, its total, the status it should now be in
+ * and (for a PayNow details update) the normalised beneficiary that was submitted. Every leg must
+ * be a real leg; anything else is not proof the action happened.
  */
 export function parseCreated(
   value: unknown,
-  expect: { id?: string; quoteHash?: string; totalGross?: number; status?: string } = {},
+  expect: {
+    id?: string;
+    quoteHash?: string;
+    totalGross?: number;
+    status?: string;
+    payNow?: { fullName: string; phone: string };
+  } = {},
 ): { id: string } | null {
   if (!isObject(value) || !isObject(value.principal) || !Array.isArray(value.legs) || value.legs.length === 0)
     return null;
+  const legsOk = value.legs.every(
+    l =>
+      isObject(l) &&
+      str(l.id) &&
+      (l.rail === 'Card' || l.rail === 'PayNow') &&
+      LEG_STATUSES.includes(l.status as string) &&
+      finite(l.gross),
+  );
+  if (!legsOk) return null;
   const p = value.principal;
   if (!str(p.id) || p.id.length === 0 || p.flow !== 'Pieces') return null;
   if (!isObject(p.record) || !finite(p.record.amount) || p.record.method !== 'Pieces') return null;
-  if (!isObject(p.status) || !str(p.status.status)) return null;
+  if (!isObject(p.status) || !str(p.status.status) || !WITHDRAWAL_STATUSES.includes(p.status.status)) return null;
   if (expect.id !== undefined && p.id !== expect.id) return null;
   if (expect.quoteHash !== undefined && p.quoteHash !== expect.quoteHash) return null;
   if (expect.totalGross !== undefined && cents(p.record.amount) !== cents(expect.totalGross)) return null;
   if (expect.status !== undefined && p.status.status !== expect.status) return null;
+  if (
+    expect.payNow !== undefined &&
+    (p.payNowFullName !== expect.payNow.fullName || p.payNowPhone !== expect.payNow.phone)
+  )
+    return null;
   return { id: p.id };
 }
 

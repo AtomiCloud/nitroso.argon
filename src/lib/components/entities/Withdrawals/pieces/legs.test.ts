@@ -132,7 +132,7 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
   it('an unverified leg that the fee fully absorbed does not block (it never executes)', () => {
     const absorbed = withLegs(mixed(), l =>
       l.map((x, i) =>
-        i === 1 ? { ...x, verified: false, absorbedByFee: true, net: 0, status: 'Skipped' as const } : x,
+        i === 1 ? { ...x, verified: false, absorbedByFee: true, fee: x.gross, net: 0, status: 'Skipped' as const } : x,
       ),
     );
     expect(piecesApproveGate(absorbed).allowed).toBe(true);
@@ -193,20 +193,20 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
     expect(executableLegs(stale)).toEqual([]);
   });
 
-  it('a Processing + unconfirmed leg is re-driven only inside its re-drive window, and is disclosed as an executable leg', () => {
+  it('a Processing + unconfirmed leg is re-driven only when the SERVER says so (its window, its clock), and is disclosed', () => {
     const until = new Date(Date.now() + 3 * 86_400_000).toISOString();
-    const unconfirmed = (redrivableUntil: string | null, executable = true) =>
-      withLegs(mixed(), l => [{ ...l[0], status: 'Processing' as const, executable, redrivableUntil }, l[1]]);
-    const ok = unconfirmed(until);
+    const unconfirmed = (executable: boolean) =>
+      withLegs(mixed(), l => [{ ...l[0], status: 'Processing' as const, executable, redrivableUntil: until }, l[1]]);
+    const ok = unconfirmed(true);
     expect(executableLegs(ok).map(x => x.id)).toContain(ok.legs![0].id);
     expect(piecesApproveGate(asStatus(ok, 'Processing')).allowed).toBe(true);
-    // past the window (or no window): reconcile / manual only, and it does not block the other leg
-    const past = unconfirmed(new Date(Date.now() - 1000).toISOString());
-    expect(executableLegs(past).map(x => x.id)).toEqual([past.legs![1].id]);
-    expect(executableLegs(unconfirmed(null)).map(x => x.id)).toEqual([ok.legs![1].id]);
-    expect(piecesApproveGate(asStatus(past, 'Processing')).allowed).toBe(true);
-    // once Airwallex confirmed it, it is not re-driven whatever the flag says
-    expect(executableLegs(withLegs(ok, l => [confirmed({ ...l[0] }), l[1]])).map(x => x.id)).toEqual([ok.legs![1].id]);
+    // the window closed (or Airwallex confirmed it): the server says executable=false and it only blocks itself
+    const closed = unconfirmed(false);
+    expect(executableLegs(closed).map(x => x.id)).toEqual([closed.legs![1].id]);
+    expect(piecesApproveGate(asStatus(closed, 'Processing')).allowed).toBe(true);
+    // argon never invents permission: a leg that is neither Pending nor Processing is never paid, whatever the flag says
+    const done = withLegs(ok, l => [{ ...l[0], status: 'Completed' as const }, l[1]]);
+    expect(executableLegs(done).map(x => x.id)).toEqual([ok.legs![1].id]);
     // expectedLegs for Approve = exactly the executable legs
     expect(expectedLegsFor(ok).map(x => x.legId)).toEqual(executableLegs(ok).map(x => x.id));
   });
@@ -256,7 +256,7 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
     // no legs at all cannot add up to the withdrawal's total: unreadable, never "nothing to do"
     expect(piecesApproveGate(withLegs(mixed(), () => [])).reason).toBe('invalid');
     const allAbsorbed = withLegs(mixed(), l =>
-      l.map(x => ({ ...x, absorbedByFee: true, net: 0, status: 'Skipped' as const })),
+      l.map(x => ({ ...x, absorbedByFee: true, fee: x.gross, net: 0, status: 'Skipped' as const })),
     );
     expect(piecesApproveGate(allAbsorbed).reason).toBe('noLegs');
     expect(piecesApproveGate({ ...mixed(), legs: undefined } as never).reason).toBe('invalid');
@@ -407,7 +407,7 @@ describe('leg views', () => {
     expect(legPayoutStage({ ...samplePayNowLeg(), rail: 'Card' })).toBe('none');
   });
   it('an absorbed leg is flagged so nothing is shown as sent', () => {
-    const v = legView(sampleCardLeg({ absorbedByFee: true, net: 0, status: 'Skipped' }), { admin: false });
+    const v = legView(sampleCardLeg({ absorbedByFee: true, fee: 20, net: 0, status: 'Skipped' }), { admin: false });
     expect(v.absorbedByFee).toBe(true);
     expect(v.net).toBe(0);
   });
@@ -616,5 +616,42 @@ describe('v1.8/v1.9 additions', () => {
       samplePayNowLeg({ id: 'later', fee: 0, gross: 20, net: 20 }),
     ]);
     expect(executableLegs(f).map(x => x.id)).toEqual(['later']);
+  });
+});
+
+describe('leg money validation (round 4)', () => {
+  it('refuses negative, sub-cent and non-reconciling amounts and empty/zero slices', () => {
+    const bad = (over: Partial<WithdrawalLegRes>) =>
+      parsePiecesWithdrawal(withLegs(mixed(), l => [l[0], { ...l[1], ...over }]));
+    expect(bad({ gross: 9, fee: -1, net: 10 })).toBeNull();
+    expect(bad({ fee: 1.151 })).toBeNull();
+    expect(bad({ net: 24.84 })).toBeNull(); // gross - fee must equal net
+    expect(
+      bad({ slices: [{ lotId: 'x', amount: 0, source: 'PayNow', pieceCreatedAt: '2026-11-02T10:00:00Z' }] }),
+    ).toBeNull();
+    expect(bad({ slices: [] })).toBeNull();
+    expect(bad({})).not.toBeNull();
+  });
+  it('the leg sum must match the withdrawal exactly, including the fee kept by a switched leg', () => {
+    const f = withLegs(mixed(), l => [
+      { ...l[0], status: 'SwitchedToPayNow' as const, fee: 1, net: 19, executable: false },
+      l[1],
+      samplePayNowLeg({ id: 'took-over', fee: 0, gross: 19, net: 19 }),
+    ]);
+    expect(parsePiecesWithdrawal(f)).not.toBeNull();
+    // a replacement that took the wrong amount over breaks the invariant
+    expect(
+      parsePiecesWithdrawal(withLegs(f, l => l.map(x => (x.id === 'took-over' ? { ...x, gross: 9, net: 9 } : x)))),
+    ).toBeNull();
+  });
+});
+
+describe('PayNow details editor freeze', () => {
+  it('is closed once any PayNow leg has a payout, in BOTH eligible statuses', () => {
+    const d = w(WID.detailsRequired);
+    expect(needsPayNowDetailsForm(d, false)).toBe(true);
+    const withPayout = withLegs(d, l => l.map(x => (x.rail === 'PayNow' ? { ...x, payout: failedPayout } : x)));
+    expect(needsPayNowDetailsForm(withPayout, false)).toBe(false);
+    expect(needsPayNowDetailsForm(setPrincipal(withPayout, { status: { status: 'Pending' } }), false)).toBe(false);
   });
 });

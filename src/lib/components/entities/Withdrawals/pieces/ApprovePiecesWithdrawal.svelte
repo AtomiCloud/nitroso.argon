@@ -40,13 +40,41 @@
     $: availability = piecesApproveAvailability(withdrawal, approvalState);
     // 'blocked' is a normal, explained state (the gate shows why); only an unread outcome needs a refresh
     $: needsStatusRefresh = approvalState === 'unknown' || approvalState === 'refreshing';
-    // only the legs this press would pay (contract v1.5: the still-Pending ones)
-    $: views = executableLegs(withdrawal).map(l => legView(l, {admin: true}));
     $: remaining = withdrawal.principal.status.status !== 'Pending';
-    // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
-    $: redriveIds = new Set(executableLegs(withdrawal).filter(l => l.status === 'Processing').map(l => l.id));
+
+    /**
+     * ONE snapshot of what the admin reviews: the legs this press would pay, the beneficiary and the
+     * exact request lists. The dialog shows it, the request carries it. If the withdrawal changes after
+     * the dialog opened, nothing is sent (the signature no longer matches) and the review is redone.
+     */
+    interface Review {
+        signature: string;
+        views: ReturnType<typeof legView>[];
+        executableIds: string[];
+        redriveIds: Set<string>;
+        expectedLegs: ReturnType<typeof expectedLegsFor>;
+        beneficiary: ReturnType<typeof expectedPayNowFor>;
+        payNow: boolean;
+    }
+    const takeReview = (w: WithdrawalRes): Review => {
+        const exec = executableLegs(w);
+        return {
+            signature: legsSignature(w),
+            views: exec.map(l => legView(l, {admin: true})),
+            executableIds: exec.map(l => l.id),
+            // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
+            redriveIds: new Set(exec.filter(l => l.status === 'Processing').map(l => l.id)),
+            expectedLegs: expectedLegsFor(w),
+            beneficiary: expectedPayNowFor(w),
+            payNow: exec.some(l => l.rail === 'PayNow' && !l.absorbedByFee),
+        };
+    };
+    let review: Review = takeReview(withdrawal);
+    $: if (!dialogOpen) review = takeReview(withdrawal);
+    $: views = review.views;
+    $: redriveIds = review.redriveIds;
     $: payNowLegs = views.filter(v => v.rail === 'PayNow' && !v.absorbedByFee);
-    $: payNowLeg = payNowLegs.length > 0;
+    $: payNowLeg = review.payNow;
 
     // the PayNow payee's legal name: prefilled from the withdrawal, confirmed by the admin
     let payeeName = "";
@@ -55,13 +83,11 @@
     $: payeeError = payNowLeg ? validatePayeeName(payeeName) : null;
     // a Switch / Mark paid in progress (or unresolved) on ANY leg changes what Approve would pay
     $: legBusy = legsOf(withdrawal).some(l => isLegLocked(legLockKey(id, l.id), $legLocks));
-    // what the admin reviewed when the dialog opened: if the legs change underneath, they must review again
-    let reviewed = "";
     $: canSubmit = !submitting && !legBusy && approvalState === 'ready' && safety.canSubmit(withdrawal) && payeeError == null;
 
     function onOpenChange(open: boolean) {
         if (!open) return;
-        reviewed = legsSignature(withdrawal);
+        review = takeReview(withdrawal);
         payeeName = withdrawal.principal.payNowFullName ?? withdrawal.principal.payeeName ?? "";
         payeeTouched = false;
         serverPayeeError = false;
@@ -88,7 +114,7 @@
         payeeTouched = true;
         serverPayeeError = false;
         if (!canSubmit) return;
-        if (legsSignature(withdrawal) !== reviewed) {
+        if (legsSignature(withdrawal) !== review.signature) {
             // the amounts or legs changed since the dialog was opened: nothing is sent
             toast.error($_('withdrawals.pieces.approve.changed', {locale: $lang}));
             dialogOpen = false;
@@ -97,11 +123,11 @@
         if (!safety.begin(withdrawal)) return;
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
-        const beneficiary = expectedPayNowFor(withdrawal);
+        const reviewedNow = review;
         const body = {
-            ...(payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : {}),
-            expectedLegs: expectedLegsFor(withdrawal),
-            ...(beneficiary ? {expectedPayNow: beneficiary} : {}),
+            ...(reviewedNow.payNow ? {payeeName: normalizePayeeName(payeeName)} : {}),
+            expectedLegs: reviewedNow.expectedLegs,
+            ...(reviewedNow.beneficiary ? {expectedPayNow: reviewedNow.beneficiary} : {}),
         };
         const call = await callPieces(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}));
         const accepted = call.kind === 'ok';
@@ -112,10 +138,14 @@
         const fresh = await refreshStatus();
         submitting = false;
         if (accepted) {
-            // trust only the fresh GET: it must show the payments have started
-            if (fresh && !piecesApproveGate(fresh).allowed) {
+            // trust only the fresh GET, and only the legs that were reviewed: each (re-sent ones aside) must have left the executable set
+            const stillExec = fresh ? new Set(executableLegs(fresh).map(l => l.id)) : null;
+            const fresh1 = reviewedNow.executableIds.filter(x => !reviewedNow.redriveIds.has(x));
+            if (stillExec && fresh1.length > 0 && fresh1.every(x => !stillExec.has(x))) {
                 toast.info($_('withdrawals.pieces.approve.started', {locale: $lang}));
                 dialogOpen = false;
+            } else if (stillExec && fresh1.some(x => !stillExec.has(x))) {
+                toast.error($_('withdrawals.pieces.approve.partial', {locale: $lang}));
             } else {
                 toast.error($_('withdrawals.approve.statusUnknown', {locale: $lang}));
             }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import type { ApprovalStorage } from '../approval';
-import { LegActionGuard, isLegLocked, legLockKey, legLocks, type LegCallOutcome } from './leg-actions';
+import { LegActionGuard, isLegLocked, legLockKey, legLocks, releaseLegLock, type LegCallOutcome } from './leg-actions';
 
 function memoryStorage(): ApprovalStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -157,5 +157,70 @@ describe('LegActionGuard (lost-response lock, per leg)', () => {
     release({ kind: 'ok' });
     expect(await running).toBe('done');
     expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('an UNCHANGED leg after a lost action does not lift the lock (the request may still be completing)', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    const r = await g.run(
+      k,
+      async () => ({ kind: 'ambiguous' }),
+      async () => true,
+      'Failed|true',
+      before => before !== 'Failed|true',
+    );
+    expect(r).toBe('unknown');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    // still unchanged on a later read: still locked
+    expect(
+      await g.resolve(
+        k,
+        async () => true,
+        before => before !== 'Failed|true',
+      ),
+    ).toBe(false);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    // the leg visibly moved: lifted
+    expect(
+      await g.resolve(
+        k,
+        async () => true,
+        before => before !== 'Completed|false',
+      ),
+    ).toBe(true);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('a 2xx followed by an unchanged leg is not success; an explicit manual release is the only other way out', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    const r = await g.run(
+      k,
+      async () => ({ kind: 'ok' }),
+      async () => true,
+      'Failed|true',
+      () => false,
+    );
+    expect(r).toBe('unknown');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    expect(releaseLegLock(k, s)).toBe(true);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('a running action cannot be released manually', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    let release: (o: LegCallOutcome) => void = () => {};
+    const running = g.run(
+      k,
+      () => new Promise<LegCallOutcome>(r => (release = r)),
+      async () => true,
+    );
+    expect(releaseLegLock(k, s)).toBe(false);
+    release({ kind: 'ok' });
+    await running;
   });
 });

@@ -38,8 +38,9 @@
         problem = null;
         if (submitting || !check.ok || !check.value) return;
         submitting = true;
-        const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", check.value!), $_('withdrawals.pieces.details.failed', {locale: $lang}));
-        if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawalId})) {
+        const value = check.value;
+        const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", value), $_('withdrawals.pieces.details.failed', {locale: $lang}));
+        if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawalId, payNow: {fullName: value.payNowFullName, phone: value.payNowPhone}})) {
             toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
             dispatch('updated', r.data);
             invalidateAll();

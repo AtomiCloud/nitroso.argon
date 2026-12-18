@@ -43,7 +43,10 @@ describe('ApprovalSafety with the Pieces policy (393 locking, per withdrawal)', 
     // the fresh GET shows the payments HAVE started: stays blocked
     const started = structuredClone(w);
     started.principal.status = { status: 'Processing' };
-    for (const l of started.legs!) l.status = 'Processing';
+    for (const l of started.legs!) {
+      l.status = 'Processing';
+      l.executable = false;
+    }
     const r1 = await safety.refresh(async () => started);
     expect(r1).not.toBeNull();
     expect(safety.state).toBe('blocked');

@@ -37,11 +37,16 @@
     import {checkPayNowDetails} from "./validation";
     import {parseCreated, parsePieces, parseQuote, problemCode, problemI18nKey, type ProblemLike} from "./problem";
     import {callPieces} from "./call";
-    import {createLock, newClientRequestId, retryUnresolvedCreate, runCreate} from "./create-lock";
+    import {createLock, newClientRequestId, runCreate, syncCreateLock} from "./create-lock";
+    import {classifyCreateCall} from "./create-send";
+    import UnresolvedCreate from "./UnresolvedCreate.svelte";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import QuotePanel from "./QuotePanel.svelte";
 
     export let initial: WithdrawalPiecesRes;
+    /** the signed-in user's id: their unresolved create is kept under it */
+    export let owner: string;
+    syncCreateLock(owner);
 
     let dialogOpen = false;
     let data: WithdrawalPiecesRes = initial;
@@ -187,9 +192,13 @@
         // one fresh idempotency key per user-initiated create: a lost answer is retried with the SAME key and body
         const req = buildCreateReq(picks, q, details.value, newClientRequestId());
         rejected = null;
-        const outcome = await runCreate({req, totalGross: q.totalGross}, r => sendCreate(r, q.totalGross, picks));
+        const outcome = await runCreate(owner, {req, totalGross: q.totalGross}, r => sendCreate(r, q.totalGross, picks));
         switch (outcome.kind) {
             case 'locked':
+                break;
+            case 'conflict':
+                // the key belongs to an already committed withdrawal: the notice above explains and keeps the lock
+                invalidateAll();
                 break;
             case 'created':
                 toast.info($_('withdrawals.pieces.created', {locale: $lang, values: {amount: formatMoney(q.totalNet, $lang)}}));
@@ -232,29 +241,9 @@
         }
     }
 
-    // send one create and classify the answer. 200 (an idempotent replay) and 201 are both "created", but only
-    // for a body that really is THIS withdrawal (same quote, same total); anything else is a lost answer.
     async function sendCreate(req: CreatePiecesWithdrawalReq, totalGross: number, picks: readonly WithdrawalPickReq[]): Promise<CreateOutcome> {
         const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), $_('withdrawals.create.failed', {locale: $lang}));
-        if (r.kind === 'problem') return classifyCreateError(r.problem, picks);
-        const ok = (r.status === 200 || r.status === 201) && parseCreated(r.data, {quoteHash: req.quoteHash, totalGross, status: undefined});
-        return ok ? {kind: 'created'} : {kind: 'ambiguous', problem: {status: 0, detail: $_('withdrawals.create.failed', {locale: $lang})}};
-    }
-
-    // a lost answer: send the very same request again; the server returns the original withdrawal or handles it once
-    async function retryLost() {
-        const out = await retryUnresolvedCreate((req, p) => sendCreate(req, p.totalGross, req.picks));
-        if (out.kind === 'created') {
-            toast.info($_('withdrawals.pieces.reconcile.created', {locale: $lang}));
-            dialogOpen = false;
-            invalidateAll();
-        } else if (out.kind === 'ambiguous') {
-            toast.error($_('withdrawals.pieces.reconcile.failed', {locale: $lang}));
-        } else if (out.kind !== 'locked' && out.kind !== 'nothing') {
-            // refused for real (nothing was reserved): start again from a fresh listing
-            toast.info($_('withdrawals.pieces.reconcile.none', {locale: $lang}));
-            void loadPieces();
-        }
+        return classifyCreateCall(r, req, totalGross, picks, $_('withdrawals.create.failed', {locale: $lang}));
     }
 
     const setChecked = (id: string, checked: boolean) => (selection = {...selection, [id]: {...selection[id], checked}});
@@ -422,15 +411,7 @@
                     {#if problemText}
                         <p class="text-sm text-destructive" role="alert" data-testid="create-problem">{problemText}</p>
                     {/if}
-                    {#if locked}
-                        <div class="flex flex-col gap-2" data-testid="create-locked">
-                            <p class="text-sm text-destructive" role="alert">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
-                            <div class="flex flex-wrap gap-2">
-                                <Button variant="outline" size="sm" href="/withdrawals" data-testid="view-list">{$_('withdrawals.pieces.viewList', {locale: $lang})}</Button>
-                                <Button variant="outline" size="sm" on:click={retryLost} disabled={$createLock === 'resolving'} data-testid="retry-lost">{$_('withdrawals.pieces.retryLost', {locale: $lang})}</Button>
-                            </div>
-                        </div>
-                    {/if}
+                    <UnresolvedCreate {owner} on:created={() => (dialogOpen = false)} on:refused={() => loadPieces()}/>
 
                     <Button class="my-2" on:click={confirm} disabled={blocker != null && blocker !== 'quoteExpired'}
                             data-testid="confirm">

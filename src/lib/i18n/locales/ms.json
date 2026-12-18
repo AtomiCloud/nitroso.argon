@@ -2022,7 +2022,9 @@
         "unclear": "Kami tidak dapat mengesahkan apa yang berlaku. Tindakan kekal dikunci sehingga status dimuat semula.",
         "railChangedHint": "Kad tidak lagi boleh menerima bayaran balik ini. Tukar ke PayNow.",
         "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan: {reason}",
-        "arn": "Rujukan bank (ARN):"
+        "arn": "Rujukan bank (ARN):",
+        "release": "Saya sahkan ia tidak dilakukan: buka kunci",
+        "releaseConfirm": "Buka kunci hanya jika anda pasti percubaan pertama TIDAK siap (tiada apa dihantar atau dibayar). Jika tidak, anda mungkin membayar dua kali. Buka kunci juga?"
       },
       "legStatus": {
         "Pending": "Menunggu",
@@ -2040,7 +2042,8 @@
         "instructionsRemaining": "Kelulusan kini hanya membayar bahagian di bawah yang masih menunggu. Bahagian yang sudah dibayar atau sedang diproses tidak disentuh.",
         "changed": "Bahagian berubah sejak anda membukanya. Tiada apa dihantar. Sila semak semula.",
         "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai.",
-        "redriveNote": "Belum disahkan oleh Airwallex: ia dihantar semula dengan rujukan pembayaran yang sama, bukan sebagai pembayaran kedua."
+        "redriveNote": "Belum disahkan oleh Airwallex: ia dihantar semula dengan rujukan pembayaran yang sama, bukan sebagai pembayaran kedua.",
+        "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2108,7 +2111,9 @@
         "none": "Permintaan tidak diterima dan tiada apa ditempah. Anda boleh bermula semula.",
         "failed": "Kami masih tidak dapat mengesahkannya. Sila cuba lagi."
       },
-      "retryLost": "Cuba permintaan yang sama sekali lagi"
+      "retryLost": "Cuba permintaan yang sama sekali lagi",
+      "creating": "Menghantar permintaan anda…",
+      "conflictNote": "Permintaan ini milik pengeluaran yang sudah wujud. Sila semaknya dahulu."
     }
   },
   "status": {

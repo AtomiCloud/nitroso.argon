@@ -4,6 +4,7 @@ import {
   PIECES_PROBLEM_STATUS,
   isDefinitiveRejection,
   parsePieces,
+  parseCreated,
   parseQuote,
   problemCode,
   problemI18nKey,
@@ -192,6 +193,49 @@ describe('callPieces keeps the real http status', () => {
       throw thrown(409, { type: T('quote_changed'), data: { quote: 1 } });
     }, 'x');
     expect(r.kind === 'problem' && r.problem.data).toEqual({ quote: 1 });
+  });
+});
+
+describe('parseCreated (operation-specific)', () => {
+  const ok = () => ({
+    principal: {
+      id: 'w1',
+      flow: 'Pieces',
+      quoteHash: 'h',
+      record: { amount: 46, method: 'Pieces' },
+      status: { status: 'Pending' },
+      payNowFullName: 'TAN',
+      payNowPhone: '+65-91234567',
+    },
+    legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 20 }],
+  });
+  it('accepts a real withdrawal that matches the request', () => {
+    expect(
+      parseCreated(ok(), {
+        id: 'w1',
+        quoteHash: 'h',
+        totalGross: 46,
+        status: 'Pending',
+        payNow: { fullName: 'TAN', phone: '+65-91234567' },
+      }),
+    ).toEqual({ id: 'w1' });
+  });
+  it('refuses a mismatch on any of id / quote / total / status / submitted beneficiary', () => {
+    expect(parseCreated(ok(), { id: 'other' })).toBeNull();
+    expect(parseCreated(ok(), { quoteHash: 'x' })).toBeNull();
+    expect(parseCreated(ok(), { totalGross: 45 })).toBeNull();
+    expect(parseCreated(ok(), { status: 'Cancel' })).toBeNull();
+    expect(parseCreated(ok(), { payNow: { fullName: 'TAN', phone: '+65-98765432' } })).toBeNull();
+  });
+  it('refuses malformed legs, unknown statuses and empty bodies', () => {
+    expect(parseCreated({ ...ok(), legs: [null] })).toBeNull();
+    expect(parseCreated({ ...ok(), legs: [{ id: 'l', rail: 'Wire', status: 'Pending', gross: 1 }] })).toBeNull();
+    expect(parseCreated({ ...ok(), legs: [] })).toBeNull();
+    const weird = ok();
+    weird.principal.status.status = 'Weird';
+    expect(parseCreated(weird)).toBeNull();
+    expect(parseCreated(null)).toBeNull();
+    expect(parseCreated({ principal: {}, legs: [] })).toBeNull();
   });
 });
 

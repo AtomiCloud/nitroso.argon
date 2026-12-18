@@ -265,7 +265,8 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const pr = piecesRes();
       if (!pr) return json(400, problemBody('pieces_not_enabled'));
       const req = body as CreatePiecesWithdrawalReq;
-      const picksKey = (req.picks ?? []).map(p => `${p.lotId}:${cents(p.amount)}`).join('|');
+      // the replay fingerprint: the picks AND the beneficiary (normalised), not the quote hash
+      const picksKey = `${(req.picks ?? []).map(p => `${p.lotId}:${cents(p.amount)}`).join('|')}#${req.payNowFullName ?? ''}#${req.payNowPhone ?? ''}`;
       const seen = req.clientRequestId ? idempotency.get(req.clientRequestId) : undefined;
       if (seen) {
         // same key + same picks: the ORIGINAL withdrawal, nothing reserved twice; a different body is a conflict
@@ -299,6 +300,12 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         ...(r.quote.payNowLeg
           ? [
               samplePayNowLeg({
+                slices: r.quote.payNowLeg.parts.map(p => ({
+                  lotId: p.lotId,
+                  amount: p.amount,
+                  source: 'PayNow' as const,
+                  pieceCreatedAt: pr.pieces.find(x => x.id === p.lotId)?.createdAt ?? NOW,
+                })),
                 gross: r.quote.payNowLeg.gross,
                 fee: r.quote.payNowLeg.fee,
                 net: r.quote.payNowLeg.net,

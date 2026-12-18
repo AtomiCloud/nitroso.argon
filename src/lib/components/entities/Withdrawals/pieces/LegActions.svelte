@@ -19,8 +19,8 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
-    import {legActionGate, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
-    import {LegActionGuard, legLockKey, legLocks, isLegLocked, type LegCallOutcome} from "./leg-actions";
+    import {legActionGate, legsOf, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
+    import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {isDefinitiveRejection, problemI18nKey, type ProblemLike} from "./problem";
 
     type CallResult = {ok: boolean; problem?: ProblemLike};
@@ -58,8 +58,19 @@
         return true;
     }
 
+    /** what makes a leg visibly different after an action: status, failure flag and whether a refund/payout exists */
+    const legSig = (l: WithdrawalLegRes): string =>
+        `${l.status}|${l.definitivelyFailed}|${l.executable}|${l.refund != null}|${l.payout != null}`;
+    const liveLeg = () => legsOf(withdrawal).find(x => x.id === leg.id);
+
     async function run(action: LegAction, call: () => Promise<CallResult>) {
         if (busy) return;
+        // decide again at the moment of the click: the screen may be stale or the leg may have moved
+        const gate = legActionGate(withdrawal, leg.id, action, state, false);
+        if (!gate.allowed) {
+            toast.error($_('withdrawals.pieces.leg.actionFailed', {locale: $lang}));
+            return;
+        }
         busy = true;
         unclear = false;
         let shown: ProblemLike | null = null;
@@ -72,6 +83,11 @@
                 return isDefinitiveRejection(r.problem) ? {kind: 'rejected'} : {kind: 'ambiguous'};
             },
             reload,
+            legSig(leg),
+            before => {
+                const now = liveLeg();
+                return now ? legSig(now) !== before : true;
+            },
         );
         busy = false;
         if (result === 'done') {
@@ -102,9 +118,17 @@
     };
 
     async function resolveUnclear() {
-        // only an UNRESOLVED lock can be resolved from here, never one still running
-        await guard.resolve(legLockKey(wid, leg.id), reload);
-        unclear = false;
+        // only an UNRESOLVED lock can be resolved from here, never one still running, and only if the leg visibly moved
+        const ok = await guard.resolve(legLockKey(wid, leg.id), reload, before => {
+            const now = liveLeg();
+            return now ? legSig(now) !== before : true;
+        });
+        unclear = !ok;
+    }
+
+    // the admin confirms the first attempt did not go through (or was not made): the only way to lift an unchanged lock
+    function releaseManually() {
+        if (window.confirm($_('withdrawals.pieces.leg.releaseConfirm', {locale: $lang}))) releaseLegLock(legLockKey(wid, leg.id));
     }
 </script>
 
@@ -162,6 +186,7 @@
             <div class="flex flex-col gap-2 text-sm">
                 <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
                 <Button variant="outline" size="sm" class="self-start" on:click={resolveUnclear}>{$_('withdrawals.payout.refresh', {locale: $lang})}</Button>
+                <Button variant="outline" size="sm" class="self-start" on:click={releaseManually} data-testid="release-leg-lock">{$_('withdrawals.pieces.leg.release', {locale: $lang})}</Button>
             </div>
         {:else if unclear}
             <p role="status" class="text-sm text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>

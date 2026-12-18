@@ -66,11 +66,18 @@ export class LegActionGuard {
    * throw/return false when the fresh data could not be read and validated.
    * ok/ambiguous → a successful reload is required before the lock lifts.
    */
-  async run(key: string, call: () => Promise<LegCallOutcome>, reload: () => Promise<boolean>): Promise<LegRunResult> {
+  async run(
+    key: string,
+    call: () => Promise<LegCallOutcome>,
+    reload: () => Promise<boolean>,
+    /** a short signature of the leg BEFORE the action, kept with the lock; with `changed` it is the proof an outcome needs */
+    before?: string,
+    changed?: (before: string) => boolean,
+  ): Promise<LegRunResult> {
     if (isLegLocked(key, get(states), this.storage)) return 'locked';
     try {
       if (!this.storage) throw new Error('storage unavailable');
-      this.storage.setItem(storageKey(key), '1');
+      this.storage.setItem(storageKey(key), before || '1');
     } catch {
       setState(key, 'unknown');
       return 'locked';
@@ -88,14 +95,14 @@ export class LegActionGuard {
     }
     // the call has returned: from here the lock is 'unknown' until a fresh read lifts it
     setState(key, 'unknown');
-    return (await this.resolve(key, reload)) ? (outcome.kind === 'ok' ? 'done' : 'unknown') : 'unknown';
+    return (await this.resolve(key, reload, changed)) ? (outcome.kind === 'ok' ? 'done' : 'unknown') : 'unknown';
   }
 
   /**
    * Read fresh state; only a successful read lifts an UNRESOLVED lock. An action
    * that is still running ('busy') is never resolved from here. Returns whether it did.
    */
-  async resolve(key: string, reload: () => Promise<boolean>): Promise<boolean> {
+  async resolve(key: string, reload: () => Promise<boolean>, changed?: (before: string) => boolean): Promise<boolean> {
     // only ONE recovery read at a time, and never over a running action: whoever holds the lock owns it
     const current = get(states)[key];
     if (current === 'busy' || current === 'resolving') return false;
@@ -107,6 +114,18 @@ export class LegActionGuard {
       fresh = false;
     }
     if (fresh) {
+      // an unchanged read proves nothing: the request may still be completing, and a manual payment
+      // could be sent twice. Only a leg that visibly moved (or an explicit manual release) lifts the lock.
+      let before: string | null = null;
+      try {
+        before = this.storage?.getItem(storageKey(key)) ?? null;
+      } catch {
+        before = null;
+      }
+      if (changed && (before === null || !changed(before))) {
+        setState(key, 'unknown');
+        return false;
+      }
       this.clear(key);
       return true;
     }
@@ -124,4 +143,16 @@ export class LegActionGuard {
     }
     setState(key, null);
   }
+}
+
+/** Explicit, human-confirmed release of an unresolved leg lock (never of a running one). */
+export function releaseLegLock(key: string, storage: ApprovalStorage | null = sessionStorageOrNull()): boolean {
+  if (get(states)[key] === 'busy' || get(states)[key] === 'resolving') return false;
+  try {
+    storage?.removeItem(storageKey(key));
+  } catch {
+    return false;
+  }
+  setState(key, null);
+  return true;
 }

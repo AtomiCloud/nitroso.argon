@@ -41,7 +41,8 @@ function validSlice(x: unknown): boolean {
   return (
     object(x) &&
     typeof x.lotId === 'string' &&
-    finite(x.amount) &&
+    centsAmount(x.amount) &&
+    x.amount > 0 &&
     typeof x.source === 'string' &&
     typeof x.pieceCreatedAt === 'string'
   );
@@ -58,7 +59,9 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (typeof leg.executable !== 'boolean' || typeof leg.postSettlementFailure !== 'boolean') return false;
   if (leg.redrivableUntil != null && typeof leg.redrivableUntil !== 'string') return false;
   if (!('refund' in leg) || !('payout' in leg)) return false;
-  if (!finite(leg.gross) || !finite(leg.fee) || !finite(leg.net)) return false;
+  if (!centsAmount(leg.gross) || !centsAmount(leg.fee) || !centsAmount(leg.net)) return false;
+  // gross - fee = net, exactly, in cents
+  if (c(leg.gross) - c(leg.fee) !== c(leg.net)) return false;
   if (!Array.isArray(leg.slices) || !leg.slices.every(validSlice)) return false;
   if (leg.refund != null && !validRefund(leg.refund)) return false;
   if (leg.payout != null && !payoutIsValid(leg.payout)) return false;
@@ -75,6 +78,9 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
 
 /** Cents of a leg, for the completeness check only. */
 const c = (n: number): number => Math.round(n * 100);
+/** a non-negative amount with at most 2 decimals that converts to safe integer cents */
+const centsAmount = (v: unknown): v is number =>
+  finite(v) && v >= 0 && Number.isSafeInteger(Math.round(v * 100)) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 const nullableText = (v: unknown): boolean => v == null || typeof v === 'string';
 
 /**
@@ -140,10 +146,9 @@ const hasStarted = (leg: WithdrawalLegRes): boolean =>
  * Is this leg one Approve would execute now? The SERVER decides (`executable`, v1.11:
  * a Pending non-absorbed leg, or a Processing + unconfirmed leg inside its same-attempt
  * re-drive window); argon only adds sanity checks on top, never extra permission:
- * absorbed / retired legs, a post-settlement failure, a leg that Airwallex has already
- * confirmed or a re-drive window that has closed are never executed.
+ * absorbed / retired legs and a post-settlement failure are never executed.
  */
-export function isExecutableLeg(leg: WithdrawalLegRes, now: Date = new Date()): boolean {
+export function isExecutableLeg(leg: WithdrawalLegRes): boolean {
   if (leg.executable !== true || leg.absorbedByFee || RETIRED_LEG_STATUSES.has(leg.status)) return false;
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return false;
   if (leg.status === 'Pending') {
@@ -151,12 +156,9 @@ export function isExecutableLeg(leg: WithdrawalLegRes, now: Date = new Date()): 
     if (leg.payout != null) return isRetryAfterDefiniteFailure(leg);
     return !leg.definitivelyFailed;
   }
-  if (leg.status === 'Processing') {
-    const confirmed = !!(leg.refund?.airwallexRefundId || leg.payout?.transferId || leg.payout?.confirmationNumber);
-    const until = Date.parse(leg.redrivableUntil ?? '');
-    return !confirmed && Number.isFinite(until) && until > now.getTime();
-  }
-  return false;
+  // Processing + unconfirmed inside its same-attempt re-drive window: the server owns that decision
+  // (its clock and its notion of "confirmed"), so argon does not second-guess it with its own
+  return leg.status === 'Processing';
 }
 
 /** A Pending PayNow leg whose earlier attempt Airwallex DEFINITIVELY failed may be sent again. */
@@ -314,11 +316,11 @@ export const reevaluatePiecesApproval = (id: string, load: () => Promise<unknown
 export function needsPayNowDetailsForm(w: Pick<WithdrawalRes, 'principal' | 'legs'>, admin: boolean): boolean {
   if (admin || !isPiecesFlow(w.principal)) return false;
   const status = w.principal.status.status;
+  const payNow = (w.legs ?? []).filter(l => l.rail === 'PayNow' && !l.absorbedByFee);
+  // v1.11: the details are frozen once ANY PayNow leg has a transfer created (a persisted attempt counts), whatever the status
+  if (payNow.some(l => l.payout != null || l.status === 'Processing' || l.status === 'Completed')) return false;
   if (status === 'RequireManualIntervention') return w.principal.manualReason === 'paynow_details_required';
   if (status !== 'Pending') return false;
-  const payNow = (w.legs ?? []).filter(l => l.rail === 'PayNow' && !l.absorbedByFee);
-  // v1.11: the details are frozen once any PayNow leg has a transfer created
-  if (payNow.some(l => l.payout != null)) return false;
   return payNow.some(l => l.status === 'Pending');
 }
 
