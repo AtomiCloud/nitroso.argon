@@ -12,7 +12,6 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {Input} from "$lib/components/ui/input";
-    import {toResult} from "$lib/utility";
     import {api} from "../../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -22,7 +21,8 @@
     import {lang, formatMoney} from "$lib/i18n";
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
-    import {legsOf, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {callPieces} from "./call";
+    import {executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {hasProblemCode, problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
@@ -38,7 +38,9 @@
     $: availability = piecesApproveAvailability(withdrawal, approvalState);
     // 'blocked' is a normal, explained state (the gate shows why); only an unread outcome needs a refresh
     $: needsStatusRefresh = approvalState === 'unknown' || approvalState === 'refreshing';
-    $: views = legsOf(withdrawal).map(l => legView(l, {admin: true}));
+    // only the legs this press would pay (contract v1.5: the still-Pending ones)
+    $: views = executableLegs(withdrawal).map(l => legView(l, {admin: true}));
+    $: remaining = withdrawal.principal.status.status !== 'Pending';
     $: payNowLegs = views.filter(v => v.rail === 'PayNow' && !v.absorbedByFee);
     $: payNowLeg = payNowLegs.length > 0;
 
@@ -80,13 +82,10 @@
         if (!safety.begin(withdrawal)) return;
         submitting = true;
         const body = payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : undefined;
-        let problem: ProblemLike | null = null;
-        let accepted = false;
-        await toResult(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}))
-            .match({
-                ok: () => { accepted = true; },
-                err: (e) => { problem = e as ProblemLike; console.error(e); },
-            });
+        const call = await callPieces(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}));
+        const accepted = call.kind === 'ok';
+        const problem: ProblemLike | null = call.kind === 'problem' ? call.problem : null;
+        if (problem) console.error(problem);
         // Lock first whatever the answer was: it may not describe what happened.
         safety.fail();
         const fresh = await refreshStatus();
@@ -114,7 +113,7 @@
 <div class="flex flex-col gap-2 w-full lg:max-w-56" data-testid="approve-pieces">
     <Dialog.Root bind:open={dialogOpen} {onOpenChange}>
         <Dialog.Trigger disabled={!availability.allowed} class="w-full {buttonVariants({ variant: 'default' })}">
-            {$_('withdrawals.approve.trigger', {locale: $lang})}
+            {$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.trigger', {locale: $lang})}
         </Dialog.Trigger>
         <Dialog.Content class="max-h-full overflow-y-auto">
             {#if needsStatusRefresh}
@@ -124,10 +123,10 @@
                 </Button>
             {/if}
             <Dialog.Header>
-                <Dialog.Title>{$_('withdrawals.approve.title', {locale: $lang})}</Dialog.Title>
+                <Dialog.Title>{$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.title', {locale: $lang})}</Dialog.Title>
                 <Dialog.Description>
                     <div class="flex flex-col gap-4">
-                        <p class="text-justify py-2">{$_('withdrawals.pieces.approve.instructions', {locale: $lang})}</p>
+                        <p class="text-justify py-2">{$_(remaining ? 'withdrawals.pieces.approve.instructionsRemaining' : 'withdrawals.pieces.approve.instructions', {locale: $lang})}</p>
                         <ul class="flex flex-col gap-1 text-sm" data-testid="approve-legs">
                             {#each views as v (v.id)}
                                 <li class="flex justify-between gap-2">

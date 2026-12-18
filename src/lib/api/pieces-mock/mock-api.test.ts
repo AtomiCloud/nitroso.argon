@@ -18,13 +18,19 @@ import {
   createQuoteController,
   type CreateOutcome,
 } from '$lib/components/entities/Withdrawals/pieces/quote';
-import { buildPicks, initialSelection, selectAll } from '$lib/components/entities/Withdrawals/pieces/selection';
+import {
+  buildPicks,
+  initialSelection,
+  reconcileSelection,
+  selectAll,
+} from '$lib/components/entities/Withdrawals/pieces/selection';
 import {
   parsePiecesWithdrawal,
   piecesApproveGate,
   legActionGate,
 } from '$lib/components/entities/Withdrawals/pieces/legs';
 import { get } from 'svelte/store';
+import { callPieces } from '$lib/components/entities/Withdrawals/pieces/call';
 
 const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
   const calls: NonNullable<MockOptions['calls']> = [];
@@ -41,17 +47,10 @@ const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
   });
   return { api, calls, passthrough };
 };
-/**
- * What the app's toResult sees: a non-2xx response makes the generated client
- * throw the response, whose parsed JSON body is `.error` (a problem+json that
- * toResult returns as-is).
- */
+/** Every pieces call goes through callPieces: problems carry the REAL http status. */
 const out = async <T>(p: () => Promise<{ data: T }>): Promise<['ok', T] | ['err', ProblemLike]> => {
-  try {
-    return ['ok', (await p()).data];
-  } catch (e) {
-    return ['err', ((e as { error?: ProblemLike }).error ?? e) as ProblemLike];
-  }
+  const r = await callPieces(p, 'local failure');
+  return r.kind === 'ok' ? ['ok', r.data] : ['err', r.problem];
 };
 
 describe('mock + real API client: GET /Withdrawal/pieces', () => {
@@ -240,6 +239,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
 
     ctl.adopt(built.picks, outcome.quote);
     const base = {
+      listingReady: true,
       picksKey: built.key,
       hasPickErrors: false,
       quote: get(ctl.state),
@@ -289,7 +289,8 @@ describe('admin flows through the real client + mock', () => {
     expect(ak).toBe('ok');
     const w3 = await get_(api, WID.unverified);
     expect(w3.principal.status.status).toBe('Processing');
-    expect(piecesApproveGate(w3).reason).toBe('status');
+    // everything has started: nothing is left to pay, so Approve closes
+    expect(piecesApproveGate(w3).reason).toBe('nothingToPay');
   });
 
   it('failed card leg: Switch creates a NEW PayNow leg (fee 0) when the PayNow leg was already submitted (v1.2)', async () => {
@@ -376,4 +377,34 @@ describe('contract v1.3 through the client', () => {
     const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0', { payeeName: 'TAN AH KOW' }));
     expect(ak).toBe('ok');
   });
+});
+
+describe('contract v1.6: create refused because the balance changed', () => {
+  it.each(['amount_exceeds_available', 'piece_not_withdrawable', 'piece_not_found'] as const)(
+    '%s → rejected with that code, picks are kept where still valid',
+    async code => {
+      const { api } = make({ scenario: 'mixed', problems: { create: code } });
+      const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+      const p = parsePieces(pieces) as WithdrawalPiecesRes;
+      const sel = selectAll(p.pieces, initialSelection(p.pieces));
+      const built = buildPicks(p.pieces, sel);
+      const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
+      const [ck, err] = await out(() =>
+        api.vWithdrawalPiecesCreate(
+          '1.0',
+          buildCreateReq(built.picks, quote as never, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
+        ),
+      );
+      expect(ck).toBe('err');
+      const outcome = classifyCreateError(err as ProblemLike);
+      expect(outcome.kind).toBe('rejected');
+      expect(problemCode((outcome as { problem: ProblemLike }).problem)).toBe(code);
+
+      // the pieces were reloaded and the card piece now has less available: clamp, keep the rest
+      const smaller = { ...p.pieces[0], available: 12, cardAmount: 12 };
+      const reconciled = reconcileSelection(sel, [smaller, ...p.pieces.slice(1)]);
+      expect(reconciled[smaller.id]).toEqual({ checked: true, amountText: '12.00' });
+      expect(reconciled[p.pieces[1].id]).toEqual({ checked: true, amountText: '26.00' });
+    },
+  );
 });

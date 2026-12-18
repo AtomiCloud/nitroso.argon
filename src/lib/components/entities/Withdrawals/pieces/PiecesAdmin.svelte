@@ -7,7 +7,7 @@
     //@ts-ignore
     import * as Table from "$lib/components/ui/table";
     import {Badge} from "$lib/components/ui/badge";
-    import {toResult} from "$lib/utility";
+    import {callPieces} from "./call";
     import {api} from "../../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -17,7 +17,7 @@
     import {lang, formatDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
-    import {parsePiecesWithdrawal, piecesWithdrawalView, resyncAllowed} from "./legs";
+    import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
 
     export let withdrawal: WithdrawalRes;
 
@@ -27,28 +27,37 @@
     $: state = approvalStateFor(withdrawal.principal.id, $approvalStates);
     $: view = piecesWithdrawalView(withdrawal, {admin: true});
     $: canResync = resyncAllowed(withdrawal, state) && !syncing;
-    $: pending = withdrawal.principal.status.status === 'Pending';
+    // Approve also pays the remaining Pending legs of a Processing / parked withdrawal (e.g. a failover PayNow leg)
+    $: showApprove = ['Pending', 'Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? '');
 
     async function resync() {
         if (!canResync) return;
         syncing = true;
-        await toResult(() => $api.vWithdrawalSyncCreate(withdrawal.principal.id, "1.0"), $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}))
-            .match({
-                ok: async (res) => {
-                    // only a fully valid payload may replace what Approve is gated on
-                    const fresh = parsePiecesWithdrawal(res);
-                    if (fresh && fresh.principal.id === withdrawal.principal.id) {
-                        withdrawal = fresh;
-                        dispatch('updated', fresh);
-                    }
-                    toast.info($_('withdrawals.pieces.admin.resynced', {locale: $lang}));
-                    invalidateAll();
-                },
-                err: (e) => {
-                    console.error(e);
-                    toast.error(e.detail ?? e.type);
-                },
+        const id = withdrawal.principal.id;
+        const r = await callPieces(() => $api.vWithdrawalSyncCreate(id, "1.0"), $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
+        if (r.kind === 'ok') {
+            // the sync response only refreshes the screen; what unlocks Approve is a fresh GET
+            const fresh = parsePiecesWithdrawal(r.data);
+            if (fresh && fresh.principal.id === id) {
+                withdrawal = fresh;
+                dispatch('updated', fresh);
+            }
+            void reevaluatePiecesApproval(id, async () => {
+                const res = await $api.vWithdrawalDetail2(id, "1.0", undefined, {cache: 'no-store'});
+                if (!res.ok) throw new Error('reload failed');
+                const reread = parsePiecesWithdrawal(res.data);
+                if (reread) {
+                    withdrawal = reread;
+                    dispatch('updated', reread);
+                }
+                return res.data;
             });
+            toast.info($_('withdrawals.pieces.admin.resynced', {locale: $lang}));
+            invalidateAll();
+        } else {
+            console.error(r.problem);
+            toast.error(r.problem.detail ?? $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
+        }
         syncing = false;
     }
 </script>
@@ -71,7 +80,7 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
         <div class="flex flex-wrap items-start gap-4">
-            {#if pending}
+            {#if showApprove}
                 {#key withdrawal.principal.id}
                     <ApprovePiecesWithdrawal {withdrawal} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
                 {/key}

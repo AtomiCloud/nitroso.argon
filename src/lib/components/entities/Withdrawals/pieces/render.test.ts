@@ -122,7 +122,7 @@ describe('rendered quote panel', () => {
       status: 'error',
       quote: null,
       picksKey: key,
-      problem: { status: 400, code: 'amount_exceeds_available' },
+      problem: { status: 400, type: 'https://api.example.test/problems/amount_exceeds_available' },
     };
     expect(render(QuotePanel, { state: err, picksKey: key })).toContain('more than is available');
   });

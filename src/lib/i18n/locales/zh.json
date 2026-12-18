@@ -1956,7 +1956,8 @@
       "changed": {
         "title": "您的余额已变化",
         "body": "您在决定期间付款发生了变化。上面显示的是新金额。确认前请核对。",
-        "ack": "我已核对新金额"
+        "ack": "我已核对新金额",
+        "selection": "您的余额已变化，请检查您的选择。金额已调整为当前可用金额。"
       },
       "details": {
         "title": "PayNow 信息",
@@ -2016,7 +2017,8 @@
         "actionFailed": "操作失败。",
         "unclear": "我们无法确认发生了什么。在刷新状态之前，操作将保持锁定。",
         "railChangedHint": "此卡已无法接收这笔退款。请改用 PayNow。",
-        "railChanged": "已无法退回银行卡：{reason}"
+        "railChanged": "已无法退回银行卡：{reason}",
+        "arn": "银行参考号 (ARN)："
       },
       "legStatus": {
         "Pending": "待处理",
@@ -2029,7 +2031,9 @@
       },
       "approve": {
         "instructions": "批准后，下面每个部分会立即开始：发起银行卡退款，并立即发送 PayNow 付款。",
-        "started": "已批准。付款已开始。"
+        "started": "已批准。付款已开始。",
+        "payRemaining": "支付剩余部分",
+        "instructionsRemaining": "现在批准只会支付下面仍在等待的部分。已支付或处理中的部分不受影响。"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",
@@ -2040,7 +2044,8 @@
         "postSettlement": "有一笔付款已支付后又失败。财务必须手动对账。",
         "unverified": "有一部分尚未与 Airwallex 核实。请先点击重新同步。",
         "noDetails": "缺少 PayNow 姓名或号码。",
-        "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。"
+        "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。",
+        "nothingToPay": "此提现没有等待支付的部分。"
       },
       "admin": {
         "title": "管理员",
@@ -2076,6 +2081,20 @@
         "from": "来自",
         "to": "去向",
         "more": "下一页"
+      },
+      "viewList": "查看我的提现",
+      "checkedList": "我已查看我的提现",
+      "source": {
+        "Card": "银行卡",
+        "PayNow": "PayNow",
+        "AdminCredit": "管理员额度",
+        "Promo": "促销",
+        "Unknown": "未知"
+      },
+      "container": {
+        "Usable": "可用",
+        "BookingReserve": "预订预留",
+        "WithdrawReserve": "提现预留"
       }
     }
   },

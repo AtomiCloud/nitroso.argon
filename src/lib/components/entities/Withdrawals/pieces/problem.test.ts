@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PIECES_PROBLEM_CODES,
+  PIECES_PROBLEM_STATUS,
   isDefinitiveRejection,
   parsePieces,
   parseQuote,
@@ -8,9 +9,13 @@ import {
   problemI18nKey,
   quoteFromProblem,
   shouldUseLegacyForm,
+  typeSuffix,
 } from './problem';
+import { callPieces } from './call';
 import { computeQuote, problemBody } from '$lib/api/pieces-mock/server';
 import { FEE_SPEC, SCENARIOS, LOT } from '$lib/api/pieces-mock/fixtures';
+
+const T = (c: string) => `https://api.example.test/problems/${c}`;
 
 const quote = () => {
   const r = computeQuote({
@@ -23,72 +28,152 @@ const quote = () => {
   return r.quote;
 };
 
-describe('problemCode', () => {
-  it('reads the contract code from `code`', () => {
-    for (const c of PIECES_PROBLEM_CODES) expect(problemCode({ code: c })).toBe(c);
+describe("problemCode (v1.4: the type URL's last path segment)", () => {
+  it('reads every contract code from the type suffix', () => {
+    for (const c of PIECES_PROBLEM_CODES) expect(problemCode({ type: T(c) })).toBe(c);
   });
-  it('falls back to the problem type URL', () => {
-    expect(problemCode({ type: 'https://x.test/problems/quote_changed' })).toBe('quote_changed');
+  it('ignores top-level special fields, query/fragment, trailing slashes and partial matches', () => {
+    expect(problemCode({ type: T('quote_changed') + '/' })).toBe('quote_changed');
+    expect(problemCode({ type: T('quote_changed') + '?x=1#y' })).toBe('quote_changed');
+    expect(problemCode({ type: 'about:blank', ...({ code: 'quote_changed' } as object) })).toBeNull();
+    expect(problemCode({ type: T('not_quote_changed_really') })).toBeNull();
+    expect(problemCode({ type: T('quote_changed_v2') })).toBeNull();
   });
   it('returns null for unknown or missing codes', () => {
-    expect(problemCode({ code: 'something_else', type: 'about:blank' })).toBeNull();
+    expect(problemCode({ type: 'about:blank' })).toBeNull();
+    expect(problemCode({})).toBeNull();
     expect(problemCode(null)).toBeNull();
-    expect(problemCode(undefined)).toBeNull();
+    expect(typeSuffix(undefined)).toBe('');
   });
   it('maps known codes to an i18n key', () => {
-    expect(problemI18nKey({ code: 'sync_unverified' })).toBe('withdrawals.pieces.problem.sync_unverified');
-    expect(problemI18nKey({ code: 'nope' })).toBeNull();
+    expect(problemI18nKey({ type: T('sync_unverified') })).toBe('withdrawals.pieces.problem.sync_unverified');
+    expect(problemI18nKey({ type: T('nope') })).toBeNull();
+    for (const c of PIECES_PROBLEM_CODES)
+      expect(problemI18nKey({ type: T(c) })).toBe(`withdrawals.pieces.problem.${c}`);
   });
 });
 
-describe('shouldUseLegacyForm (pieces_not_enabled fallback)', () => {
+describe('shouldUseLegacyForm (pieces_not_enabled fallback, on the REAL http status)', () => {
   it('uses the old form for 400 pieces_not_enabled', () => {
-    expect(shouldUseLegacyForm({ status: 400, code: 'pieces_not_enabled' })).toBe(true);
+    expect(shouldUseLegacyForm({ status: 400, type: T('pieces_not_enabled') })).toBe(true);
     expect(shouldUseLegacyForm(problemBody('pieces_not_enabled') as never)).toBe(true);
   });
-  it('uses the old form for 404 (endpoint not deployed yet)', () => {
+  it('uses the old form for an actual 404 (endpoint not deployed yet), with or without a problem body', () => {
     expect(shouldUseLegacyForm({ status: 404, type: 'about:blank' })).toBe(true);
+    expect(shouldUseLegacyForm({ status: 404 })).toBe(true);
   });
-  it('does NOT fall back on 5xx, network errors, 401 or other 400s', () => {
+  it('does NOT fall back on 5xx, network errors, 401, 409 or other 400s', () => {
     expect(shouldUseLegacyForm({ status: 500 })).toBe(false);
-    expect(shouldUseLegacyForm({ status: 503 })).toBe(false);
+    expect(shouldUseLegacyForm({ status: 503, type: T('pieces_not_enabled') })).toBe(false);
     expect(shouldUseLegacyForm({ status: 0, detail: 'network' })).toBe(false);
     expect(shouldUseLegacyForm({ status: 401 })).toBe(false);
-    expect(shouldUseLegacyForm({ status: 400, code: 'amount_invalid' })).toBe(false);
+    expect(shouldUseLegacyForm({ status: 409, type: T('pieces_unavailable') })).toBe(false);
+    expect(shouldUseLegacyForm({ status: 400, type: T('amount_invalid') })).toBe(false);
     expect(shouldUseLegacyForm({})).toBe(false);
     expect(shouldUseLegacyForm(null)).toBe(false);
   });
 });
 
 describe('quote_changed', () => {
-  it('reads the fresh quote only from the top-level `quote` field', () => {
+  it('reads the fresh quote from data.quote of an actual HTTP 409', () => {
     const q = quote();
-    expect(quoteFromProblem({ status: 409, code: 'quote_changed', quote: q })?.quoteHash).toBe(q.quoteHash);
-    expect(quoteFromProblem({ status: 409, code: 'quote_changed', data: { quote: q } })).toBeNull();
+    expect(quoteFromProblem({ status: 409, type: T('quote_changed'), data: { quote: q } })?.quoteHash).toBe(
+      q.quoteHash,
+    );
   });
-  it('ignores a quote on any other problem and refuses partial quotes', () => {
+  it('never from a top-level quote, another status, another code, or a partial quote', () => {
     const q = quote();
-    expect(quoteFromProblem({ status: 400, code: 'amount_invalid', quote: q })).toBeNull();
-    expect(quoteFromProblem({ status: 409, code: 'quote_changed', quote: { quoteHash: 'x' } })).toBeNull();
+    expect(quoteFromProblem({ status: 409, type: T('quote_changed'), ...({ quote: q } as object) })).toBeNull();
+    expect(quoteFromProblem({ status: 400, type: T('quote_changed'), data: { quote: q } })).toBeNull();
+    expect(quoteFromProblem({ status: 0, type: T('quote_changed'), data: { quote: q } })).toBeNull();
+    expect(quoteFromProblem({ status: 400, type: T('amount_invalid'), data: { quote: q } })).toBeNull();
+    expect(quoteFromProblem({ status: 409, type: T('quote_changed'), data: { quote: { quoteHash: 'x' } } })).toBeNull();
   });
-  it('parseQuote rejects truncated payloads', () => {
+  it('parseQuote rejects truncated, malformed and self-contradicting quotes', () => {
     const q = quote();
     expect(parseQuote(q)).not.toBeNull();
     expect(parseQuote({ ...q, quoteHash: '' })).toBeNull();
     expect(parseQuote({ ...q, totalNet: 'x' })).toBeNull();
     expect(parseQuote({ ...q, cardLegs: undefined })).toBeNull();
+    expect(parseQuote({ ...q, cardLegs: [{ ...q.cardLegs[0], card: null }] })).toBeNull();
+    expect(parseQuote({ ...q, cardLegs: [{ ...q.cardLegs[0], verified: undefined }] })).toBeNull();
     expect(parseQuote(null)).toBeNull();
+  });
+  it('a null PayNow part cannot get through to rendering', () => {
+    const r = computeQuote({
+      pieces: SCENARIOS.mixed.pieces,
+      feeSpec: FEE_SPEC,
+      picks: [{ lotId: LOT.payNow, amount: 26 }],
+      verified: true,
+    });
+    if (!('quote' in r)) throw new Error('x');
+    const q = r.quote;
+    expect(parseQuote(q)).not.toBeNull();
+    expect(parseQuote({ ...q, payNowLeg: { ...q.payNowLeg, parts: [null] } })).toBeNull();
+    expect(parseQuote({ ...q, payNowLeg: { ...q.payNowLeg, parts: [] } })).toBeNull();
+  });
+  it('needsPayNowDetails must agree with the PayNow leg (a non-absorbed leg can never skip the details)', () => {
+    const r = computeQuote({
+      pieces: SCENARIOS.mixed.pieces,
+      feeSpec: FEE_SPEC,
+      picks: [{ lotId: LOT.payNow, amount: 26 }],
+      verified: true,
+    });
+    if (!('quote' in r)) throw new Error('x');
+    expect(parseQuote({ ...r.quote, needsPayNowDetails: false })).toBeNull();
+    const card = quote();
+    expect(parseQuote({ ...card, needsPayNowDetails: true })).toBeNull();
+    const absorbed = {
+      ...r.quote,
+      payNowLeg: { ...r.quote.payNowLeg!, absorbedByFee: true },
+      needsPayNowDetails: false,
+    };
+    expect(parseQuote(absorbed)).not.toBeNull();
+    expect(parseQuote({ ...absorbed, needsPayNowDetails: true })).toBeNull();
   });
 });
 
-describe('isDefinitiveRejection', () => {
-  it('is true only for a recognised 4xx problem', () => {
-    expect(isDefinitiveRejection({ status: 400, code: 'amount_invalid' })).toBe(true);
-    expect(isDefinitiveRejection({ status: 409, code: 'sync_unverified' })).toBe(true);
-    expect(isDefinitiveRejection({ status: 500, code: 'amount_invalid' })).toBe(false);
+describe("isDefinitiveRejection (code AND the contract's http status)", () => {
+  it('is true only for a recognised code with exactly its contract status', () => {
+    for (const c of PIECES_PROBLEM_CODES)
+      expect(isDefinitiveRejection({ status: PIECES_PROBLEM_STATUS[c], type: T(c) })).toBe(true);
+    expect(isDefinitiveRejection({ status: 400, type: T('sync_unverified') })).toBe(false);
+    expect(isDefinitiveRejection({ status: 503, type: T('amount_invalid') })).toBe(false);
     expect(isDefinitiveRejection({ status: 400 })).toBe(false);
     expect(isDefinitiveRejection({ status: 0 })).toBe(false);
     expect(isDefinitiveRejection(null)).toBe(false);
+  });
+});
+
+describe('callPieces keeps the real http status', () => {
+  const thrown = (status: number, error: unknown) => Object.assign(new Response(null, { status }), { error });
+  it('a problem body claiming another status does not change the http status', async () => {
+    const r = await callPieces(async () => {
+      throw thrown(503, { type: T('amount_invalid'), title: 't', status: 400 });
+    }, 'local');
+    expect(r).toMatchObject({ kind: 'problem', problem: { status: 503, type: T('amount_invalid') } });
+    if (r.kind === 'problem') expect(isDefinitiveRejection(r.problem)).toBe(false);
+  });
+  it('an empty or HTML 404 still reads as a 404 (legacy fallback)', async () => {
+    for (const body of [undefined, new SyntaxError('Unexpected token <'), '<html>404</html>']) {
+      const r = await callPieces(async () => {
+        throw thrown(404, body);
+      }, 'local');
+      expect(r.kind === 'problem' && shouldUseLegacyForm(r.problem)).toBe(true);
+    }
+  });
+  it('a network failure is status 0, never a refusal', async () => {
+    const r = await callPieces(async () => {
+      throw new TypeError('fetch failed');
+    }, 'local detail');
+    expect(r).toEqual({ kind: 'problem', problem: { type: null, detail: 'local detail', status: 0 } });
+  });
+  it('passes data through and returns a 2xx body as ok', async () => {
+    expect(await callPieces(async () => ({ data: 42 }), 'x')).toEqual({ kind: 'ok', data: 42 });
+    const r = await callPieces(async () => {
+      throw thrown(409, { type: T('quote_changed'), data: { quote: 1 } });
+    }, 'x');
+    expect(r.kind === 'problem' && r.problem.data).toEqual({ quote: 1 });
   });
 });
 

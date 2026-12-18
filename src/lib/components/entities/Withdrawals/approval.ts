@@ -78,7 +78,7 @@ function validRecordMethod(record: Record<string, unknown>, flow: unknown): bool
   if (flow != null && flow !== 'Legacy' && flow !== 'Pieces') return false;
   if (!nullableString(record.payNowNumber)) return false;
   // a Pieces withdrawal has method "Pieces" and no single rail: its legs say where the money goes
-  if (flow === 'Pieces') return typeof record.method === 'string';
+  if (flow === 'Pieces') return record.method === 'Pieces';
   if (typeof record.method !== 'string' || !['PayNow', 'CardRefund'].includes(record.method)) return false;
   return record.method !== 'PayNow' || typeof record.payNowNumber === 'string';
 }

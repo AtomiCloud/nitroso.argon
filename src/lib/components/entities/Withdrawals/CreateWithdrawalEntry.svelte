@@ -11,15 +11,14 @@
      */
     import {onMount} from "svelte";
     import {Button} from "$lib/components/ui/button";
-    import {toResult} from "$lib/utility";
     import {api} from "../../../../store";
-    import type {ProblemDetails} from "../../../../errors/problem_details";
     import type {WalletPrincipalRes, WithdrawalPiecesRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
     import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
+    import {callPieces} from "./pieces/call";
     import {parsePieces, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
 
     export let userId: string;
@@ -33,25 +32,25 @@
     async function probe() {
         mode = "loading";
         failure = null;
-        await toResult(() => $api.vWithdrawalPiecesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}))
-            .match({
-                ok: (res: WithdrawalPiecesRes) => {
-                    const parsed = parsePieces(res);
-                    if (parsed) {
-                        initial = parsed;
-                        mode = "pieces";
-                    } else {
-                        mode = "error";
-                    }
-                },
-                err: (e: ProblemDetails) => {
-                    mode = shouldUseLegacyForm(e) ? "legacy" : "error";
-                    if (mode === "error") {
-                        failure = e as ProblemLike;
-                        console.error(e);
-                    }
-                },
-            });
+        // decided on the REAL http status: a body's own status field is never trusted here
+        const r = await callPieces(() => $api.vWithdrawalPiecesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}));
+        if (r.kind === "ok") {
+            const parsed = parsePieces(r.data);
+            if (parsed) {
+                initial = parsed;
+                mode = "pieces";
+            } else {
+                mode = "error";
+            }
+            return;
+        }
+        if (shouldUseLegacyForm(r.problem)) {
+            mode = "legacy";
+            return;
+        }
+        failure = r.problem;
+        console.error(r.problem);
+        mode = "error";
     }
 
     onMount(probe);

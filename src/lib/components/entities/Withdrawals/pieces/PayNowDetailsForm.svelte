@@ -7,7 +7,7 @@
     import {createEventDispatcher} from "svelte";
     import {Button} from "$lib/components/ui/button";
     import {Input} from "$lib/components/ui/input";
-    import {toResult} from "$lib/utility";
+    import {callPieces} from "./call";
     import {api} from "../../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -35,18 +35,15 @@
         problem = null;
         if (submitting || !check.ok || !check.value) return;
         submitting = true;
-        await toResult(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", check.value!), $_('withdrawals.pieces.details.failed', {locale: $lang}))
-            .match({
-                ok: (res) => {
-                    toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
-                    dispatch('updated', res);
-                    invalidateAll();
-                },
-                err: (e) => {
-                    console.error(e);
-                    problem = e as ProblemLike;
-                },
-            });
+        const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", check.value!), $_('withdrawals.pieces.details.failed', {locale: $lang}));
+        if (r.kind === 'ok') {
+            toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
+            dispatch('updated', r.data);
+            invalidateAll();
+        } else {
+            console.error(r.problem);
+            problem = r.problem;
+        }
         submitting = false;
     }
 </script>

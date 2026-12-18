@@ -9,9 +9,14 @@ export interface PickInput {
 }
 export type Selection = Readonly<Record<string, PickInput>>;
 
-/** Cents of a piece that can leave the wallet at all (card + PayNow parts). Never blocked money. */
+/**
+ * Cents of a piece that can leave the wallet at all (card + PayNow parts). A
+ * piece with nothing blocked is simply its server-supplied `available`; only a
+ * partly blocked piece sums the server's own card and PayNow parts (never a
+ * client subtraction of two rounded figures).
+ */
 export function withdrawableCents(p: WithdrawalPieceRes): number {
-  return Math.max(0, toCents(p.available) - toCents(p.blockedAmount));
+  return p.blockedAmount > 0 ? toCents(p.cardAmount) + toCents(p.payNowAmount) : toCents(p.available);
 }
 
 export const isWithdrawable = (p: WithdrawalPieceRes): boolean => withdrawableCents(p) > 0;
@@ -81,3 +86,24 @@ export function buildPicks(pieces: readonly WithdrawalPieceRes[], sel: Selection
 
 export const picksKey = (picks: readonly WithdrawalPickReq[]): string =>
   picks.map(p => `${p.lotId}:${toCents(p.amount)}`).join('|');
+
+/**
+ * After the balance changed under the customer (create refused with
+ * amount_exceeds_available / piece_not_withdrawable / piece_not_found): keep
+ * their ticked picks on the freshly loaded pieces where still valid, clamping
+ * each amount to what is now available. Pieces that vanished or are no longer
+ * withdrawable are dropped. An amount that is not valid text resets to the
+ * full amount rather than being guessed.
+ */
+export function reconcileSelection(old: Selection, pieces: readonly WithdrawalPieceRes[]): Selection {
+  const next: Record<string, PickInput> = { ...initialSelection(pieces) };
+  for (const p of pieces) {
+    const prev = old[p.id];
+    if (!prev?.checked || !isWithdrawable(p)) continue;
+    const max = withdrawableCents(p);
+    const parsed = parseAmountInput(prev.amountText);
+    const cents = parsed.error == null ? Math.min(parsed.cents, max) : max;
+    next[p.id] = { checked: true, amountText: centsToText(cents) };
+  }
+  return next;
+}

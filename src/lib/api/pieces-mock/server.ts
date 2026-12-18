@@ -17,7 +17,7 @@ import type {
   AdminWalletPiecesRes,
 } from '$lib/api/core/data-contracts';
 import { roundToEvenCents } from '$lib/api/rounding';
-import type { PiecesProblemCode } from '$lib/components/entities/Withdrawals/pieces/problem';
+import { PIECES_PROBLEM_STATUS, type PiecesProblemCode } from '$lib/components/entities/Withdrawals/pieces/problem';
 import {
   NOW,
   SCENARIOS,
@@ -49,32 +49,17 @@ export interface MockOptions {
   admin?: boolean;
 }
 
-const STATUS_FOR: Record<PiecesProblemCode, number> = {
-  pieces_not_enabled: 400,
-  piece_not_found: 404,
-  piece_not_withdrawable: 400,
-  amount_invalid: 400,
-  amount_exceeds_available: 400,
-  quote_changed: 409,
-  paynow_details_required: 400,
-  paynow_phone_invalid: 400,
-  payee_name_invalid: 400,
-  withdrawal_flow_upgraded: 400,
-  sync_unverified: 409,
-  leg_not_failed: 409,
-  leg_rail_changed: 409,
-  pieces_unavailable: 409,
-};
+const STATUS_FOR: Record<PiecesProblemCode, number> = PIECES_PROBLEM_STATUS;
 
-export function problemBody(code: PiecesProblemCode, extra: Json = {}, detail?: string): Json {
+/** zinc's ordinary problem JSON: the code is the `type` URL's last segment, domain fields live under `data`. */
+export function problemBody(code: PiecesProblemCode, data: Json = {}, detail?: string): Json {
   return {
     type: `https://api.example.test/problems/${code}`,
-    code,
     title: code,
     detail: detail ?? `mock problem: ${code}`,
     status: STATUS_FOR[code],
     traceId: 'mock-trace',
-    ...extra,
+    data,
   };
 }
 

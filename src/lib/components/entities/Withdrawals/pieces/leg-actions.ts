@@ -13,8 +13,8 @@ export type LegLock = 'busy' | 'unknown';
 const states = writable<Readonly<Record<string, LegLock>>>({});
 export const legLocks = readonly(states);
 
-export const legLockKey = (withdrawalId: string, legId: string, action: string): string =>
-  `${withdrawalId}:${legId}:${action}`;
+/** ONE lock per withdrawal leg, shared by every action on it: Switch and Mark paid exclude each other. */
+export const legLockKey = (withdrawalId: string, legId: string): string => `${withdrawalId}:${legId}`;
 
 const storageKey = (key: string) => `withdrawal-leg-unresolved:${key}`;
 
@@ -86,11 +86,17 @@ export class LegActionGuard {
       this.clear(key);
       return 'rejected';
     }
+    // the call has returned: from here the lock is 'unknown' until a fresh read lifts it
+    setState(key, 'unknown');
     return (await this.resolve(key, reload)) ? (outcome.kind === 'ok' ? 'done' : 'unknown') : 'unknown';
   }
 
-  /** Read fresh state; only a successful read lifts the lock. Returns whether it did. */
+  /**
+   * Read fresh state; only a successful read lifts an UNRESOLVED lock. An action
+   * that is still running ('busy') is never resolved from here. Returns whether it did.
+   */
   async resolve(key: string, reload: () => Promise<boolean>): Promise<boolean> {
+    if (get(states)[key] === 'busy') return false;
     let fresh = false;
     try {
       fresh = await reload();

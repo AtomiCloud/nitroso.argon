@@ -62,7 +62,7 @@
                         <Table.Body>
                             {#each v.pieces as p (p.id)}
                                 <Table.Row>
-                                    <Table.Cell>{p.source}<div class="font-mono text-xs text-muted-foreground">{p.id.slice(0, 8)}…</div></Table.Cell>
+                                    <Table.Cell>{$_(`withdrawals.pieces.source.${p.source}`, {locale: $lang, default: p.source})}<div class="font-mono text-xs text-muted-foreground">{p.id.slice(0, 8)}…</div></Table.Cell>
                                     <Table.Cell>{formatDateTime(p.createdAt, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.original, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.usable, $lang)}</Table.Cell>
@@ -90,8 +90,8 @@
                                 <Table.Row>
                                     <Table.Cell>{formatDateTime(m.createdAt, $lang)}</Table.Cell>
                                     <Table.Cell class="font-mono text-xs">{m.lotId.slice(0, 8)}…</Table.Cell>
-                                    <Table.Cell>{m.from}</Table.Cell>
-                                    <Table.Cell>{m.to}</Table.Cell>
+                                    <Table.Cell>{$_(`withdrawals.pieces.container.${m.from}`, {locale: $lang, default: m.from})}</Table.Cell>
+                                    <Table.Cell>{$_(`withdrawals.pieces.container.${m.to}`, {locale: $lang, default: m.to})}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(m.amount, $lang)}</Table.Cell>
                                 </Table.Row>
                             {/each}

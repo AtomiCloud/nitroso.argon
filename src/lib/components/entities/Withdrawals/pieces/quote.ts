@@ -157,6 +157,7 @@ export function createQuoteController(opts: {
 // ---------------------------------------------------------------------------
 
 export type ConfirmBlocker =
+  | 'listingNotReady'
   | 'noPicks'
   | 'pickErrors'
   | 'noQuote'
@@ -174,6 +175,8 @@ export type ConfirmBlocker =
  * flight. After a quote_changed the user must acknowledge the new amounts.
  */
 export function confirmBlocker(input: {
+  /** the pieces listing is freshly loaded and valid (not loading, not failed) */
+  listingReady: boolean;
   picksKey: string;
   hasPickErrors: boolean;
   quote: QuoteState;
@@ -186,6 +189,7 @@ export function confirmBlocker(input: {
 }): ConfirmBlocker | null {
   if (input.locked) return 'locked';
   if (input.submitting) return 'submitting';
+  if (!input.listingReady) return 'listingNotReady';
   if (input.picksKey === '') return 'noPicks';
   if (input.hasPickErrors) return 'pickErrors';
   const q = input.quote;

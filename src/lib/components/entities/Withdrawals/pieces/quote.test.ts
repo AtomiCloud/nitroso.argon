@@ -14,6 +14,8 @@ import {
   type QuoteState,
 } from './quote';
 
+const T = (c: string) => `https://api.example.test/problems/${c}`;
+
 /** The worked example from the contract doc: 20 card + 26 PayNow, 2.5% fee all off the PayNow leg. */
 const CONTRACT_QUOTE: WithdrawalQuoteRes = {
   quoteHash: 'b64url-sha256',
@@ -251,13 +253,13 @@ describe('createQuoteController', () => {
   it('surfaces a problem and a thrown error as an error state; refresh retries immediately', async () => {
     const request = vi
       .fn()
-      .mockResolvedValueOnce({ kind: 'problem', problem: { status: 400, code: 'amount_invalid' } })
+      .mockResolvedValueOnce({ kind: 'problem', problem: { status: 400, type: T('amount_invalid') } })
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce(ok('fine'));
     const c = createQuoteController({ request, delayMs: 1 });
     c.update(pick(1));
     await vi.advanceTimersByTimeAsync(5);
-    expect(get(c.state)).toMatchObject({ status: 'error', problem: { code: 'amount_invalid' } });
+    expect(get(c.state)).toMatchObject({ status: 'error', problem: { type: T('amount_invalid') } });
     c.refresh();
     await vi.advanceTimersByTimeAsync(0);
     expect(get(c.state).status).toBe('error');
@@ -297,6 +299,7 @@ describe('confirmBlocker', () => {
     problem: null,
   });
   const base = {
+    listingReady: true,
     picksKey: 'k',
     hasPickErrors: false,
     quote: ready('k'),
@@ -361,19 +364,35 @@ describe('create request + error classification', () => {
     expect('payNowPhone' in noNeed).toBe(false);
   });
 
-  it('409 quote_changed → fresh quote; a quote_changed without a usable quote → re-quote', () => {
+  it('409 quote_changed → fresh quote at data.quote; without a usable quote → re-quote', () => {
     const fresh = { ...CONTRACT_QUOTE, quoteHash: 'fresh' };
-    expect(classifyCreateError({ status: 409, code: 'quote_changed', quote: fresh })).toEqual({
+    expect(classifyCreateError({ status: 409, type: T('quote_changed'), data: { quote: fresh } })).toEqual({
       kind: 'quoteChanged',
       quote: fresh,
     });
-    expect(classifyCreateError({ status: 409, code: 'quote_changed' })).toEqual({ kind: 'quoteChangedNoQuote' });
+    expect(classifyCreateError({ status: 409, type: T('quote_changed') })).toEqual({ kind: 'quoteChangedNoQuote' });
+    expect(classifyCreateError({ status: 409, type: T('quote_changed'), data: { quote: { quoteHash: 'x' } } })).toEqual(
+      { kind: 'quoteChangedNoQuote' },
+    );
   });
 
-  it('definitive 4xx → rejected; everything else is ambiguous (a lost response may have created it)', () => {
-    expect(classifyCreateError({ status: 400, code: 'paynow_phone_invalid' }).kind).toBe('rejected');
+  it('a replacement quote is only adopted from an actual HTTP 409 quote_changed', () => {
+    const fresh = { ...CONTRACT_QUOTE, quoteHash: 'fresh' };
+    expect(classifyCreateError({ status: 200, type: T('quote_changed'), data: { quote: fresh } }).kind).toBe(
+      'ambiguous',
+    );
+    expect(classifyCreateError({ status: 400, type: T('quote_changed'), data: { quote: fresh } }).kind).toBe(
+      'ambiguous',
+    );
+    expect(classifyCreateError({ status: 409, type: T('sync_unverified'), data: { quote: fresh } }).kind).toBe(
+      'rejected',
+    );
+  });
+
+  it('definitive 4xx/ → rejected; everything else is ambiguous (a lost response may have created it)', () => {
+    expect(classifyCreateError({ status: 400, type: T('paynow_phone_invalid') }).kind).toBe('rejected');
     expect(classifyCreateError({ status: 500 }).kind).toBe('ambiguous');
-    expect(classifyCreateError({ status: 502, code: 'amount_invalid' }).kind).toBe('ambiguous');
+    expect(classifyCreateError({ status: 502, type: T('amount_invalid') }).kind).toBe('ambiguous');
     expect(classifyCreateError({ status: 0, detail: 'network' }).kind).toBe('ambiguous');
     expect(classifyCreateError({ status: 400 }).kind).toBe('ambiguous');
   });

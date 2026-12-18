@@ -1956,7 +1956,8 @@
       "changed": {
         "title": "Baki anda berubah",
         "body": "Bayaran anda berubah semasa anda membuat keputusan. Jumlah di atas ialah yang baharu. Sila semak sebelum anda sahkan.",
-        "ack": "Saya telah menyemak jumlah baharu"
+        "ack": "Saya telah menyemak jumlah baharu",
+        "selection": "Baki anda berubah, sila semak pilihan anda. Jumlah telah dilaraskan kepada yang tersedia sekarang."
       },
       "details": {
         "title": "Butiran PayNow",
@@ -2016,7 +2017,8 @@
         "actionFailed": "Tindakan itu gagal.",
         "unclear": "Kami tidak dapat mengesahkan apa yang berlaku. Tindakan kekal dikunci sehingga status dimuat semula.",
         "railChangedHint": "Kad tidak lagi boleh menerima bayaran balik ini. Tukar ke PayNow.",
-        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan: {reason}"
+        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan: {reason}",
+        "arn": "Rujukan bank (ARN):"
       },
       "legStatus": {
         "Pending": "Menunggu",
@@ -2029,7 +2031,9 @@
       },
       "approve": {
         "instructions": "Kelulusan memulakan setiap bahagian di bawah serta-merta: bayaran balik kad diminta dan bayaran PayNow dihantar sekarang.",
-        "started": "Diluluskan. Pembayaran telah bermula."
+        "started": "Diluluskan. Pembayaran telah bermula.",
+        "payRemaining": "Bayar bahagian yang tinggal",
+        "instructionsRemaining": "Kelulusan kini hanya membayar bahagian di bawah yang masih menunggu. Bahagian yang sudah dibayar atau sedang diproses tidak disentuh."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2040,7 +2044,8 @@
         "postSettlement": "Satu bayaran telah dibayar kemudian gagal. Kewangan mesti menyelaraskannya secara manual.",
         "unverified": "Satu bahagian belum disahkan dengan Airwallex. Tekan Segerak semula dahulu.",
         "noDetails": "Nama atau nombor PayNow tiada.",
-        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu."
+        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu.",
+        "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar."
       },
       "admin": {
         "title": "Admin",
@@ -2076,6 +2081,20 @@
         "from": "Dari",
         "to": "Ke",
         "more": "Halaman seterusnya"
+      },
+      "viewList": "Lihat pengeluaran saya",
+      "checkedList": "Saya telah menyemak pengeluaran saya",
+      "source": {
+        "Card": "Kad",
+        "PayNow": "PayNow",
+        "AdminCredit": "Kredit admin",
+        "Promo": "Promosi",
+        "Unknown": "Tidak diketahui"
+      },
+      "container": {
+        "Usable": "Boleh guna",
+        "BookingReserve": "Rizab tempahan",
+        "WithdrawReserve": "Rizab pengeluaran"
       }
     }
   },

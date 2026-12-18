@@ -11,6 +11,7 @@ import {
 } from '$lib/api/pieces-mock/fixtures';
 import {
   customerCanCancelPieces,
+  executableLegs,
   legActionGate,
   legPayoutStage,
   legReceiptUrl,
@@ -112,9 +113,75 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
     expect(piecesApproveGate(absorbed).allowed).toBe(true);
   });
 
-  it('refuses anything but a Pending withdrawal', () => {
-    for (const status of ['Processing', 'Completed', 'RequireManualIntervention', 'Cancel', 'Rejected'])
+  it('refuses a finished withdrawal', () => {
+    for (const status of ['Completed', 'Cancel', 'Rejected'])
       expect(piecesApproveGate(setPrincipal(mixed(), { status: { status } })).reason).toBe('status');
+  });
+
+  it('Processing / parked: only still-Pending legs can be paid ("Pay remaining legs"), others only block themselves', () => {
+    const started = (status: 'Processing' | 'RequireManualIntervention') =>
+      setPrincipal(
+        withLegs(mixed(), l => l.map(x => ({ ...x, status: 'Processing' as const }))),
+        { status: { status } },
+      );
+    for (const status of ['Processing', 'RequireManualIntervention'] as const)
+      expect(piecesApproveGate(started(status))).toEqual({ allowed: false, reason: 'nothingToPay' });
+    // failover: the PayNow leg already completed, the new PayNow leg is Pending and disjoint
+    const f = w(WID.failover);
+    const card = f.legs![0];
+    const switched = withLegs(f, l => [
+      { ...l[0], status: 'SwitchedToPayNow' as const, definitivelyFailed: false },
+      l[1],
+      samplePayNowLeg({ id: 'new-leg', fee: 0, gross: 20, net: 20 }),
+    ]);
+    expect(card.status).toBe('Failed');
+    expect(piecesApproveGate(switched)).toEqual({ allowed: true, reason: null });
+    expect(piecesApproveGate(setPrincipal(switched, { status: { status: 'Processing' } })).allowed).toBe(true);
+    expect(executableLegs(switched).map(l => l.id)).toEqual(['new-leg']);
+    // an in-flight sibling does not stop the new leg, a post-settlement failure anywhere does
+    const inflight = withLegs(switched, l =>
+      l.map(x =>
+        x.id === l[1].id
+          ? {
+              ...x,
+              status: 'Processing' as const,
+              payout: {
+                ...failedPayout,
+                definitivelyFailed: false,
+                gatewayStatus: 'PROCESSING',
+                lastError: null as string | null,
+              },
+            }
+          : x,
+      ),
+    );
+    expect(piecesApproveGate(inflight).allowed).toBe(true);
+    const post = withLegs(switched, l =>
+      l.map(x =>
+        x.id === l[1].id
+          ? { ...x, payout: { ...failedPayout, definitivelyFailed: false, postSettlementFailure: true } }
+          : x,
+      ),
+    );
+    expect(piecesApproveGate(post).reason).toBe('postSettlement');
+    // the new leg itself still needs verification and a rail that works
+    expect(
+      piecesApproveGate(withLegs(switched, l => l.map(x => (x.id === 'new-leg' ? { ...x, verified: false } : x))))
+        .reason,
+    ).toBe('unverified');
+    expect(
+      piecesApproveGate(
+        withLegs(switched, l => l.map(x => (x.id === 'new-leg' ? { ...x, status: 'Processing' as const } : x))),
+      ).reason,
+    ).toBe('nothingToPay');
+  });
+
+  it('a retired (switched / cancelled) leg does not block a Pending withdrawal', () => {
+    const switched = withLegs(mixed(), l =>
+      l.map((x, i) => (i === 0 ? { ...x, status: 'SwitchedToPayNow' as const } : x)),
+    );
+    expect(piecesApproveGate(switched).allowed).toBe(true);
+    expect(executableLegs(switched)).toHaveLength(1);
   });
 
   it('refuses when any refund or payout has started (never approve over evidence of a payment)', () => {
@@ -190,7 +257,7 @@ describe('leg actions (Switch to PayNow / Mark paid)', () => {
     const soft = withLegs(failedCard(), l => l.map((x, i) => (i === 0 ? { ...x, definitivelyFailed: false } : x)));
     expect(legActionGate(soft, cardId(), 'switchToPayNow', 'ready').reason).toBe('notFailed');
     const processing = withLegs(failedCard(), l =>
-      l.map((x, i) => (i === 0 ? { ...x, status: 'Processing' as const } : x)),
+      l.map((x, i) => (i === 0 ? { ...x, status: 'Processing' as const, definitivelyFailed: false } : x)),
     );
     expect(legActionGate(processing, cardId(), 'markPaid', 'ready').reason).toBe('notFailed');
   });
@@ -207,7 +274,8 @@ describe('leg actions (Switch to PayNow / Mark paid)', () => {
     const noPayoutEvidence = withLegs(pnFailed, l =>
       l.map((x, i) => (i === 1 ? { ...x, payout: { ...failedPayout, definitivelyFailed: false } } : x)),
     );
-    expect(legActionGate(noPayoutEvidence, pnId, 'markPaid', 'ready').reason).toBe('notFailed');
+    // contradictory evidence (leg says definitive, its own payout does not) is refused outright
+    expect(legActionGate(noPayoutEvidence, pnId, 'markPaid', 'ready').allowed).toBe(false);
   });
 
   it('never after a post-settlement failure (finance reconciles by hand)', () => {
@@ -217,7 +285,7 @@ describe('leg actions (Switch to PayNow / Mark paid)', () => {
           ? {
               ...x,
               status: 'Failed' as const,
-              definitivelyFailed: true,
+              definitivelyFailed: false,
               payout: { ...failedPayout, definitivelyFailed: false, postSettlementFailure: true },
             }
           : x,
@@ -415,5 +483,60 @@ describe('contract v1.3: railChanged card leg', () => {
   });
   it('a malformed railChanged is refused', () => {
     expect(parsePiecesWithdrawal(withLegs(changed(), l => [{ ...l[0], railChanged: 'yes' as never }]))).toBeNull();
+  });
+});
+
+describe('strict parsing: a partial GET can never prove that nothing started', () => {
+  const omit = (leg: WithdrawalLegRes, key: string) => {
+    const copy = { ...leg } as Record<string, unknown>;
+    delete copy[key];
+    return copy as unknown as WithdrawalLegRes;
+  };
+  it('refuses a leg that omits refund, payout, railChanged or definitivelyFailed', () => {
+    for (const key of ['refund', 'payout', 'railChanged', 'definitivelyFailed'])
+      expect(parsePiecesWithdrawal(withLegs(mixed(), l => [omit(l[0], key), l[1]])), key).toBeNull();
+    expect(piecesApproveGate(withLegs(mixed(), l => [omit(l[0], 'refund'), l[1]])).reason).toBe('invalid');
+  });
+  it('requires method "Pieces", a boolean verified flag and unique leg ids', () => {
+    expect(
+      parsePiecesWithdrawal(setPrincipal(mixed(), { record: { amount: 46, method: 'PayNow', payNowNumber: null } })),
+    ).toBeNull();
+    expect(
+      parsePiecesWithdrawal(setPrincipal(mixed(), { record: { amount: 46, method: 'whatever', payNowNumber: null } })),
+    ).toBeNull();
+    expect(parsePiecesWithdrawal(setPrincipal(mixed(), { verified: undefined }))).toBeNull();
+    expect(parsePiecesWithdrawal(withLegs(mixed(), l => [l[0], { ...l[1], id: l[0].id }]))).toBeNull();
+  });
+  it('refuses a leg whose own evidence contradicts itself', () => {
+    const settled = { paymentIntentId: 'i', amount: 20, status: 'Settled', createdAt: '2026-12-18T03:20:00Z' };
+    // "definitively failed" next to a settled refund would enable Switch / Mark paid on money that already left
+    expect(
+      parsePiecesWithdrawal(
+        withLegs(mixed(), l => [
+          { ...l[0], status: 'Failed' as const, definitivelyFailed: true, refund: settled },
+          l[1],
+        ]),
+      ),
+    ).toBeNull();
+    // definitive failure on a leg that is not Failed
+    expect(parsePiecesWithdrawal(withLegs(mixed(), l => [{ ...l[0], definitivelyFailed: true }, l[1]]))).toBeNull();
+    // a card leg with a payout, a PayNow leg with a refund
+    expect(parsePiecesWithdrawal(withLegs(mixed(), l => [{ ...l[0], payout: failedPayout }, l[1]]))).toBeNull();
+    expect(parsePiecesWithdrawal(withLegs(mixed(), l => [l[0], { ...l[1], refund: settled }]))).toBeNull();
+    // a definitively failed PayNow leg needs a payout that says so
+    expect(
+      parsePiecesWithdrawal(
+        withLegs(mixed(), l => [l[0], { ...l[1], status: 'Failed' as const, definitivelyFailed: true }]),
+      ),
+    ).toBeNull();
+  });
+  it('customer cancel needs at least one leg', () => {
+    expect(customerCanCancelPieces(withLegs(mixed(), () => []))).toBe(false);
+  });
+  it('re-judging the approval lock needs a fresh, valid read', async () => {
+    const { reevaluatePiecesApproval } = await import('./legs');
+    const unique = structuredClone(mixed());
+    unique.principal.id = 'reeval-1';
+    expect(await reevaluatePiecesApproval('reeval-1', async () => ({ principal: unique.principal }))).toBeNull();
   });
 });

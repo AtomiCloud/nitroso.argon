@@ -220,6 +220,9 @@ const cardLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   payout: null,
   definitivelyFailed: false,
   completedAt: null,
+  receipt: null,
+  railChanged: false,
+  railChangedReason: null,
   ...over,
 });
 
@@ -238,6 +241,9 @@ const payNowLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   payout: null,
   definitivelyFailed: false,
   completedAt: null,
+  receipt: null,
+  railChanged: false,
+  railChangedReason: null,
   ...over,
 });
 

@@ -7,6 +7,7 @@ import {
   initialSelection,
   isWithdrawable,
   picksKey,
+  reconcileSelection,
   selectAll,
   withdrawableCents,
 } from './selection';
@@ -96,5 +97,38 @@ describe('selection', () => {
   it('the picks key identifies exactly one set of picks', () => {
     expect(picksKey([{ lotId: 'a', amount: 1.5 }])).not.toBe(picksKey([{ lotId: 'a', amount: 1.51 }]));
     expect(picksKey([])).toBe('');
+  });
+});
+
+describe('reconcileSelection (balance changed under the customer)', () => {
+  const ticked = selectAll(pieces, initialSelection(pieces));
+
+  it('keeps picks that are still valid and clamps amounts to what is now available', () => {
+    const shrunk = [{ ...PIECES.card, available: 12, cardAmount: 12 }, PIECES.payNow, PIECES.promo];
+    const next = reconcileSelection({ ...ticked, [LOT.payNow]: { checked: true, amountText: '10' } }, shrunk);
+    expect(next[LOT.card]).toEqual({ checked: true, amountText: '12.00' });
+    expect(next[LOT.payNow]).toEqual({ checked: true, amountText: '10.00' });
+    expect(next[LOT.promo].checked).toBe(false);
+  });
+  it('drops pieces that vanished or are no longer withdrawable, and never ticks new ones', () => {
+    const next = reconcileSelection(ticked, [{ ...PIECES.payNow, available: 0, payNowAmount: 0 }, PIECES.cardNew]);
+    expect(next[LOT.payNow].checked).toBe(false);
+    expect(next[LOT.card]).toBeUndefined();
+    expect(next[LOT.cardNew].checked).toBe(false);
+  });
+  it('an unreadable amount resets to the full amount rather than being guessed', () => {
+    const next = reconcileSelection({ [LOT.card]: { checked: true, amountText: 'abc' } }, [PIECES.card]);
+    expect(next[LOT.card]).toEqual({ checked: true, amountText: '30.00' });
+  });
+});
+
+describe('withdrawable amount comes from the server figures', () => {
+  it('a piece with nothing blocked is exactly its available amount', () => {
+    expect(withdrawableCents(PIECES.room)).toBe(3000);
+    expect(withdrawableCents({ ...PIECES.card, available: 0.07, cardAmount: 0.07 })).toBe(7);
+  });
+  it('a partly blocked piece sums the server card and PayNow parts, not available minus blocked', () => {
+    const p = { ...PIECES.card, available: 30, cardAmount: 10.01, payNowAmount: 14.99, blockedAmount: 5.01 };
+    expect(withdrawableCents(p)).toBe(2500);
   });
 });

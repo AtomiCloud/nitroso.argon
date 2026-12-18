@@ -10,7 +10,7 @@
     import {Button, buttonVariants} from "$lib/components/ui/button";
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
-    import {toResult} from "$lib/utility";
+    import {callPieces} from "./call";
     import {api} from "../../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -19,7 +19,7 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
-    import {legActionGate, parsePiecesWithdrawal, type LegAction} from "./legs";
+    import {legActionGate, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, type LegCallOutcome} from "./leg-actions";
     import {isDefinitiveRejection, problemI18nKey, type ProblemLike} from "./problem";
 
@@ -39,9 +39,10 @@
     let unclear = false;
 
     $: state = approvalStateFor(wid, $approvalStates);
-    $: lockedFor = (a: LegAction) => isLegLocked(legLockKey(wid, leg.id, a), $legLocks);
-    $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, lockedFor('switchToPayNow'));
-    $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, lockedFor('markPaid'));
+    // ONE lock per leg: Switch and Mark paid exclude each other
+    $: locked = isLegLocked(legLockKey(wid, leg.id), $legLocks);
+    $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, locked);
+    $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, locked);
     $: file = files?.[0] ?? null;
 
     async function reload(): Promise<boolean> {
@@ -51,6 +52,8 @@
         if (!fresh || fresh.principal.id !== wid) return false;
         withdrawal = fresh;
         dispatch('updated', fresh);
+        // the repair may have made Approve safe (or unsafe) again: re-judge it from this fresh read
+        void reevaluatePiecesApproval(wid, async () => fresh);
         void invalidateAll().catch(() => {});
         return true;
     }
@@ -61,7 +64,7 @@
         unclear = false;
         let shown: ProblemLike | null = null;
         const result = await guard.run(
-            legLockKey(wid, leg.id, action),
+            legLockKey(wid, leg.id),
             async (): Promise<LegCallOutcome> => {
                 const r = await call();
                 if (r.ok) return {kind: 'ok'};
@@ -82,22 +85,25 @@
         }
     }
 
+    const asResult = async <T,>(p: Promise<import("./call").PiecesCall<T>>): Promise<CallResult> => {
+        const r = await p;
+        return r.kind === 'ok' ? {ok: true} : {ok: false, problem: r.problem};
+    };
+
     const doSwitch = () =>
         run('switchToPayNow', () =>
-            toResult(() => $api.vWithdrawalLegSwitchToPaynowCreate(wid, leg.id, "1.0"), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))
-                .match({ok: (): CallResult => ({ok: true}), err: (e): CallResult => ({ok: false, problem: e as ProblemLike})}));
+            asResult(callPieces(() => $api.vWithdrawalLegSwitchToPaynowCreate(wid, leg.id, "1.0"), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
 
     const doMarkPaid = () => {
         const f = file;
         if (!f) return Promise.resolve();
         return run('markPaid', () =>
-            toResult(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0", {file: f}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))
-                .match({ok: (): CallResult => ({ok: true}), err: (e): CallResult => ({ok: false, problem: e as ProblemLike})}));
+            asResult(callPieces(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0", {file: f}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
     };
 
     async function resolveUnclear() {
-        await guard.resolve(legLockKey(wid, leg.id, 'switchToPayNow'), reload);
-        await guard.resolve(legLockKey(wid, leg.id, 'markPaid'), reload);
+        // only an UNRESOLVED lock can be resolved from here, never one still running
+        await guard.resolve(legLockKey(wid, leg.id), reload);
         unclear = false;
     }
 </script>
@@ -148,7 +154,7 @@
                 </Dialog.Content>
             </Dialog.Root>
         </div>
-        {#if !switchGate.allowed && !markGate.allowed && (switchGate.reason === 'locked' || markGate.reason === 'locked')}
+        {#if locked}
             <div class="flex flex-col gap-2 text-sm">
                 <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
                 <Button variant="outline" size="sm" class="self-start" on:click={resolveUnclear}>{$_('withdrawals.payout.refresh', {locale: $lang})}</Button>

@@ -13,7 +13,7 @@ function memoryStorage(): ApprovalStorage & { data: Map<string, string> } {
   };
 }
 let n = 0;
-const key = () => legLockKey('w', `leg-${++n}`, 'markPaid');
+const key = () => legLockKey('w', `leg-${++n}`);
 const ok = async (): Promise<LegCallOutcome> => ({ kind: 'ok' });
 
 describe('LegActionGuard (lost-response lock, per leg)', () => {
@@ -118,12 +118,11 @@ describe('LegActionGuard (lost-response lock, per leg)', () => {
     expect(await new LegActionGuard(broken).run(key(), ok, async () => true)).toBe('locked');
   });
 
-  it('locks are per leg and per action', async () => {
+  it('ONE lock per leg: an unresolved Switch also blocks Mark paid, other legs stay free', async () => {
     const s = memoryStorage();
     const g = new LegActionGuard(s);
-    const a = legLockKey('w', 'a', 'markPaid');
-    const b = legLockKey('w', 'b', 'markPaid');
-    const c = legLockKey('w', 'a', 'switchToPayNow');
+    const a = legLockKey('w', 'a');
+    const b = legLockKey('w', 'b');
     await g.run(
       a,
       async () => ({ kind: 'ambiguous' }),
@@ -131,6 +130,32 @@ describe('LegActionGuard (lost-response lock, per leg)', () => {
     );
     expect(isLegLocked(a, get(legLocks), s)).toBe(true);
     expect(isLegLocked(b, get(legLocks), s)).toBe(false);
-    expect(isLegLocked(c, get(legLocks), s)).toBe(false);
+    // the other action on the same leg shares the key, so it cannot run
+    let called = 0;
+    expect(
+      await g.run(
+        a,
+        async () => (called++, { kind: 'ok' } as LegCallOutcome),
+        async () => true,
+      ),
+    ).toBe('locked');
+    expect(called).toBe(0);
+  });
+
+  it('a running action cannot be "resolved" away by the recovery refresh', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    let release: (o: LegCallOutcome) => void = () => {};
+    const running = g.run(
+      k,
+      () => new Promise<LegCallOutcome>(r => (release = r)),
+      async () => true,
+    );
+    expect(await g.resolve(k, async () => true)).toBe(false);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    release({ kind: 'ok' });
+    expect(await running).toBe('done');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
   });
 });

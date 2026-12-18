@@ -1956,7 +1956,8 @@
       "changed": {
         "title": "Your balance changed",
         "body": "Your payments changed while you were deciding. The amounts above are the new ones. Please check them before you confirm.",
-        "ack": "I have checked the new amounts"
+        "ack": "I have checked the new amounts",
+        "selection": "Your balance changed, please check your selection. Amounts were adjusted to what is available now."
       },
       "details": {
         "title": "PayNow details",
@@ -2016,7 +2017,8 @@
         "actionFailed": "That action failed.",
         "unclear": "We could not confirm what happened. Actions stay locked until the status is refreshed.",
         "railChangedHint": "The card can no longer take this refund. Switch it to PayNow.",
-        "railChanged": "Card refund no longer possible: {reason}"
+        "railChanged": "Card refund no longer possible: {reason}",
+        "arn": "Bank reference (ARN):"
       },
       "legStatus": {
         "Pending": "Pending",
@@ -2029,7 +2031,9 @@
       },
       "approve": {
         "instructions": "Approving starts every part below at once: card refunds are requested and the PayNow payout is sent now.",
-        "started": "Approved. The payments have started."
+        "started": "Approved. The payments have started.",
+        "payRemaining": "Pay remaining legs",
+        "instructionsRemaining": "Approving now pays only the parts below that are still waiting. Parts already paid or in progress are left alone."
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",
@@ -2040,7 +2044,8 @@
         "postSettlement": "A payout was paid and then failed. Finance must reconcile it by hand.",
         "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
         "noDetails": "The PayNow name or number is missing.",
-        "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first."
+        "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first.",
+        "nothingToPay": "No part of this withdrawal is waiting to be paid."
       },
       "admin": {
         "title": "Admin",
@@ -2076,6 +2081,20 @@
         "from": "From",
         "to": "To",
         "more": "Next page"
+      },
+      "viewList": "View my withdrawals",
+      "checkedList": "I have checked my withdrawals",
+      "source": {
+        "Card": "Card",
+        "PayNow": "PayNow",
+        "AdminCredit": "Admin credit",
+        "Promo": "Promo",
+        "Unknown": "Unknown"
+      },
+      "container": {
+        "Usable": "Usable",
+        "BookingReserve": "Booking reserve",
+        "WithdrawReserve": "Withdraw reserve"
       }
     }
   },

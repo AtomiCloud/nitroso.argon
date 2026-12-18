@@ -84,7 +84,7 @@
                 <summary class="cursor-pointer">{$_('withdrawals.pieces.leg.slices', {locale: $lang})}</summary>
                 <ul class="mt-1 flex flex-col gap-0.5">
                     {#each v.slices as s}
-                        <li>{formatMoney(s.amount, $lang)} · {s.source} · {formatDate(s.pieceCreatedAt, $lang)}</li>
+                        <li>{formatMoney(s.amount, $lang)} · {$_(`withdrawals.pieces.source.${s.source}`, {locale: $lang, default: s.source})} · {formatDate(s.pieceCreatedAt, $lang)}</li>
                     {/each}
                 </ul>
             </details>
@@ -95,7 +95,7 @@
                 {#if v.diagnostics.gatewayStatus}<div>{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{v.diagnostics.gatewayStatus}</span></div>{/if}
                 {#if v.diagnostics.transferId}<div>{$_('withdrawals.payout.transferId', {locale: $lang})} <span class="font-mono">{v.diagnostics.transferId}</span></div>{/if}
                 {#if v.diagnostics.refundGatewayStatus}<div>{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{v.diagnostics.refundGatewayStatus}</span></div>{/if}
-                {#if v.diagnostics.acquirerReferenceNumber}<div>ARN: <span class="font-mono">{v.diagnostics.acquirerReferenceNumber}</span></div>{/if}
+                {#if v.diagnostics.acquirerReferenceNumber}<div>{$_('withdrawals.pieces.leg.arn', {locale: $lang})} <span class="font-mono">{v.diagnostics.acquirerReferenceNumber}</span></div>{/if}
                 {#if v.diagnostics.lastError}<div class="break-words text-destructive">{$_('withdrawals.payout.lastError', {locale: $lang, values: {message: v.diagnostics.lastError}})}</div>{/if}
                 {#if v.diagnostics.refundLastError}<div class="break-words text-destructive">{$_('withdrawals.payout.lastError', {locale: $lang, values: {message: v.diagnostics.refundLastError}})}</div>{/if}
             </div>
