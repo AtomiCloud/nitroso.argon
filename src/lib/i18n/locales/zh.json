@@ -1779,6 +1779,7 @@
       "methodPayNowDesc": "转账至 8 位 PayNow 手机号码",
       "methodPayNowFallback": "当银行卡退款无法覆盖您的金额时可用",
       "methodCardRefundDisabled": "目前不可用",
+      "methodCardRefundEmpty": "最近 {windowDays} 天内没有可退款的银行卡付款",
       "backToCard": "您的金额可以退回银行卡，已为您选择银行卡退款方式。",
       "unavailableTitle": "提款不可用",
       "unavailable": "提款功能目前不可用，请稍后再试。",
