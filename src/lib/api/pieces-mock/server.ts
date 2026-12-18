@@ -436,19 +436,20 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
           }[];
         } | null
       )?.expectedLegs;
+      // v1.15: expectedLegs is REQUIRED for a Pieces approve (missing => legs_changed)
       if (
-        expected &&
-        (expected.length !== executable.length ||
-          executable.some(
-            l =>
-              !expected.some(
-                e =>
-                  e.legId === l.id &&
-                  e.status === l.status &&
-                  cents(e.gross) === cents(l.gross) &&
-                  cents(e.net) === cents(l.net),
-              ),
-          ))
+        !expected ||
+        expected.length !== executable.length ||
+        executable.some(
+          l =>
+            !expected.some(
+              e =>
+                e.legId === l.id &&
+                e.status === l.status &&
+                cents(e.gross) === cents(l.gross) &&
+                cents(e.net) === cents(l.net),
+            ),
+        )
       )
         return json(409, problemBody('legs_changed'));
       // v1.12: each PayNow entry carries the beneficiary shown for THAT leg

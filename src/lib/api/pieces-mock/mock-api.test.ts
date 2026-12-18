@@ -528,6 +528,12 @@ describe('contract v1.11: idempotent create and the reviewed beneficiary', () =>
     expect(ok).toBe('ok');
   });
 
+  it('v1.15: expectedLegs is required on a Pieces approve (missing => legs_changed, nothing runs)', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const [, e] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0'));
+    expect(problemCode(e as ProblemLike)).toBe('legs_changed');
+  });
+
   it('a Pieces approve takes NO payeeName override (400)', async () => {
     const { api } = make({ scenario: 'mixed', admin: true });
     const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1])!;
