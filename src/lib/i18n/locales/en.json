@@ -1806,7 +1806,8 @@
       "noteRequired": "Please enter a note.",
       "noteTooLong": "Note cannot be longer than 4096 characters.",
       "success": "Successfully cancelled the withdrawal of {amount}.",
-      "failed": "Failed to cancel withdrawal"
+      "failed": "Failed to cancel withdrawal",
+      "confirmPieces": "Cancel this withdrawal of {amount}? The money goes back to the same payments in your wallet."
     },
     "reject": {
       "title": "Reject withdrawal",
@@ -1966,6 +1967,230 @@
       "lastError": "Last error: {message}",
       "refresh": "Refresh status",
       "downloadReceipt": "Download receipt (PDF)"
+    },
+    "pieces": {
+      "title": "Withdraw your money",
+      "intro": "Pick how much of each payment you want back. Card payments are refunded to the same card. Anything that cannot go back to a card is paid out by PayNow.",
+      "loadFailed": "We could not load your withdrawal options.",
+      "loading": "Loading your payments…",
+      "none": "You have nothing to withdraw right now.",
+      "selectAll": "Select all",
+      "balance": "Available: {amount}",
+      "depositedOn": "paid {date}",
+      "amountLabel": "Amount to withdraw",
+      "upTo": "up to {max}",
+      "cardUntil": "Refund to card possible until {date}",
+      "unverifiedNote": "We could not double-check these payments with the payment provider just now. You can still request a withdrawal, but it will only be paid once we have verified it.",
+      "refreshQuote": "Refresh amounts",
+      "confirm": "Confirm withdrawal",
+      "confirmChanged": "Confirm new amounts",
+      "created": "Withdrawal requested. You will receive {amount}.",
+      "ambiguous": "We are not sure whether your request went through. Nothing else can be created until this one is settled. Trying again is safe: it can never create a second withdrawal.",
+      "badge": {
+        "card": "{card} — refunds to this card",
+        "payNow": "PayNow — {reason}"
+      },
+      "reason": {
+        "paynow_deposit": "you paid by PayNow",
+        "admin_credit": "credit added by our team",
+        "unknown_source": "we cannot tell how this was paid",
+        "too_old": "this card payment is too old to refund",
+        "no_refund_room": "the card has already been refunded as much as it can be",
+        "card_refund_failed": "an earlier refund to this card did not go through",
+        "card_refund_disabled": "card refunds are switched off right now",
+        "unknown": "paid out by PayNow"
+      },
+      "blocked": {
+        "promo": "Not withdrawable (promo credit)",
+        "paynow_disabled": "Not withdrawable right now (PayNow payouts are switched off)",
+        "unknown": "Not withdrawable"
+      },
+      "amountError": {
+        "required": "Enter an amount",
+        "invalid": "Enter a valid amount, for example 12.50",
+        "tooManyDecimals": "Use at most 2 decimal places",
+        "notPositive": "The amount must be more than zero",
+        "exceedsAvailable": "That is more than is available on this payment"
+      },
+      "quote": {
+        "title": "Your withdrawal",
+        "loading": "Working out your amounts…",
+        "failed": "We could not work out your amounts.",
+        "cardLine": "Refund to {card}",
+        "payNowLine": "PayNow payout",
+        "absorbed": "Covered by the fee",
+        "fee": "Withdrawal fee",
+        "total": "You receive",
+        "validUntil": "These amounts are held until {time}",
+        "expired": "These amounts have expired. Refresh them to continue.",
+        "unverified": "Not yet double-checked with the payment provider. It will be paid once verified."
+      },
+      "changed": {
+        "title": "Your balance changed",
+        "body": "Your payments changed while you were deciding. The amounts above are the new ones. Please check them before you confirm.",
+        "ack": "I have checked the new amounts",
+        "selection": "Your balance changed, please check your selection. Amounts were adjusted to what is available now."
+      },
+      "details": {
+        "title": "PayNow details",
+        "needed": "Part of your money is paid by PayNow. Please add the name and mobile number registered for PayNow.",
+        "name": "Full name on your PayNow account",
+        "nameHint": "The legal name registered with your bank, as shown in your PayNow profile.",
+        "phone": "PayNow mobile number",
+        "phoneError": {
+          "required": "Enter your PayNow mobile number",
+          "invalid": "Enter a Singapore mobile number, for example +65 9123 4567"
+        },
+        "submit": "Save PayNow details",
+        "saved": "PayNow details saved.",
+        "failed": "We could not save your PayNow details.",
+        "retrySame": "Try saving the same details again"
+      },
+      "problem": {
+        "pieces_not_enabled": "Withdrawing by payment is not available yet.",
+        "piece_not_found": "One of the selected payments could not be found. Please reopen this screen.",
+        "piece_not_withdrawable": "Part of a selected payment cannot be withdrawn.",
+        "amount_invalid": "One of the amounts is not valid.",
+        "amount_exceeds_available": "One of the amounts is more than is available.",
+        "quote_changed": "Your balance changed. Please check the new amounts.",
+        "paynow_details_required": "Please add your PayNow name and mobile number.",
+        "paynow_phone_invalid": "That is not a valid Singapore mobile number.",
+        "payee_name_invalid": "That name is not valid for PayNow.",
+        "withdrawal_flow_upgraded": "Withdrawals have been upgraded. Please reload the page and try again.",
+        "sync_unverified": "A payment could not be verified yet. Re-sync and try again.",
+        "leg_not_failed": "That part of the withdrawal has not definitively failed.",
+        "leg_rail_changed": "A card refund is no longer possible for one part. Switch it to PayNow first.",
+        "pieces_unavailable": "Withdrawals are paused for your wallet while we check it. Please contact support.",
+        "legs_changed": "The withdrawal changed while you were reviewing it. Nothing was paid. Please review it again.",
+        "amount_below_fee": "That amount is too small: the fee would take all of it.",
+        "beneficiary_changed": "The PayNow name or number changed while you were reviewing. Nothing was sent. Please review again.",
+        "idempotency_conflict": "This request was already used for a different withdrawal.",
+        "wallet_busy": "Busy, please try again in a moment. Nothing was changed."
+      },
+      "detail": {
+        "title": "Withdrawal of {amount}",
+        "payNowTo": "PayNow to {name}, {phone}"
+      },
+      "rmi": {
+        "admin": "This withdrawal needs attention. Reason: {reason}"
+      },
+      "leg": {
+        "cardTitle": "Refund to {card}",
+        "payNowTitle": "PayNow payout",
+        "cardNote": "Shows on your statement as AIRWALLEX. If this card was cancelled, the bank still credits the account it belonged to.",
+        "absorbed": "This part was fully covered by the fee, so nothing is sent.",
+        "gross": "Amount",
+        "net": "You receive",
+        "refundStatus": "Refund:",
+        "completedAt": "Completed {at}",
+        "slices": "Which payments this comes from",
+        "diagnostics": "Admin details",
+        "failedHint": "This part definitively failed. Pay it another way or mark it paid.",
+        "switchToPayNow": "Switch to PayNow",
+        "switchConfirm": "Send {amount} by PayNow instead of refunding it to the card?",
+        "switchDone": "Switched to PayNow.",
+        "markPaid": "Mark paid",
+        "markPaidConfirm": "Confirm {amount} was already paid by hand, and upload the receipt.",
+        "markPaidDone": "Marked as paid.",
+        "actionFailed": "That action failed.",
+        "unclear": "We could not confirm what happened. Actions stay locked until the status is refreshed.",
+        "railChangedHint": "The card can no longer take this refund. Switch it to PayNow.",
+        "railChanged": "Card refund no longer possible: {reason}",
+        "arn": "Bank reference (ARN):",
+        "release": "I confirm it was not done: unlock",
+        "releaseConfirm": "Only unlock if you are sure the first attempt was NOT completed (nothing was sent or paid). Otherwise you may pay twice. Unlock anyway?"
+      },
+      "legStatus": {
+        "Pending": "Pending",
+        "Processing": "Processing",
+        "Completed": "Completed",
+        "Failed": "Failed",
+        "SwitchedToPayNow": "Switched to PayNow",
+        "Cancelled": "Cancelled",
+        "Skipped": "Not needed"
+      },
+      "approve": {
+        "instructions": "Approving starts every part below at once: card refunds are requested and the PayNow payout is sent now.",
+        "started": "Approved. The payments have started.",
+        "payRemaining": "Pay remaining legs",
+        "instructionsRemaining": "Approving now pays only the parts below that are still waiting. Parts already paid or in progress are left alone.",
+        "changed": "The legs changed since you opened this. Nothing was sent. Please review again.",
+        "legBusy": "A change to one of the legs is still in progress. Wait for it to finish.",
+        "redriveNote": "Not yet confirmed by Airwallex: it is re-sent with the same payment reference, never as a second payment.",
+        "partial": "Some legs started and some did not. Refresh and review before pressing again.",
+        "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now.",
+        "release": "I confirm it was not sent: unlock",
+        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed: no refund was requested and no new PayNow transfer attempt was created (a retried payout counts too). Otherwise a payment may be repeated. Unlock anyway?"
+      },
+      "approveBlocked": {
+        "invalid": "The withdrawal data could not be read. Refresh the status.",
+        "status": "Only a pending withdrawal can be approved.",
+        "noLegs": "There is nothing to pay on this withdrawal.",
+        "inFlight": "A payment on this withdrawal has already started.",
+        "needsLegResolution": "A card refund failed. Switch it to PayNow or mark it paid first.",
+        "postSettlement": "A payout was paid and then failed. Finance must reconcile it by hand.",
+        "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
+        "noDetails": "The PayNow name or number is missing.",
+        "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first.",
+        "nothingToPay": "No part of this withdrawal is waiting to be paid."
+      },
+      "admin": {
+        "title": "Admin",
+        "resync": "Re-sync",
+        "resynced": "Synced with Airwallex.",
+        "resyncFailed": "Re-sync failed.",
+        "syncedAt": "Last synced {at}",
+        "neverSynced": "Not synced yet",
+        "verified": "Verified",
+        "unverified": "Not verified",
+        "viewPieces": "View user pieces",
+        "diffTitle": "What changed in the last sync",
+        "diffPiece": "Piece",
+        "diffField": "Field",
+        "diffBefore": "Before",
+        "diffAfter": "After"
+      },
+      "ledger": {
+        "title": "Wallet pieces",
+        "notFound": "No pieces found for this wallet.",
+        "broken": "Pieces are marked broken for this wallet",
+        "balance": "Wallet: usable {usable}, booking reserve {booking}, withdraw reserve {withdraw}",
+        "pieces": "Pieces",
+        "movements": "Movements",
+        "source": "Source",
+        "created": "Created",
+        "original": "Original",
+        "usable": "Usable",
+        "bookingReserve": "Booking reserve",
+        "withdrawReserve": "Withdraw reserve",
+        "when": "When",
+        "piece": "Piece",
+        "from": "From",
+        "to": "To",
+        "more": "Next page"
+      },
+      "viewList": "View my withdrawals",
+      "source": {
+        "Card": "Card",
+        "PayNow": "PayNow",
+        "AdminCredit": "Admin credit",
+        "Promo": "Promo",
+        "Unknown": "Unknown"
+      },
+      "container": {
+        "Usable": "Usable",
+        "BookingReserve": "Booking reserve",
+        "WithdrawReserve": "Withdraw reserve"
+      },
+      "cardUnknown": "your card",
+      "reconcile": {
+        "created": "Your withdrawal was created. You can find it in your list.",
+        "none": "The request was not accepted and nothing was reserved. You can start again.",
+        "failed": "We still could not confirm it. Please try again."
+      },
+      "retryLost": "Try the same request again",
+      "creating": "Sending your request…",
+      "conflictNote": "This request belongs to a withdrawal that already exists. Please review it first."
     }
   },
   "status": {

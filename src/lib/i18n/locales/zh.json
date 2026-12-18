@@ -1806,7 +1806,8 @@
       "noteRequired": "请输入备注。",
       "noteTooLong": "备注不能超过 4096 个字符。",
       "success": "已成功取消 {amount} 的提款。",
-      "failed": "取消提款失败"
+      "failed": "取消提款失败",
+      "confirmPieces": "取消此笔 {amount} 的提现？款项将退回您钱包中的原付款。"
     },
     "reject": {
       "title": "拒绝提款",
@@ -1966,6 +1967,230 @@
       "lastError": "最近错误：{message}",
       "refresh": "刷新状态",
       "downloadReceipt": "下载收据（PDF）"
+    },
+    "pieces": {
+      "title": "提取您的资金",
+      "intro": "选择每笔付款您想取回多少。银行卡付款会退回同一张卡。无法退回银行卡的部分将通过 PayNow 支付。",
+      "loadFailed": "无法加载您的提现选项。",
+      "loading": "正在加载您的付款…",
+      "none": "您目前没有可提取的金额。",
+      "selectAll": "全选",
+      "balance": "可用：{amount}",
+      "depositedOn": "{date} 付款",
+      "amountLabel": "提现金额",
+      "upTo": "最多 {max}",
+      "cardUntil": "可退回银行卡的期限：{date}",
+      "unverifiedNote": "我们暂时无法与支付服务商核对这些付款。您仍可提交提现，但需核实后才会付款。",
+      "refreshQuote": "刷新金额",
+      "confirm": "确认提现",
+      "confirmChanged": "确认新金额",
+      "created": "已提交提现。您将收到 {amount}。",
+      "ambiguous": "我们无法确定您的请求是否已提交。在此请求确定之前无法创建其他提现。重试是安全的：绝不会创建第二笔提现。",
+      "badge": {
+        "card": "{card} — 退回此卡",
+        "payNow": "PayNow — {reason}"
+      },
+      "reason": {
+        "paynow_deposit": "您是通过 PayNow 付款的",
+        "admin_credit": "由我们的团队添加的额度",
+        "unknown_source": "我们无法确定付款方式",
+        "too_old": "此银行卡付款已超过可退款期限",
+        "no_refund_room": "此卡可退的金额已全部退完",
+        "card_refund_failed": "之前退回此卡的款项未成功",
+        "card_refund_disabled": "银行卡退款目前已关闭",
+        "unknown": "通过 PayNow 支付"
+      },
+      "blocked": {
+        "promo": "不可提现（促销额度）",
+        "paynow_disabled": "暂时不可提现（PayNow 付款已关闭）",
+        "unknown": "不可提现"
+      },
+      "amountError": {
+        "required": "请输入金额",
+        "invalid": "请输入有效金额，例如 12.50",
+        "tooManyDecimals": "最多 2 位小数",
+        "notPositive": "金额必须大于零",
+        "exceedsAvailable": "超过此笔付款的可用金额"
+      },
+      "quote": {
+        "title": "您的提现",
+        "loading": "正在计算金额…",
+        "failed": "无法计算您的金额。",
+        "cardLine": "退回 {card}",
+        "payNowLine": "PayNow 付款",
+        "absorbed": "已由手续费抵扣",
+        "fee": "提现手续费",
+        "total": "您将收到",
+        "validUntil": "这些金额保留至 {time}",
+        "expired": "这些金额已过期。请刷新后继续。",
+        "unverified": "尚未与支付服务商核对。核实后才会付款。"
+      },
+      "changed": {
+        "title": "您的余额已变化",
+        "body": "您在决定期间付款发生了变化。上面显示的是新金额。确认前请核对。",
+        "ack": "我已核对新金额",
+        "selection": "您的余额已变化，请检查您的选择。金额已调整为当前可用金额。"
+      },
+      "details": {
+        "title": "PayNow 信息",
+        "needed": "您的部分资金通过 PayNow 支付。请填写 PayNow 注册的姓名和手机号码。",
+        "name": "PayNow 账户上的全名",
+        "nameHint": "银行登记的法定姓名，与 PayNow 资料中显示的一致。",
+        "phone": "PayNow 手机号码",
+        "phoneError": {
+          "required": "请输入您的 PayNow 手机号码",
+          "invalid": "请输入新加坡手机号码，例如 +65 9123 4567"
+        },
+        "submit": "保存 PayNow 信息",
+        "saved": "PayNow 信息已保存。",
+        "failed": "无法保存您的 PayNow 信息。",
+        "retrySame": "再次尝试保存相同的信息"
+      },
+      "problem": {
+        "pieces_not_enabled": "按付款提现功能尚未开放。",
+        "piece_not_found": "找不到所选的某笔付款。请重新打开此页面。",
+        "piece_not_withdrawable": "所选付款的一部分不可提现。",
+        "amount_invalid": "其中一个金额无效。",
+        "amount_exceeds_available": "其中一个金额超过可用金额。",
+        "quote_changed": "您的余额已变化。请核对新金额。",
+        "paynow_details_required": "请填写您的 PayNow 姓名和手机号码。",
+        "paynow_phone_invalid": "这不是有效的新加坡手机号码。",
+        "payee_name_invalid": "该姓名不适用于 PayNow。",
+        "withdrawal_flow_upgraded": "提现流程已升级。请刷新页面后重试。",
+        "sync_unverified": "有一笔付款尚未核实。请重新同步后再试。",
+        "leg_not_failed": "该部分尚未被确认失败。",
+        "leg_rail_changed": "其中一部分已无法退回银行卡。请先改用 PayNow。",
+        "pieces_unavailable": "我们正在检查您的钱包，期间暂停提现。请联系客服。",
+        "legs_changed": "您查看期间提现发生了变化。未支付任何款项。请重新查看。",
+        "amount_below_fee": "金额太小：手续费会将其全部扣完。",
+        "beneficiary_changed": "您查看期间 PayNow 姓名或号码发生了变化。未发送任何款项。请重新查看。",
+        "idempotency_conflict": "此请求已用于另一笔提现。",
+        "wallet_busy": "系统繁忙，请稍后再试。未做任何更改。"
+      },
+      "detail": {
+        "title": "提现 {amount}",
+        "payNowTo": "PayNow 支付给 {name}，{phone}"
+      },
+      "rmi": {
+        "admin": "此提现需要处理。原因：{reason}"
+      },
+      "leg": {
+        "cardTitle": "退回 {card}",
+        "payNowTitle": "PayNow 付款",
+        "cardNote": "您的账单上会显示为 AIRWALLEX。如果此卡已注销，银行仍会将款项记入该卡所属账户。",
+        "absorbed": "此部分已被手续费完全抵扣，因此不会转出。",
+        "gross": "金额",
+        "net": "您将收到",
+        "refundStatus": "退款：",
+        "completedAt": "{at} 完成",
+        "slices": "来自哪些付款",
+        "diagnostics": "管理员详情",
+        "failedHint": "此部分已确认失败。请用其他方式支付或标记为已付。",
+        "switchToPayNow": "改用 PayNow",
+        "switchConfirm": "改用 PayNow 支付 {amount}，不再退回银行卡？",
+        "switchDone": "已改用 PayNow。",
+        "markPaid": "标记为已付",
+        "markPaidConfirm": "确认 {amount} 已手动支付，并上传收据。",
+        "markPaidDone": "已标记为已付。",
+        "actionFailed": "操作失败。",
+        "unclear": "我们无法确认发生了什么。在刷新状态之前，操作将保持锁定。",
+        "railChangedHint": "此卡已无法接收这笔退款。请改用 PayNow。",
+        "railChanged": "已无法退回银行卡：{reason}",
+        "arn": "银行参考号 (ARN)：",
+        "release": "我确认未完成：解锁",
+        "releaseConfirm": "仅当您确定第一次尝试没有完成（未发送或支付任何款项）时才解锁，否则可能重复支付。仍要解锁吗？"
+      },
+      "legStatus": {
+        "Pending": "待处理",
+        "Processing": "处理中",
+        "Completed": "已完成",
+        "Failed": "失败",
+        "SwitchedToPayNow": "已改用 PayNow",
+        "Cancelled": "已取消",
+        "Skipped": "无需处理"
+      },
+      "approve": {
+        "instructions": "批准后，下面每个部分会立即开始：发起银行卡退款，并立即发送 PayNow 付款。",
+        "started": "已批准。付款已开始。",
+        "payRemaining": "支付剩余部分",
+        "instructionsRemaining": "现在批准只会支付下面仍在等待的部分。已支付或处理中的部分不受影响。",
+        "changed": "自您打开以来，各部分已发生变化。未发送任何款项。请重新查看。",
+        "legBusy": "某一部分的变更仍在进行中。请等待其完成。",
+        "redriveNote": "Airwallex 尚未确认：将以相同的付款参考号重新发送，绝不会成为第二笔付款。",
+        "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。",
+        "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。",
+        "release": "我确认未发送：解锁",
+        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁：没有发起退款，也没有创建新的 PayNow 转账尝试（重试的付款同样算）。否则付款可能重复。仍要解锁吗？"
+      },
+      "approveBlocked": {
+        "invalid": "无法读取提现数据。请刷新状态。",
+        "status": "只有待处理的提现才能批准。",
+        "noLegs": "此提现没有需要支付的部分。",
+        "inFlight": "此提现中已有付款开始。",
+        "needsLegResolution": "有一笔银行卡退款失败。请先改用 PayNow 或标记为已付。",
+        "postSettlement": "有一笔付款已支付后又失败。财务必须手动对账。",
+        "unverified": "有一部分尚未与 Airwallex 核实。请先点击重新同步。",
+        "noDetails": "缺少 PayNow 姓名或号码。",
+        "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。",
+        "nothingToPay": "此提现没有等待支付的部分。"
+      },
+      "admin": {
+        "title": "管理员",
+        "resync": "重新同步",
+        "resynced": "已与 Airwallex 同步。",
+        "resyncFailed": "重新同步失败。",
+        "syncedAt": "上次同步 {at}",
+        "neverSynced": "尚未同步",
+        "verified": "已核实",
+        "unverified": "未核实",
+        "viewPieces": "查看用户的付款明细",
+        "diffTitle": "上次同步的变化",
+        "diffPiece": "明细",
+        "diffField": "字段",
+        "diffBefore": "之前",
+        "diffAfter": "之后"
+      },
+      "ledger": {
+        "title": "钱包付款明细",
+        "notFound": "此钱包没有付款明细。",
+        "broken": "此钱包的付款明细被标记为异常",
+        "balance": "钱包：可用 {usable}，预订预留 {booking}，提现预留 {withdraw}",
+        "pieces": "付款明细",
+        "movements": "变动",
+        "source": "来源",
+        "created": "创建时间",
+        "original": "原始",
+        "usable": "可用",
+        "bookingReserve": "预订预留",
+        "withdrawReserve": "提现预留",
+        "when": "时间",
+        "piece": "明细",
+        "from": "来自",
+        "to": "去向",
+        "more": "下一页"
+      },
+      "viewList": "查看我的提现",
+      "source": {
+        "Card": "银行卡",
+        "PayNow": "PayNow",
+        "AdminCredit": "管理员额度",
+        "Promo": "促销",
+        "Unknown": "未知"
+      },
+      "container": {
+        "Usable": "可用",
+        "BookingReserve": "预订预留",
+        "WithdrawReserve": "提现预留"
+      },
+      "cardUnknown": "您的银行卡",
+      "reconcile": {
+        "created": "您的提现已创建。您可以在列表中找到它。",
+        "none": "请求未被接受，也没有预留任何款项。您可以重新开始。",
+        "failed": "我们仍无法确认。请重试。"
+      },
+      "retryLost": "再次尝试同一请求",
+      "creating": "正在发送您的请求…",
+      "conflictNote": "此请求属于一笔已存在的提现。请先查看它。"
     }
   },
   "status": {

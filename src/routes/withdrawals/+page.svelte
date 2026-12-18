@@ -25,7 +25,8 @@
     import {ArrowLeftRight} from "lucide-svelte";
     import {WITHDRAWAL_STATUS, WITHDRAWAL_STATUS_BADGE} from "./withdrawal_status";
     import {Button} from "$lib/components/ui/button";
-    import CreateWithdrawal from "$lib/components/entities/Withdrawals/CreateWithdrawal.svelte";
+    import CreateWithdrawalEntry from "$lib/components/entities/Withdrawals/CreateWithdrawalEntry.svelte";
+    import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import ExportWithdrawals from "$lib/components/entities/Withdrawals/ExportWithdrawals.svelte";
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
@@ -312,7 +313,7 @@
             </Select.Root>
 
             {#if $page.data.user}
-                <CreateWithdrawal
+                <CreateWithdrawalEntry
                         userId={$page.data.user.principal.id}
                         wallet={$page.data.user.wallet}
                 />
@@ -356,7 +357,9 @@
                         <Card.Root>
                             <Card.Header>
                                 <Card.Title>
-                                    {#if isCardRefund(w.record)}
+                                    {#if isPiecesFlow(w)}
+                                        {$_('withdrawals.pieces.detail.title', { locale: $lang, values: { amount: formatMoney(w.record.amount, $lang) } })}
+                                    {:else if isCardRefund(w.record)}
                                         {$_(cardRefundTitleI18nKey(w.status.status ?? 'Pending'), {
                                             locale: $lang,
                                             values: { amount: formatMoney(w.record.amount, $lang) }
@@ -372,7 +375,7 @@
                                 {#if w.payout}
                                     <WithdrawalPayoutDetails payout={w.payout} compact/>
                                 {/if}
-                                {#if !isCardRefund(w.record)}
+                                {#if !isCardRefund(w.record) && !isPiecesFlow(w)}
                                     <PayoutStatus withdrawal={w} admin={session?.roles?.includes("admin") ?? false} compact/>
                                 {/if}
 
@@ -381,7 +384,8 @@
 
                                 <div class="flex flex-wrap justify-between gap-4">
                                     <div class="flex flex-1 flex-wrap gap-4">
-                                        {#if w.status.status?.toLowerCase() == "pending"}
+                                        <!-- Pieces withdrawals are acted on from their detail page, where the legs are known -->
+                                        {#if w.status.status?.toLowerCase() == "pending" && !isPiecesFlow(w)}
                                             {#if session?.roles?.includes("admin") ?? false}
                                                 <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
                                                 <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>

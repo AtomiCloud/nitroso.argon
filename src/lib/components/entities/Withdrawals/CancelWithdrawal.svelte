@@ -17,6 +17,9 @@
     import {Textarea} from "$lib/components/ui/textarea";
     import Validation from "$lib/components/core/Validation.svelte";
     import {isCardRefund} from "./withdrawal";
+    import {isPiecesFlow} from "./approval";
+    import {callPieces} from "./pieces/call";
+    import {parseCreated} from "./pieces/problem";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
 
@@ -61,6 +64,22 @@
 
     async function cancelWithdrawal(note: string) {
         submitting = true;
+        if (isPiecesFlow(withdrawal)) {
+            // a Pieces withdrawal is cancelled on its own endpoint (the slices go back to the same pieces)
+            const r = await callPieces(() => $api.vWithdrawalPiecesCancelCreate(withdrawal.id, "1.0", {note}), $_('withdrawals.cancel.failed', { locale: $lang }));
+            if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawal.id, status: 'Cancel'})) {
+                toast.info($_('withdrawals.cancel.success', { locale: $lang, values: { amount: formatMoney(withdrawal.record?.amount ?? 0, $lang) } }));
+                dialogOpen = false;
+                invalidateAll();
+            } else {
+                if (r.kind === 'problem') console.error(r.problem);
+                toast.error(r.kind === 'problem' ? (r.problem.detail ?? $_('withdrawals.cancel.failed', { locale: $lang })) : $_('withdrawals.cancel.failed', { locale: $lang }));
+                // the answer is unclear or refused: show the true state
+                invalidateAll();
+            }
+            submitting = false;
+            return;
+        }
         await toResult(() => $api.vWithdrawalCancelCreate(withdrawal.id, userId, "1.0", {note}
         ), $_('withdrawals.cancel.failed', { locale: $lang })).match({
             ok: () => {
@@ -88,7 +107,9 @@
             <Dialog.Description>
                 <div class="flex flex-col gap-4">
                     <p class="text-justify py-2">
-                        {#if isCardRefund(withdrawal.record)}
+                        {#if isPiecesFlow(withdrawal)}
+                            {$_('withdrawals.cancel.confirmPieces', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
+                        {:else if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.cancel.confirmCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
                             {$_('withdrawals.cancel.confirm', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: withdrawal.record.payNowNumber } })}

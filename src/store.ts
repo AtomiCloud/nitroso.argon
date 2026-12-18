@@ -8,6 +8,7 @@ import type { Session } from '@auth/core/types';
 import { expired } from '$lib/utility';
 import { signIn } from '@auth/sveltekit/client';
 import type { ProblemDetails } from './errors/problem_details';
+import { devPiecesMockFetch } from '$lib/api/pieces-mock/dev';
 
 export const problem: Writable<ProblemDetails | null> = writable(null);
 
@@ -37,15 +38,26 @@ export function NewApi({ data, fetch }: { data?: any; fetch?: any }): Api {
       return {};
     },
   } as ApiConfig;
-  if (fetch != null) {
+  // dev-only fake of the pieces endpoints (VITE_PIECES_MOCK); undefined in production builds
+  const mocked = devPiecesMockFetch(fetch);
+  if (mocked) {
+    c.customFetch = mocked;
+  } else if (fetch != null) {
     c.customFetch = fetch;
   }
   return new Api(c);
 }
 
+function mockApiConfig(): Pick<ApiConfig, 'customFetch'> {
+  const mocked = devPiecesMockFetch();
+  return mocked ? { customFetch: mocked } : {};
+}
+
 export const api = writable(
   new Api({
     baseUrl: `${config.api.scheme}://${config.api.domain}`,
+    // spread, never `customFetch: undefined` (Object.assign would wipe the default fetch)
+    ...mockApiConfig(),
     securityWorker: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const s = get(page).data.session as Session | any;
