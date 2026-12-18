@@ -5,7 +5,7 @@ import {
   DEFAULT_WITHDRAWAL_SETTINGS,
   cardRefundTitleI18nKey,
   completeManualI18nPrefix,
-  createWithdrawalFailureMessage,
+  classifyCreateWithdrawalFailure,
   isCardRefund,
   isCreatedWithdrawal,
   isParkedCardRefund,
@@ -576,32 +576,45 @@ describe('refundProgress', () => {
   });
 });
 
-describe('createWithdrawalFailureMessage', () => {
-  const generic = 'Something went wrong, nothing was withdrawn. Please try again.';
+describe('classifyCreateWithdrawalFailure', () => {
+  const zincType = 'https://api.zinc.test/docs/nitroso/zinc/api/v1/insufficient_refundable_pool';
 
-  it('shows a deliberate zinc 4xx rejection as-is', () => {
-    const e = {
-      type: 'https://api.zinc.test/docs/x/v1/insufficient_refundable_pool',
-      status: 400,
-      detail: 'Pool too small',
-    };
-    expect(createWithdrawalFailureMessage(e, generic)).toBe('Pool too small');
+  it('a zinc 4xx with its own message is a rejection carrying that reason', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: ' Pool too small ' })).toEqual({
+      kind: 'rejected',
+      reason: 'Pool too small',
+    });
   });
 
-  it('uses the generic message for 5xx, local errors and empty problems', () => {
+  it('5xx is unconfirmed — even with a message (zinc can 500 after committing)', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 500, detail: 'boom' })).toEqual({
+      kind: 'unconfirmed',
+    });
     expect(
-      createWithdrawalFailureMessage(
-        { status: 500, title: 'An error occurred', type: 'https://tools.ietf.org/x' },
-        generic,
-      ),
-    ).toBe(generic);
-    expect(
-      createWithdrawalFailureMessage(
-        { status: 400, detail: 'Failed to make withdrawal', type: 'https://x/v1/local_exception_error' },
-        generic,
-      ),
-    ).toBe(generic);
-    expect(createWithdrawalFailureMessage(null, generic)).toBe(generic);
+      classifyCreateWithdrawalFailure({ status: 500, title: 'An error occurred', type: 'https://tools.ietf.org/x' }),
+    ).toEqual({
+      kind: 'unconfirmed',
+    });
+  });
+
+  it('network errors and unreadable bodies (local_* problems) are unconfirmed', () => {
+    for (const id of ['local_exception_error', 'local_string_error', 'local_unknown_error']) {
+      expect(
+        classifyCreateWithdrawalFailure({
+          status: 400,
+          detail: 'Failed to make withdrawal',
+          type: `https://x/v1/${id}`,
+        }),
+      ).toEqual({ kind: 'unconfirmed' });
+    }
+  });
+
+  it('a 4xx without its own message, or no problem at all, is unconfirmed', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: '' })).toEqual({
+      kind: 'unconfirmed',
+    });
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400 })).toEqual({ kind: 'unconfirmed' });
+    expect(classifyCreateWithdrawalFailure(null)).toEqual({ kind: 'unconfirmed' });
   });
 });
 

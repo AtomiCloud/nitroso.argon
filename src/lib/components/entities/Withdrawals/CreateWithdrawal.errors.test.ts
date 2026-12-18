@@ -4,7 +4,9 @@
  * (only `fetch` is faked), so zinc's actual failure shapes go through the real
  * HttpClient → toResult → dialog path. A failed create must show a clear
  * message, keep the dialog and form as typed, re-enable Request, and never
- * throw.
+ * throw. Only a clear zinc 4xx rejection may say "nothing was withdrawn";
+ * every other failure is "unconfirmed" (the withdrawal may exist) and
+ * refreshes the withdrawals list.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { tick } from 'svelte';
@@ -56,7 +58,7 @@ vi.mock('../../../../store', async () => {
 
 const { default: CreateWithdrawal } = await import('./CreateWithdrawal.svelte');
 
-const GENERIC = 'Something went wrong, nothing was withdrawn. Please try again.';
+const UNCONFIRMED = 'We could not confirm your withdrawal. Please check your withdrawals list before trying again.';
 
 // zinc's unhandled 500: ASP.NET's default problem body — no `detail`
 const ZINC_500 = {
@@ -131,61 +133,53 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('CreateWithdrawal — a failed create shows an error and keeps the form', () => {
-  it('zinc 500 problem+json (no detail): generic message, form kept, no throw', async () => {
-    m.post = () => json(500, ZINC_500, 'application/problem+json');
-    await requestWithdrawal();
+/** the outcome is unknown: the unconfirmed message, the list refreshed, nothing thrown */
+function expectUnconfirmed() {
+  expect(m.toastError).toHaveBeenLastCalledWith(UNCONFIRMED);
+  expect(m.toastInfo).not.toHaveBeenCalled();
+  expect(m.invalidateAll).toHaveBeenCalled();
+  expectFormKept();
+  expect(unhandled).toEqual([]);
+}
 
-    expect(m.toastError).toHaveBeenCalledWith(GENERIC);
-    expect(m.toastInfo).not.toHaveBeenCalled();
-    expect(m.invalidateAll).not.toHaveBeenCalled();
-    expectFormKept();
-    expect(unhandled).toEqual([]);
+const html = (status: number) => () =>
+  Promise.resolve(new Response(`<html>${status}</html>`, { status, headers: { 'content-type': 'text/html' } }));
+
+describe('CreateWithdrawal — outcome unknown: unconfirmed, list refreshed, form kept', () => {
+  const unknownOutcomes: [string, () => Promise<Response>][] = [
+    ['zinc 500 problem+json (no detail) — the staging case', () => json(500, ZINC_500, 'application/problem+json')],
+    [
+      'zinc 500 problem+json WITH a detail',
+      () => json(500, { ...ZINC_500, detail: 'Npgsql 57P01 terminating connection' }, 'application/problem+json'),
+    ],
+    ['500 with an empty body', () => json(500, undefined)],
+    ['network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['non-JSON 502 from a proxy', html(502)],
+    ['non-JSON 504 gateway timeout', html(504)],
+    ['2xx with a null body', () => json(200, null)],
+    ['2xx with a blank withdrawal id', () => json(200, { id: '  ' })],
+  ];
+
+  it.each(unknownOutcomes)('%s', async (_name, post) => {
+    m.post = post;
+    await requestWithdrawal();
+    expectUnconfirmed();
   });
 
-  it('pressing Request again after a 500 retries and fails cleanly again', async () => {
+  it('pressing Request again after a 500 retries and is handled the same way', async () => {
     m.post = () => json(500, ZINC_500, 'application/problem+json');
     await requestWithdrawal();
     requestButton()!.click();
     await settle();
 
     expect(m.toastError).toHaveBeenCalledTimes(2);
-    expect(m.toastError).toHaveBeenLastCalledWith(GENERIC);
-    expectFormKept();
-    expect(unhandled).toEqual([]);
+    expect(m.invalidateAll).toHaveBeenCalledTimes(2);
+    expectUnconfirmed();
   });
+});
 
-  it('network error: generic message, form kept', async () => {
-    m.post = () => Promise.reject(new TypeError('Failed to fetch'));
-    await requestWithdrawal();
-
-    expect(m.toastError).toHaveBeenCalledWith(GENERIC);
-    expectFormKept();
-    expect(unhandled).toEqual([]);
-  });
-
-  it('non-JSON 502 from a proxy: generic message, form kept', async () => {
-    m.post = () =>
-      Promise.resolve(
-        new Response('<html>Bad Gateway</html>', { status: 502, headers: { 'content-type': 'text/html' } }),
-      );
-    await requestWithdrawal();
-
-    expect(m.toastError).toHaveBeenCalledWith(GENERIC);
-    expectFormKept();
-    expect(unhandled).toEqual([]);
-  });
-
-  it('500 with an empty body: generic message, form kept', async () => {
-    m.post = () => json(500, undefined);
-    await requestWithdrawal();
-
-    expect(m.toastError).toHaveBeenCalledWith(GENERIC);
-    expectFormKept();
-    expect(unhandled).toEqual([]);
-  });
-
-  it('a deliberate zinc rejection (4xx with a message) shows that message', async () => {
+describe('CreateWithdrawal — a clear zinc rejection: nothing was withdrawn', () => {
+  it("a zinc 4xx with its own message shows that reason plus 'Nothing was withdrawn.'", async () => {
     const detail = 'The refundable pool (SGD 10.00) does not cover the net withdrawal amount (SGD 20.00)';
     m.post = () =>
       json(
@@ -202,25 +196,41 @@ describe('CreateWithdrawal — a failed create shows an error and keeps the form
       );
     await requestWithdrawal();
 
-    expect(m.toastError).toHaveBeenCalledWith(detail);
-    expectFormKept();
-  });
-
-  it('2xx with a null body: does not claim success, points at the list', async () => {
-    m.post = () => json(200, null);
-    await requestWithdrawal();
-
+    expect(m.toastError).toHaveBeenCalledWith(`${detail} Nothing was withdrawn.`);
     expect(m.toastInfo).not.toHaveBeenCalled();
-    expect(m.toastError).toHaveBeenCalledWith(
-      'We could not confirm your withdrawal. Please check your withdrawals list before trying again.',
-    );
-    expect(m.invalidateAll).toHaveBeenCalledTimes(1);
+    // nothing was created, so no list refresh is needed
+    expect(m.invalidateAll).not.toHaveBeenCalled();
     expectFormKept();
     expect(unhandled).toEqual([]);
   });
 
+  it('a 4xx without its own message is treated as unconfirmed', async () => {
+    m.post = () =>
+      json(
+        400,
+        { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1', title: 'Bad Request', status: 400 },
+        'application/problem+json',
+      );
+    await requestWithdrawal();
+    expectUnconfirmed();
+  });
+});
+
+describe('CreateWithdrawal — success is unchanged', () => {
+  const created = { id: 'w1', createAt: '2026-12-18T00:00:00Z', status: {}, record: {}, complete: {} };
+
+  it('a created withdrawal shows the success toast, closes the dialog and reloads', async () => {
+    m.post = () => json(200, created);
+    await requestWithdrawal();
+
+    expect(m.toastInfo).toHaveBeenCalledWith('Successfully requested withdrawal of $20.00 from your USABLE balance.');
+    expect(m.toastError).not.toHaveBeenCalled();
+    expect(m.invalidateAll).toHaveBeenCalledTimes(1);
+    expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog closed').toBe('false');
+  });
+
   it('a failing page reload after a successful create does not surface as an unhandled rejection', async () => {
-    m.post = () => json(200, { id: 'w1', createAt: '2026-12-18T00:00:00Z', status: {}, record: {}, complete: {} });
+    m.post = () => json(200, created);
     m.invalidateAll = vi.fn(() =>
       Promise.reject(new TypeError("Cannot read properties of null (reading 'principal')")),
     );
@@ -229,17 +239,5 @@ describe('CreateWithdrawal — a failed create shows an error and keeps the form
     expect(m.toastInfo).toHaveBeenCalledTimes(1);
     expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog closed').toBe('false');
     expect(unhandled).toEqual([]);
-  });
-});
-
-describe('CreateWithdrawal — success is unchanged', () => {
-  it('a created withdrawal shows the success toast, closes the dialog and reloads', async () => {
-    m.post = () => json(200, { id: 'w1', createAt: '2026-12-18T00:00:00Z', status: {}, record: {}, complete: {} });
-    await requestWithdrawal();
-
-    expect(m.toastInfo).toHaveBeenCalledWith('Successfully requested withdrawal of $20.00 from your USABLE balance.');
-    expect(m.toastError).not.toHaveBeenCalled();
-    expect(m.invalidateAll).toHaveBeenCalledTimes(1);
-    expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog closed').toBe('false');
   });
 });

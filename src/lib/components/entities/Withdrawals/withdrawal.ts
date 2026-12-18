@@ -397,15 +397,24 @@ export function withdrawalNet(amount: number, fee: number | null | undefined): n
 }
 
 /**
- * The message for a failed create-withdrawal call. A deliberate zinc
- * rejection (4xx with its own message, e.g. the pool no longer covers the
- * amount) is shown as-is; anything else — 5xx, network error, an unparseable
- * or empty problem body — gets the generic "nothing was withdrawn, try again"
- * message (zinc creates the withdrawal in one transaction, so a failed call
- * has not moved any money).
+ * What a failed create-withdrawal call means for the user.
+ *
+ * - 'rejected': zinc deliberately refused the request — a 4xx carrying its own
+ *   message (e.g. the pool no longer covers the amount). Nothing was created,
+ *   so the dialog may say "nothing was withdrawn" alongside zinc's reason.
+ * - 'unconfirmed': everything else — 5xx, network errors, 502/504 from a
+ *   proxy, unreadable or empty bodies. The withdrawal MAY exist: zinc's Create
+ *   commits and then runs more DB calls (enrich) that can still 500, and a
+ *   lost response hides a commit. So never claim nothing moved; point the user
+ *   at the (refreshed) withdrawals list before retrying — create has no
+ *   idempotency key, so a blind retry could withdraw twice.
  */
-export function createWithdrawalFailureMessage(e: Partial<ProblemDetails> | null | undefined, generic: string): string {
-  return isServerRejection(e) ? (e?.detail as string) : generic;
+export type CreateWithdrawalFailure = { kind: 'rejected'; reason: string } | { kind: 'unconfirmed' };
+
+export function classifyCreateWithdrawalFailure(
+  e: Partial<ProblemDetails> | null | undefined,
+): CreateWithdrawalFailure {
+  return isServerRejection(e) ? { kind: 'rejected', reason: (e?.detail as string).trim() } : { kind: 'unconfirmed' };
 }
 
 /**

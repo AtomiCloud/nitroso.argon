@@ -25,7 +25,7 @@
         methodAvailability,
         methodSubmittable,
         reconcileMethod,
-        createWithdrawalFailureMessage,
+        classifyCreateWithdrawalFailure,
         isCreatedWithdrawal,
         toCreateWithdrawalReq,
         type WithdrawalMethod,
@@ -158,40 +158,47 @@
         }
     }
 
-    // a failed create must never throw out of the click handler: show a clear
-    // message, keep the dialog open with the form as typed, and always give
-    // the button back (finally)
+    // a failed create must never throw out of the click handler. Either way
+    // the dialog stays open with the form as typed, and the button comes back
+    // (finally). Only a clear zinc rejection may say "nothing was withdrawn";
+    // any other failure may have created the withdrawal (see
+    // classifyCreateWithdrawalFailure), so it says so and refreshes the list.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
-        const generic = $_('withdrawals.create.failedGeneric', { locale: $lang });
         try {
             await toResult(() => $api.vWithdrawalCreate(
-                userId, "1.0", toCreateWithdrawalReq(method, v)), generic)
+                userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
                 .match({
                     ok: (created) => {
-                        if (!isCreatedWithdrawal(created)) {
-                            // 2xx without the withdrawal in the body: we cannot tell
-                            // whether it went through, so neither claim success nor
-                            // "nothing was withdrawn" — point at the list (refreshed)
-                            toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
-                            refresh();
-                            return;
-                        }
+                        // 2xx without the withdrawal in the body: can't confirm it
+                        if (!isCreatedWithdrawal(created)) return unconfirmed();
                         toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
                         dialogOpen = false;
                         refresh();
                     },
                     err: (e) => {
                         console.error(e);
-                        toast.error(createWithdrawalFailureMessage(e, generic));
+                        const failure = classifyCreateWithdrawalFailure(e);
+                        if (failure.kind === "rejected") {
+                            toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
+                        } else {
+                            unconfirmed();
+                        }
                     }
                 });
         } catch (e) {
             console.error(e);
-            toast.error(generic);
+            unconfirmed();
         } finally {
             submitting = false;
         }
+    }
+
+    // the outcome is unknown: never claim nothing moved; point at the list,
+    // refreshed so a withdrawal that did go through shows up there
+    function unconfirmed() {
+        toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
+        refresh();
     }
 
     // reload page data after a create; a failing reload must not surface as an

@@ -19,7 +19,7 @@ const LOCAL_PROBLEM_TYPE = /\/local_(exception|string|unknown)_error$/;
  * Whether a failed call was the server deliberately rejecting the request: a
  * 4xx from the API with its own message (e.g. "the refundable pool does not
  * cover the amount"). 5xx, network errors, unparseable bodies and problems
- * without a message are not — the caller should show a generic retry message.
+ * without a message are not — the outcome of such a call is unknown.
  */
 export function isServerRejection(e: Partial<ProblemDetails> | null | undefined): boolean {
   if (e == null) return false;

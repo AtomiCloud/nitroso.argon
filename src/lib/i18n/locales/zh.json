@@ -1799,7 +1799,7 @@
       "invalidPayNow": "PayNow 号码必须是 8 位数字",
       "success": "已成功从您的可用余额申请提款 {amount}。",
       "failed": "申请提款失败",
-      "failedGeneric": "出了点问题，没有提取任何款项。请重试。",
+      "rejected": "{reason} 未提取任何款项。",
       "unconfirmed": "我们无法确认您的提款。请先查看您的提款列表，再决定是否重试。",
       "feeLine": "提款手续费（{desc}）：−{fee}",
       "youReceive": "您将收到：{net}",
