@@ -1797,6 +1797,16 @@
       "amountExceedsPool": "Jumlah mesti dalam lingkungan yang boleh dibayar balik ke kad anda",
       "amountFinite": "Jumlah mesti nombor terhingga",
       "invalidPayNow": "Nombor PayNow mestilah tepat 8 digit",
+      "payeeLabel": "Nama penuh sah (seperti dalam akaun bank anda)",
+      "payeeHint": "Gunakan nama tepat pada akaun bank yang dipautkan kepada nombor PayNow ini. Nama yang salah boleh menyebabkan pembayaran gagal.",
+      "payeeName": {
+        "required": "Masukkan nama penuh sah anda.",
+        "tooShort": "Nama anda mestilah sekurang-kurangnya 2 aksara.",
+        "tooLong": "Nama anda tidak boleh melebihi 140 aksara.",
+        "invalidChars": "Gunakan huruf, ruang dan . , ' - sahaja"
+      },
+      "payeeServerRequired": "Masukkan nama penuh sah anda sebelum meminta pengeluaran PayNow.",
+      "payeeServerInvalid": "Nama ini tidak diterima. Gunakan nama tepat pada akaun bank anda (huruf, ruang dan . , ' - sahaja).",
       "success": "Berjaya memohon pengeluaran {amount} daripada baki BOLEH GUNA anda.",
       "failed": "Gagal membuat pengeluaran",
       "rejected": "{reason} Tiada wang yang dikeluarkan.",

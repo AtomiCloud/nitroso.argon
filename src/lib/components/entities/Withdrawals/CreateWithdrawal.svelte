@@ -28,8 +28,10 @@
         classifyCreateWithdrawalFailure,
         isCreatedWithdrawal,
         toCreateWithdrawalReq,
+        normalizePayeeName,
         type WithdrawalMethod,
     } from "./withdrawal";
+    import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
 
     export let userId: string;
 
@@ -116,11 +118,22 @@
             });
     }
 
-    type Withdrawal = { amount: number; payNowNumber?: string };
+    type Withdrawal = { amount: number; payNowNumber?: string; payeeName?: string };
 
     const val: Withdrawal = {
         amount: 0,
         payNowNumber: "",
+        payeeName: "",
+    }
+
+    // zinc's own verdict on the PayNow legal name (payee_name_required /
+    // payee_name_invalid on a 4xx create), shown at the field until the user
+    // edits the name or submits again
+    let serverPayeeError: 'required' | 'invalid' | null = null;
+
+    function onPayeeInput() {
+        serverPayeeError = null;
+        return onChange("payeeName")();
     }
 
     const onChange = (path: string) => async () => {
@@ -166,6 +179,7 @@
     // refreshed list instead of offering a quick (possibly duplicate) retry.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
+        serverPayeeError = null;
         try {
             await toResult(() => $api.vWithdrawalCreate(
                 userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
@@ -181,6 +195,15 @@
                         console.error(e);
                         const failure = classifyCreateWithdrawalFailure(e);
                         if (failure.kind === "rejected") {
+                            // a payee-name rejection is also pinned to the name
+                            // field (PayNow only) so the user sees what to fix
+                            // — but only while the field still holds the name that was
+                            // sent: an edit made while the request was in flight is a
+                            // new name zinc has not judged yet
+                            if (method === "PayNow" && (isPayeeNameRequired(e) || isPayeeNameInvalid(e))
+                                && normalizePayeeName(val.payeeName) === v.payeeName) {
+                                serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
+                            }
                             toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
                         } else {
                             unconfirmed();
@@ -264,6 +287,15 @@
     $: methodAvailable = methodSubmittable(method, availability, refundable?.pool ?? null);
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
+
+    // the legal-name field is described by its hint plus whichever error is
+    // showing (the client one only once the field is touched, like Validation)
+    $: payeeClientError = taints.payeeName === true && errors.some(e => e.path.join(".") === "payeeName");
+    $: payeeDescribedBy = [
+        `withdraw-payee-hint-${userId}`,
+        payeeClientError ? `withdraw-payee-error-${userId}` : null,
+        serverPayeeError ? `withdraw-payee-server-error-${userId}` : null,
+    ].filter(Boolean).join(" ");
 
     // live fee breakdown (display only — flat + percentage with banker's
     // rounding, capped at the amount, matching the server's authoritative
@@ -428,6 +460,31 @@
                                     bind:value={val.payNowNumber}
                                     on:input={onChange("payNowNumber")}
                             />
+                        </Validation>
+                        <!-- the PayNow account holder's legal name: Airwallex matches it
+                             against the bank account, so a wrong one can fail the payout -->
+                        <Validation {errors} {taints} path="payeeName" errorId="withdraw-payee-error-{userId}">
+                            <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
+                                {$_('withdrawals.create.payeeLabel', { locale: $lang })}
+                            </label>
+                            <Input
+                                    id="withdraw-payee-name-{userId}"
+                                    type="text"
+                                    autocomplete="name"
+                                    maxlength={200}
+                                    aria-describedby={payeeDescribedBy}
+                                    aria-invalid={serverPayeeError != null || payeeClientError}
+                                    bind:value={val.payeeName}
+                                    on:input={onPayeeInput}
+                            />
+                            <p id="withdraw-payee-hint-{userId}" class="text-xs text-muted-foreground">
+                                {$_('withdrawals.create.payeeHint', { locale: $lang })}
+                            </p>
+                            {#if serverPayeeError}
+                                <p id="withdraw-payee-server-error-{userId}" class="text-xs text-destructive" role="alert">
+                                    {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
+                                </p>
+                            {/if}
                         </Validation>
                     {/if}
                     <Button class="my-2" on:click={submit} disabled={submitting || !isValid || !methodAvailable}>

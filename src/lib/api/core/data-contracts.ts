@@ -949,6 +949,13 @@ export interface CreateWithdrawalReq {
    * or "CardRefund". PayNow requires payNowNumber; CardRefund forbids it.
    */
   method?: string | null;
+  /**
+   * HAND-ADDED (zinc PR feat/legacy-withdrawal-payee-name) pending swagger
+   * regeneration: the PayNow user's full legal name (as on their bank
+   * account). Required for PayNow (400 payee_name_required when missing,
+   * payee_name_invalid when malformed); not sent for CardRefund.
+   */
+  payeeName?: string | null;
 }
 
 export interface DiscountMatchReq {

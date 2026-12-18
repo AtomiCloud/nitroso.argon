@@ -170,6 +170,12 @@ describe('validatePayeeName', () => {
     expect(validatePayeeName('O’Brien')).toBe('invalidChars');
     expect(validatePayeeName('Tan\tAh')).toBe('invalidChars');
   });
+  it('allows combining marks like zinc (names prefilled from the user request)', () => {
+    expect(validatePayeeName('สมชาย ใจดี')).toBeNull();
+    expect(validatePayeeName('राजेश कुमार')).toBeNull();
+    expect(validatePayeeName('José')).toBeNull();
+    expect(validatePayeeName('́́')).toBe('invalidChars');
+  });
   it('rejects other characters', () => {
     expect(validatePayeeName('Bob <script>')).toBe('invalidChars');
     expect(validatePayeeName('Bob;DROP')).toBe('invalidChars');
