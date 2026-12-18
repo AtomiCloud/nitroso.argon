@@ -20,6 +20,15 @@ describe('problemMessage', () => {
     expect(problemMessage(null, 'fb')).toBe('fb');
     expect(problemMessage(undefined, 'fb')).toBe('fb');
   });
+
+  it("falls back for client-side problems (local_* and 'none'), even though they carry a detail", () => {
+    for (const id of ['local_exception_error', 'local_string_error', 'local_unknown_error']) {
+      expect(
+        problemMessage({ type: `https://x.test/docs/a/b/c/d/v1/${id}`, detail: 'Unknown client error' }, 'fb'),
+      ).toBe('fb');
+    }
+    expect(problemMessage({ type: 'none', detail: 'Error parsed not registered' }, 'fb')).toBe('fb');
+  });
 });
 
 describe('isServerRejection', () => {

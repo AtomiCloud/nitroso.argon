@@ -403,11 +403,12 @@ export function withdrawalNet(amount: number, fee: number | null | undefined): n
  *   message (e.g. the pool no longer covers the amount). Nothing was created,
  *   so the dialog may say "nothing was withdrawn" alongside zinc's reason.
  * - 'unconfirmed': everything else — 5xx, network errors, 502/504 from a
- *   proxy, unreadable or empty bodies. The withdrawal MAY exist: zinc's Create
- *   commits and then runs more DB calls (enrich) that can still 500, and a
- *   lost response hides a commit. So never claim nothing moved; point the user
- *   at the (refreshed) withdrawals list before retrying — create has no
- *   idempotency key, so a blind retry could withdraw twice.
+ *   proxy, unreadable or empty bodies. The withdrawal MAY exist: the commit
+ *   can succeed while its acknowledgement is lost (zinc then answers 500), or
+ *   zinc can commit and the response be lost on the way back (network drop,
+ *   504). So never claim nothing moved; send the user to the (refreshed)
+ *   withdrawals list — create has no idempotency key, so a quick retry could
+ *   withdraw twice.
  */
 export type CreateWithdrawalFailure = { kind: 'rejected'; reason: string } | { kind: 'unconfirmed' };
 

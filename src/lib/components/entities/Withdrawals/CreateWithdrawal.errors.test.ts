@@ -4,9 +4,10 @@
  * (only `fetch` is faked), so zinc's actual failure shapes go through the real
  * HttpClient → toResult → dialog path. A failed create must show a clear
  * message, keep the dialog and form as typed, re-enable Request, and never
- * throw. Only a clear zinc 4xx rejection may say "nothing was withdrawn";
- * every other failure is "unconfirmed" (the withdrawal may exist) and
- * refreshes the withdrawals list.
+ * throw. Only a clear zinc 4xx rejection may say "nothing was withdrawn"
+ * (dialog stays open, form as typed, Request enabled); every other failure is
+ * "unconfirmed" (the withdrawal may exist): the dialog closes onto the
+ * refreshed withdrawals list, so no quick duplicate retry.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { tick } from 'svelte';
@@ -133,19 +134,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** the outcome is unknown: the unconfirmed message, the list refreshed, nothing thrown */
+/**
+ * the outcome is unknown: the unconfirmed message, the dialog closed onto the
+ * refreshed list (Request no longer one click away), nothing thrown
+ */
 function expectUnconfirmed() {
   expect(m.toastError).toHaveBeenLastCalledWith(UNCONFIRMED);
   expect(m.toastInfo).not.toHaveBeenCalled();
-  expect(m.invalidateAll).toHaveBeenCalled();
-  expectFormKept();
+  expect(m.invalidateAll).toHaveBeenCalledTimes(1);
+  expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog closed').toBe('false');
   expect(unhandled).toEqual([]);
 }
 
 const html = (status: number) => () =>
   Promise.resolve(new Response(`<html>${status}</html>`, { status, headers: { 'content-type': 'text/html' } }));
 
-describe('CreateWithdrawal — outcome unknown: unconfirmed, list refreshed, form kept', () => {
+describe('CreateWithdrawal — outcome unknown: unconfirmed, dialog closed onto the refreshed list', () => {
   const unknownOutcomes: [string, () => Promise<Response>][] = [
     ['zinc 500 problem+json (no detail) — the staging case', () => json(500, ZINC_500, 'application/problem+json')],
     [
@@ -166,15 +170,21 @@ describe('CreateWithdrawal — outcome unknown: unconfirmed, list refreshed, for
     expectUnconfirmed();
   });
 
-  it('pressing Request again after a 500 retries and is handled the same way', async () => {
-    m.post = () => json(500, ZINC_500, 'application/problem+json');
+  it('a 500 sends exactly one create; reopening the dialog shows the form as typed', async () => {
+    let posts = 0;
+    m.post = () => {
+      posts++;
+      return json(500, ZINC_500, 'application/problem+json');
+    };
     await requestWithdrawal();
-    requestButton()!.click();
-    await settle();
-
-    expect(m.toastError).toHaveBeenCalledTimes(2);
-    expect(m.invalidateAll).toHaveBeenCalledTimes(2);
     expectUnconfirmed();
+    expect(posts).toBe(1);
+
+    dialogTrigger().click();
+    await settle();
+    expect(dialogTrigger().getAttribute('aria-expanded')).toBe('true');
+    expect(amountInput()!.value).toBe('20');
+    expect(posts).toBe(1);
   });
 });
 

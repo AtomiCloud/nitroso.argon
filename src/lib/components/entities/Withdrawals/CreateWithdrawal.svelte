@@ -158,11 +158,12 @@
         }
     }
 
-    // a failed create must never throw out of the click handler. Either way
-    // the dialog stays open with the form as typed, and the button comes back
-    // (finally). Only a clear zinc rejection may say "nothing was withdrawn";
-    // any other failure may have created the withdrawal (see
-    // classifyCreateWithdrawalFailure), so it says so and refreshes the list.
+    // a failed create must never throw out of the click handler, and the
+    // button always comes back (finally). A clear zinc rejection says "nothing
+    // was withdrawn" and keeps the dialog open with the form as typed; any
+    // other failure may have created the withdrawal (see
+    // classifyCreateWithdrawalFailure), so the dialog closes onto the
+    // refreshed list instead of offering a quick (possibly duplicate) retry.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
         try {
@@ -194,10 +195,13 @@
         }
     }
 
-    // the outcome is unknown: never claim nothing moved; point at the list,
-    // refreshed so a withdrawal that did go through shows up there
+    // the outcome is unknown: never claim nothing moved. Close the dialog so
+    // the user lands on the withdrawals list, refreshed so a withdrawal that
+    // did go through shows up there (create has no idempotency key, so Request
+    // must not stay one click away). The typed values stay in the form.
     function unconfirmed() {
         toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
+        dialogOpen = false;
         refresh();
     }
 
