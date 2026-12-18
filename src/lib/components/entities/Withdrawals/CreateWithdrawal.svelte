@@ -28,6 +28,7 @@
         classifyCreateWithdrawalFailure,
         isCreatedWithdrawal,
         toCreateWithdrawalReq,
+        normalizePayeeName,
         type WithdrawalMethod,
     } from "./withdrawal";
     import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
@@ -196,7 +197,11 @@
                         if (failure.kind === "rejected") {
                             // a payee-name rejection is also pinned to the name
                             // field (PayNow only) so the user sees what to fix
-                            if (method === "PayNow" && (isPayeeNameRequired(e) || isPayeeNameInvalid(e))) {
+                            // — but only while the field still holds the name that was
+                            // sent: an edit made while the request was in flight is a
+                            // new name zinc has not judged yet
+                            if (method === "PayNow" && (isPayeeNameRequired(e) || isPayeeNameInvalid(e))
+                                && normalizePayeeName(val.payeeName) === v.payeeName) {
                                 serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
                             }
                             toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
@@ -282,6 +287,15 @@
     $: methodAvailable = methodSubmittable(method, availability, refundable?.pool ?? null);
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
+
+    // the legal-name field is described by its hint plus whichever error is
+    // showing (the client one only once the field is touched, like Validation)
+    $: payeeClientError = taints.payeeName === true && errors.some(e => e.path.join(".") === "payeeName");
+    $: payeeDescribedBy = [
+        `withdraw-payee-hint-${userId}`,
+        payeeClientError ? `withdraw-payee-error-${userId}` : null,
+        serverPayeeError ? `withdraw-payee-server-error-${userId}` : null,
+    ].filter(Boolean).join(" ");
 
     // live fee breakdown (display only — flat + percentage with banker's
     // rounding, capped at the amount, matching the server's authoritative
@@ -449,7 +463,7 @@
                         </Validation>
                         <!-- the PayNow account holder's legal name: Airwallex matches it
                              against the bank account, so a wrong one can fail the payout -->
-                        <Validation {errors} {taints} path="payeeName">
+                        <Validation {errors} {taints} path="payeeName" errorId="withdraw-payee-error-{userId}">
                             <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
                                 {$_('withdrawals.create.payeeLabel', { locale: $lang })}
                             </label>
@@ -458,8 +472,8 @@
                                     type="text"
                                     autocomplete="name"
                                     maxlength={200}
-                                    aria-describedby="withdraw-payee-hint-{userId}"
-                                    aria-invalid={serverPayeeError != null || (taints.payeeName === true && errors.some(e => e.path.join(".") === "payeeName"))}
+                                    aria-describedby={payeeDescribedBy}
+                                    aria-invalid={serverPayeeError != null || payeeClientError}
                                     bind:value={val.payeeName}
                                     on:input={onPayeeInput}
                             />
@@ -467,7 +481,7 @@
                                 {$_('withdrawals.create.payeeHint', { locale: $lang })}
                             </p>
                             {#if serverPayeeError}
-                                <p class="text-xs text-destructive" role="alert">
+                                <p id="withdraw-payee-server-error-{userId}" class="text-xs text-destructive" role="alert">
                                     {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
                                 </p>
                             {/if}

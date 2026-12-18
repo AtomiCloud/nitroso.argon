@@ -304,6 +304,54 @@ describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
     expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog still open').toBe('true');
   });
 
+  it('the field error is linked to the input for screen readers', async () => {
+    m.post = problem('payee_name_required', 'A legal payee name is required for a PayNow withdrawal.');
+    await requestPayNow();
+    const ids = payeeInput()!.getAttribute('aria-describedby')!.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids.map(id => document.getElementById(id)?.textContent?.trim())).toEqual([
+      'Use the exact name on the bank account linked to this PayNow number. A wrong name can make the payout fail.',
+      'Enter your full legal name before requesting a PayNow withdrawal.',
+    ]);
+
+    // a client-side error is linked too (and the server one dropped once edited)
+    await type(payeeInput(), 'Tan & Co');
+    const now = payeeInput()!.getAttribute('aria-describedby')!.split(' ');
+    expect(now.map(id => document.getElementById(id)?.textContent?.trim())).toEqual([
+      'Use the exact name on the bank account linked to this PayNow number. A wrong name can make the payout fail.',
+      "Use only letters, spaces and . , ' -",
+    ]);
+  });
+
+  it('a rejection arriving after the user edited the name is not pinned to the new name', async () => {
+    let reject!: () => void;
+    m.post = () =>
+      new Promise<Response>(resolve => {
+        reject = () =>
+          resolve(
+            new Response(
+              JSON.stringify({
+                type: 'https://api.zinc.test/docs/nitroso/zinc/api/v1/payee_name_invalid',
+                title: 'Invalid payee name',
+                status: 400,
+                detail: 'Payee name must be valid.',
+                traceId: 'x',
+              }),
+              { status: 400, headers: { 'content-type': 'application/problem+json' } },
+            ),
+          );
+      });
+    await requestPayNow('Tan Ah Kow');
+    // still in flight: the user fixes the name
+    await type(payeeInput(), 'Tan Ah Kow Jr.');
+    reject();
+    await settle();
+
+    expect(m.toastError).toHaveBeenCalledWith('Payee name must be valid. Nothing was withdrawn.');
+    expect(fieldAlert()).toBeNull();
+    expect(payeeInput()!.getAttribute('aria-invalid')).toBe('false');
+  });
+
   it('a 5xx is still unconfirmed, never pinned to the name field', async () => {
     m.post = () => json(500, ZINC_500, 'application/problem+json');
     await requestPayNow();
