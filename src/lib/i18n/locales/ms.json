@@ -1913,7 +1913,7 @@
       "confirm": "Sahkan pengeluaran",
       "confirmChanged": "Sahkan jumlah baharu",
       "created": "Pengeluaran diminta. Anda akan menerima {amount}.",
-      "ambiguous": "Kami tidak pasti sama ada permintaan anda berjaya. Sila semak senarai pengeluaran anda sebelum mencuba lagi.",
+      "ambiguous": "Kami tidak pasti sama ada permintaan anda berjaya. Tiada apa-apa lagi boleh dicipta sehingga yang ini selesai. Mencuba semula selamat: ia tidak akan mencipta pengeluaran kedua.",
       "badge": {
         "card": "{card} — dikembalikan ke kad ini",
         "payNow": "PayNow — {reason}"
@@ -1989,7 +1989,9 @@
         "leg_rail_changed": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian. Tukar ke PayNow dahulu.",
         "pieces_unavailable": "Pengeluaran dihentikan buat sementara untuk dompet anda semasa kami menyemaknya. Sila hubungi sokongan.",
         "legs_changed": "Pengeluaran berubah semasa anda menyemaknya. Tiada bayaran dibuat. Sila semak semula.",
-        "amount_below_fee": "Jumlah itu terlalu kecil: yuran akan mengambil kesemuanya."
+        "amount_below_fee": "Jumlah itu terlalu kecil: yuran akan mengambil kesemuanya.",
+        "beneficiary_changed": "Nama atau nombor PayNow berubah semasa anda menyemak. Tiada apa dihantar. Sila semak semula.",
+        "idempotency_conflict": "Permintaan ini sudah digunakan untuk pengeluaran lain."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2037,7 +2039,8 @@
         "payRemaining": "Bayar bahagian yang tinggal",
         "instructionsRemaining": "Kelulusan kini hanya membayar bahagian di bawah yang masih menunggu. Bahagian yang sudah dibayar atau sedang diproses tidak disentuh.",
         "changed": "Bahagian berubah sejak anda membukanya. Tiada apa dihantar. Sila semak semula.",
-        "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai."
+        "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai.",
+        "redriveNote": "Belum disahkan oleh Airwallex: ia dihantar semula dengan rujukan pembayaran yang sama, bukan sebagai pembayaran kedua."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2049,8 +2052,7 @@
         "unverified": "Satu bahagian belum disahkan dengan Airwallex. Tekan Segerak semula dahulu.",
         "noDetails": "Nama atau nombor PayNow tiada.",
         "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu.",
-        "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar.",
-        "unconfirmed": "Satu pembayaran masih menunggu pengesahan Airwallex. Tunggu sehingga disahkan sebelum membayar bahagian lain."
+        "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar."
       },
       "admin": {
         "title": "Admin",
@@ -2088,7 +2090,6 @@
         "more": "Halaman seterusnya"
       },
       "viewList": "Lihat pengeluaran saya",
-      "checkedList": "Saya telah menyemak pengeluaran saya",
       "source": {
         "Card": "Kad",
         "PayNow": "PayNow",
@@ -2104,9 +2105,10 @@
       "cardUnknown": "kad anda",
       "reconcile": {
         "created": "Pengeluaran anda telah dibuat. Anda boleh menemuinya dalam senarai anda.",
-        "none": "Tiada pengeluaran baharu dibuat. Anda boleh mencuba lagi.",
-        "failed": "Kami tidak dapat menyemak pengeluaran anda. Sila cuba lagi."
-      }
+        "none": "Permintaan tidak diterima dan tiada apa ditempah. Anda boleh bermula semula.",
+        "failed": "Kami masih tidak dapat mengesahkannya. Sila cuba lagi."
+      },
+      "retryLost": "Cuba permintaan yang sama sekali lagi"
     }
   },
   "status": {

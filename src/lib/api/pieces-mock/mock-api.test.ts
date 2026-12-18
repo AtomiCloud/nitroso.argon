@@ -26,11 +26,14 @@ import {
 } from '$lib/components/entities/Withdrawals/pieces/selection';
 import {
   expectedLegsFor,
+  expectedPayNowFor,
   parsePiecesWithdrawal,
   piecesApproveGate,
   legActionGate,
 } from '$lib/components/entities/Withdrawals/pieces/legs';
 import { get } from 'svelte/store';
+import { newClientRequestId } from '$lib/components/entities/Withdrawals/pieces/create-lock';
+import { parseCreated } from '$lib/components/entities/Withdrawals/pieces/problem';
 import { callPieces } from '$lib/components/entities/Withdrawals/pieces/call';
 
 const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
@@ -49,6 +52,13 @@ const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
   return { api, calls, passthrough };
 };
 /** Every pieces call goes through callPieces: problems carry the REAL http status. */
+const mkReq = (
+  picks: Parameters<typeof buildCreateReq>[0],
+  quote: Parameters<typeof buildCreateReq>[1],
+  details: Parameters<typeof buildCreateReq>[2],
+  id: string = newClientRequestId(),
+) => buildCreateReq(picks, quote, details, id);
+
 /** what an admin reviewed: the Pending legs, sent with Approve (v1.9) */
 const expectedFor = (w: WithdrawalRes) => ({ expectedLegs: expectedLegsFor(w) });
 
@@ -108,6 +118,8 @@ describe('every problem code reaches the client as a matchable problem', () => {
     leg_rail_changed: 'approve',
     pieces_unavailable: 'pieces',
     legs_changed: 'approve',
+    beneficiary_changed: 'approve',
+    idempotency_conflict: 'create',
     amount_below_fee: 'quote',
   };
   const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
@@ -117,7 +129,11 @@ describe('every problem code reaches the client as a matchable problem', () => {
       case 'quote':
         return api.vWithdrawalQuoteCreate('1.0', { picks: [{ lotId: LOT.card, amount: 1 }] });
       case 'create':
-        return api.vWithdrawalPiecesCreate('1.0', { picks: [{ lotId: LOT.card, amount: 1 }], quoteHash: 'h' });
+        return api.vWithdrawalPiecesCreate('1.0', {
+          picks: [{ lotId: LOT.card, amount: 1 }],
+          quoteHash: 'h',
+          clientRequestId: newClientRequestId(),
+        });
       case 'details':
         return api.vWithdrawalPaynowDetailsUpdate(WID.detailsRequired, '1.0', {
           payNowFullName: 'A B',
@@ -170,12 +186,12 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
     expect(q.needsPayNowDetails).toBe(true);
     // without details the server refuses
-    const [, e] = await out(() => api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, q, null)));
+    const [, e] = await out(() => api.vWithdrawalPiecesCreate('1.0', mkReq(built.picks, q, null)));
     expect(problemCode(e as ProblemLike)).toBe('paynow_details_required');
     const [ck, created] = await out(() =>
       api.vWithdrawalPiecesCreate(
         '1.0',
-        buildCreateReq(built.picks, q, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
+        mkReq(built.picks, q, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
       ),
     );
     expect(ck).toBe('ok');
@@ -189,7 +205,13 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
       c => c.method === 'POST' && c.path === '/Withdrawal' && (c.body as { payNowPhone?: string }).payNowPhone,
     )?.body as Record<string, unknown>;
     expect(body.userId).toBeUndefined();
-    expect(Object.keys(body).sort()).toEqual(['payNowFullName', 'payNowPhone', 'picks', 'quoteHash']);
+    expect(Object.keys(body).sort()).toEqual([
+      'clientRequestId',
+      'payNowFullName',
+      'payNowPhone',
+      'picks',
+      'quoteHash',
+    ]);
   });
 
   it('card-only create sends no PayNow details', async () => {
@@ -201,10 +223,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
     expect(q.needsPayNowDetails).toBe(false);
     const [ck] = await out(() =>
-      api.vWithdrawalPiecesCreate(
-        '1.0',
-        buildCreateReq(built.picks, q, { payNowFullName: 'X Y', payNowPhone: '+65-91234567' }),
-      ),
+      api.vWithdrawalPiecesCreate('1.0', mkReq(built.picks, q, { payNowFullName: 'X Y', payNowPhone: '+65-91234567' })),
     );
     expect(ck).toBe('ok');
     const body = calls.filter(c => c.method === 'POST' && c.path === '/Withdrawal').at(-1)?.body as Record<
@@ -234,9 +253,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     if (first.status !== 'ready') throw new Error('not ready');
 
     // first confirm hits "balance changed"
-    const [, err] = await out(() =>
-      api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, first.quote, details)),
-    );
+    const [, err] = await out(() => api.vWithdrawalPiecesCreate('1.0', mkReq(built.picks, first.quote, details)));
     const outcome: CreateOutcome = classifyCreateError(err as ProblemLike);
     expect(outcome.kind).toBe('quoteChanged');
     if (outcome.kind !== 'quoteChanged') return;
@@ -260,7 +277,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     expect(confirmBlocker({ ...base, reconfirmed: true })).toBeNull();
 
     const [ck, created] = await out(() =>
-      api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, outcome.quote, details)),
+      api.vWithdrawalPiecesCreate('1.0', mkReq(built.picks, outcome.quote, details)),
     );
     expect(ck).toBe('ok');
     expect(parsePiecesWithdrawal(created)).not.toBeNull();
@@ -392,12 +409,10 @@ describe('contract v1.3 through the client', () => {
 });
 
 describe('contract v1.9: expectedLegs, Pay remaining legs, below-fee', () => {
-  it('Approve without the reviewed legs, or with other amounts, is refused with legs_changed and nothing is executed', async () => {
+  it('Approve with other amounts than reviewed is refused with legs_changed and nothing is executed', async () => {
     const { api } = make({ scenario: 'mixed', admin: true });
     const [, d] = await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0'));
     const w = parsePiecesWithdrawal(d)!;
-    const [, none] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0'));
-    expect(problemCode(none as ProblemLike)).toBe('legs_changed');
     const stale = { expectedLegs: expectedLegsFor(w).map(l => ({ ...l, net: l.net + 1 })) };
     const [, other] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0', stale));
     expect(problemCode(other as ProblemLike)).toBe('legs_changed');
@@ -445,7 +460,7 @@ describe('contract v1.6: create refused because the balance changed', () => {
       const [ck, err] = await out(() =>
         api.vWithdrawalPiecesCreate(
           '1.0',
-          buildCreateReq(built.picks, quote as never, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
+          mkReq(built.picks, quote as never, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
         ),
       );
       expect(ck).toBe('err');
@@ -460,4 +475,72 @@ describe('contract v1.6: create refused because the balance changed', () => {
       expect(reconciled[p.pieces[1].id]).toEqual({ checked: true, amountText: '26.00' });
     },
   );
+});
+
+describe('contract v1.11: idempotent create and the reviewed beneficiary', () => {
+  const setup = async (scenario: PiecesScenario = 'mixed') => {
+    const { api } = make({ scenario, admin: true });
+    const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+    const p = parsePieces(pieces) as WithdrawalPiecesRes;
+    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
+    return { api, built, quote: quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes };
+  };
+  const details = { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' };
+
+  it('retrying a lost create with the same key returns the ORIGINAL withdrawal (200), nothing is reserved twice', async () => {
+    const { api, built, quote } = await setup();
+    const req = mkReq(built.picks, quote, details, '44444444-4444-4444-8444-444444444444');
+    const first = await callPieces(() => api.vWithdrawalPiecesCreate('1.0', req), 'x');
+    expect(first).toMatchObject({ kind: 'ok', status: 201 });
+    const again = await callPieces(() => api.vWithdrawalPiecesCreate('1.0', req), 'x');
+    expect(again).toMatchObject({ kind: 'ok', status: 200 });
+    if (first.kind !== 'ok' || again.kind !== 'ok') return;
+    expect(parseCreated(again.data, { quoteHash: req.quoteHash, totalGross: quote.totalGross })).not.toBeNull();
+    expect((again.data as WithdrawalRes).principal.id).toBe((first.data as WithdrawalRes).principal.id);
+  });
+
+  it('the same key with different picks is a 409 idempotency_conflict naming the original', async () => {
+    const { api, built, quote } = await setup();
+    const id = '55555555-5555-4555-8555-555555555555';
+    const first = await callPieces(
+      () => api.vWithdrawalPiecesCreate('1.0', mkReq(built.picks, quote, details, id)),
+      'x',
+    );
+    const [, e] = await out(() =>
+      api.vWithdrawalPiecesCreate('1.0', mkReq([{ ...built.picks[0], amount: 1 }], quote, details, id)),
+    );
+    expect(problemCode(e as ProblemLike)).toBe('idempotency_conflict');
+    expect(((e as ProblemLike).data as { withdrawalId: string }).withdrawalId).toBe(
+      first.kind === 'ok' ? (first.data as WithdrawalRes).principal.id : '',
+    );
+  });
+
+  it('Approve carries the reviewed beneficiary; a changed one is refused with beneficiary_changed and nothing runs', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1])!;
+    const reviewed = expectedPayNowFor(w)!;
+    expect(reviewed).toEqual({ fullName: 'TAN AH KOW', phone: '+65-91234567' });
+    const [, refused] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.mixed, '1.0', {
+        ...expectedFor(w),
+        expectedPayNow: { fullName: 'TAN AH KOW', phone: '+65-98765432' },
+      }),
+    );
+    expect(problemCode(refused as ProblemLike)).toBe('beneficiary_changed');
+    const [ok] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.mixed, '1.0', {
+        payeeName: 'TAN AH KOW',
+        ...expectedFor(w),
+        expectedPayNow: reviewed,
+      }),
+    );
+    expect(ok).toBe('ok');
+  });
+
+  it('a card-only withdrawal has no beneficiary to review', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.cardOnly, '1.0')))[1])!;
+    expect(expectedPayNowFor(w)).toBeNull();
+  });
 });

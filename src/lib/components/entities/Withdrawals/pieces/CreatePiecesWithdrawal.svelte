@@ -21,7 +21,7 @@
     import {api} from "../../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
-    import type {WithdrawalPiecesRes, WithdrawalQuoteRes} from "$lib/api/core/data-contracts";
+    import type {CreatePiecesWithdrawalReq, WithdrawalPickReq, WithdrawalPiecesRes, WithdrawalQuoteRes} from "$lib/api/core/data-contracts";
     import {AlertTriangle, CreditCard, LucideLoader, Smartphone} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatDate} from "$lib/i18n";
@@ -37,7 +37,7 @@
     import {checkPayNowDetails} from "./validation";
     import {parseCreated, parsePieces, parseQuote, problemCode, problemI18nKey, type ProblemLike} from "./problem";
     import {callPieces} from "./call";
-    import {createLock, reconcileUnresolvedCreate, runCreate} from "./create-lock";
+    import {createLock, newClientRequestId, retryUnresolvedCreate, runCreate} from "./create-lock";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import QuotePanel from "./QuotePanel.svelte";
 
@@ -99,7 +99,9 @@
     let awaitingReconfirm = false;
     // the acknowledgment belongs to ONE quote: a new quote (refresh, new picks) needs a new tick
     let ackedHash: string | null = null;
-    $: reconfirmed = quote != null && ackedHash === quote.quoteHash;
+    // ...and to the beneficiary shown with it: editing the name or number needs a new tick
+    $: ackKey = quote ? `${quote.quoteHash}|${details.value?.payNowFullName ?? ''}|${details.value?.payNowPhone ?? ''}` : null;
+    $: reconfirmed = ackKey != null && ackedHash === ackKey;
     let noticeKind: 'quote' | 'selection' = 'quote';
     let rejected: ProblemLike | null = null;
     let now = new Date();
@@ -182,14 +184,10 @@
         const q: WithdrawalQuoteRes = $quoteState.quote;
         const picks = built.picks;
         const submittedKey = built.key;
-        const req = buildCreateReq(picks, q, details.value);
+        // one fresh idempotency key per user-initiated create: a lost answer is retried with the SAME key and body
+        const req = buildCreateReq(picks, q, details.value, newClientRequestId());
         rejected = null;
-        const outcome = await runCreate(async (): Promise<CreateOutcome> => {
-            const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), $_('withdrawals.create.failed', {locale: $lang}));
-            if (r.kind === 'problem') return classifyCreateError(r.problem, picks);
-            // a 2xx only counts when the body really is the created Pieces withdrawal; otherwise we cannot know
-            return parseCreated(r.data) ? {kind: 'created'} : {kind: 'ambiguous', problem: {status: 0, detail: $_('withdrawals.create.failed', {locale: $lang})}};
-        });
+        const outcome = await runCreate({req, totalGross: q.totalGross}, r => sendCreate(r, q.totalGross, picks));
         switch (outcome.kind) {
             case 'locked':
                 break;
@@ -234,20 +232,28 @@
         }
     }
 
-    // settle a lost create from a FRESH read of the customer's own withdrawals
-    async function checkList() {
-        const result = await reconcileUnresolvedCreate(async () => {
-            const r = await callPieces(() => $api.vWithdrawalDetail("1.0", {Limit: 10, Skip: 0}), $_('withdrawals.pieces.loadFailed', {locale: $lang}));
-            if (r.kind !== 'ok' || !Array.isArray(r.data)) return null;
-            return r.data.filter(w => typeof w?.createAt === 'string');
-        });
-        if (result === 'created') toast.info($_('withdrawals.pieces.reconcile.created', {locale: $lang}));
-        else if (result === 'none') toast.info($_('withdrawals.pieces.reconcile.none', {locale: $lang}));
-        else if (result === 'failed') toast.error($_('withdrawals.pieces.reconcile.failed', {locale: $lang}));
-        if (result === 'created' || result === 'none') {
-            // anything shown before this is stale: start from a fresh listing
-            void loadPieces();
+    // send one create and classify the answer. 200 (an idempotent replay) and 201 are both "created", but only
+    // for a body that really is THIS withdrawal (same quote, same total); anything else is a lost answer.
+    async function sendCreate(req: CreatePiecesWithdrawalReq, totalGross: number, picks: readonly WithdrawalPickReq[]): Promise<CreateOutcome> {
+        const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), $_('withdrawals.create.failed', {locale: $lang}));
+        if (r.kind === 'problem') return classifyCreateError(r.problem, picks);
+        const ok = (r.status === 200 || r.status === 201) && parseCreated(r.data, {quoteHash: req.quoteHash, totalGross, status: undefined});
+        return ok ? {kind: 'created'} : {kind: 'ambiguous', problem: {status: 0, detail: $_('withdrawals.create.failed', {locale: $lang})}};
+    }
+
+    // a lost answer: send the very same request again; the server returns the original withdrawal or handles it once
+    async function retryLost() {
+        const out = await retryUnresolvedCreate((req, p) => sendCreate(req, p.totalGross, req.picks));
+        if (out.kind === 'created') {
+            toast.info($_('withdrawals.pieces.reconcile.created', {locale: $lang}));
+            dialogOpen = false;
             invalidateAll();
+        } else if (out.kind === 'ambiguous') {
+            toast.error($_('withdrawals.pieces.reconcile.failed', {locale: $lang}));
+        } else if (out.kind !== 'locked' && out.kind !== 'nothing') {
+            // refused for real (nothing was reserved): start again from a fresh listing
+            toast.info($_('withdrawals.pieces.reconcile.none', {locale: $lang}));
+            void loadPieces();
         }
     }
 
@@ -383,7 +389,7 @@
                                 <p>{$_(noticeKind === 'selection' ? 'withdrawals.pieces.changed.selection' : 'withdrawals.pieces.changed.body', {locale: $lang})}</p>
                                 <label class="flex items-center gap-2 mt-2 text-foreground">
                                     <input type="checkbox" checked={reconfirmed} disabled={!editable || quote == null} data-testid="reconfirm"
-                                           on:change={(e) => (ackedHash = e.currentTarget.checked && quote ? quote.quoteHash : null)}/>
+                                           on:change={(e) => (ackedHash = e.currentTarget.checked ? ackKey : null)}/>
                                     {$_('withdrawals.pieces.changed.ack', {locale: $lang})}
                                 </label>
                             </Alert.Description>
@@ -421,7 +427,7 @@
                             <p class="text-sm text-destructive" role="alert">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
                             <div class="flex flex-wrap gap-2">
                                 <Button variant="outline" size="sm" href="/withdrawals" data-testid="view-list">{$_('withdrawals.pieces.viewList', {locale: $lang})}</Button>
-                                <Button variant="outline" size="sm" on:click={checkList} disabled={$createLock === 'resolving'}>{$_('withdrawals.pieces.checkedList', {locale: $lang})}</Button>
+                                <Button variant="outline" size="sm" on:click={retryLost} disabled={$createLock === 'resolving'} data-testid="retry-lost">{$_('withdrawals.pieces.retryLost', {locale: $lang})}</Button>
                             </div>
                         </div>
                     {/if}

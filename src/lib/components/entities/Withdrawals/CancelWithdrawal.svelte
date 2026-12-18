@@ -66,7 +66,7 @@
         if (isPiecesFlow(withdrawal)) {
             // a Pieces withdrawal is cancelled on its own endpoint (the slices go back to the same pieces)
             const r = await callPieces(() => $api.vWithdrawalPiecesCancelCreate(withdrawal.id, "1.0", {note}), $_('withdrawals.cancel.failed', { locale: $lang }));
-            if (r.kind === 'ok' && parseCreated(r.data)) {
+            if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawal.id, status: 'Cancel'})) {
                 toast.info($_('withdrawals.cancel.success', { locale: $lang, values: { amount: formatMoney(withdrawal.record?.amount ?? 0, $lang) } }));
                 dialogOpen = false;
                 invalidateAll();

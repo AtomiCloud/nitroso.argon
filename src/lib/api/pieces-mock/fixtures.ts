@@ -223,6 +223,9 @@ const cardLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   receipt: null,
   railChanged: false,
   railChangedReason: null,
+  redrivableUntil: null,
+  postSettlementFailure: false,
+  executable: (over.status ?? 'Pending') === 'Pending' && !(over.absorbedByFee ?? false),
   ...over,
 });
 
@@ -244,6 +247,9 @@ const payNowLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   receipt: null,
   railChanged: false,
   railChangedReason: null,
+  redrivableUntil: null,
+  postSettlementFailure: false,
+  executable: (over.status ?? 'Pending') === 'Pending' && !(over.absorbedByFee ?? false),
   ...over,
 });
 
@@ -314,6 +320,7 @@ export const WITHDRAWALS: Record<string, () => WithdrawalRes> = {
           definitivelyFailed: true,
           refund: {
             paymentIntentId: 'int_sample_1',
+            airwallexRefundId: 'rf_failed_1',
             amount: 20,
             status: 'Failed',
             createdAt: '2026-12-18T03:20:00Z',

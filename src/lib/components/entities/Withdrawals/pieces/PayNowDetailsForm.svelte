@@ -19,10 +19,13 @@
     import {parseCreated, problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawalId: string;
+    /** the details already on the withdrawal (editing while Pending); empty for a first entry */
+    export let initialName = "";
+    export let initialPhone = "";
 
     const dispatch = createEventDispatcher<{updated: WithdrawalRes}>();
-    let name = "";
-    let phone = "";
+    let name = initialName;
+    let phone = initialPhone;
     let touched = false;
     let submitting = false;
     let problem: ProblemLike | null = null;
@@ -36,7 +39,7 @@
         if (submitting || !check.ok || !check.value) return;
         submitting = true;
         const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", check.value!), $_('withdrawals.pieces.details.failed', {locale: $lang}));
-        if (r.kind === 'ok' && parseCreated(r.data)) {
+        if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawalId})) {
             toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
             dispatch('updated', r.data);
             invalidateAll();

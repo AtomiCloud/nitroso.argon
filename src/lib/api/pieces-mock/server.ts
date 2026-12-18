@@ -191,6 +191,8 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
   let feeBump = 0;
   const spec = (f: WithdrawalFeeSpecRes): WithdrawalFeeSpecRes => ({ ...f, percentage: f.percentage + feeBump });
   let created = 0;
+  // create is idempotent on clientRequestId (v1.11)
+  const idempotency = new Map<string, { withdrawalId: string; picks: string }>();
 
   const piecesRes = (): WithdrawalPiecesRes | null =>
     opts.scenario in SCENARIOS ? (SCENARIOS as Record<string, WithdrawalPiecesRes>)[opts.scenario] : null;
@@ -263,6 +265,14 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const pr = piecesRes();
       if (!pr) return json(400, problemBody('pieces_not_enabled'));
       const req = body as CreatePiecesWithdrawalReq;
+      const picksKey = (req.picks ?? []).map(p => `${p.lotId}:${cents(p.amount)}`).join('|');
+      const seen = req.clientRequestId ? idempotency.get(req.clientRequestId) : undefined;
+      if (seen) {
+        // same key + same picks: the ORIGINAL withdrawal, nothing reserved twice; a different body is a conflict
+        if (seen.picks !== picksKey)
+          return json(409, problemBody('idempotency_conflict', { withdrawalId: seen.withdrawalId }));
+        return json(200, withdrawals.get(seen.withdrawalId));
+      }
       if (changed) {
         changed = false;
         feeBump = 0.5;
@@ -310,6 +320,7 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         legs,
       );
       withdrawals.set(id, w);
+      if (req.clientRequestId) idempotency.set(req.clientRequestId, { withdrawalId: id, picks: picksKey });
       return json(201, w);
     }
     if (method === 'GET' && /^\/admin\/wallets\/[^/]+\/pieces$/.test(path)) {
@@ -395,25 +406,31 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const f = forced('approve');
       if (f) return f;
       // the legs this press would pay: still Pending, not absorbed, not retired
-      const executable = (cur.legs ?? []).filter(l => l.status === 'Pending' && !l.absorbedByFee);
+      const executable = (cur.legs ?? []).filter(l => l.executable === true);
       const expected = (
         body as { expectedLegs?: { legId: string; status: string; gross: number; net: number }[] } | null
       )?.expectedLegs;
       if (
-        !expected ||
-        expected.length !== executable.length ||
-        executable.some(
-          l =>
-            !expected.some(
-              e =>
-                e.legId === l.id &&
-                e.status === l.status &&
-                cents(e.gross) === cents(l.gross) &&
-                cents(e.net) === cents(l.net),
-            ),
-        )
+        expected &&
+        (expected.length !== executable.length ||
+          executable.some(
+            l =>
+              !expected.some(
+                e =>
+                  e.legId === l.id &&
+                  e.status === l.status &&
+                  cents(e.gross) === cents(l.gross) &&
+                  cents(e.net) === cents(l.net),
+              ),
+          ))
       )
         return json(409, problemBody('legs_changed'));
+      const expectedPayNow = (body as { expectedPayNow?: { fullName: string; phone: string } } | null)?.expectedPayNow;
+      if (
+        expectedPayNow &&
+        (expectedPayNow.fullName !== cur.principal.payNowFullName || expectedPayNow.phone !== cur.principal.payNowPhone)
+      )
+        return json(409, problemBody('beneficiary_changed'));
       if (executable.some(l => l.rail === 'Card' && l.railChanged === true))
         return json(409, problemBody('leg_rail_changed'));
       if (cur.principal.verified === false || executable.some(l => !l.verified))
@@ -425,8 +442,9 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
             w.principal.status = { status: 'Processing' };
             // only the legs that were Pending start; siblings that are done, in flight or retired are left alone
             for (const l of w.legs ?? []) {
-              if (l.status !== 'Pending' || l.absorbedByFee) continue;
+              if (l.executable !== true) continue;
               l.status = 'Processing';
+              l.executable = false;
               // Airwallex confirmed it (ids), so a later press does not re-drive it
               if (l.rail === 'Card')
                 l.refund = {
@@ -473,11 +491,12 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
             if (l) {
               l.status = leg[2] === 'mark-paid' ? 'Completed' : 'SwitchedToPayNow';
               l.definitivelyFailed = false;
+              l.executable = false;
               if (leg[2] === 'switch-to-paynow') {
                 // contract v1.2: merge into a still-Pending PayNow leg (no new fee), else add a NEW PayNow leg with fee 0
                 const pending = (w.legs ?? []).find(x => x.rail === 'PayNow' && x.status === 'Pending');
                 if (pending) {
-                  pending.gross = (cents(pending.gross) + cents(l.gross)) / 100;
+                  pending.gross = (cents(pending.gross) + cents(l.net)) / 100;
                   pending.net = (cents(pending.net) + cents(l.net)) / 100;
                   pending.slices = [...pending.slices, ...l.slices];
                 } else {

@@ -55,6 +55,8 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (typeof leg.absorbedByFee !== 'boolean' || typeof leg.verified !== 'boolean') return false;
   // the safety fields must be PRESENT: an omitted refund/payout/flag is not evidence that nothing happened
   if (typeof leg.definitivelyFailed !== 'boolean' || typeof leg.railChanged !== 'boolean') return false;
+  if (typeof leg.executable !== 'boolean' || typeof leg.postSettlementFailure !== 'boolean') return false;
+  if (leg.redrivableUntil != null && typeof leg.redrivableUntil !== 'string') return false;
   if (!('refund' in leg) || !('payout' in leg)) return false;
   if (!finite(leg.gross) || !finite(leg.fee) || !finite(leg.net)) return false;
   if (!Array.isArray(leg.slices) || !leg.slices.every(validSlice)) return false;
@@ -73,6 +75,7 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
 
 /** Cents of a leg, for the completeness check only. */
 const c = (n: number): number => Math.round(n * 100);
+const nullableText = (v: unknown): boolean => v == null || typeof v === 'string';
 
 /**
  * Validate a full Pieces withdrawal payload (principal + legs). Anything partial
@@ -88,12 +91,20 @@ export function parsePiecesWithdrawal(value: unknown): WithdrawalRes | null {
   const legs = value.legs as WithdrawalLegRes[];
   if (new Set(legs.map(l => l.id)).size !== legs.length) return null;
   if (typeof principal.verified !== 'boolean') return null;
-  // legs moved to PayNow are replaced by the leg that took their slices: count each cent once
-  const moved = legs.filter(l => l.status === 'SwitchedToPayNow');
-  const carried = legs.filter(l => l.status !== 'SwitchedToPayNow').reduce((a, l) => a + c(l.gross), 0);
-  // slack: per-leg rounding, and the fee a moved leg had already been charged
-  const slack = legs.length + moved.reduce((a, l) => a + c(l.fee), 0);
-  if (Math.abs(carried - c(principal.record.amount)) > slack) return null;
+  // render-bound beneficiary fields must be what they claim to be
+  if (
+    !nullableText(principal.payNowFullName) ||
+    !nullableText(principal.payNowPhone) ||
+    !nullableText(principal.manualReason)
+  )
+    return null;
+  // a leg that will (or did) carry money names the pieces that fund it
+  if (legs.some(l => !l.absorbedByFee && !RETIRED_LEG_STATUSES.has(l.status) && l.slices.length === 0)) return null;
+  // the legs add up to the withdrawal EXACTLY: every leg that was not moved counts its gross, a leg moved to
+  // PayNow keeps only the fee it had been charged (its net now sits in the leg that took it over, fee 0)
+  const carried = legs.filter(l => l.status !== 'SwitchedToPayNow').reduce((acc, l) => acc + c(l.gross), 0);
+  const keptFees = legs.filter(l => l.status === 'SwitchedToPayNow').reduce((acc, l) => acc + c(l.fee), 0);
+  if (carried + keptFees !== c(principal.record.amount)) return null;
   return value as unknown as WithdrawalRes;
 }
 
@@ -108,7 +119,6 @@ export type ApproveBlockReason =
   | 'status'
   | 'noLegs'
   | 'nothingToPay'
-  | 'unconfirmed'
   | 'inFlight'
   | 'needsLegResolution'
   | 'railChanged'
@@ -122,50 +132,48 @@ const blocked = (reason: ApproveBlockReason): ApproveGate => ({ allowed: false, 
 
 const APPROVABLE_STATUSES = new Set(['Pending', 'Processing', 'RequireManualIntervention']);
 
-/**
- * Has this leg been claimed / started? Any refund or payout, or any status
- * beyond Pending, counts.
- */
+/** Has this leg been claimed / started? Any refund or payout, or any status beyond Pending, counts. */
 const hasStarted = (leg: WithdrawalLegRes): boolean =>
   leg.refund != null || leg.payout != null || leg.status !== 'Pending';
 
 /**
- * A Processing leg Airwallex has not confirmed yet (no refund id / transfer id):
- * Approve would RE-DRIVE it (same attempt) as well as paying the Pending legs
- * (contract v1.8). That is more than the dialog discloses, so such a leg blocks
- * Approve until it is confirmed or reconciled.
+ * Is this leg one Approve would execute now? The SERVER decides (`executable`, v1.11:
+ * a Pending non-absorbed leg, or a Processing + unconfirmed leg inside its same-attempt
+ * re-drive window); argon only adds sanity checks on top, never extra permission:
+ * absorbed / retired legs, a post-settlement failure, a leg that Airwallex has already
+ * confirmed or a re-drive window that has closed are never executed.
  */
-export function isUnconfirmedInFlight(leg: WithdrawalLegRes): boolean {
-  if (leg.status !== 'Processing') return false;
-  const confirmed = !!(leg.refund?.airwallexRefundId || leg.payout?.transferId || leg.payout?.confirmationNumber);
-  return !confirmed;
+export function isExecutableLeg(leg: WithdrawalLegRes, now: Date = new Date()): boolean {
+  if (leg.executable !== true || leg.absorbedByFee || RETIRED_LEG_STATUSES.has(leg.status)) return false;
+  if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return false;
+  if (leg.status === 'Pending') {
+    if (leg.refund != null) return false;
+    if (leg.payout != null) return isRetryAfterDefiniteFailure(leg);
+    return !leg.definitivelyFailed;
+  }
+  if (leg.status === 'Processing') {
+    const confirmed = !!(leg.refund?.airwallexRefundId || leg.payout?.transferId || leg.payout?.confirmationNumber);
+    const until = Date.parse(leg.redrivableUntil ?? '');
+    return !confirmed && Number.isFinite(until) && until > now.getTime();
+  }
+  return false;
 }
 
-/**
- * Is this leg one Approve would execute (a new attempt)? contract v1.8: only legs
- * that are still Pending, and untouched: no refund, and no payout unless Airwallex
- * DEFINITIVELY failed the earlier attempt (never after a post-settlement failure).
- */
-export function isExecutableLeg(leg: WithdrawalLegRes): boolean {
-  if (leg.absorbedByFee || RETIRED_LEG_STATUSES.has(leg.status) || leg.status !== 'Pending') return false;
-  if (leg.refund != null || leg.definitivelyFailed) return false;
-  if (leg.payout == null) return true;
-  return leg.payout.definitivelyFailed === true && leg.payout.postSettlementFailure !== true;
-}
+/** A Pending PayNow leg whose earlier attempt Airwallex DEFINITIVELY failed may be sent again. */
+const isRetryAfterDefiniteFailure = (leg: WithdrawalLegRes): boolean =>
+  leg.rail === 'PayNow' && leg.payout?.definitivelyFailed === true && leg.payout?.postSettlementFailure !== true;
 
-/** The legs a press of Approve would pay (contract v1.5: only the still-Pending ones). */
-export const executableLegs = (w: WithdrawalRes): WithdrawalLegRes[] => legsOf(w).filter(isExecutableLeg);
+/** The legs a press of Approve would pay (disclosed to the admin and sent as expectedLegs). */
+export const executableLegs = (w: WithdrawalRes): WithdrawalLegRes[] => legsOf(w).filter(l => isExecutableLeg(l));
 
 /**
- * Is it provably safe to press Approve? (contract v1.5)
- *  - A Pending withdrawal: every live leg must still be untouched (393's rule).
- *  - A Processing / RequireManualIntervention one: only the leg(s) still Pending
- *    are paid (e.g. the new PayNow leg after a failover). Legs already in
- *    flight, done or retired only block themselves: their slices are disjoint.
- * Always: a post-settlement failure anywhere stops one-click payments (finance
- * reconciles by hand), a Pending card leg whose rail changed must be switched
- * first, and every leg that will execute must be verified. Ignores the
- * ambiguous-response lock; see {@link piecesApprovalPolicy}.
+ * Is it safe to press Approve? (contract v1.11) Allowed on a Pending, or a Processing /
+ * RequireManualIntervention, withdrawal with at least one executable leg. Legs that are in
+ * flight, done, failed or retired only block themselves (their slices are disjoint).
+ * Always: a post-settlement failure anywhere stops one-click payments (finance reconciles by
+ * hand), an executable card leg whose rail changed must be switched first, and every leg that
+ * will execute must be verified and have its beneficiary. Ignores the ambiguous-response lock;
+ * see {@link piecesApprovalPolicy}.
  */
 export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   if (!parsePiecesWithdrawal(w)) return blocked('invalid');
@@ -173,25 +181,29 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   if (!APPROVABLE_STATUSES.has(status)) return blocked('status');
   const live = legsOf(w).filter(l => !l.absorbedByFee && !RETIRED_LEG_STATUSES.has(l.status));
   if (live.length === 0) return blocked('noLegs');
-  if (legsOf(w).some(l => l.payout?.postSettlementFailure === true)) return blocked('postSettlement');
-  const exec = live.filter(isExecutableLeg);
+  // a post-settlement failure anywhere: per-leg flag (both rails) or the withdrawal-level reason
+  if (
+    legsOf(w).some(l => l.postSettlementFailure === true || l.payout?.postSettlementFailure === true) ||
+    (w.principal.manualReason ?? '').toLowerCase().includes('post_settlement')
+  )
+    return blocked('postSettlement');
+  const exec = executableLegs(w);
+  if (exec.length === 0) return blocked('nothingToPay');
   // a Pending card leg that can no longer use the card: switch it first
   if (exec.some(l => l.rail === 'Card' && l.railChanged === true)) return blocked('railChanged');
-  // an unconfirmed in-flight leg would be re-driven by the same press: not disclosed, so blocked
-  if (live.some(isUnconfirmedInFlight)) return blocked('unconfirmed');
-  if (status === 'Pending') {
-    // nothing may be mid-flight, and a failed card leg needs resolving first;
-    // siblings already Completed (e.g. a failover) do not matter
-    if (live.some(l => l.rail === 'Card' && l.definitivelyFailed)) return blocked('needsLegResolution');
-    if (live.some(l => l.status === 'Processing' || (hasStarted(l) && !exec.includes(l) && l.status !== 'Completed')))
-      return blocked('inFlight');
-    if (exec.length === 0) return blocked('nothingToPay');
-  } else if (exec.length === 0) {
-    return blocked('nothingToPay');
-  }
+  // a failed card leg of a still-Pending withdrawal is resolved (switch / mark paid) before paying the rest
+  if (status === 'Pending' && live.some(l => l.rail === 'Card' && l.definitivelyFailed))
+    return blocked('needsLegResolution');
   if (w.principal.verified === false || exec.some(l => !l.verified)) return blocked('unverified');
-  if (exec.some(l => l.rail === 'PayNow') && !(w.principal.payNowPhone ?? '').trim()) return blocked('noDetails');
+  if (exec.some(l => l.rail === 'PayNow') && !payNowBeneficiary(w)) return blocked('noDetails');
   return { allowed: true, reason: null };
+}
+
+/** The reviewed PayNow beneficiary, in the exact form sent as expectedPayNow; null when it is not usable. */
+export function payNowBeneficiary(w: Pick<WithdrawalRes, 'principal'>): { fullName: string; phone: string } | null {
+  const fullName = (w.principal.payNowFullName ?? '').trim();
+  const phone = (w.principal.payNowPhone ?? '').trim();
+  return fullName && phone ? { fullName, phone } : null;
 }
 
 export const piecesApprovalPolicy: ApprovalPolicy<WithdrawalRes> = {
@@ -255,7 +267,7 @@ export function legActionGate(
   if (!leg) return no('invalid');
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
-  if (leg.payout?.postSettlementFailure === true) return no('postSettlement');
+  if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
   // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)
   const railChangedPending =
@@ -294,14 +306,20 @@ export function customerCanCancelPieces(w: WithdrawalRes): boolean {
 export const reevaluatePiecesApproval = (id: string, load: () => Promise<unknown>) =>
   new ApprovalSafety<WithdrawalRes>(id, undefined, piecesApprovalPolicy).refresh(load);
 
-/** Customer RMI form: a card leg moved to PayNow and no details exist yet. */
-export function needsPayNowDetailsForm(w: Pick<WithdrawalRes, 'principal'>, admin: boolean): boolean {
-  return (
-    !admin &&
-    isPiecesFlow(w.principal) &&
-    w.principal.status.status === 'RequireManualIntervention' &&
-    w.principal.manualReason === 'paynow_details_required'
-  );
+/**
+ * Customer PayNow details editor: a parked withdrawal whose card leg moved to PayNow
+ * with no details yet (paynow_details_required), or a Pending withdrawal that still
+ * has a live PayNow leg (the contract lets the customer correct the details until it is approved).
+ */
+export function needsPayNowDetailsForm(w: Pick<WithdrawalRes, 'principal' | 'legs'>, admin: boolean): boolean {
+  if (admin || !isPiecesFlow(w.principal)) return false;
+  const status = w.principal.status.status;
+  if (status === 'RequireManualIntervention') return w.principal.manualReason === 'paynow_details_required';
+  if (status !== 'Pending') return false;
+  const payNow = (w.legs ?? []).filter(l => l.rail === 'PayNow' && !l.absorbedByFee);
+  // v1.11: the details are frozen once any PayNow leg has a transfer created
+  if (payNow.some(l => l.payout != null)) return false;
+  return payNow.some(l => l.status === 'Pending');
 }
 
 // ---------------------------------------------------------------------------
@@ -438,6 +456,13 @@ export function expectedLegsFor(w: WithdrawalRes): { legId: string; status: stri
 
 /** A signature of the reviewed legs: if it changes, the confirmation must be reviewed again. */
 export const legsSignature = (w: WithdrawalRes): string =>
+  // the beneficiary is part of what was reviewed: a changed name or phone must be reviewed again
+  `${w.principal.payNowFullName ?? ''}#${w.principal.payNowPhone ?? ''}#` +
   expectedLegsFor(w)
     .map(x => `${x.legId}:${x.status}:${Math.round(x.gross * 100)}:${Math.round(x.net * 100)}`)
     .join('|');
+
+/** The beneficiary the admin reviewed, sent as expectedPayNow (null when no PayNow leg will run). */
+export function expectedPayNowFor(w: WithdrawalRes): { fullName: string; phone: string } | null {
+  return executableLegs(w).some(l => l.rail === 'PayNow') ? payNowBeneficiary(w) : null;
+}

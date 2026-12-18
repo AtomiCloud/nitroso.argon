@@ -14,6 +14,7 @@ import {
   type QuoteState,
 } from './quote';
 
+const RID = '33333333-3333-4333-8333-333333333333';
 const T = (c: string) => `https://api.example.test/problems/${c}`;
 
 /** The worked example from the contract doc: 20 card + 26 PayNow, 2.5% fee all off the PayNow leg. */
@@ -377,14 +378,15 @@ describe('create request + error classification', () => {
   const details = { payNowFullName: 'Tan Ah Kow', payNowPhone: '+65-91234567' };
 
   it('sends PayNow details only when the quote needs them', () => {
-    expect(buildCreateReq(picks, CONTRACT_QUOTE, details)).toEqual({
+    expect(buildCreateReq(picks, CONTRACT_QUOTE, details, RID)).toEqual({
       picks,
       quoteHash: 'b64url-sha256',
+      clientRequestId: RID,
       payNowFullName: 'Tan Ah Kow',
       payNowPhone: '+65-91234567',
     });
-    const noNeed = buildCreateReq(picks, { ...CONTRACT_QUOTE, needsPayNowDetails: false }, details);
-    expect(noNeed).toEqual({ picks, quoteHash: 'b64url-sha256' });
+    const noNeed = buildCreateReq(picks, { ...CONTRACT_QUOTE, needsPayNowDetails: false }, details, RID);
+    expect(noNeed).toEqual({ picks, quoteHash: 'b64url-sha256', clientRequestId: RID });
     expect('payNowPhone' in noNeed).toBe(false);
   });
 

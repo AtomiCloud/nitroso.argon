@@ -206,8 +206,13 @@ export function buildCreateReq(
   picks: readonly WithdrawalPickReq[],
   quote: WithdrawalQuoteRes,
   details: { payNowFullName: string; payNowPhone: string } | null,
+  clientRequestId: string,
 ): CreatePiecesWithdrawalReq {
-  const req: CreatePiecesWithdrawalReq = { picks: picks.map(p => ({ ...p })), quoteHash: quote.quoteHash };
+  const req: CreatePiecesWithdrawalReq = {
+    picks: picks.map(p => ({ ...p })),
+    quoteHash: quote.quoteHash,
+    clientRequestId,
+  };
   // details travel only when the quote needs them (required iff needsPayNowDetails)
   if (quote.needsPayNowDetails && details) {
     req.payNowFullName = details.payNowFullName;

@@ -58,22 +58,33 @@ describe('ApprovalSafety with the Pieces policy (393 locking, per withdrawal)', 
     expect(safety.state).toBe('ready');
   });
 
-  it('a fresh GET that shows a payout in flight (not definitively failed) stays blocked; a definitive failure unlocks a retry', async () => {
+  it('a fresh GET that shows every leg started stays blocked; a definitively failed payout leaves it open to retry', async () => {
     const { w, safety } = make(fresh(WID.mixed));
     safety.begin(w);
     safety.fail();
-    const inflight = structuredClone(w);
-    inflight.legs![1].payout = {
+    const allStarted = structuredClone(w);
+    allStarted.legs![0].status = 'Processing';
+    allStarted.legs![0].executable = false;
+    allStarted.legs![0].refund = {
+      paymentIntentId: 'i',
+      airwallexRefundId: 'rf',
+      amount: 20,
+      status: 'Created',
+      createdAt: '2026-12-18T03:20:00Z',
+    };
+    allStarted.legs![1].status = 'Processing';
+    allStarted.legs![1].executable = false;
+    allStarted.legs![1].payout = {
       ...failedPayout,
       definitivelyFailed: false,
       gatewayStatus: 'PROCESSING',
       lastError: null,
     };
-    await safety.refresh(async () => inflight);
+    await safety.refresh(async () => allStarted);
     expect(safety.state).toBe('blocked');
-    const failed = structuredClone(w);
-    failed.legs![1].payout = failedPayout;
-    await safety.refresh(async () => failed);
+    const retry = structuredClone(w);
+    retry.legs![1].payout = failedPayout;
+    await safety.refresh(async () => retry);
     expect(safety.state).toBe('ready');
   });
 

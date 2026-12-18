@@ -1,7 +1,7 @@
 import type { ProblemLike } from './problem';
 
 /** Outcome of one API call, with the REAL http status (never the problem body's own `status`). */
-export type PiecesCall<T> = { kind: 'ok'; data: T } | { kind: 'problem'; problem: ProblemLike };
+export type PiecesCall<T> = { kind: 'ok'; data: T; status: number } | { kind: 'problem'; problem: ProblemLike };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -13,10 +13,13 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
  * adopting a replacement quote) are made on this status, which the shared
  * `toResult` adapter does not preserve.
  */
-export async function callPieces<T>(call: () => Promise<{ data: T }>, localDetail: string): Promise<PiecesCall<T>> {
+export async function callPieces<T>(
+  call: () => Promise<{ data: T; status?: number }>,
+  localDetail: string,
+): Promise<PiecesCall<T>> {
   try {
     const res = await call();
-    return { kind: 'ok', data: res.data };
+    return { kind: 'ok', data: res.data, status: typeof res.status === 'number' ? res.status : 200 };
   } catch (e) {
     if (isObject(e) && typeof e.status === 'number' && 'error' in e) {
       const body = isObject(e.error) ? e.error : {};

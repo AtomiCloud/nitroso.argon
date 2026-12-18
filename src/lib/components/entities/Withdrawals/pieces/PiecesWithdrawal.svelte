@@ -53,6 +53,16 @@
         {/if}
     </Card.Root>
 
+    {#if showDetailsForm && status === 'Pending'}
+        <Card.Root data-testid="pending-details">
+            <Card.Header><Card.Title>{$_('withdrawals.pieces.details.title', {locale: $lang})}</Card.Title></Card.Header>
+            <Card.Content>
+                <PayNowDetailsForm withdrawalId={p.id} initialName={p.payNowFullName ?? ""} initialPhone={p.payNowPhone ?? ""}
+                                   on:updated={(e) => (withdrawal = e.detail)}/>
+            </Card.Content>
+        </Card.Root>
+    {/if}
+
     {#if status === 'RequireManualIntervention'}
         <Alert.Root variant="destructive" data-testid="pieces-rmi">
             <AlertTriangle class="h-4 w-4"/>

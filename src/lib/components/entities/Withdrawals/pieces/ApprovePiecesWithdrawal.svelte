@@ -24,7 +24,7 @@
     import {callPieces} from "./call";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
-    import {expectedLegsFor, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {expectedLegsFor, expectedPayNowFor, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {hasProblemCode, problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
@@ -43,6 +43,8 @@
     // only the legs this press would pay (contract v1.5: the still-Pending ones)
     $: views = executableLegs(withdrawal).map(l => legView(l, {admin: true}));
     $: remaining = withdrawal.principal.status.status !== 'Pending';
+    // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
+    $: redriveIds = new Set(executableLegs(withdrawal).filter(l => l.status === 'Processing').map(l => l.id));
     $: payNowLegs = views.filter(v => v.rail === 'PayNow' && !v.absorbedByFee);
     $: payNowLeg = payNowLegs.length > 0;
 
@@ -95,7 +97,12 @@
         if (!safety.begin(withdrawal)) return;
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
-        const body = {...(payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : {}), expectedLegs: expectedLegsFor(withdrawal)};
+        const beneficiary = expectedPayNowFor(withdrawal);
+        const body = {
+            ...(payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : {}),
+            expectedLegs: expectedLegsFor(withdrawal),
+            ...(beneficiary ? {expectedPayNow: beneficiary} : {}),
+        };
         const call = await callPieces(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}));
         const accepted = call.kind === 'ok';
         const problem: ProblemLike | null = call.kind === 'problem' ? call.problem : null;
@@ -151,6 +158,9 @@
                                             {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {maskPayNow(withdrawal.principal.payNowPhone)}
                                         {/if}
                                     </span>
+                                    {#if redriveIds.has(v.id)}
+                                        <span class="text-xs text-muted-foreground" data-testid="redrive-note">{$_('withdrawals.pieces.approve.redriveNote', {locale: $lang})}</span>
+                                    {/if}
                                     <span class="tabular-nums">
                                         {#if v.absorbedByFee}{$_('withdrawals.pieces.quote.absorbed', {locale: $lang})}{:else}{formatMoney(v.net, $lang)}{/if}
                                     </span>

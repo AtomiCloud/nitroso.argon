@@ -24,6 +24,8 @@ export const PIECES_PROBLEM_STATUS = {
   pieces_unavailable: 409,
   legs_changed: 409,
   amount_below_fee: 400,
+  beneficiary_changed: 409,
+  idempotency_conflict: 409,
 } as const;
 
 export type PiecesProblemCode = keyof typeof PIECES_PROBLEM_STATUS;
@@ -90,13 +92,17 @@ export function parseQuote(
     !nonNeg(value.totalGross) ||
     !nonNeg(value.totalFee) ||
     !nonNeg(value.totalNet) ||
-    !Array.isArray(value.cardLegs)
+    !Array.isArray(value.cardLegs) ||
+    !('payNowLeg' in value)
   )
     return null;
   let gross = 0;
   let fee = 0;
   let net = 0;
   const lots = new Set<string>();
+  // how much of each picked lot the quote actually charges (card leg + PayNow parts)
+  const funded = new Map<string, number>();
+  const fund = (id: string, amount: number) => funded.set(id, (funded.get(id) ?? 0) + cents(amount));
   const leg = (l: Record<string, unknown>): boolean => {
     if (!finite(l.gross) || l.gross <= 0 || !nonNeg(l.fee) || !nonNeg(l.net) || typeof l.absorbedByFee !== 'boolean')
       return false;
@@ -119,6 +125,7 @@ export function parseQuote(
     )
       return null;
     lots.add(c.lotId);
+    fund(c.lotId, c.gross as number);
   }
   const p = value.payNowLeg;
   const partLots = new Set<string>();
@@ -136,6 +143,7 @@ export function parseQuote(
       )
         return null;
       partLots.add(part.lotId);
+      fund(part.lotId, part.amount);
       parts += cents(part.amount);
     }
     if (parts !== cents(p.gross as number)) return null;
@@ -149,8 +157,9 @@ export function parseQuote(
   if (gross !== cents(value.totalGross) || fee !== cents(value.totalFee) || net !== cents(value.totalNet)) return null;
   if (picks) {
     if (picks.reduce((acc, x) => acc + cents(x.amount), 0) !== gross) return null;
-    const picked = new Set(picks.map(x => x.lotId));
-    if (![...lots, ...partLots].every(id => picked.has(id))) return null;
+    // every picked lot is charged exactly what was picked (either rail, or both together), and nothing else
+    if (funded.size !== picks.length) return null;
+    if (!picks.every(x => funded.get(x.lotId) === cents(x.amount))) return null;
   }
   return value as unknown as WithdrawalQuoteRes;
 }
@@ -191,6 +200,8 @@ export function isDefinitiveRejection(e: ProblemLike | null | undefined): boolea
 }
 
 const SOURCES = ['Card', 'PayNow', 'AdminCredit', 'Promo', 'Unknown'];
+/** a real cent amount: piece amounts are floored to cents by the server, sub-cent values are malformed */
+const isCents = (v: unknown): v is number => nonNeg(v) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 
 /**
  * A structurally valid pieces listing: everything the screen renders or sends
@@ -205,8 +216,9 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
     !isObject(value.totals) ||
     !['available', 'card', 'payNow', 'blocked'].every(k => nonNeg((value.totals as Record<string, unknown>)[k])) ||
     !isObject(value.feeSpec) ||
-    !finite(value.feeSpec.percentage) ||
-    !finite(value.feeSpec.flatAmount) ||
+    !nonNeg(value.feeSpec.percentage) ||
+    !nonNeg(value.feeSpec.flatAmount) ||
+    (value.feeSpec.cap != null && !nonNeg(value.feeSpec.cap)) ||
     !Array.isArray(value.pieces)
   )
     return null;
@@ -219,11 +231,13 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
       ids.has(p.id) ||
       !SOURCES.includes(p.source as string) ||
       !validDate(p.createdAt) ||
-      !nonNeg(p.original) ||
-      !nonNeg(p.available) ||
-      !nonNeg(p.cardAmount) ||
-      !nonNeg(p.payNowAmount) ||
-      !nonNeg(p.blockedAmount) ||
+      !isCents(p.original) ||
+      !isCents(p.available) ||
+      !isCents(p.cardAmount) ||
+      !isCents(p.payNowAmount) ||
+      !isCents(p.blockedAmount) ||
+      // the rails never add up to more than what is available (flooring may leave sub-cent dust out)
+      cents(p.cardAmount) + cents(p.payNowAmount) + cents(p.blockedAmount) > cents(p.available) ||
       typeof p.verified !== 'boolean' ||
       (p.card != null && !validCard(p.card)) ||
       (p.cardRailUntil != null && !validDate(p.cardRailUntil)) ||
@@ -237,13 +251,24 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
 }
 
 /**
- * A created Pieces withdrawal: only a response that really is one may report
- * success or lift the create lock (a 2xx with an unreadable body is NOT proof).
+ * A Pieces withdrawal as returned by a mutation. `expect` ties it to the request:
+ * the id of the withdrawal acted on, the quote it was created from, its total, and
+ * the status it should now be in. Anything else is not proof the action happened.
  */
-export function parseCreated(value: unknown): { id: string } | null {
-  if (!isObject(value) || !isObject(value.principal) || !Array.isArray(value.legs)) return null;
+export function parseCreated(
+  value: unknown,
+  expect: { id?: string; quoteHash?: string; totalGross?: number; status?: string } = {},
+): { id: string } | null {
+  if (!isObject(value) || !isObject(value.principal) || !Array.isArray(value.legs) || value.legs.length === 0)
+    return null;
   const p = value.principal;
   if (!str(p.id) || p.id.length === 0 || p.flow !== 'Pieces') return null;
+  if (!isObject(p.record) || !finite(p.record.amount) || p.record.method !== 'Pieces') return null;
+  if (!isObject(p.status) || !str(p.status.status)) return null;
+  if (expect.id !== undefined && p.id !== expect.id) return null;
+  if (expect.quoteHash !== undefined && p.quoteHash !== expect.quoteHash) return null;
+  if (expect.totalGross !== undefined && cents(p.record.amount) !== cents(expect.totalGross)) return null;
+  if (expect.status !== undefined && p.status.status !== expect.status) return null;
   return { id: p.id };
 }
 

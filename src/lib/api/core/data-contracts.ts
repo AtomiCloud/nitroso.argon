@@ -1349,6 +1349,8 @@ export interface ApproveWithdrawalReq {
    * if the withdrawal no longer matches.
    */
   expectedLegs?: ApproveExpectedLegReq[] | null;
+  /** v1.11: the PayNow beneficiary the admin reviewed (phone as +65-XXXXXXXX); mismatch → 409 beneficiary_changed */
+  expectedPayNow?: { fullName: string; phone: string } | null;
 }
 
 export interface ApproveExpectedLegReq {
@@ -1647,6 +1649,12 @@ export interface WithdrawalQuoteRes {
 export interface CreatePiecesWithdrawalReq {
   picks: WithdrawalPickReq[];
   quoteHash: string;
+  /**
+   * v1.11: client-generated UUID, unique per wallet. The same key with the same
+   * picks returns the ORIGINAL withdrawal (200), so a lost response can be retried
+   * safely; the same key with a different body is 409 idempotency_conflict.
+   */
+  clientRequestId: string;
   /** required iff the quote's needsPayNowDetails */
   payNowFullName?: string | null;
   /** required iff the quote's needsPayNowDetails */
@@ -1724,6 +1732,12 @@ export interface WithdrawalLegRes {
    * switch it to PayNow.
    */
   railChanged?: boolean;
+  /** Contract v1.11: server-computed — Approve would execute this leg now (Pending non-absorbed, or Processing + unconfirmed + inside the redrive window). */
+  executable: boolean;
+  /** @format date-time — Processing + unconfirmed legs: end of the 6-day same-attempt re-drive window */
+  redrivableUntil?: string | null;
+  /** both rails */
+  postSettlementFailure: boolean;
   /** too_old | no_refund_room | card_refund_disabled */
   railChangedReason?: string | null;
 }

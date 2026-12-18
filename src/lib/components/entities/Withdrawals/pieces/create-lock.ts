@@ -1,26 +1,45 @@
 import { get, readonly, writable } from 'svelte/store';
+import type { CreatePiecesWithdrawalReq } from '$lib/api/core/data-contracts';
 import type { ApprovalStorage } from '../approval';
 import type { CreateOutcome } from './quote';
 
 /**
- * Create-withdrawal lock. A create that is in flight, or whose answer was lost,
- * may already have reserved the customer's money, so no second create may start
- * until the first is settled. The lock lives OUTSIDE the dialog (closing and
- * reopening it changes nothing) and an unresolved attempt survives reloads in
- * sessionStorage (the stored value is when the attempt started). Without usable
- * storage nothing may be created (fail closed).
- *
- *  - created / definitively refused → unlocked.
- *  - lost response (network, 5xx, unreadable 2xx) → stays locked until a fresh
- *    read of the customer's own withdrawals succeeds (see reconcileUnresolvedCreate).
+ * Create-withdrawal lock + safe retry (contract v1.11: create is idempotent on
+ * `clientRequestId`). A create that is in flight, or whose answer was lost, may
+ * already have reserved the customer's money, so no DIFFERENT create may start
+ * until it is settled. The lock lives OUTSIDE the dialog (closing and reopening it
+ * changes nothing) and an unresolved attempt survives reloads in sessionStorage
+ * together with its exact request, so it can be RETRIED with the same key: the
+ * server answers with the original withdrawal (no second reserve) or processes it
+ * once. Without usable storage nothing may be created (fail closed).
  */
 export type CreateLockState = 'busy' | 'unknown' | 'resolving' | null;
 
 const KEY = 'withdrawal-create-unresolved';
 
+/** The attempt kept while its outcome is unknown. */
+export interface PendingCreate {
+  req: CreatePiecesWithdrawalReq;
+  /** what the quote promised; used to check the answer */
+  totalGross: number;
+  startedAt: string;
+}
+
 function sessionStorageOrNull(): ApprovalStorage | null {
   try {
     return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored unresolved attempt, if any. A marker that cannot be read counts as locked but not retryable. */
+export function unresolvedCreate(storage: ApprovalStorage | null = sessionStorageOrNull()): PendingCreate | null {
+  try {
+    const raw = storage?.getItem(KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as PendingCreate;
+    return p?.req?.clientRequestId && p.req.quoteHash && Number.isFinite(p.totalGross) ? p : null;
   } catch {
     return null;
   }
@@ -53,16 +72,37 @@ export function isCreateLocked(
 
 export type CreateRunResult = CreateOutcome | { kind: 'locked' };
 
-/** Run one create under the lock. The call classifies its own outcome. */
+/** A fresh idempotency key for one user-initiated create. */
+export const newClientRequestId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+
+function settle(outcome: CreateOutcome, storage: ApprovalStorage | null): void {
+  if (outcome.kind === 'ambiguous') {
+    state.set('unknown');
+    return;
+  }
+  // created, or the server definitively said no (or sent a fresh quote): nothing is pending
+  try {
+    storage?.removeItem(KEY);
+    state.set(storage ? null : 'unknown');
+  } catch {
+    state.set('unknown');
+  }
+}
+
+/** Run one create under the lock. \`send\` performs the request and classifies its outcome. */
 export async function runCreate(
-  call: () => Promise<CreateOutcome>,
+  pending: Omit<PendingCreate, 'startedAt'>,
+  send: (req: CreatePiecesWithdrawalReq) => Promise<CreateOutcome>,
   storage: ApprovalStorage | null = sessionStorageOrNull(),
   now: () => Date = () => new Date(),
 ): Promise<CreateRunResult> {
   if (isCreateLocked(get(state), storage)) return { kind: 'locked' };
   try {
     if (!storage) throw new Error('storage unavailable');
-    storage.setItem(KEY, now().toISOString());
+    storage.setItem(KEY, JSON.stringify({ ...pending, startedAt: now().toISOString() } satisfies PendingCreate));
   } catch {
     state.set('unknown');
     return { kind: 'locked' };
@@ -70,68 +110,37 @@ export async function runCreate(
   state.set('busy');
   let outcome: CreateOutcome;
   try {
-    outcome = await call();
+    outcome = await send(pending.req);
   } catch {
     outcome = { kind: 'ambiguous', problem: { status: 0 } };
   }
-  if (outcome.kind === 'ambiguous') {
-    state.set('unknown');
-    return outcome;
-  }
-  // created, or the server definitively said no (or sent a fresh quote): nothing is pending
-  try {
-    storage.removeItem(KEY);
-    state.set(null);
-  } catch {
-    state.set('unknown');
-  }
+  settle(outcome, storage);
   return outcome;
 }
 
-export type ReconcileResult = 'created' | 'none' | 'failed' | 'busy';
-
 /**
- * Settle an unresolved create from a FRESH read of the customer's recent
- * withdrawals. Only a successful read lifts the lock: it tells the customer
- * whether a withdrawal appeared since the attempt started, then unlocks (a new
- * quote is needed for any new attempt anyway). A failed read keeps it locked;
- * a running create (or another recovery) is never touched.
+ * Re-send the unresolved attempt with the SAME key and body. The server returns the
+ * original withdrawal if it was created (no second reserve) or handles it once; either
+ * way the outcome is then known. Never touches a running create or another retry.
  */
-export async function reconcileUnresolvedCreate(
-  readRecent: () => Promise<{ createAt: string }[] | null>,
+export async function retryUnresolvedCreate(
+  send: (req: CreatePiecesWithdrawalReq, pending: PendingCreate) => Promise<CreateOutcome>,
   storage: ApprovalStorage | null = sessionStorageOrNull(),
-): Promise<ReconcileResult> {
+): Promise<CreateRunResult | { kind: 'nothing' }> {
   const current = get(state);
-  if (current === 'busy' || current === 'resolving') return 'busy';
-  let startedAt = 0;
-  try {
-    startedAt = Date.parse(storage?.getItem(KEY) ?? '') || 0;
-  } catch {
-    return 'failed';
-  }
+  if (current === 'busy' || current === 'resolving') return { kind: 'locked' };
+  const pending = unresolvedCreate(storage);
+  if (!pending) return { kind: 'nothing' };
   state.set('resolving');
-  let recent: { createAt: string }[] | null = null;
+  let outcome: CreateOutcome;
   try {
-    recent = await readRecent();
+    outcome = await send(pending.req, pending);
   } catch {
-    recent = null;
+    outcome = { kind: 'ambiguous', problem: { status: 0 } };
   }
-  if (!recent || !Array.isArray(recent)) {
-    state.set('unknown');
-    return 'failed';
-  }
-  // clock skew allowance: a withdrawal stamped a little before the attempt may still be it
-  const found = recent.some(w => Date.parse(w.createAt) >= startedAt - 5 * 60_000);
-  try {
-    storage?.removeItem(KEY);
-  } catch {
-    state.set('unknown');
-    return 'failed';
-  }
-  if (!storage) {
-    state.set('unknown');
-    return 'failed';
-  }
-  state.set(null);
-  return found ? 'created' : 'none';
+  settle(outcome, storage);
+  return outcome;
 }
+
+/** TEST ONLY: forget the in-memory lock state (the module-level store outlives a test). */
+export const resetCreateLockForTests = (): void => state.set(null);

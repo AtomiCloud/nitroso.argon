@@ -187,7 +187,7 @@ describe('callPieces keeps the real http status', () => {
     expect(r).toEqual({ kind: 'problem', problem: { type: null, detail: 'local detail', status: 0 } });
   });
   it('passes data through and returns a 2xx body as ok', async () => {
-    expect(await callPieces(async () => ({ data: 42 }), 'x')).toEqual({ kind: 'ok', data: 42 });
+    expect(await callPieces(async () => ({ data: 42 }), 'x')).toEqual({ kind: 'ok', data: 42, status: 200 });
     const r = await callPieces(async () => {
       throw thrown(409, { type: T('quote_changed'), data: { quote: 1 } });
     }, 'x');
