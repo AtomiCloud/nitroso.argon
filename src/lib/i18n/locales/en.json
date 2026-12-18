@@ -27,7 +27,8 @@
     "analysis": "Analysis",
     "partners": "Partners",
     "invoices": "Invoices",
-    "pnl": "P&L"
+    "pnl": "P&L",
+    "repairPayments": "Repair payments"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -380,6 +381,64 @@
           "hint": "Rules run top to bottom — the first rule whose conditions all match decides. If none match, the upgrade is refused.",
           "invalid": "Fix the highlighted policies: every policy needs a name, a paired time window, valid hour bounds (Until > From), a valid fee (flat ≤ 10,000 / percent ≤ 100) and a whole-number slot cap."
         }
+      }
+    },
+    "repairPayments": {
+      "title": "Repair payments",
+      "description": "Fix payments whose stored status went backwards after the wallet was already credited. Check first (dry run), review the list, then apply.",
+      "count": "Payments needing repair: {count}",
+      "countFailed": "Could not load how many payments need repair",
+      "refreshCount": "Refresh count",
+      "check": "Check (dry run)",
+      "noMoneyMoves": "Restoring only fixes the payment status; no money moves and no balances change.",
+      "expiredTitle": "Run the check again",
+      "expired": "This check is too old or the payments changed since it ran. Run the check (dry run) again, review it, then apply.",
+      "errorTitle": "Something went wrong",
+      "requestFailed": "The repair request failed",
+      "applyUnknown": "The apply may or may not have gone through, so Apply is locked. Nothing was retried. Run the check again to see what is left.",
+      "planSummary": "{count} payments will be restored to SUCCEEDED (total {total}).",
+      "humanLookSummary": "{count} payments need a human look and will not be changed.",
+      "appliedSummary": "Done: {applied} restored, {skipped} skipped.",
+      "colPaymentId": "Payment ID",
+      "colAmount": "Amount",
+      "colStatus": "Status change",
+      "colCurrentStatus": "Current status",
+      "colOutcome": "Result",
+      "colReason": "Why",
+      "outcome": {
+        "planned": "Will restore",
+        "applied": "Restored",
+        "skipped": "Skipped"
+      },
+      "nothingToRestore": "Nothing on this page can be restored automatically.",
+      "humanLookTitle": "Needs a human look",
+      "humanLookDescription": "These are not changed. Copy the Airwallex payment intent, look it up in Airwallex, and fix it by hand if needed.",
+      "apply": "Apply ({count})",
+      "nextPageHint": "Skipping leaves this page as it is. Apply first if you want these payments restored.",
+      "confirmTitle": "Restore these payments?",
+      "confirmBody": "{count} payments will be set to SUCCEEDED (total {total}).",
+      "confirmApply": "Yes, restore",
+      "colIntent": "Airwallex payment intent",
+      "colDeposit": "Wallet credited",
+      "colGatewayCaptured": "Airwallex took",
+      "copy": "Copy",
+      "copied": "Copied",
+      "paymentLabel": "Payment",
+      "airwallexStatus": "Airwallex: {status}",
+      "pageLabel": "Page {page} · up to {size} payments per page",
+      "skipToNextPage": "Skip to next page",
+      "moreTitle": "There are more payments to check",
+      "moreBody": "Page {page} is done. Check the next {size}.",
+      "checkNextPage": "Check next page",
+      "lastPage": "That was the last page. Run the check again any time to confirm nothing is left.",
+      "reasons": {
+        "gateway_not_found": "Airwallex has no record of this payment",
+        "gateway_not_paid": "Credited in our ledger but Airwallex shows no money taken",
+        "amount_mismatch": "Airwallex took a different amount than the wallet was credited",
+        "missed_credit": "Airwallex took money but the wallet was never credited",
+        "unexpected_state": "Airwallex shows a state the repair does not handle",
+        "unverified": "Airwallex could not be checked right now (try again later)",
+        "other": "Needs checking"
       }
     }
   },
