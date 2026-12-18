@@ -27,6 +27,9 @@ export const PIECES_PROBLEM_STATUS = {
   beneficiary_changed: 409,
   idempotency_conflict: 409,
   wallet_busy: 409,
+  // contract v2.0 (single-source withdrawals)
+  source_not_found: 400,
+  use_sources: 400,
 } as const;
 
 export type PiecesProblemCode = keyof typeof PIECES_PROBLEM_STATUS;
@@ -177,6 +180,15 @@ export function quoteFromProblem(
   return isObject(e.data) ? parseQuote(e.data.quote, picks) : null;
 }
 
+/** Like {@link quoteFromProblem}, with a caller-supplied quote parser (v2.0 source quotes). */
+export function quoteFromProblemWith(
+  e: ProblemLike | null | undefined,
+  parse: (value: unknown) => WithdrawalQuoteRes | null,
+): WithdrawalQuoteRes | null {
+  if (!e || e.status !== 409 || problemCode(e) !== 'quote_changed') return null;
+  return isObject(e.data) ? parse(e.data.quote) : null;
+}
+
 /**
  * Show the legacy withdraw form only when the pieces flow is definitely not
  * live: an actual HTTP 404 (endpoint not deployed yet), or 400
@@ -269,6 +281,8 @@ export function parseCreated(
     status?: string;
     clientRequestId?: string;
     payNow?: { fullName: string; phone: string };
+    /** v2.0: the source the withdrawal was asked from (checked when the server names one) */
+    source?: string;
   } = {},
 ): { id: string } | null {
   if (!isObject(value) || !isObject(value.principal) || !Array.isArray(value.legs) || value.legs.length === 0)
@@ -291,6 +305,8 @@ export function parseCreated(
   if (expect.totalGross !== undefined && cents(p.record.amount) !== cents(expect.totalGross)) return null;
   if (expect.status !== undefined && p.status.status !== expect.status) return null;
   if (expect.clientRequestId !== undefined && p.clientRequestId !== expect.clientRequestId) return null;
+  if (expect.source !== undefined && p.source != null && (!isObject(p.source) || p.source.key !== expect.source))
+    return null;
   if (
     expect.payNow !== undefined &&
     (p.payNowFullName !== expect.payNow.fullName || p.payNowPhone !== expect.payNow.phone)

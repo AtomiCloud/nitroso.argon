@@ -13,6 +13,9 @@ import type {
   WithdrawalPieceRes,
   WithdrawalPiecesRes,
   WithdrawalRes,
+  WithdrawalSourceRes,
+  WithdrawalSourcesRes,
+  WithdrawalSourceRefRes,
 } from '$lib/api/core/data-contracts';
 
 export const NOW = '2026-12-18T03:12:44Z';
@@ -184,6 +187,64 @@ export const SCENARIOS: Record<
 };
 
 // ---------------------------------------------------------------------------
+// Sources (contract v2.0): one row per card + one PayNow row, derived from the pieces
+// ---------------------------------------------------------------------------
+
+/** The source key of a card piece, as the contract builds it when there is no fingerprint. */
+export const cardSourceKey = (p: Pick<WithdrawalPieceRes, 'card' | 'id'>): string =>
+  p.card ? `card:${p.card.brand}-${p.card.last4}` : `intent:pi_${p.id}`;
+
+export function sourcesOf(res: WithdrawalPiecesRes): WithdrawalSourcesRes {
+  const cents = (n: number) => Math.round(n * 100);
+  const ordered = [...res.pieces].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1),
+  );
+  const cards = new Map<string, WithdrawalSourceRes>();
+  for (const p of ordered) {
+    if (p.source !== 'Card' || p.cardAmount <= 0) continue;
+    const key = cardSourceKey(p);
+    const cur = cards.get(key);
+    const until = p.cardRailUntil ?? null;
+    if (!cur) {
+      cards.set(key, {
+        key,
+        kind: 'card',
+        card: p.card ?? null,
+        available: p.cardAmount,
+        verified: p.verified,
+        availableUntil: until,
+      });
+    } else {
+      cur.available = (cents(cur.available) + cents(p.cardAmount)) / 100;
+      cur.verified = cur.verified && p.verified;
+      if (until && (!cur.availableUntil || Date.parse(until) < Date.parse(cur.availableUntil)))
+        cur.availableUntil = until;
+    }
+  }
+  const payNow = ordered.filter(p => p.payNowAmount > 0);
+  return {
+    syncedAt: res.syncedAt,
+    verified: res.verified,
+    feeSpec: res.feeSpec,
+    sources: [
+      ...cards.values(),
+      {
+        key: 'paynow',
+        kind: 'paynow',
+        available: payNow.reduce((a, p) => a + cents(p.payNowAmount), 0) / 100,
+        verified: payNow.every(p => p.verified),
+        reasons: [...new Set(payNow.map(p => p.payNowReason ?? 'paynow_deposit'))],
+      },
+    ],
+  };
+}
+
+export const SOURCE_REF: Record<'visa' | 'payNow', WithdrawalSourceRefRes> = {
+  visa: { key: 'card:visa-4242', kind: 'card', card: { brand: 'visa', last4: '4242' } },
+  payNow: { key: 'paynow', kind: 'paynow', card: null },
+};
+
+// ---------------------------------------------------------------------------
 // Withdrawals (WithdrawalRes with legs)
 // ---------------------------------------------------------------------------
 
@@ -198,6 +259,11 @@ export const WID = {
   legacy: 'aaaaaaaa-0000-4000-8000-000000000008',
   failover: 'aaaaaaaa-0000-4000-8000-000000000009',
   railChanged: 'aaaaaaaa-0000-4000-8000-000000000010',
+  // contract v2.0: single-source withdrawals
+  singleCard: 'aaaaaaaa-0000-4000-8000-000000000011',
+  singlePayNow: 'aaaaaaaa-0000-4000-8000-000000000012',
+  singleReturned: 'aaaaaaaa-0000-4000-8000-000000000013',
+  singleRailChanged: 'aaaaaaaa-0000-4000-8000-000000000014',
 } as const;
 
 export const WALLET_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -406,6 +472,65 @@ export const WITHDRAWALS: Record<string, () => WithdrawalRes> = {
   /** the card leg aged out of the refund window before approval: Approve refuses until it is switched */
   [WID.railChanged]: () =>
     wrap(principal(WID.railChanged), [cardLeg({ railChanged: true, railChangedReason: 'too_old' }), payNowLeg()]),
+  /** v2.0: all of it back to one card */
+  [WID.singleCard]: () =>
+    wrap(principal(WID.singleCard, { source: SOURCE_REF.visa, payNowFullName: null }, { gross: 20, phone: null }), [
+      cardLeg({ fee: 0.5, net: 19.5 }),
+    ]),
+  /** v2.0: PayNow only, with the beneficiary the customer typed on the form */
+  [WID.singlePayNow]: () =>
+    wrap(principal(WID.singlePayNow, { source: SOURCE_REF.payNow }, { gross: 26, phone: '+65-91234567' }), [
+      payNowLeg(),
+    ]),
+  /** v2.0: one card leg refunded, the other definitively failed and went back to the wallet */
+  [WID.singleReturned]: () =>
+    wrap(
+      principal(
+        WID.singleReturned,
+        { source: SOURCE_REF.visa, status: { status: 'Completed' }, payNowFullName: null },
+        { gross: 30, phone: null },
+      ),
+      [
+        cardLeg({
+          status: 'Completed',
+          gross: 20,
+          fee: 0.75,
+          net: 19.25,
+          completedAt: '2026-12-19T00:30:00Z',
+          refund: {
+            paymentIntentId: 'int_sample_1',
+            amount: 19.25,
+            status: 'Settled',
+            createdAt: '2026-12-18T03:20:00Z',
+            gatewayStatus: 'SETTLED',
+          },
+        }),
+        cardLeg({
+          id: 'dddddddd-0000-4000-8000-0000000000c2',
+          status: 'ReturnedToWallet',
+          gross: 10,
+          fee: 0,
+          net: 10,
+          definitivelyFailed: true,
+          executable: false,
+          slices: [{ lotId: LOT.cardNew, amount: 10, source: 'Card', pieceCreatedAt: '2026-12-01T09:30:00Z' }],
+          refund: {
+            paymentIntentId: 'int_sample_2',
+            amount: 10,
+            status: 'Failed',
+            createdAt: '2026-12-18T03:20:00Z',
+            lastError: 'ADMIN-ONLY: card closed',
+            gatewayStatus: 'FAILED',
+          },
+        }),
+      ],
+    ),
+  /** v2.0: the card aged out before approval; there is no switch to PayNow for a single-source withdrawal */
+  [WID.singleRailChanged]: () =>
+    wrap(
+      principal(WID.singleRailChanged, { source: SOURCE_REF.visa, payNowFullName: null }, { gross: 20, phone: null }),
+      [cardLeg({ railChanged: true, railChangedReason: 'too_old' })],
+    ),
   [WID.legacy]: () =>
     ({
       principal: {

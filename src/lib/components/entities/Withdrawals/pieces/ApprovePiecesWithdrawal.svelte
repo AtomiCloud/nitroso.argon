@@ -24,7 +24,7 @@
     import {callPieces} from "./call";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
-    import {expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
@@ -41,6 +41,12 @@
     // 'blocked' is a normal, explained state (the gate shows why); only an unread outcome needs a refresh
     $: needsStatusRefresh = approvalState === 'unknown' || approvalState === 'refreshing';
     $: remaining = withdrawal.principal.status.status !== 'Pending';
+    // v2.0: where this withdrawal goes, and the PayNow beneficiary as the customer entered it (read-only here:
+    // corrections go through the PayNow details editor on the withdrawal while it is Pending)
+    $: source = withdrawalSource(withdrawal);
+    $: storedName = withdrawal.principal.payNowFullName ?? '';
+    $: storedPhone = withdrawal.principal.payNowPhone ?? '';
+    $: showStoredDetails = source?.kind === 'paynow' || payNowLeg;
 
     /**
      * ONE snapshot of what the admin reviews: the legs this press would pay, the beneficiary and the
@@ -197,6 +203,28 @@
                 <Dialog.Description>
                     <div class="flex flex-col gap-4">
                         <p class="text-justify py-2">{$_(remaining ? 'withdrawals.pieces.approve.instructionsRemaining' : 'withdrawals.pieces.approve.instructions', {locale: $lang})}</p>
+                        {#if source}
+                            <p class="text-sm font-medium text-foreground" data-testid="approve-source">
+                                {#if source.kind === 'card'}
+                                    {$_('withdrawals.sources.sourceCard', {locale: $lang, values: {card: source.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
+                                {:else}
+                                    {$_('withdrawals.sources.sourcePayNow', {locale: $lang})}
+                                {/if}
+                            </p>
+                        {/if}
+                        {#if showStoredDetails}
+                            <div class="flex flex-col gap-2" data-testid="approve-paynow-details">
+                                <div class="flex flex-col gap-1">
+                                    <label for="approve-pn-name-{id}" class="text-sm text-foreground">{$_('withdrawals.sources.nameLabel', {locale: $lang})}</label>
+                                    <Input id="approve-pn-name-{id}" readonly value={storedName} data-testid="approve-paynow-name"/>
+                                </div>
+                                <div class="flex flex-col gap-1">
+                                    <label for="approve-pn-phone-{id}" class="text-sm text-foreground">{$_('withdrawals.pieces.details.phone', {locale: $lang})}</label>
+                                    <Input id="approve-pn-phone-{id}" readonly value={storedPhone} data-testid="approve-paynow-phone"/>
+                                </div>
+                                <p class="text-xs text-muted-foreground">{$_('withdrawals.sources.detailsReadOnly', {locale: $lang})}</p>
+                            </div>
+                        {/if}
                         <ul class="flex flex-col gap-1 text-sm" data-testid="approve-legs">
                             {#each views as v (v.id)}
                                 <li class="flex justify-between gap-2">

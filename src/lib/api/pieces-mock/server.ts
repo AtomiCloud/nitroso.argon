@@ -15,6 +15,8 @@ import type {
   WithdrawalQuoteRes,
   WithdrawalRes,
   AdminWalletPiecesRes,
+  CreateSourceWithdrawalReq,
+  WithdrawalSourceRefRes,
 } from '$lib/api/core/data-contracts';
 import { roundToEvenCents } from '$lib/api/rounding';
 import { PIECES_PROBLEM_STATUS, type PiecesProblemCode } from '$lib/components/entities/Withdrawals/pieces/problem';
@@ -27,12 +29,15 @@ import {
   samplePayNowLeg,
   samplePrincipal,
   sampleWithdrawal,
+  cardSourceKey,
+  sourcesOf,
   type PiecesScenario,
 } from './fixtures';
 
 type Json = Record<string, unknown>;
 
 export type MockEndpoint =
+  | 'sources'
   | 'pieces'
   | 'quote'
   | 'create'
@@ -184,6 +189,105 @@ export function computeQuote(
   };
 }
 
+export interface SourceQuoteInput {
+  pieces: readonly WithdrawalPieceRes[];
+  feeSpec: WithdrawalFeeSpecRes;
+  source: string;
+  amount: number;
+  verified: boolean;
+  salt?: string;
+}
+
+/**
+ * Contract v2.0: price an amount from ONE source. Inside the source the pieces are taken oldest
+ * first; a card source gives one card leg per piece (fee off the newest leg first), PayNow one leg.
+ */
+export function computeSourceQuote(
+  input: SourceQuoteInput,
+): { quote: WithdrawalQuoteRes } | { problem: PiecesProblemCode; detail?: string; data?: Json } {
+  const want = cents(input.amount);
+  if (!(want > 0) || Math.abs(input.amount * 100 - want) > 1e-6) return { problem: 'amount_invalid' };
+  const ordered = [...input.pieces].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1),
+  );
+  const isPayNow = input.source === 'paynow';
+  const inSource = ordered.filter(p =>
+    isPayNow ? p.payNowAmount > 0 : p.source === 'Card' && p.cardAmount > 0 && cardSourceKey(p) === input.source,
+  );
+  if (!isPayNow && inSource.length === 0) return { problem: 'source_not_found' };
+  const part = (p: WithdrawalPieceRes) => cents(isPayNow ? p.payNowAmount : p.cardAmount);
+  const available = inSource.reduce((a, p) => a + part(p), 0);
+  if (want > available) return { problem: 'amount_exceeds_available', data: { available: available / 100 } };
+  let left = want;
+  const taken: { piece: WithdrawalPieceRes; amount: number }[] = [];
+  for (const p of inSource) {
+    if (left === 0) break;
+    const a = Math.min(left, part(p));
+    taken.push({ piece: p, amount: a });
+    left -= a;
+  }
+  const spec = input.feeSpec;
+  const fee = Math.min(
+    cents(roundToEvenCents(spec.flatAmount + (spec.percentage / 100) * (want / 100))),
+    spec.cap != null ? cents(spec.cap) : Infinity,
+    want,
+  );
+  if (want - fee <= 0) return { problem: 'amount_below_fee' };
+  let cardLegs: WithdrawalQuoteCardLegRes[] = [];
+  let payNowLeg: WithdrawalQuoteRes['payNowLeg'] = null;
+  if (isPayNow) {
+    payNowLeg = {
+      gross: want / 100,
+      fee: fee / 100,
+      net: (want - fee) / 100,
+      absorbedByFee: false,
+      parts: taken.map(t => ({
+        lotId: t.piece.id,
+        amount: t.amount / 100,
+        reason: t.piece.payNowReason ?? 'paynow_deposit',
+      })),
+    };
+  } else {
+    const fees = new Map<string, number>();
+    let feeLeft = fee;
+    for (const t of [...taken].reverse()) {
+      const f = Math.min(feeLeft, t.amount);
+      fees.set(t.piece.id, f);
+      feeLeft -= f;
+    }
+    cardLegs = taken.map(t => {
+      const f = fees.get(t.piece.id) ?? 0;
+      return {
+        lotId: t.piece.id,
+        card: t.piece.card ?? { brand: 'visa', last4: '0000' },
+        pieceCreatedAt: t.piece.createdAt,
+        gross: t.amount / 100,
+        fee: f / 100,
+        net: (t.amount - f) / 100,
+        absorbedByFee: t.amount - f === 0,
+        verified: t.piece.verified,
+      };
+    });
+  }
+  const hashSource = `${input.salt ?? ''}|${input.source}|${want}|${fee}`;
+  return {
+    quote: {
+      quoteHash: `mock-${[...hashSource].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36)}`,
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      syncedAt: NOW,
+      verified: input.verified,
+      feeSpec: spec,
+      cardLegs,
+      payNowLeg,
+      totalGross: want / 100,
+      totalFee: fee / 100,
+      totalNet: (want - fee) / 100,
+      needsPayNowDetails: payNowLeg != null,
+      source: input.source,
+    },
+  };
+}
+
 export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
   const withdrawals = new Map<string, WithdrawalRes>(Object.entries(WITHDRAWALS).map(([id, f]) => [id, f()]));
   let changed = opts.quoteChangedOnce === true;
@@ -226,6 +330,7 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       }
     } else if (init?.body) body = '[form-data]';
     const own =
+      path === '/Withdrawal/sources' ||
       path === '/Withdrawal/pieces' ||
       path === '/Withdrawal/quote' ||
       (method === 'POST' && path === '/Withdrawal') ||
@@ -237,6 +342,114 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         : json(404, { title: 'Not Found', status: 404, type: 'about:blank' });
     opts.calls?.push({ method, path, body });
 
+    if (method === 'GET' && path === '/Withdrawal/sources') {
+      const f = forced('sources');
+      if (f) return f;
+      if (opts.scenario === 'notEnabled') return json(400, problemBody('pieces_not_enabled'));
+      if (opts.scenario === 'notDeployed') return json(404, { type: 'about:blank', title: 'Not Found', status: 404 });
+      if (opts.scenario === 'serverError')
+        return json(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 });
+      const pr = piecesRes();
+      return pr ? json(200, sourcesOf(pr)) : json(400, problemBody('pieces_not_enabled'));
+    }
+    if (method === 'POST' && path === '/Withdrawal/quote' && typeof (body as Json | null)?.source === 'string') {
+      const f = forced('quote');
+      if (f) return f;
+      const pr = piecesRes();
+      if (!pr) return json(400, problemBody('pieces_not_enabled'));
+      const b = body as { source: string; amount: number };
+      const r = computeSourceQuote({
+        pieces: pr.pieces,
+        feeSpec: spec(pr.feeSpec),
+        source: b.source,
+        amount: b.amount,
+        verified: pr.verified,
+      });
+      return 'quote' in r
+        ? json(200, r.quote)
+        : json(STATUS_FOR[r.problem], problemBody(r.problem, r.data ?? {}, r.detail));
+    }
+    if (method === 'POST' && path === '/Withdrawal' && typeof (body as Json | null)?.source === 'string') {
+      const f = forced('create');
+      if (f) return f;
+      const pr = piecesRes();
+      if (!pr) return json(400, problemBody('pieces_not_enabled'));
+      const req = body as CreateSourceWithdrawalReq;
+      const fingerprint = `source:${req.source}:${cents(req.amount)}#${req.payNowFullName ?? ''}#${req.payNowPhone ?? ''}`;
+      const seen = req.clientRequestId ? idempotency.get(req.clientRequestId) : undefined;
+      if (seen) {
+        if (seen.picks !== fingerprint)
+          return json(409, problemBody('idempotency_conflict', { withdrawalId: seen.withdrawalId }));
+        return json(200, withdrawals.get(seen.withdrawalId));
+      }
+      if (changed) {
+        changed = false;
+        feeBump = 0.5;
+      }
+      const isPayNow = req.source === 'paynow';
+      if (isPayNow && (!req.payNowFullName || !req.payNowPhone))
+        return json(400, problemBody('paynow_details_required'));
+      const r = computeSourceQuote({
+        pieces: pr.pieces,
+        feeSpec: spec(pr.feeSpec),
+        source: req.source,
+        amount: req.amount,
+        verified: pr.verified,
+      });
+      if (!('quote' in r)) return json(STATUS_FOR[r.problem], problemBody(r.problem, r.data ?? {}, r.detail));
+      if (r.quote.quoteHash !== req.quoteHash) return json(409, problemBody('quote_changed', { quote: r.quote }));
+      const id = `eeeeeeee-0000-4000-8000-${String(++created).padStart(12, '0')}`;
+      const first = r.quote.cardLegs[0];
+      const source: WithdrawalSourceRefRes = isPayNow
+        ? { key: 'paynow', kind: 'paynow', card: null }
+        : { key: req.source, kind: 'card', card: first?.card ?? null };
+      const legs: WithdrawalLegRes[] = isPayNow
+        ? [
+            samplePayNowLeg({
+              payNow: { fullName: req.payNowFullName!, phone: req.payNowPhone! },
+              slices: r.quote.payNowLeg!.parts.map(p => ({
+                lotId: p.lotId,
+                amount: p.amount,
+                source: pr.pieces.find(x => x.id === p.lotId)?.source ?? 'PayNow',
+                pieceCreatedAt: pr.pieces.find(x => x.id === p.lotId)?.createdAt ?? NOW,
+              })),
+              gross: r.quote.payNowLeg!.gross,
+              fee: r.quote.payNowLeg!.fee,
+              net: r.quote.payNowLeg!.net,
+              absorbedByFee: false,
+            }),
+          ]
+        : r.quote.cardLegs.map((l, i) =>
+            sampleCardLeg({
+              id: `ffffffff-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+              gross: l.gross,
+              fee: l.fee,
+              net: l.net,
+              absorbedByFee: l.absorbedByFee,
+              executable: !l.absorbedByFee,
+              card: l.card,
+              verified: l.verified,
+              slices: [{ lotId: l.lotId, amount: l.gross, source: 'Card', pieceCreatedAt: l.pieceCreatedAt }],
+            }),
+          );
+      const w = sampleWithdrawal(
+        samplePrincipal(
+          id,
+          {
+            quoteHash: r.quote.quoteHash,
+            clientRequestId: req.clientRequestId ?? null,
+            payNowFullName: req.payNowFullName ?? null,
+            payNowPhone: req.payNowPhone ?? null,
+            source,
+          },
+          { gross: r.quote.totalGross, phone: req.payNowPhone ?? null },
+        ),
+        legs,
+      );
+      withdrawals.set(id, w);
+      if (req.clientRequestId) idempotency.set(req.clientRequestId, { withdrawalId: id, picks: fingerprint });
+      return json(201, w);
+    }
     if (method === 'GET' && path === '/Withdrawal/pieces') {
       const f = forced('pieces');
       if (f) return f;

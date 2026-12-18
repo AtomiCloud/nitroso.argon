@@ -1,10 +1,10 @@
 <script lang="ts">
     /**
      * The "Withdraw" entry on the withdrawals page. It asks zinc whether the
-     * pieces flow is live (GET /Withdrawal/pieces):
+     * pieces flow is live (GET /Withdrawal/sources, contract v2.0):
      *  - 400 pieces_not_enabled or 404 (endpoint not deployed yet) → the
      *    EXISTING withdraw form, untouched, so this can ship before the flag;
-     *  - success → the pick-pieces screen;
+     *  - success → the single-source screen (one row per card + PayNow);
      *  - anything else (5xx, network, 401) → an error with Retry. Never the
      *    legacy form: zinc rejects it with withdrawal_flow_upgraded once pieces
      *    are on, and we must not guess which flow is live.
@@ -12,32 +12,33 @@
     import {onMount} from "svelte";
     import {Button} from "$lib/components/ui/button";
     import {api} from "../../../../store";
-    import type {WalletPrincipalRes, WithdrawalPiecesRes} from "$lib/api/core/data-contracts";
+    import type {WalletPrincipalRes, WithdrawalSourcesRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
-    import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
+    import CreateSourceWithdrawal from "./pieces/CreateSourceWithdrawal.svelte";
     import UnresolvedCreate from "./pieces/UnresolvedCreate.svelte";
     import {createLock, syncCreateLock} from "./pieces/create-lock";
     import {callPieces} from "./pieces/call";
-    import {parsePieces, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
+    import {problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
+    import {parseSources} from "./pieces/sources";
 
     export let userId: string;
     export let wallet: WalletPrincipalRes;
 
     type Mode = "loading" | "legacy" | "pieces" | "error";
     let mode: Mode = "loading";
-    let initial: WithdrawalPiecesRes | null = null;
+    let initial: WithdrawalSourcesRes | null = null;
     let failure: ProblemLike | null = null;
 
     async function probe() {
         mode = "loading";
         failure = null;
         // decided on the REAL http status: a body's own status field is never trusted here
-        const r = await callPieces(() => $api.vWithdrawalPiecesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}));
+        const r = await callPieces(() => $api.vWithdrawalSourcesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}));
         if (r.kind === "ok") {
-            const parsed = parsePieces(r.data);
+            const parsed = parseSources(r.data);
             if (parsed) {
                 initial = parsed;
                 mode = "pieces";
@@ -67,7 +68,7 @@
 {:else if mode === "legacy"}
     <CreateWithdrawal {userId} {wallet}/>
 {:else if mode === "pieces" && initial}
-    <CreatePiecesWithdrawal {initial} owner={userId}/>
+    <CreateSourceWithdrawal {initial} owner={userId}/>
 {:else if mode === "error"}
     <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
         <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>

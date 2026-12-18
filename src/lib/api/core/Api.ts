@@ -98,6 +98,9 @@ import type {
   CreatePiecesWithdrawalReq,
   SetPayNowDetailsReq,
   AdminWalletPiecesRes,
+  WithdrawalSourcesRes,
+  WithdrawalSourceQuoteReq,
+  CreateSourceWithdrawalReq,
 } from './data-contracts';
 import { ContentType, HttpClient, type RequestParams } from './http-client';
 
@@ -2867,6 +2870,62 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       method: 'GET',
       query: query,
       secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0, single-source withdrawals) pending swagger
+   * regeneration — where the user's money can go back to: one row per card and
+   * one PayNow row. 400 pieces_not_enabled while the zinc flag is off.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourcesDetail
+   * @request GET:/api/v{version}/Withdrawal/sources
+   * @secure
+   */
+  vWithdrawalSourcesDetail = (version: string, query?: { userId?: string }, params: RequestParams = {}) =>
+    this.request<WithdrawalSourcesRes, any>({
+      path: `/api/v${version}/Withdrawal/sources`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0) — price an amount from ONE source (v2 body).
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourceQuoteCreate
+   * @request POST:/api/v{version}/Withdrawal/quote
+   * @secure
+   */
+  vWithdrawalSourceQuoteCreate = (version: string, data: WithdrawalSourceQuoteReq, params: RequestParams = {}) =>
+    this.request<WithdrawalQuoteRes, any>({
+      path: `/api/v${version}/Withdrawal/quote`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0) — create a withdrawal from ONE source (v2 body).
+   * 409 quote_changed carries the fresh quote; idempotent on clientRequestId.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourceCreate
+   * @request POST:/api/v{version}/Withdrawal
+   * @secure
+   */
+  vWithdrawalSourceCreate = (version: string, data: CreateSourceWithdrawalReq, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });

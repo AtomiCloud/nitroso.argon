@@ -1,5 +1,5 @@
 import { get, readonly, writable } from 'svelte/store';
-import type { CreatePiecesWithdrawalReq } from '$lib/api/core/data-contracts';
+import type { CreatePiecesWithdrawalReq, CreateSourceWithdrawalReq } from '$lib/api/core/data-contracts';
 import type { ApprovalStorage } from '../approval';
 import type { CreateOutcome } from './quote';
 
@@ -24,9 +24,16 @@ export type CreateLockState = 'busy' | 'unknown' | 'resolving' | null;
 const KEY_PREFIX = 'withdrawal-create-unresolved';
 const keyFor = (owner: string): string => `${KEY_PREFIX}:${owner}`;
 
+/** A create body: v1 picks, or (contract v2.0) one source + amount. */
+export type CreateReq = CreatePiecesWithdrawalReq | CreateSourceWithdrawalReq;
+
+/** Is this a v2.0 single-source create body? */
+export const isSourceCreateReq = (req: CreateReq): req is CreateSourceWithdrawalReq =>
+  typeof (req as { source?: unknown }).source === 'string';
+
 /** The attempt kept while its outcome is unknown. */
 export interface PendingCreate {
-  req: CreatePiecesWithdrawalReq;
+  req: CreateReq;
   /** what the quote promised; used to check the answer */
   totalGross: number;
   startedAt: string;
@@ -49,9 +56,11 @@ export function unresolvedCreate(
     const raw = storage?.getItem(keyFor(owner));
     if (!raw) return null;
     const p = JSON.parse(raw) as PendingCreate;
-    return p?.req?.clientRequestId && p.req.quoteHash && Array.isArray(p.req.picks) && Number.isFinite(p.totalGross)
-      ? p
-      : null;
+    const req = p?.req as Partial<CreatePiecesWithdrawalReq & CreateSourceWithdrawalReq> | undefined;
+    const body =
+      Array.isArray(req?.picks) ||
+      (typeof req?.source === 'string' && req.source !== '' && Number.isFinite(req.amount));
+    return req?.clientRequestId && req.quoteHash && body && Number.isFinite(p.totalGross) ? p : null;
   } catch {
     return null;
   }
@@ -115,7 +124,7 @@ function settle(owner: string, outcome: CreateOutcome, storage: ApprovalStorage 
 export async function runCreate(
   owner: string,
   pending: Omit<PendingCreate, 'startedAt'>,
-  send: (req: CreatePiecesWithdrawalReq) => Promise<CreateOutcome>,
+  send: (req: CreateReq) => Promise<CreateOutcome>,
   storage: ApprovalStorage | null = sessionStorageOrNull(),
   now: () => Date = () => new Date(),
 ): Promise<CreateRunResult> {
@@ -149,7 +158,7 @@ export async function runCreate(
  */
 export async function retryUnresolvedCreate(
   owner: string,
-  send: (req: CreatePiecesWithdrawalReq, pending: PendingCreate) => Promise<CreateOutcome>,
+  send: (req: CreateReq, pending: PendingCreate) => Promise<CreateOutcome>,
   storage: ApprovalStorage | null = sessionStorageOrNull(),
 ): Promise<CreateRunResult | { kind: 'nothing' }> {
   syncCreateLock(owner, storage);

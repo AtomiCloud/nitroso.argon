@@ -15,7 +15,8 @@
     import {lang} from "$lib/i18n";
     import {callPieces} from "./call";
     import {classifyCreateCall} from "./create-send";
-    import {createLock, retryUnresolvedCreate, syncCreateLock} from "./create-lock";
+    import {createLock, isSourceCreateReq, retryUnresolvedCreate, syncCreateLock} from "./create-lock";
+    import {parseSourceQuote} from "./sources";
 
     /** the signed-in user's id: the marker belongs to them alone */
     export let owner: string;
@@ -27,9 +28,15 @@
 
     async function retry() {
         conflictId = null;
+        const failed = $_('withdrawals.create.failed', {locale: $lang});
         const out = await retryUnresolvedCreate(owner, async (req, pending) => {
-            const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), $_('withdrawals.create.failed', {locale: $lang}));
-            return classifyCreateCall(r, req, pending.totalGross, req.picks, $_('withdrawals.create.failed', {locale: $lang}));
+            // v2.0 single-source body, or a v1 picks body kept from before the upgrade: re-sent exactly as stored
+            if (isSourceCreateReq(req)) {
+                const r = await callPieces(() => $api.vWithdrawalSourceCreate("1.0", req), failed);
+                return classifyCreateCall(r, req, pending.totalGross, (v) => parseSourceQuote(v, {source: req.source, amount: req.amount}), failed);
+            }
+            const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), failed);
+            return classifyCreateCall(r, req, pending.totalGross, req.picks, failed);
         });
         if (out.kind === 'created') {
             toast.info($_('withdrawals.pieces.reconcile.created', {locale: $lang}));
@@ -55,7 +62,10 @@
     </div>
 {:else if $createLock === 'unknown' || $createLock === 'resolving'}
     <div class="flex flex-col gap-2" data-testid="create-locked">
-        <p class="text-sm text-destructive" role="alert">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
+        {#if !conflictId}
+            <p class="text-sm text-destructive" role="alert" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
+            <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
+        {/if}
         {#if conflictId}
             <p class="text-sm" data-testid="create-conflict">
                 {$_('withdrawals.pieces.conflictNote', {locale: $lang})}

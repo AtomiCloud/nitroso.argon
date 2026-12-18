@@ -16,14 +16,9 @@ import {
   classifyCreateError,
   confirmBlocker,
   createQuoteController,
+  picksKey,
   type CreateOutcome,
 } from '$lib/components/entities/Withdrawals/pieces/quote';
-import {
-  buildPicks,
-  initialSelection,
-  reconcileSelection,
-  selectAll,
-} from '$lib/components/entities/Withdrawals/pieces/selection';
 import {
   expectedLegsFor,
   parsePiecesWithdrawal,
@@ -49,6 +44,15 @@ const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
     customFetch: createPiecesMockFetch({ calls, passthrough, ...opts }),
   });
   return { api, calls, passthrough };
+};
+/** v1 picks of everything withdrawable (the pick-pieces screen is gone; the mock still serves v1 bodies). */
+const allPicks = (pieces: WithdrawalPiecesRes['pieces']) => {
+  const c = (n: number) => Math.round(n * 100);
+  const picks = pieces
+    .map(p => ({ lotId: p.id, cents: p.blockedAmount > 0 ? c(p.cardAmount) + c(p.payNowAmount) : c(p.available) }))
+    .filter(p => p.cents > 0)
+    .map(p => ({ lotId: p.lotId, amount: p.cents / 100 }));
+  return { picks, key: picksKey(picks) };
 };
 /** Every pieces call goes through callPieces: problems carry the REAL http status. */
 const mkReq = (
@@ -121,6 +125,8 @@ describe('every problem code reaches the client as a matchable problem', () => {
     beneficiary_changed: 'approve',
     idempotency_conflict: 'create',
     amount_below_fee: 'quote',
+    source_not_found: 'quote',
+    use_sources: 'create',
   };
   const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
     switch (e) {
@@ -180,7 +186,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     const { api, calls } = make({ scenario: 'mixed' });
     const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
     const p = parsePieces(pieces) as WithdrawalPiecesRes;
-    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const built = allPicks(p.pieces);
     const [qk, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
     expect(qk).toBe('ok');
     const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
@@ -218,7 +224,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     const { api, calls } = make({ scenario: 'cardOnly' });
     const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
     const p = parsePieces(pieces) as WithdrawalPiecesRes;
-    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const built = allPicks(p.pieces);
     const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
     const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
     expect(q.needsPayNowDetails).toBe(false);
@@ -237,7 +243,7 @@ describe('customer flow end to end: pick → quote → confirm (incl. quote_chan
     const { api } = make({ scenario: 'mixed', quoteChangedOnce: true });
     const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
     const p = parsePieces(pieces) as WithdrawalPiecesRes;
-    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const built = allPicks(p.pieces);
     const details = { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' };
 
     const ctl = createQuoteController({
@@ -443,13 +449,12 @@ describe('contract v1.9: expectedLegs, Pay remaining legs, below-fee', () => {
 
 describe('contract v1.6: create refused because the balance changed', () => {
   it.each(['amount_exceeds_available', 'piece_not_withdrawable', 'piece_not_found'] as const)(
-    '%s → rejected with that code, picks are kept where still valid',
+    '%s → rejected with that code',
     async code => {
       const { api } = make({ scenario: 'mixed', problems: { create: code } });
       const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
       const p = parsePieces(pieces) as WithdrawalPiecesRes;
-      const sel = selectAll(p.pieces, initialSelection(p.pieces));
-      const built = buildPicks(p.pieces, sel);
+      const built = allPicks(p.pieces);
       const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
       const [ck, err] = await out(() =>
         api.vWithdrawalPiecesCreate(
@@ -461,12 +466,6 @@ describe('contract v1.6: create refused because the balance changed', () => {
       const outcome = classifyCreateError(err as ProblemLike);
       expect(outcome.kind).toBe('rejected');
       expect(problemCode((outcome as { problem: ProblemLike }).problem)).toBe(code);
-
-      // the pieces were reloaded and the card piece now has less available: clamp, keep the rest
-      const smaller = { ...p.pieces[0], available: 12, cardAmount: 12 };
-      const reconciled = reconcileSelection(sel, [smaller, ...p.pieces.slice(1)]);
-      expect(reconciled[smaller.id]).toEqual({ checked: true, amountText: '12.00' });
-      expect(reconciled[p.pieces[1].id]).toEqual({ checked: true, amountText: '26.00' });
     },
   );
 });
@@ -476,7 +475,7 @@ describe('contract v1.11: idempotent create and the reviewed beneficiary', () =>
     const { api } = make({ scenario, admin: true });
     const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
     const p = parsePieces(pieces) as WithdrawalPiecesRes;
-    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const built = allPicks(p.pieces);
     const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
     return { api, built, quote: quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes };
   };

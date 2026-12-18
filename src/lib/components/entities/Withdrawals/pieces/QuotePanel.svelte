@@ -13,6 +13,8 @@
     /** the picks currently on screen; a quote for other picks is never shown as current */
     export let picksKey: string;
     export let now: Date = new Date();
+    /** single-source screen (v2.0): one amount line instead of one line per leg; where it goes is shown on the chosen row */
+    export let compact = false;
 
     const dispatch = createEventDispatcher<{retry: void}>();
 
@@ -33,7 +35,14 @@
             {problemKey ? $_(problemKey, {locale: $lang}) : (state.problem.detail ?? $_('withdrawals.pieces.quote.failed', {locale: $lang}))}
         </p>
         <Button variant="outline" size="sm" class="self-start" on:click={() => dispatch('retry')}>{$_('actions.retry', {locale: $lang})}</Button>
-    {:else if view}
+    {:else if view && compact}
+        <div class="flex justify-between gap-2" data-testid="quote-amount">
+            <span>{$_('withdrawals.sources.quoteAmount', {locale: $lang})}</span>
+            <span class="tabular-nums">{formatMoney(view.totalGross, $lang)}</span>
+        </div>
+    {/if}
+    {#if view}
+        {#if !compact}
         {#each view.cardLines as l (l.lotId)}
             <div class="flex justify-between gap-2" data-testid="quote-card-line">
                 <span>{$_('withdrawals.pieces.quote.cardLine', {locale: $lang, values: {card: l.label || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}</span>
@@ -57,6 +66,7 @@
                     {/if}
                 </span>
             </div>
+        {/if}
         {/if}
         <div class="flex justify-between gap-2 text-muted-foreground" data-testid="quote-fee">
             <span>{$_('withdrawals.pieces.quote.fee', {locale: $lang})}</span>

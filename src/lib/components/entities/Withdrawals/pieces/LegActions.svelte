@@ -19,7 +19,7 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
-    import {legActionGate, legsOf, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
+    import {isSingleSource, legActionGate, legsOf, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {isDefinitiveRejection, problemI18nKey, type ProblemLike} from "./problem";
 
@@ -44,6 +44,10 @@
     $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, locked);
     $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, locked);
     $: file = files?.[0] ?? null;
+    // v2.0: a single-source withdrawal never switches a card leg to PayNow (a failed card refund goes back to the wallet)
+    $: single = isSingleSource(withdrawal);
+    // a leg whose money went back to the wallet has nothing left to resolve here
+    $: failedHere = leg.definitivelyFailed && leg.status !== 'ReturnedToWallet';
 
     async function reload(): Promise<boolean> {
         const res = await $api.vWithdrawalDetail2(wid, "1.0", undefined, {cache: 'no-store'});
@@ -131,15 +135,15 @@
     }
 </script>
 
-{#if locked || leg.definitivelyFailed || (leg.rail === 'Card' && leg.railChanged === true)}
+{#if locked || failedHere || (leg.rail === 'Card' && leg.railChanged === true && leg.status !== 'ReturnedToWallet')}
     <div class="flex flex-col gap-2 pt-2 border-t" data-testid="leg-actions-{leg.id}">
-        {#if leg.definitivelyFailed}
-            <p class="text-sm text-destructive">{$_('withdrawals.pieces.leg.failedHint', {locale: $lang})}</p>
+        {#if failedHere}
+            <p class="text-sm text-destructive">{$_(single ? 'withdrawals.sources.failedHintSingle' : 'withdrawals.pieces.leg.failedHint', {locale: $lang})}</p>
         {:else if leg.railChanged}
-            <p class="text-sm text-destructive">{$_('withdrawals.pieces.leg.railChangedHint', {locale: $lang})}</p>
+            <p class="text-sm text-destructive">{$_(single ? 'withdrawals.sources.railChangedHintSingle' : 'withdrawals.pieces.leg.railChangedHint', {locale: $lang})}</p>
         {/if}
         <div class="flex flex-wrap gap-2">
-            {#if leg.rail === 'Card'}
+            {#if leg.rail === 'Card' && !single}
                 <Dialog.Root bind:open={switchOpen}>
                     <Dialog.Trigger disabled={!switchGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="switch-trigger">
                         {$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}

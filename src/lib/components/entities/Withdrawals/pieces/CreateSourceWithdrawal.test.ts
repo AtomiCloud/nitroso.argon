@@ -1,0 +1,404 @@
+// @vitest-environment jsdom
+/**
+ * Component tests for the single-source withdraw screen (contract v2.0). They mount the real
+ * component (and the real quote controller, create lock and UnresolvedCreate) against a mocked
+ * API, so the reactive wiring is exercised, not just the helpers in sources.ts.
+ */
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
+import { tick } from 'svelte';
+import { waitLocale } from 'svelte-i18n';
+import type { WithdrawalQuoteRes, WithdrawalRes, WithdrawalSourcesRes } from '$lib/api/core/data-contracts';
+import { formatMoney } from '$lib/i18n';
+import {
+  FEE_SPEC,
+  SCENARIOS,
+  sampleCardLeg,
+  samplePayNowLeg,
+  samplePrincipal,
+  sampleWithdrawal,
+  SOURCE_REF,
+} from '$lib/api/pieces-mock/fixtures';
+import { computeSourceQuote, problemBody } from '$lib/api/pieces-mock/server';
+
+type Call = Mock<unknown[], Promise<unknown>>;
+const mocks = vi.hoisted(() => ({
+  sources: null as unknown as Call,
+  quote: null as unknown as Call,
+  create: null as unknown as Call,
+  toastInfo: null as unknown as Mock<unknown[], void>,
+  toastError: null as unknown as Mock<unknown[], void>,
+}));
+
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return { page: readable({ data: { locale: 'en' } }), navigating: readable(null), updated: readable(false) };
+});
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(() => Promise.resolve()) }));
+vi.mock('svelte-sonner', () => ({
+  toast: {
+    info: (...a: unknown[]) => mocks.toastInfo(...a),
+    error: (...a: unknown[]) => mocks.toastError(...a),
+  },
+}));
+vi.mock('../../../../../store', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    api: readable({
+      vWithdrawalSourcesDetail: (...a: unknown[]) => mocks.sources(...a),
+      vWithdrawalSourceQuoteCreate: (...a: unknown[]) => mocks.quote(...a),
+      vWithdrawalSourceCreate: (...a: unknown[]) => mocks.create(...a),
+    }),
+  };
+});
+
+const { default: CreateSourceWithdrawal } = await import('./CreateSourceWithdrawal.svelte');
+const { resetCreateLockForTests } = await import('./create-lock');
+
+const VISA = 'card:visa-4242';
+const MC = 'card:mastercard-5100';
+const money = (n: number) => formatMoney(n, 'en');
+
+/** the generated client resolves 2xx and THROWS non-2xx with the parsed body on `.error` */
+/** a typed stand-in for an API method */
+const fn = (impl: (...a: never[]) => Promise<unknown>) => vi.fn(impl) as unknown as Call;
+const ok = (data: unknown, status = 200) => Promise.resolve({ ok: true, status, data });
+const fail = (status: number, body: unknown) => Promise.reject({ ok: false, status, error: body });
+
+const LISTING: WithdrawalSourcesRes = {
+  syncedAt: '2026-12-18T03:12:44Z',
+  verified: true,
+  feeSpec: FEE_SPEC,
+  sources: [
+    {
+      key: VISA,
+      kind: 'card',
+      card: { brand: 'visa', last4: '4242' },
+      available: 30,
+      verified: true,
+      availableUntil: '2027-03-27T09:30:00Z',
+    },
+    {
+      key: MC,
+      kind: 'card',
+      card: { brand: 'mastercard', last4: '5100' },
+      available: 0,
+      verified: true,
+      availableUntil: null,
+    },
+    { key: 'paynow', kind: 'paynow', available: 26, verified: true, reasons: ['paynow_deposit'] },
+  ],
+};
+
+const PIECES = [...SCENARIOS.mixed.pieces];
+function quoteOf(source: string, amount: number, bump = 0): WithdrawalQuoteRes {
+  const r = computeSourceQuote({
+    pieces: PIECES,
+    feeSpec: { ...FEE_SPEC, percentage: FEE_SPEC.percentage + bump },
+    source,
+    amount,
+    verified: true,
+    salt: String(bump),
+  });
+  if (!('quote' in r)) throw new Error(r.problem);
+  return r.quote;
+}
+
+/** the created withdrawal zinc answers with: this quote, this key, Pending */
+function createdFor(body: Record<string, unknown>, q: WithdrawalQuoteRes): WithdrawalRes {
+  const payNow = body.source === 'paynow';
+  return sampleWithdrawal(
+    samplePrincipal(
+      'eeeeeeee-0000-4000-8000-000000000001',
+      {
+        quoteHash: q.quoteHash,
+        clientRequestId: body.clientRequestId,
+        source: payNow ? SOURCE_REF.payNow : SOURCE_REF.visa,
+        payNowFullName: body.payNowFullName ?? null,
+      },
+      { gross: q.totalGross, phone: (body.payNowPhone as string) ?? null },
+    ),
+    payNow
+      ? [samplePayNowLeg({ gross: q.totalGross, fee: q.totalFee, net: q.totalNet })]
+      : [sampleCardLeg({ gross: q.totalGross, fee: q.totalFee, net: q.totalNet })],
+  );
+}
+
+let component: InstanceType<typeof CreateSourceWithdrawal> | null = null;
+
+async function settle(ms = 0) {
+  if (ms) await new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 6; i++) {
+    await new Promise(r => setTimeout(r, 0));
+    await tick();
+  }
+}
+/** the quote is debounced (400 ms) */
+const settleQuote = () => settle(450);
+
+async function open(listing: WithdrawalSourcesRes = LISTING) {
+  mocks.sources = fn(() => ok(listing));
+  component = new CreateSourceWithdrawal({ target: document.body, props: { initial: listing, owner: 'u1' } });
+  const trigger = [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Make a Withdrawal'));
+  expect(trigger).toBeTruthy();
+  trigger!.click();
+  await settle();
+}
+
+const row = (key: string) => document.querySelector<HTMLButtonElement>(`[data-testid="source-${key}"]`);
+const confirmButton = () => document.querySelector<HTMLButtonElement>('[data-testid="confirm"]')!;
+const amountInput = () => document.querySelector<HTMLInputElement>('#src-amount');
+const text = () => document.body.textContent ?? '';
+
+async function type(input: HTMLInputElement | null, value: string, blur = false) {
+  expect(input).toBeTruthy();
+  input!.value = value;
+  input!.dispatchEvent(new Event('input', { bubbles: true }));
+  if (blur) input!.dispatchEvent(new Event('blur'));
+  await settle();
+}
+
+async function choose(key: string) {
+  row(key)!.click();
+  await settleQuote();
+}
+
+async function fillPayNow(name = 'Tan Ah Kow', phone = '+65 9123 4567') {
+  await type(document.querySelector<HTMLInputElement>('#pn-name'), name, true);
+  await type(document.querySelector<HTMLInputElement>('#pn-phone'), phone, true);
+}
+
+beforeAll(async () => {
+  await waitLocale('en');
+});
+
+beforeEach(() => {
+  sessionStorage.clear();
+  resetCreateLockForTests();
+  mocks.quote = fn((_v: unknown, body: unknown) => {
+    const b = body as { source: string; amount: number };
+    return ok(quoteOf(b.source, b.amount));
+  });
+  mocks.create = fn(() => ok({}));
+  mocks.toastInfo = vi.fn();
+  mocks.toastError = vi.fn();
+});
+
+afterEach(() => {
+  component?.$destroy();
+  component = null;
+  document.body.innerHTML = '';
+});
+
+describe('source rows', () => {
+  it('one row per card with its own amount and card-refund deadline, one PayNow row; promo is not listed', async () => {
+    await open();
+    const visa = row(VISA)!;
+    expect(visa.textContent).toContain(`Visa •••• 4242: up to ${money(30)} back to this card`);
+    expect(visa.textContent).toContain('Card refunds possible until');
+    expect(visa.textContent).toContain('after that it moves to PayNow');
+    expect(row('paynow')!.textContent).toContain(`Up to ${money(26)} by PayNow`);
+    expect(text()).not.toMatch(/promo/i);
+  });
+
+  it('a row with nothing available is disabled with a short reason', async () => {
+    await open({
+      ...LISTING,
+      sources: LISTING.sources.map(s => (s.key === 'paynow' ? { ...s, available: 0 } : s)),
+    });
+    const mc = row(MC)!;
+    expect(mc.disabled).toBe(true);
+    expect(mc.textContent).toContain('Nothing left to refund to this card right now');
+    expect(row('paynow')!.disabled).toBe(true);
+    expect(row('paynow')!.textContent).toContain('Nothing to withdraw by PayNow right now');
+    // a disabled row cannot be chosen
+    row(MC)!.click();
+    await settle();
+    expect(row(MC)!.getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('choosing a source and an amount', () => {
+  it('quotes the chosen source and amount, shows fee and net, and re-quotes when the amount changes', async () => {
+    await open();
+    // the first row with money opens pre-selected with its full amount
+    await settleQuote();
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: VISA, amount: 30 });
+    await choose('paynow');
+    expect(amountInput()!.value).toBe('26.00');
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 26 });
+    await type(amountInput(), '10');
+    await settleQuote();
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 10 });
+    const q = quoteOf('paynow', 10);
+    expect(document.querySelector('[data-testid="quote-amount"]')!.textContent).toContain(money(10));
+    expect(document.querySelector('[data-testid="quote-fee"]')!.textContent).toContain(money(q.totalFee));
+    expect(document.querySelector('[data-testid="quote-total"]')!.textContent).toContain(money(q.totalNet));
+  });
+
+  it('an amount above the row is refused on screen and never quoted', async () => {
+    await open();
+    await settleQuote();
+    const before = mocks.quote.mock.calls.length;
+    await type(amountInput(), '30.01');
+    await settleQuote();
+    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(
+      'more than is available here',
+    );
+    expect(mocks.quote.mock.calls.length).toBe(before);
+    expect(confirmButton().disabled).toBe(true);
+  });
+});
+
+describe('PayNow details', () => {
+  it('PayNow needs the legal name AND a valid SG mobile before Confirm enables; a card never asks', async () => {
+    await open();
+    await settleQuote();
+    expect(document.querySelector('[data-testid="paynow-details"]')).toBeNull();
+    expect(confirmButton().disabled).toBe(false);
+
+    await choose('paynow');
+    expect(document.querySelector('[data-testid="paynow-details"]')).not.toBeNull();
+    expect(text()).toContain('Full legal name (as registered with PayNow)');
+    expect(confirmButton().disabled).toBe(true);
+
+    await type(document.querySelector<HTMLInputElement>('#pn-name'), 'Tan Ah Kow', true);
+    expect(confirmButton().disabled).toBe(true);
+    await type(document.querySelector<HTMLInputElement>('#pn-phone'), '6123 4567', true);
+    expect(text()).toContain('Enter a Singapore mobile number');
+    expect(confirmButton().disabled).toBe(true);
+    await type(document.querySelector<HTMLInputElement>('#pn-phone'), '+65 9123 4567', true);
+    expect(confirmButton().disabled).toBe(false);
+  });
+});
+
+describe('create', () => {
+  it('card: sends exactly {source, amount, quoteHash, clientRequestId}', async () => {
+    mocks.create = fn((_v: unknown, body: unknown) =>
+      ok(createdFor(body as Record<string, unknown>, quoteOf(VISA, 30)), 201),
+    );
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    const body = mocks.create.mock.calls[0][1] as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['amount', 'clientRequestId', 'quoteHash', 'source']);
+    expect(body).toMatchObject({ source: VISA, amount: 30, quoteHash: quoteOf(VISA, 30).quoteHash });
+    expect(typeof body.clientRequestId).toBe('string');
+    expect(mocks.toastInfo).toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('PayNow: also sends the normalised name and phone', async () => {
+    mocks.create = fn((_v: unknown, body: unknown) =>
+      ok(createdFor(body as Record<string, unknown>, quoteOf('paynow', 26)), 201),
+    );
+    await open();
+    await choose('paynow');
+    await fillPayNow('  Tan   Ah Kow ', '9123 4567');
+    confirmButton().click();
+    await settle();
+    const body = mocks.create.mock.calls[0][1] as Record<string, unknown>;
+    expect(body).toEqual({
+      source: 'paynow',
+      amount: 26,
+      quoteHash: quoteOf('paynow', 26).quoteHash,
+      clientRequestId: body.clientRequestId,
+      payNowFullName: 'Tan Ah Kow',
+      payNowPhone: '+65-91234567',
+    });
+    expect(mocks.toastInfo).toHaveBeenCalled();
+  });
+
+  it('409 quote_changed: shows the new quote, needs a re-confirm, then sends the NEW hash', async () => {
+    const fresh = quoteOf(VISA, 30, 0.5);
+    let n = 0;
+    mocks.create = fn((_v: unknown, body: unknown) =>
+      ++n === 1
+        ? fail(409, problemBody('quote_changed', { quote: fresh }))
+        : ok(createdFor(body as Record<string, unknown>, fresh), 201),
+    );
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="quote-changed"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="quote-fee"]')!.textContent).toContain(money(fresh.totalFee));
+    expect(confirmButton().textContent).toContain('Confirm new amounts');
+    expect(confirmButton().disabled).toBe(true);
+    // nothing was sent again on the customer's behalf
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+
+    const ack = document.querySelector<HTMLInputElement>('[data-testid="reconfirm"]')!;
+    ack.checked = true;
+    ack.dispatchEvent(new Event('change'));
+    await settle();
+    expect(confirmButton().disabled).toBe(false);
+    confirmButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect((mocks.create.mock.calls[1][1] as { quoteHash: string }).quoteHash).toBe(fresh.quoteHash);
+    expect(mocks.toastInfo).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a 5xx', () => fail(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 })],
+    ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a 2xx with a null body', () => ok(null, 201)],
+    ['a 5xx with a null body', () => fail(500, null)],
+  ])(
+    '%s: "nothing was withdrawn, please try again", never throws, and retry re-sends the SAME request',
+    async (_n, answer) => {
+      const errors: unknown[] = [];
+      const onError = (e: unknown) => errors.push(e);
+      process.on('unhandledRejection', onError);
+      try {
+        mocks.create = fn(answer);
+        await open();
+        await settleQuote();
+        confirmButton().click();
+        await settle();
+        expect(text()).toContain('Your withdrawal did not go through. Nothing was withdrawn. Please try again.');
+        expect(mocks.toastInfo).not.toHaveBeenCalled();
+        // a different withdrawal cannot start while this one is unsettled
+        expect(confirmButton().disabled).toBe(true);
+
+        const first = mocks.create.mock.calls[0][1] as Record<string, unknown>;
+        mocks.create = fn((_v: unknown, body: unknown) =>
+          ok(createdFor(body as Record<string, unknown>, quoteOf(VISA, 30)), 200),
+        );
+        document.querySelector<HTMLButtonElement>('[data-testid="retry-lost"]')!.click();
+        await settle();
+        expect(mocks.create.mock.calls[0][1]).toEqual(first);
+        expect(mocks.toastInfo).toHaveBeenCalled();
+        expect(document.querySelector('[data-testid="create-locked"]')).toBeNull();
+        expect(errors).toEqual([]);
+      } finally {
+        process.off('unhandledRejection', onError);
+      }
+    },
+  );
+
+  it('wallet_busy: says so, and Try again re-sends the same request', async () => {
+    mocks.create = fn(() => fail(409, problemBody('wallet_busy')));
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="create-problem"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="retry-lost"]')).not.toBeNull();
+  });
+
+  it('amount_exceeds_available: says so and reloads the rows (nothing was created)', async () => {
+    mocks.create = fn(() => fail(400, problemBody('amount_exceeds_available', { available: 12 })));
+    await open();
+    await settleQuote();
+    const loads = mocks.sources.mock.calls.length;
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="create-problem"]')).not.toBeNull();
+    expect(mocks.sources.mock.calls.length).toBe(loads + 1);
+    expect(document.querySelector('[data-testid="create-locked"]')).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+  });
+});

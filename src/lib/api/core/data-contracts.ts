@@ -1400,6 +1400,8 @@ export interface WithdrawalPrincipalRes {
   manualReason?: string | null;
   /** v1.12: echoes the create key */
   clientRequestId?: string | null;
+  /** HAND-ADDED (contract v2.0): the one source a single-source withdrawal is paid from; null for older ones */
+  source?: WithdrawalSourceRefRes | null;
 }
 
 export interface WithdrawalRecordRes {
@@ -1646,6 +1648,8 @@ export interface WithdrawalQuoteRes {
   totalNet: number;
   /** true iff payNowLeg exists and is not absorbedByFee */
   needsPayNowDetails: boolean;
+  /** contract v2.0: the source the quote was asked for, echoed */
+  source?: string | null;
 }
 
 export interface CreatePiecesWithdrawalReq {
@@ -1679,7 +1683,9 @@ export type WithdrawalLegStatus =
   | 'Failed'
   | 'SwitchedToPayNow'
   | 'Cancelled'
-  | 'Skipped';
+  | 'Skipped'
+  /** contract v2.0: a card refund definitively failed and its money went back to the wallet */
+  | 'ReturnedToWallet';
 
 export interface WithdrawalSyncDiffRes {
   /** @format uuid */
@@ -1788,4 +1794,63 @@ export interface AdminWalletPiecesRes {
   movements: AdminWalletPieceMovementRes[];
   /** @format int32 */
   nextMovementSkip?: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// HAND-ADDED (withdrawal-pieces API contract v2.0: single-source withdrawals)
+// pending swagger regeneration. The customer withdraws from ONE source at a time:
+// one card (refunded to it) or PayNow. Allocation inside the source is server-side.
+// ---------------------------------------------------------------------------
+
+export type WithdrawalSourceKind = 'card' | 'paynow';
+
+export interface WithdrawalSourceRes {
+  /** `card:<fingerprint>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `paynow` */
+  key: string;
+  kind: WithdrawalSourceKind;
+  /** card sources only */
+  card?: PieceCardRes | null;
+  /** @format double — floored to cents */
+  available: number;
+  verified: boolean;
+  /** @format date-time — card sources: the earliest moment part of it turns PayNow (too_old); null if n/a */
+  availableUntil?: string | null;
+  /** PayNow source: which kinds of money are in it */
+  reasons?: PayNowReason[] | null;
+}
+
+export interface WithdrawalSourcesRes {
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  feeSpec: WithdrawalFeeSpecRes;
+  /** card sources ordered by their oldest piece, then the PayNow row (always present) */
+  sources: WithdrawalSourceRes[];
+}
+
+export interface WithdrawalSourceQuoteReq {
+  /** @format uuid — admins only, to act for a user */
+  userId?: string | null;
+  source: string;
+  /** @format double — at most 2 decimal places */
+  amount: number;
+}
+
+export interface CreateSourceWithdrawalReq {
+  source: string;
+  /** @format double — at most 2 decimal places */
+  amount: number;
+  quoteHash: string;
+  /** client-generated UUID: the same key + same body replays the original withdrawal */
+  clientRequestId: string;
+  /** required iff source = paynow: the legal name registered with PayNow */
+  payNowFullName?: string | null;
+  /** required iff source = paynow: SG mobile */
+  payNowPhone?: string | null;
+}
+
+export interface WithdrawalSourceRefRes {
+  key: string;
+  kind: WithdrawalSourceKind;
+  card?: PieceCardRes | null;
 }

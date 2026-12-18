@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import type { CreatePiecesWithdrawalReq } from '$lib/api/core/data-contracts';
+import type { CreateReq } from './create-lock';
 import type { ApprovalStorage } from '../approval';
 import {
   createLock,
@@ -79,7 +80,7 @@ describe('create lock + idempotent retry', () => {
     const s = mem();
     const p = pending('22222222-2222-4222-8222-222222222222');
     await runCreate(U, p, lost, s);
-    let sent: CreatePiecesWithdrawalReq | null = null;
+    let sent: CreateReq | null = null;
     const r = await retryUnresolvedCreate(U, async req => ((sent = req), { kind: 'created' }), s);
     expect(r.kind).toBe('created');
     expect(sent).toEqual(p.req);

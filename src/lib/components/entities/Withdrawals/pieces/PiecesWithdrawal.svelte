@@ -20,7 +20,8 @@
     import LegActions from "./LegActions.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
-    import {customerCanCancelPieces, legsOf, needsPayNowDetailsForm} from "./legs";
+    import {customerCanCancelPieces, legsOf, needsPayNowDetailsForm, withdrawalSource} from "./legs";
+    import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let withdrawal: WithdrawalRes;
     export let admin: boolean;
@@ -30,6 +31,7 @@
     $: showCancel = !admin && customerCanCancelPieces(withdrawal);
     $: showDetailsForm = needsPayNowDetailsForm(withdrawal, admin);
     $: hasPayNowDetails = !!(p.payNowFullName && p.payNowPhone);
+    $: source = withdrawalSource(withdrawal);
 </script>
 
 <div class="flex flex-col gap-4" data-testid="pieces-withdrawal">
@@ -46,6 +48,15 @@
                 </div>
             </div>
         </Card.Header>
+        {#if source}
+            <Card.Content class="text-sm" data-testid="withdrawal-source">
+                {#if source.kind === 'card'}
+                    {$_('withdrawals.sources.sourceCard', {locale: $lang, values: {card: source.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
+                {:else}
+                    {$_('withdrawals.sources.sourcePayNow', {locale: $lang})}
+                {/if}
+            </Card.Content>
+        {/if}
         {#if hasPayNowDetails}
             <Card.Content class="text-sm">
                 {$_('withdrawals.pieces.detail.payNowTo', {locale: $lang, values: {name: p.payNowFullName, phone: admin ? maskPayNow(p.payNowPhone) : p.payNowPhone}})}
