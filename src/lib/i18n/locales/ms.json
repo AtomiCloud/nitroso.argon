@@ -1799,6 +1799,8 @@
       "invalidPayNow": "Nombor PayNow mestilah tepat 8 digit",
       "success": "Berjaya memohon pengeluaran {amount} daripada baki BOLEH GUNA anda.",
       "failed": "Gagal membuat pengeluaran",
+      "rejected": "{reason} Tiada wang yang dikeluarkan.",
+      "unconfirmed": "Kami tidak dapat mengesahkan pengeluaran anda. Sila semak senarai pengeluaran anda sebelum mencuba lagi.",
       "feeLine": "Yuran pengeluaran ({desc}): −{fee}",
       "youReceive": "Anda akan menerima: {net}",
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",

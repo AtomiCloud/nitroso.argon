@@ -5,6 +5,12 @@ import { expired, toResult } from '$lib/utility';
 import { jwtDecode } from 'jwt-decode';
 import type { JWT } from '@auth/core/jwt';
 import { redirect } from '@sveltejs/kit';
+import type { UserRes } from '$lib/api/core/data-contracts';
+
+function isUserRes(v: unknown): v is UserRes {
+  const principal = (v as { principal?: unknown } | null)?.principal;
+  return typeof principal === 'object' && principal !== null;
+}
 
 export const load: LayoutServerLoad = async ({ locals, route }) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -48,7 +54,11 @@ export const load: LayoutServerLoad = async ({ locals, route }) => {
 
   const user = toResult(() => api.vUserDetail2(s, '1'), `Failed to fetch user ${s}`);
 
-  const ok = await user.isOk();
+  // A 2xx whose body is not a user (null / empty / malformed — e.g. zinc
+  // failing a DB call mid-request) takes exactly the same path as a failed
+  // fetch, instead of throwing on `u.principal` below.
+  const u = await user.match({ ok: v => (isUserRes(v) ? v : null), err: () => null });
+  const ok = u != null;
 
   if (route.id === '/register') {
     if (ok) {
@@ -59,8 +69,6 @@ export const load: LayoutServerLoad = async ({ locals, route }) => {
   } else {
     if (ok) {
       // update user if necessary
-      const u = await user.unwrap();
-
       // Helper function to compare arrays regardless of order
       const arraysEqual = (a: string[], b: string[]) => {
         if (a.length !== b.length) return false;

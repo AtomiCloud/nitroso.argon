@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';
+import { isServerRejection } from '$lib/problem-message';
+import type { ProblemDetails } from '../../../../errors/problem_details';
 import type {
   CreateWithdrawalReq,
   WithdrawalRecordRes,
@@ -392,4 +394,36 @@ export function completeManualI18nPrefix(w: ParkableWithdrawal): string {
  */
 export function withdrawalNet(amount: number, fee: number | null | undefined): number | null {
   return fee == null ? null : roundToEvenCents(amount - fee);
+}
+
+/**
+ * What a failed create-withdrawal call means for the user.
+ *
+ * - 'rejected': zinc deliberately refused the request — a 4xx carrying its own
+ *   message (e.g. the pool no longer covers the amount). Nothing was created,
+ *   so the dialog may say "nothing was withdrawn" alongside zinc's reason.
+ * - 'unconfirmed': everything else — 5xx, network errors, 502/504 from a
+ *   proxy, unreadable or empty bodies. The withdrawal MAY exist: the commit
+ *   can succeed while its acknowledgement is lost (zinc then answers 500), or
+ *   zinc can commit and the response be lost on the way back (network drop,
+ *   504). So never claim nothing moved; send the user to the (refreshed)
+ *   withdrawals list — create has no idempotency key, so a quick retry could
+ *   withdraw twice.
+ */
+export type CreateWithdrawalFailure = { kind: 'rejected'; reason: string } | { kind: 'unconfirmed' };
+
+export function classifyCreateWithdrawalFailure(
+  e: Partial<ProblemDetails> | null | undefined,
+): CreateWithdrawalFailure {
+  return isServerRejection(e) ? { kind: 'rejected', reason: (e?.detail as string).trim() } : { kind: 'unconfirmed' };
+}
+
+/**
+ * Whether a 2xx create response actually carries the created withdrawal. A
+ * success status with an empty / null / malformed body (or a blank id) cannot confirm the
+ * withdrawal went through, so the dialog must not claim success.
+ */
+export function isCreatedWithdrawal(v: unknown): v is WithdrawalPrincipalRes {
+  const id = typeof v === 'object' && v !== null ? (v as { id?: unknown }).id : undefined;
+  return typeof id === 'string' && id.trim() !== '';
 }

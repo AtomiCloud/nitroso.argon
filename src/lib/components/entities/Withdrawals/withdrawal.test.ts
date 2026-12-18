@@ -5,7 +5,9 @@ import {
   DEFAULT_WITHDRAWAL_SETTINGS,
   cardRefundTitleI18nKey,
   completeManualI18nPrefix,
+  classifyCreateWithdrawalFailure,
   isCardRefund,
+  isCreatedWithdrawal,
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
   methodAvailability,
@@ -571,5 +573,59 @@ describe('refundProgress', () => {
   it('never goes negative or NaN on a bad/future timestamp', () => {
     expect(refundProgress(slice({ createdAt: 'nope' }), now).daysWaiting).toBe(0);
     expect(refundProgress(slice({ createdAt: '2027-01-01T00:00:00Z' }), now).daysWaiting).toBe(0);
+  });
+});
+
+describe('classifyCreateWithdrawalFailure', () => {
+  const zincType = 'https://api.zinc.test/docs/nitroso/zinc/api/v1/insufficient_refundable_pool';
+
+  it('a zinc 4xx with its own message is a rejection carrying that reason', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: ' Pool too small ' })).toEqual({
+      kind: 'rejected',
+      reason: 'Pool too small',
+    });
+  });
+
+  it('5xx is unconfirmed — even with a message (zinc can 500 after committing)', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 500, detail: 'boom' })).toEqual({
+      kind: 'unconfirmed',
+    });
+    expect(
+      classifyCreateWithdrawalFailure({ status: 500, title: 'An error occurred', type: 'https://tools.ietf.org/x' }),
+    ).toEqual({
+      kind: 'unconfirmed',
+    });
+  });
+
+  it('network errors and unreadable bodies (local_* problems) are unconfirmed', () => {
+    for (const id of ['local_exception_error', 'local_string_error', 'local_unknown_error']) {
+      expect(
+        classifyCreateWithdrawalFailure({
+          status: 400,
+          detail: 'Failed to make withdrawal',
+          type: `https://x/v1/${id}`,
+        }),
+      ).toEqual({ kind: 'unconfirmed' });
+    }
+  });
+
+  it('a 4xx without its own message, or no problem at all, is unconfirmed', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: '' })).toEqual({
+      kind: 'unconfirmed',
+    });
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400 })).toEqual({ kind: 'unconfirmed' });
+    expect(classifyCreateWithdrawalFailure(null)).toEqual({ kind: 'unconfirmed' });
+  });
+});
+
+describe('isCreatedWithdrawal', () => {
+  it('accepts a body carrying the created withdrawal', () => {
+    expect(isCreatedWithdrawal({ id: 'w1', record: {}, status: {} })).toBe(true);
+  });
+
+  it('rejects null, empty and malformed bodies', () => {
+    for (const v of [null, undefined, '', 'ok', 0, {}, { id: 1 }, { id: '' }, { id: '   ' }, []]) {
+      expect(isCreatedWithdrawal(v)).toBe(false);
+    }
   });
 });
