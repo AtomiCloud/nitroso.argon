@@ -48,6 +48,41 @@ const date = (value: unknown): value is string => typeof value === 'string' && N
 const nullableString = (value: unknown) => value == null || typeof value === 'string';
 const failureStatuses = new Set(['FAILED', 'CANCELLED', 'REJECTED', 'RETURNED']);
 
+/** A payout record with every safety flag present and coherent; anything partial is refused. */
+export function payoutIsValid(p: unknown): boolean {
+  return (
+    object(p) &&
+    finite(p.fee) &&
+    p.fee >= 0 &&
+    Number.isInteger(p.reconcileAttempts) &&
+    Number(p.reconcileAttempts) >= 0 &&
+    Number.isInteger(p.attempt) &&
+    Number(p.attempt) >= 0 &&
+    typeof p.definitivelyFailed === 'boolean' &&
+    typeof p.postSettlementFailure === 'boolean' &&
+    ['confirmationNumber', 'transferId', 'gatewayStatus', 'lastError', 'reference', 'remarks'].every(key =>
+      nullableString(p[key]),
+    ) &&
+    (p.gatewayCheckedAt == null || date(p.gatewayCheckedAt)) &&
+    !(
+      p.definitivelyFailed &&
+      (p.postSettlementFailure || !failureStatuses.has(String(p.gatewayStatus).trim().toUpperCase()))
+    )
+  );
+}
+
+/** The pieces-contract flow marker: absent/null/Legacy → legacy; Pieces → legs carry the payment detail. */
+export const isPiecesFlow = (principal: { flow?: unknown } | null | undefined): boolean => principal?.flow === 'Pieces';
+
+function validRecordMethod(record: Record<string, unknown>, flow: unknown): boolean {
+  if (flow != null && flow !== 'Legacy' && flow !== 'Pieces') return false;
+  if (!nullableString(record.payNowNumber)) return false;
+  // a Pieces withdrawal has method "Pieces" and no single rail: its legs say where the money goes
+  if (flow === 'Pieces') return record.method === 'Pieces';
+  if (typeof record.method !== 'string' || !['PayNow', 'CardRefund'].includes(record.method)) return false;
+  return record.method !== 'PayNow' || typeof record.payNowNumber === 'string';
+}
+
 /** Reject partial HTTP payloads before they can prove that another payment is safe. */
 export function parseWithdrawalPrincipal(value: unknown): WithdrawalPrincipalRes | null {
   if (
@@ -63,35 +98,12 @@ export function parseWithdrawalPrincipal(value: unknown): WithdrawalPrincipalRes
     !object(value.record) ||
     !finite(value.record.amount) ||
     value.record.amount <= 0 ||
-    typeof value.record.method !== 'string' ||
-    !['PayNow', 'CardRefund'].includes(value.record.method) ||
-    !nullableString(value.record.payNowNumber) ||
-    (value.record.method === 'PayNow' && typeof value.record.payNowNumber !== 'string') ||
+    !validRecordMethod(value.record, value.flow) ||
     !Object.prototype.hasOwnProperty.call(value, 'payout') ||
     !Object.prototype.hasOwnProperty.call(value, 'complete')
   )
     return null;
-  const p = value.payout;
-  if (p !== null) {
-    if (
-      !object(p) ||
-      !finite(p.fee) ||
-      p.fee < 0 ||
-      !Number.isInteger(p.reconcileAttempts) ||
-      Number(p.reconcileAttempts) < 0 ||
-      !Number.isInteger(p.attempt) ||
-      Number(p.attempt) < 0 ||
-      typeof p.definitivelyFailed !== 'boolean' ||
-      typeof p.postSettlementFailure !== 'boolean' ||
-      !['confirmationNumber', 'transferId', 'gatewayStatus', 'lastError', 'reference', 'remarks'].every(key =>
-        nullableString(p[key]),
-      ) ||
-      (p.gatewayCheckedAt != null && !date(p.gatewayCheckedAt)) ||
-      (p.definitivelyFailed &&
-        (p.postSettlementFailure || !failureStatuses.has(String(p.gatewayStatus).trim().toUpperCase())))
-    )
-      return null;
-  }
+  if (value.payout !== null && !payoutIsValid(value.payout)) return null;
   const complete = value.complete;
   if (
     complete !== null &&
@@ -122,6 +134,9 @@ export function confirmedApprovalResponse(value: unknown, id: string): Withdrawa
 export function canApproveWithdrawal(w: WithdrawalPrincipalRes): boolean {
   if (!parseWithdrawalPrincipal(w)) return false;
   if (w.status.status !== 'Pending') return false;
+  // A Pieces withdrawal's safety evidence lives on its legs (see pieces/legs.ts);
+  // the principal alone can never prove another payment is safe.
+  if (isPiecesFlow(w)) return false;
   // Card-refund requeue/pool rejection retains old payout bookkeeping. That
   // record is not evidence of a PayNow transfer; the server checks fragments.
   if (w.record.method === 'CardRefund') return true;
@@ -140,12 +155,33 @@ export function pendingNonPaymentActionsAllowed(w: WithdrawalPrincipalRes, state
   return (state === 'ready' || state === 'blocked') && canApproveWithdrawal(w);
 }
 
+/**
+ * How an ApprovalSafety judges a withdrawal: how to validate a payload, whether
+ * another approval is provably safe, and which withdrawal it describes.
+ */
+export interface ApprovalPolicy<T> {
+  parse(value: unknown): T | null;
+  /** safe to press Approve given the evidence in `value`, ignoring the approval lock state */
+  canApprove(value: T): boolean;
+  idOf(value: T): string;
+}
+
+export const principalApprovalPolicy: ApprovalPolicy<WithdrawalPrincipalRes> = {
+  parse: parseWithdrawalPrincipal,
+  canApprove: canApproveWithdrawal,
+  idOf: w => w.id,
+};
+
 /** An approve response can be lost after money moves. Only a fresh GET unlocks it. */
-export class ApprovalSafety {
+export class ApprovalSafety<T = WithdrawalPrincipalRes> {
+  private readonly policy: ApprovalPolicy<T>;
   constructor(
     readonly id: string,
     private readonly storage: ApprovalStorage | null = sessionStorageOrNull(),
-  ) {}
+    policy?: ApprovalPolicy<T>,
+  ) {
+    this.policy = policy ?? (principalApprovalPolicy as unknown as ApprovalPolicy<T>);
+  }
 
   get state(): ApprovalState {
     return approvalStateFor(this.id, get(states), this.storage);
@@ -155,11 +191,11 @@ export class ApprovalSafety {
     states.update(current => ({ ...current, [this.id]: state }));
   }
 
-  canSubmit(w: WithdrawalPrincipalRes): boolean {
-    return w.id === this.id && pendingActionsAllowed(w, this.state);
+  canSubmit(w: T): boolean {
+    return this.policy.idOf(w) === this.id && this.state === 'ready' && this.policy.canApprove(w);
   }
 
-  begin(w: WithdrawalPrincipalRes): boolean {
+  begin(w: T): boolean {
     if (!this.canSubmit(w)) return false;
     try {
       if (!this.storage) throw new Error('Approval storage unavailable');
@@ -180,13 +216,13 @@ export class ApprovalSafety {
     this.setState('unknown');
   }
 
-  async refresh(load: () => Promise<unknown>): Promise<WithdrawalPrincipalRes | null> {
+  async refresh(load: () => Promise<unknown>): Promise<T | null> {
     if (this.state === 'submitting' || this.state === 'refreshing') return null;
     this.setState('refreshing');
     try {
-      const fresh = parseWithdrawalPrincipal(await load());
-      if (!fresh || fresh.id !== this.id) throw new Error('Invalid withdrawal response');
-      const safe = canApproveWithdrawal(fresh);
+      const fresh = this.policy.parse(await load());
+      if (!fresh || this.policy.idOf(fresh) !== this.id) throw new Error('Invalid withdrawal response');
+      const safe = this.policy.canApprove(fresh);
       if (!this.storage) throw new Error('Approval storage unavailable');
       if (safe) this.storage.removeItem(storageKey(this.id));
       else this.storage.setItem(storageKey(this.id), '1');

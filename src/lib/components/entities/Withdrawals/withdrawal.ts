@@ -137,12 +137,45 @@ export function methodSubmittable(method: WithdrawalMethod, a: MethodAvailabilit
   return method === 'CardRefund' ? a.card === 'selectable' && pool != null && pool > 0 : a.payNow === 'selectable';
 }
 
+export const LEGAL_NAME_MIN = 2;
+export const LEGAL_NAME_MAX = 140;
+// letters in any script (with their combining marks), plain spaces and
+// . , ' - only, at least one letter. Deliberately narrower than the admin
+// payee rule (no / @ & ( )): this is a person typing their own bank-account
+// name, and zinc's rule (a superset) re-validates it.
+const LEGAL_NAME_CHARS = /^[\p{L}\p{M} .,'-]+$/u;
+const HAS_LETTER = /\p{L}/u;
+
+export type LegalNameError = 'required' | 'tooShort' | 'tooLong' | 'invalidChars';
+
+/** Trim and collapse any run of whitespace to one space: " Tan \t Ah  Kow " → "Tan Ah Kow". */
+export function normalizePayeeName(name: string | null | undefined): string {
+  return (name ?? '').trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * The PayNow user's own full legal name (as on their bank account), checked
+ * after normalizing (trim + collapse whitespace): 2–140 characters of letters
+ * (any script, combining marks allowed), spaces and . , ' - with at least
+ * one letter. Returns null when valid; the server re-validates.
+ */
+export function validateLegalName(name: string | null | undefined): LegalNameError | null {
+  const v = normalizePayeeName(name);
+  if (v.length === 0) return 'required';
+  if (v.length < LEGAL_NAME_MIN) return 'tooShort';
+  if (v.length > LEGAL_NAME_MAX) return 'tooLong';
+  if (!LEGAL_NAME_CHARS.test(v) || !HAS_LETTER.test(v)) return 'invalidChars';
+  return null;
+}
+
 /**
  * Build the create-withdrawal form schema for the selected method, with its
  * validation messages localized for `locale` (same standalone-formatter
  * pattern as `Wallets/transfer.ts` — no Svelte store access in plain `.ts`).
  *
- * - PayNow: amount + a mandatory 8-digit PayNow number.
+ * - PayNow: amount + a mandatory 8-digit PayNow number + the user's full
+ *   legal name (see validateLegalName), output normalized (trimmed,
+ *   whitespace collapsed) so it is sent exactly as validated.
  * - CardRefund: amount only (the PayNow field is hidden), additionally capped
  *   at the user's refundable `pool` when it is known (`null` = still loading /
  *   failed to load — the component blocks submission separately, so the
@@ -154,7 +187,7 @@ export function methodSubmittable(method: WithdrawalMethod, a: MethodAvailabilit
 export function makeCreateWithdrawalSchema(
   locale: SupportedLocale,
   opts: { usable: number; method: WithdrawalMethod; pool: number | null },
-): z.ZodType<{ amount: number; payNowNumber?: string }, z.ZodTypeDef, unknown> {
+): z.ZodType<{ amount: number; payNowNumber?: string; payeeName?: string }, z.ZodTypeDef, unknown> {
   // NOTE on the casts below: with this repo's `strictNullChecks: false`, zod
   // infers every object field as optional at the TYPE level even though the
   // schemas genuinely require them at runtime (z.coerce.number() rejects
@@ -178,25 +211,40 @@ export function makeCreateWithdrawalSchema(
     }) as unknown as z.ZodType<{ amount: number }, z.ZodTypeDef, unknown>;
   }
 
+  const payeeName = z
+    .string({ required_error: t('payeeName.required'), invalid_type_error: t('payeeName.required') })
+    .transform(normalizePayeeName)
+    .superRefine((v, ctx) => {
+      const err = validateLegalName(v);
+      if (err) ctx.addIssue({ code: z.ZodIssueCode.custom, message: t(`payeeName.${err}`) });
+    });
+
   return z.object({
     amount,
     payNowNumber: z.string().regex(/^\d{8}$/, t('invalidPayNow')),
-  }) as unknown as z.ZodType<{ amount: number; payNowNumber: string }, z.ZodTypeDef, unknown>;
+    payeeName,
+  }) as unknown as z.ZodType<{ amount: number; payNowNumber: string; payeeName: string }, z.ZodTypeDef, unknown>;
 }
 
 /**
  * Assemble the POST body for the selected method. CardRefund must NOT carry a
- * payNowNumber (zinc rejects it); PayNow always sends one. The method is sent
- * explicitly in both cases even though zinc defaults an omitted method to
- * PayNow — explicit beats rollout-compat defaulting.
+ * payNowNumber or payeeName (zinc rejects the number; the name is a PayNow
+ * payout detail); PayNow always sends both, the name normalized. The method
+ * is sent explicitly in both cases even though zinc defaults an omitted
+ * method to PayNow — explicit beats rollout-compat defaulting.
  */
 export function toCreateWithdrawalReq(
   method: WithdrawalMethod,
-  v: { amount: number; payNowNumber?: string },
+  v: { amount: number; payNowNumber?: string; payeeName?: string },
 ): CreateWithdrawalReq {
   return method === 'CardRefund'
     ? { amount: v.amount, method: 'CardRefund' }
-    : { amount: v.amount, payNowNumber: v.payNowNumber, method: 'PayNow' };
+    : {
+        amount: v.amount,
+        payNowNumber: v.payNowNumber,
+        payeeName: normalizePayeeName(v.payeeName),
+        method: 'PayNow',
+      };
 }
 
 /**

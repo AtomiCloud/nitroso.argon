@@ -226,6 +226,139 @@ describe('CreateWithdrawal — a clear zinc rejection: nothing was withdrawn', (
   });
 });
 
+describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
+  const payNowInput = () =>
+    document.querySelector<HTMLInputElement>('input[placeholder="8-digit PayNow mobile number"]');
+  const payeeInput = () => document.querySelector<HTMLInputElement>('input[autocomplete="name"]');
+  const problem = (code: string, detail: string) => () =>
+    json(
+      400,
+      {
+        type: `https://api.zinc.test/docs/nitroso/zinc/api/v1/${code}`,
+        title: 'Invalid payee name',
+        status: 400,
+        detail,
+        traceId: 'x',
+        data: { code, detail },
+      },
+      'application/problem+json',
+    );
+
+  async function type(input: HTMLInputElement | null, value: string) {
+    expect(input).toBeTruthy();
+    input!.value = value;
+    input!.dispatchEvent(new Event('input'));
+    await settle();
+  }
+
+  /** open, unlock PayNow (amount above the 50 pool), fill it in and press Request */
+  async function requestPayNow(name = 'Tan Ah Kow') {
+    component = new CreateWithdrawal({
+      target: document.body,
+      props: { userId: 'u1', wallet: { usable: 100 } as never },
+    });
+    dialogTrigger().click();
+    await settle();
+    await type(amountInput(), '60');
+    buttons()
+      .find(b => b.getAttribute('role') === 'radio' && b.textContent?.includes('PayNow'))!
+      .click();
+    await settle();
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), name);
+    expect(requestButton()!.disabled).toBe(false);
+    requestButton()!.click();
+    await settle();
+  }
+
+  const fieldAlert = () => payeeInput()!.closest('div')!.querySelector('[role="alert"]');
+
+  it('payee_name_required is shown at the name field and nothing was withdrawn', async () => {
+    const detail = 'A legal payee name is required for a PayNow withdrawal.';
+    m.post = problem('payee_name_required', detail);
+    await requestPayNow();
+
+    expect(fieldAlert()?.textContent?.trim()).toBe('Enter your full legal name before requesting a PayNow withdrawal.');
+    expect(payeeInput()!.getAttribute('aria-invalid')).toBe('true');
+    expect(m.toastError).toHaveBeenCalledWith(`${detail} Nothing was withdrawn.`);
+    expect(m.invalidateAll).not.toHaveBeenCalled();
+    expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog still open').toBe('true');
+    expect(payeeInput()!.value).toBe('Tan Ah Kow');
+    expect(unhandled).toEqual([]);
+
+    // editing the name clears zinc's verdict
+    await type(payeeInput(), 'Tan Ah Kow Jr.');
+    expect(fieldAlert()).toBeNull();
+    expect(requestButton()!.disabled).toBe(false);
+  });
+
+  it('payee_name_invalid is shown at the name field and nothing was withdrawn', async () => {
+    const detail = "Payee name must be 2-140 characters containing letters, spaces or .,'-/@&().";
+    m.post = problem('payee_name_invalid', detail);
+    await requestPayNow();
+
+    expect(fieldAlert()?.textContent?.trim()).toBe(
+      "This name was not accepted. Use the exact name on your bank account (letters, spaces and . , ' - only).",
+    );
+    expect(m.toastError).toHaveBeenCalledWith(`${detail} Nothing was withdrawn.`);
+    expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog still open').toBe('true');
+  });
+
+  it('the field error is linked to the input for screen readers', async () => {
+    m.post = problem('payee_name_required', 'A legal payee name is required for a PayNow withdrawal.');
+    await requestPayNow();
+    const ids = payeeInput()!.getAttribute('aria-describedby')!.split(' ');
+    expect(ids).toHaveLength(2);
+    expect(ids.map(id => document.getElementById(id)?.textContent?.trim())).toEqual([
+      'Use the exact name on the bank account linked to this PayNow number. A wrong name can make the payout fail.',
+      'Enter your full legal name before requesting a PayNow withdrawal.',
+    ]);
+
+    // a client-side error is linked too (and the server one dropped once edited)
+    await type(payeeInput(), 'Tan & Co');
+    const now = payeeInput()!.getAttribute('aria-describedby')!.split(' ');
+    expect(now.map(id => document.getElementById(id)?.textContent?.trim())).toEqual([
+      'Use the exact name on the bank account linked to this PayNow number. A wrong name can make the payout fail.',
+      "Use only letters, spaces and . , ' -",
+    ]);
+  });
+
+  it('a rejection arriving after the user edited the name is not pinned to the new name', async () => {
+    let reject!: () => void;
+    m.post = () =>
+      new Promise<Response>(resolve => {
+        reject = () =>
+          resolve(
+            new Response(
+              JSON.stringify({
+                type: 'https://api.zinc.test/docs/nitroso/zinc/api/v1/payee_name_invalid',
+                title: 'Invalid payee name',
+                status: 400,
+                detail: 'Payee name must be valid.',
+                traceId: 'x',
+              }),
+              { status: 400, headers: { 'content-type': 'application/problem+json' } },
+            ),
+          );
+      });
+    await requestPayNow('Tan Ah Kow');
+    // still in flight: the user fixes the name
+    await type(payeeInput(), 'Tan Ah Kow Jr.');
+    reject();
+    await settle();
+
+    expect(m.toastError).toHaveBeenCalledWith('Payee name must be valid. Nothing was withdrawn.');
+    expect(fieldAlert()).toBeNull();
+    expect(payeeInput()!.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('a 5xx is still unconfirmed, never pinned to the name field', async () => {
+    m.post = () => json(500, ZINC_500, 'application/problem+json');
+    await requestPayNow();
+    expectUnconfirmed();
+  });
+});
+
 describe('CreateWithdrawal — success is unchanged', () => {
   const created = { id: 'w1', createAt: '2026-12-18T00:00:00Z', status: {}, record: {}, complete: {} };
 

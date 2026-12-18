@@ -41,6 +41,11 @@ export const TRANSACTION_TYPES: Record<string, Selected<string>> = {
     value: 'WithdrawRejected',
     label: 'Withdraw Rejected',
   },
+  // zinc TransactionType.WithdrawReturned (16): a failed single-source card leg's money back to Usable
+  WithdrawReturned: {
+    value: 'WithdrawReturned',
+    label: 'Withdraw Returned',
+  },
 
   Promotional: {
     value: 'Promotional',
