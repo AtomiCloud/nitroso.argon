@@ -22,6 +22,7 @@
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
     import {callPieces} from "./call";
+    import {legStarted, readApproveAttempt, writeApproveAttempt} from "./approve-attempt";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
@@ -92,30 +93,13 @@
         return res.data;
     }
 
-    // The evidence of an approve attempt: the executable set that was submitted. A fresh read that still shows
-    // exactly that set proves nothing (the request may still be completing), so it never re-opens Approve by itself.
-    const attemptKey = `withdrawal-approve-attempt:${id}`;
-    const readAttempt = (): string | null => {
-        try { return sessionStorage.getItem(attemptKey); } catch { return null; }
-    };
-    const writeAttempt = (sig: string | null) => {
-        try { if (sig === null) sessionStorage.removeItem(attemptKey); else sessionStorage.setItem(attemptKey, sig); } catch { /* fail closed below */ }
-    };
-    let unchangedAfterAttempt = readAttempt() !== null;
+    // the durable evidence of an attempt lives in approve-attempt.ts and is enforced by the approval policy itself
+    const hasOpenAttempt = (_w: WithdrawalRes, state: string): boolean =>
+        (state === 'unknown' || state === 'blocked') && readApproveAttempt(id) !== null;
+    $: attemptOpen = hasOpenAttempt(withdrawal, approvalState);
 
     async function refreshStatus(): Promise<WithdrawalRes | null> {
         const fresh = await safety.refresh(load);
-        const attempt = readAttempt();
-        if (fresh && attempt !== null) {
-            if (legsSignature(fresh) === attempt) {
-                // still exactly what was submitted: unresolved, keep Approve locked until evidence changes or the operator releases it
-                safety.fail();
-                unchangedAfterAttempt = true;
-            } else {
-                writeAttempt(null);
-                unchangedAfterAttempt = false;
-            }
-        }
         if (fresh) {
             withdrawal = fresh;
             dispatch('updated', fresh);
@@ -127,8 +111,7 @@
     // the operator confirms the previous attempt did not go through: the only way to re-open Approve on an unchanged snapshot
     async function releaseAttempt() {
         if (!window.confirm($_('withdrawals.pieces.approve.releaseConfirm', {locale: $lang}))) return;
-        writeAttempt(null);
-        unchangedAfterAttempt = false;
+        writeApproveAttempt(id, null);
         await refreshStatus();
     }
 
@@ -142,7 +125,7 @@
             return;
         }
         if (!safety.begin(withdrawal)) return;
-        writeAttempt(review.signature);
+        writeApproveAttempt(id, {legs: review.expectedLegs.map(l => ({id: l.legId, status: l.status}))});
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
@@ -158,13 +141,13 @@
         const fresh = await refreshStatus();
         submitting = false;
         if (accepted) {
-            // trust only the fresh GET, and only the legs that were reviewed: each (re-sent ones aside) must have left the executable set
-            const stillExec = fresh ? new Set(executableLegs(fresh).map(l => l.id)) : null;
-            const fresh1 = reviewedNow.executableIds.filter(x => !reviewedNow.redriveIds.has(x));
-            if (stillExec && fresh1.length > 0 && fresh1.every(x => !stillExec.has(x))) {
+            // trust only the fresh GET, and only for the reviewed legs (re-sent ones aside): each must show a start (status moved on, or a refund / payout now exists)
+            const toStart = reviewedNow.expectedLegs.filter(l => !reviewedNow.redriveIds.has(l.legId));
+            const started = fresh ? toStart.filter(l => legStarted(fresh, l)) : [];
+            if (fresh && toStart.length > 0 && started.length === toStart.length) {
                 toast.info($_('withdrawals.pieces.approve.started', {locale: $lang}));
                 dialogOpen = false;
-            } else if (stillExec && fresh1.some(x => !stillExec.has(x))) {
+            } else if (fresh && started.length > 0) {
                 toast.error($_('withdrawals.pieces.approve.partial', {locale: $lang}));
             } else {
                 toast.error($_('withdrawals.approve.statusUnknown', {locale: $lang}));
@@ -188,7 +171,7 @@
                 <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                     {$_('withdrawals.payout.refresh', {locale: $lang})}
                 </Button>
-                {#if unchangedAfterAttempt}
+                {#if attemptOpen}
                     <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
                 {/if}
             {/if}
@@ -246,7 +229,7 @@
             <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
                 {$_('withdrawals.payout.refresh', {locale: $lang})}
             </Button>
-            {#if unchangedAfterAttempt}
+            {#if attemptOpen}
                 <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
             {/if}
         </div>

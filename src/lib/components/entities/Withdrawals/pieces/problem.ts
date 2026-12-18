@@ -251,6 +251,16 @@ export function parsePieces(value: unknown): WithdrawalPiecesRes | null {
   return value as unknown as WithdrawalPiecesRes;
 }
 
+/** A leg's money is sane: cents, gross - fee = net, a live leg carries money, absorbed <=> nothing left. */
+function legMoneyOk(l: Record<string, unknown>): boolean {
+  const amount = (v: unknown): v is number => isCents(v);
+  if (!amount(l.gross) || !amount(l.fee) || !amount(l.net)) return false;
+  if (cents(l.gross) - cents(l.fee) !== cents(l.net)) return false;
+  if (typeof l.absorbedByFee !== 'boolean') return false;
+  if (l.absorbedByFee) return cents(l.net) === 0;
+  return l.status === 'SwitchedToPayNow' || l.status === 'Cancelled' || cents(l.gross) > 0;
+}
+
 const WITHDRAWAL_STATUSES = ['Pending', 'Processing', 'Completed', 'RequireManualIntervention', 'Cancel', 'Rejected'];
 const LEG_STATUSES = ['Pending', 'Processing', 'Completed', 'Failed', 'SwitchedToPayNow', 'Cancelled', 'Skipped'];
 
@@ -277,6 +287,8 @@ export function parseCreated(
     l =>
       isObject(l) &&
       str(l.id) &&
+      l.id.length > 0 &&
+      legMoneyOk(l) &&
       (l.rail === 'Card' || l.rail === 'PayNow') &&
       LEG_STATUSES.includes(l.status as string) &&
       finite(l.gross),

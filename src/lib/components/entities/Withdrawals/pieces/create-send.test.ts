@@ -13,7 +13,7 @@ const body = (status = 'Pending') => ({
     record: { amount: 46, method: 'Pieces' },
     status: { status },
   },
-  legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 46 }],
+  legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 46, fee: 0, net: 46, absorbedByFee: false }],
 });
 const call = (status: number, data: unknown) => ({ kind: 'ok' as const, status, data });
 const classify = (c: Parameters<typeof classifyCreateCall>[0]) => classifyCreateCall(c, req, 46, req.picks, 'local');

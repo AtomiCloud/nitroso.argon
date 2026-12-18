@@ -29,8 +29,27 @@
     let touched = false;
     let submitting = false;
     let problem: ProblemLike | null = null;
-    // An answer that was lost may mean the first save DID commit: until it is settled only the SAME values can be sent again
-    let unresolved: { payNowFullName: string; payNowPhone: string } | null = null;
+    type Value = {payNowFullName: string; payNowPhone: string};
+    // The submitted value is remembered per withdrawal BEFORE the request goes out and until it is settled: a lost
+    // answer may mean the save DID commit, so until then only the SAME value can be sent (also after a reload).
+    const markerKey = `paynow-details-unresolved:${withdrawalId}`;
+    const readMarker = (): Value | null => {
+        try {
+            const v = JSON.parse(sessionStorage.getItem(markerKey) ?? 'null');
+            return v && typeof v.payNowFullName === 'string' && typeof v.payNowPhone === 'string' ? v : null;
+        } catch { return null; }
+    };
+    const writeMarker = (v: Value | null) => {
+        try { if (v) sessionStorage.setItem(markerKey, JSON.stringify(v)); else sessionStorage.removeItem(markerKey); } catch { /* the form then fails closed: see submit */ }
+    };
+    let unresolved: Value | null = readMarker();
+    if (unresolved) { name = unresolved.payNowFullName; phone = unresolved.payNowPhone; }
+
+    // authoritative evidence settles it: the withdrawal now shows exactly the value we tried to save
+    $: if (unresolved && initialName === unresolved.payNowFullName && initialPhone === unresolved.payNowPhone) {
+        unresolved = null;
+        writeMarker(null);
+    }
 
     $: check = checkPayNowDetails(name, phone);
     $: problemKey = problemI18nKey(problem);
@@ -39,22 +58,37 @@
         touched = true;
         problem = null;
         if (submitting) return;
+        const retry = unresolved !== null;
         const value = unresolved ?? check.value;
-        if (!value || (!unresolved && !check.ok)) return;
+        if (!value || (!retry && !check.ok)) return;
         submitting = true;
+        writeMarker(value);
+        if (readMarker() === null) {
+            // cannot remember the attempt: do not send what could not be reconciled later
+            submitting = false;
+            problem = {detail: $_('withdrawals.pieces.details.failed', {locale: $lang}), status: 0};
+            return;
+        }
         const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", value), $_('withdrawals.pieces.details.failed', {locale: $lang}));
         if (r.kind === 'ok' && parseCreated(r.data, {id: withdrawalId, payNow: {fullName: value.payNowFullName, phone: value.payNowPhone}})) {
             unresolved = null;
+            writeMarker(null);
             toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
             dispatch('updated', r.data);
             invalidateAll();
         } else {
-            // an unreadable 2xx is not proof it was saved: show the true state
             problem = r.kind === 'problem' ? r.problem : {detail: $_('withdrawals.pieces.details.failed', {locale: $lang}), status: 0};
-            // only a definitive 4xx proves the save did not happen; anything else leaves it unresolved
-            unresolved = r.kind === 'problem' && r.problem.status !== undefined && r.problem.status >= 400 && r.problem.status < 500 ? null : value;
+            const definitive = r.kind === 'problem' && r.problem.status !== undefined && r.problem.status >= 400 && r.problem.status < 500;
+            // a first attempt refused for real did not happen. After an earlier lost attempt even a refusal
+            // proves nothing about THAT one (it may have committed): stay unresolved until the page shows the value
+            if (definitive && !retry) {
+                unresolved = null;
+                writeMarker(null);
+            } else {
+                unresolved = value;
+            }
             console.error(problem);
-            if (r.kind === 'ok') invalidateAll();
+            invalidateAll();
         }
         submitting = false;
     }
@@ -64,7 +98,7 @@
     <p class="text-sm text-foreground">{$_('withdrawals.pieces.details.needed', {locale: $lang})}</p>
     <div class="flex flex-col gap-1">
         <label for="pd-name" class="text-sm font-medium">{$_('withdrawals.pieces.details.name', {locale: $lang})}</label>
-        <Input id="pd-name" autocomplete="off" maxlength={200} bind:value={name} disabled={unresolved !== null} aria-invalid={touched && check.errors.name != null}/>
+        <Input id="pd-name" autocomplete="off" maxlength={200} bind:value={name} disabled={submitting || unresolved !== null} aria-invalid={touched && check.errors.name != null}/>
         <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.details.nameHint', {locale: $lang})}</p>
         {#if touched && check.errors.name}
             <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.approve.payeeError.${check.errors.name}`, {locale: $lang})}</p>
@@ -72,7 +106,7 @@
     </div>
     <div class="flex flex-col gap-1">
         <label for="pd-phone" class="text-sm font-medium">{$_('withdrawals.pieces.details.phone', {locale: $lang})}</label>
-        <Input id="pd-phone" inputmode="tel" autocomplete="tel" bind:value={phone} disabled={unresolved !== null} aria-invalid={touched && check.errors.phone != null}/>
+        <Input id="pd-phone" inputmode="tel" autocomplete="tel" bind:value={phone} disabled={submitting || unresolved !== null} aria-invalid={touched && check.errors.phone != null}/>
         {#if touched && check.errors.phone}
             <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.pieces.details.phoneError.${check.errors.phone}`, {locale: $lang})}</p>
         {/if}
