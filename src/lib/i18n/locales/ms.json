@@ -1714,12 +1714,31 @@
     "approve": {
       "trigger": "Lulus automatik (Airwallex)",
       "title": "Luluskan pengeluaran",
-      "instructions": "Kelulusan akan memulakan pembayaran PayNow automatik melalui Airwallex ke {payNowNumber} untuk jumlah bersih ({amount} ditolak yuran pengeluaran). Pengeluaran akan bertukar ke status \"Sedang Diproses\" dan selesai secara automatik selepas Airwallex mengesahkan pemindahan.",
+      "instructions": "Kelulusan akan menghantar bayaran PayNow melalui Airwallex ke {payNowNumber} dengan segera untuk jumlah bersih ({amount} ditolak yuran pengeluaran). Pengeluaran akan bertukar ke status \"Sedang Diproses\" dan selesai selepas Airwallex mengesahkan pemindahan.",
       "instructionsCard": "Kelulusan akan MEMULAKAN bayaran balik ke kad bagi jumlah bersih ({amount} ditolak yuran pengeluaran), yang terawal dahulu, ke pembayaran kad yang membiayai dompet ini, melalui Airwallex. Pengeluaran akan bertukar ke status \"Sedang Diproses\" dan hanya akan bertukar ke \"Selesai\" selepas Airwallex mengesahkan setiap bayaran balik telah selesai — proses ini boleh mengambil masa beberapa hari bekerja, dan seberapa cepat kredit muncul pada kad bergantung kepada bank pengeluar kad.",
       "poolShrank": "Kumpulan boleh bayar balik tidak lagi mencukupi untuk pengeluaran ini: {required} diperlukan, hanya {available} boleh dibayar balik. Minta pengguna membatalkan dan memohon semula jumlah yang lebih kecil.",
-      "success": "Pembayaran untuk pengeluaran {amount} telah dimulakan. Ia akan selesai secara automatik selepas pengesahan Airwallex.",
+      "success": "Bayaran {amount} telah dihantar kepada Airwallex. Status akan dikemas kini semasa Airwallex memprosesnya.",
       "successCard": "Bayaran balik ke kad untuk pengeluaran {amount} telah dimulakan. Kad hanya akan dikreditkan selepas Airwallex menyelesaikan transaksi — seberapa cepat ia muncul bergantung kepada bank pemegang kad.",
-      "failed": "Gagal meluluskan pengeluaran"
+      "failed": "Gagal meluluskan pengeluaran",
+      "triggerPayNow": "Luluskan & bayar sekarang",
+      "amountLine": "Jumlah pengeluaran: {amount}",
+      "feeLine": "Yuran pengeluaran: −{fee}",
+      "netLine": "Bayaran bersih: {net}",
+      "payNowLine": "Nombor PayNow: {payNowNumber}",
+      "payeeLabel": "Nama penuh penerima (nama sah)",
+      "payeePlaceholder": "Nama tepat seperti didaftarkan di bank",
+      "payeeHint": "Sahkan nama pemegang akaun PayNow. Nama ini dihantar kepada Airwallex bersama bayaran.",
+      "payeeRequired": "Nama penerima diperlukan sebelum bayaran PayNow ini boleh dihantar.",
+      "payeeError": {
+        "required": "Masukkan nama penuh sah penerima.",
+        "tooShort": "Nama mesti sekurang-kurangnya 2 aksara.",
+        "tooLong": "Nama tidak boleh melebihi 140 aksara.",
+        "invalidChars": "Gunakan huruf, ruang dan . , ' - / @ & ( ) sahaja"
+      },
+      "sendsNow": "Ini akan menghantar {net} ke PayNow {payNowNumber} sekarang.",
+      "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi.",
+      "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan.",
+      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -1804,6 +1823,13 @@
         "instructions": "Gunakan hanya apabila jumlah bersih PENUH di bawah telah sampai kepada pengguna secara manual — contohnya bayaran balik di papan pemuka Airwallex serta pemindahan PayNow untuk bakinya. Tiada wang dihantar dari sini. Hanya satu fail boleh dimuat naik, jadi gabungkan resit atau tangkapan skrin setiap bayaran manual ke dalam satu imej sebagai bukti. Bahagian bayaran balik yang belum dihantar akan dibatalkan; jika sesuatu bahagian masih aktif di Airwallex, penyelesaian akan ditolak.",
         "netLine": "Sahkan pengguna menerima tepat: {net}",
         "complete": "Sahkan dibayar & selesaikan"
+      },
+      "handPaidPayNow": {
+        "trigger": "Tandakan sebagai dibayar (bayar secara manual)",
+        "title": "Tandakan pengeluaran PayNow sebagai dibayar",
+        "instructions": "Gunakan hanya apabila JUMLAH BERSIH PENUH di bawah telah sampai kepada pengguna (contohnya anda membayar secara manual, atau portal Airwallex menunjukkan pemindahan telah dibayar). Tiada apa dihantar dari sini. Muat naik resit atau tangkapan skrin sebagai bukti. Jika pemindahan asal masih boleh selesai, pengesahan ini mungkin membayar pengguna dua kali — semak portal Airwallex dahulu.",
+        "netLine": "Sahkan pengguna menerima tepat: {net}",
+        "complete": "Sahkan dibayar & selesai"
       }
     },
     "reconcile": {
@@ -1815,9 +1841,9 @@
       "title": "Campur tangan manual diperlukan",
       "description": "Pembayaran automatik tidak dapat disahkan selepas semakan berulang ({attempts} percubaan penyesuaian). Sila sahkan pemindahan di papan pemuka Airwallex sebelum mengambil sebarang tindakan.",
       "confirmationLine": "No. pengesahan Airwallex:",
-      "noConfirmation": "Tiada nombor pengesahan direkodkan — pembayaran berkemungkinan besar tidak pernah keluar dari Airwallex.",
+      "noConfirmation": "Tiada nombor pengesahan direkodkan. Pindahan mungkin masih wujud; muat semula status sebelum mengambil tindakan.",
       "sliceErrors": "Penciptaan bayaran balik gagal untuk {count} bahagian bayaran balik — lihat sebab pada setiap bahagian di atas dalam Bukti bayaran balik.",
-      "chooseAction": "Jika wang telah keluar dari Airwallex, selesaikan secara paksa. Jika tiada pemindahan wujud, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula pembayaran automatik.",
+      "chooseAction": "Pindahan asal gagal. Bariskan semula untuk percubaan automatik baharu, tandakan bayaran manual sedia ada dengan resitnya, atau tolak dan lepaskan baki rizab.",
       "reject": "Tolak & pulangkan wang",
       "forceComplete": {
         "trigger": "Selesaikan secara paksa",
@@ -1835,7 +1861,12 @@
         "success": "Pengeluaran {amount} telah diatur semula untuk pembayaran automatik.",
         "failed": "Gagal mengatur semula pengeluaran"
       },
-      "chooseActionCard": "Bayaran balik kad tiada nombor pengesahan, jadi ia tidak boleh diselesaikan secara paksa. Jika jumlah bersih penuh telah sampai kepada pengguna secara manual (cth. bayaran balik di papan pemuka Airwallex serta PayNow untuk bakinya), selesaikan secara manual dengan resit. Jika tiada wang keluar, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula bayaran balik automatik."
+      "chooseActionCard": "Bayaran balik kad tiada nombor pengesahan, jadi ia tidak boleh diselesaikan secara paksa. Jika jumlah bersih penuh telah sampai kepada pengguna secara manual (cth. bayaran balik di papan pemuka Airwallex serta PayNow untuk bakinya), selesaikan secara manual dengan resit. Jika tiada wang keluar, tolak & pulangkan wang kepada pengguna, atau beratur semula untuk mencuba semula bayaran balik automatik.",
+      "payoutFailedHint": "Airwallex mengesahkan pindahan ini gagal sebelum penyelesaian. Muat semula status sebelum membariskan semula atau menandakan bayaran manual. Pelayan menyemak semula pindahan asal sebelum membenarkan tindakan.",
+      "postSettlement": "Airwallex melaporkan pemindahan ini sebagai dibayar dan kemudian gagal (penolakan bank lewat). Lejar telah pun dikutip, jadi ia tidak boleh dicuba semula, ditandakan dibayar, dilengkapkan paksa atau ditolak dari sini. Penyesuaian kewangan secara manual diperlukan.",
+      "outcomeUnknown": "Keputusan pembayaran tidak diketahui dan pindahan mungkin masih aktif. Jangan bayar lagi, bariskan semula, tandakan dibayar atau tolak. Muat semula status dan semak pindahan asal dahulu.",
+      "customerTitle": "Kemas kini pengeluaran",
+      "customerStatus": "Kami sedang memproses pengeluaran anda."
     },
     "export": {
       "trigger": "Eksport CSV",
@@ -1844,6 +1875,25 @@
       "unavailable": "Eksport pengeluaran belum tersedia dalam persekitaran ini.",
       "failed": "Gagal mengeksport pengeluaran",
       "searchHint": "Eksport menggunakan penapis pada pelayan dan tidak merangkumi carian teks."
+    },
+    "payout": {
+      "label": "Bayaran PayNow:",
+      "stage": {
+        "sending": "Sedang dihantar",
+        "awaitingApproval": "Menunggu kelulusan di Airwallex",
+        "paid": "Dibayar",
+        "failed": "Gagal",
+        "unknown": "Keputusan tidak diketahui"
+      },
+      "awaitingHint": "Pemindahan wujud di Airwallex tetapi seseorang mesti meluluskannya di portal Airwallex sebelum dihantar.",
+      "transferId": "ID pemindahan:",
+      "reference": "Rujukan:",
+      "gatewayStatus": "Status Airwallex:",
+      "checkedAt": "Disemak kali terakhir {at} (SGT)",
+      "notChecked": "Belum disemak dengan Airwallex",
+      "lastError": "Ralat terakhir: {message}",
+      "refresh": "Muat semula status",
+      "downloadReceipt": "Muat turun resit (PDF)"
     }
   },
   "status": {

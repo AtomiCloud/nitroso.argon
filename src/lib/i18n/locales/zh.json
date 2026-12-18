@@ -1714,12 +1714,31 @@
     "approve": {
       "trigger": "自动批准（Airwallex）",
       "title": "批准提款",
-      "instructions": "批准后将通过 Airwallex 向 {payNowNumber} 发起自动 PayNow 付款，金额为净额（{amount} 减去提款手续费）。提款将进入“处理中”状态，并在 Airwallex 确认转账后自动完成。",
+      "instructions": "批准后将立即通过 Airwallex 向 {payNowNumber} 发送 PayNow 付款，金额为净额（{amount} 减去提款手续费）。提款将进入“处理中”状态，并在 Airwallex 确认转账后完成。",
       "instructionsCard": "批准后将通过 Airwallex 按最早付款优先的顺序，对为该钱包充值的银行卡发起净额（{amount} 减去提款手续费）的退款。提款将进入“处理中”状态，并且只有在 Airwallex 确认所有退款到账后才会变为“已完成”——这可能需要数个工作日，款项显示在卡上的速度取决于持卡人所在银行的处理时间。",
       "poolShrank": "可退款额度已不足以覆盖这笔提款：需要 {required}，目前仅可退 {available}。请让用户取消后重新申请较小的金额。",
-      "success": "已为 {amount} 的提款启动付款，Airwallex 确认后将自动完成。",
+      "success": "{amount} 的付款已发送给 Airwallex。状态将随 Airwallex 的处理进度更新。",
       "successCard": "已为 {amount} 的提款启动银行卡退款。银行卡只有在 Airwallex 完成退款结算后才会入账，显示时间取决于持卡人所在银行。",
-      "failed": "批准提款失败"
+      "failed": "批准提款失败",
+      "triggerPayNow": "批准并立即付款",
+      "amountLine": "提款金额：{amount}",
+      "feeLine": "提款手续费：−{fee}",
+      "netLine": "实付净额：{net}",
+      "payNowLine": "PayNow 号码：{payNowNumber}",
+      "payeeLabel": "收款人法定全名",
+      "payeePlaceholder": "与银行登记完全一致的姓名",
+      "payeeHint": "请确认 PayNow 账户持有人的姓名。该姓名将随付款一并发送给 Airwallex。",
+      "payeeRequired": "发送此 PayNow 付款前必须填写收款人姓名。",
+      "payeeError": {
+        "required": "请输入收款人法定全名。",
+        "tooShort": "姓名至少需要 2 个字符。",
+        "tooLong": "姓名不能超过 140 个字符。",
+        "invalidChars": "仅可使用字母、空格以及 . , ' - / @ & ( )"
+      },
+      "sendsNow": "这将立即向 PayNow {payNowNumber} 发送 {net}。",
+      "payeeInvalid": "收款人姓名被拒绝，请检查后重试。",
+      "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。",
+      "statusUnknown": "状态未知 — 请先刷新，再重新批准。"
     },
     "cancel": {
       "title": "取消提款",
@@ -1804,6 +1823,13 @@
         "instructions": "仅在下方完整的净额已经通过人工方式到达用户时使用——例如在 Airwallex 控制台退款，其余部分通过 PayNow 转账。此操作不会转出任何款项。只能上传一个文件，请将每笔人工付款的收据或截图合并为一张图片作为凭证。未发送的退款分段将被取消；如果某个分段在 Airwallex 仍在处理中，将拒绝完成。",
         "netLine": "确认用户已准确收到：{net}",
         "complete": "确认已支付并完成"
+      },
+      "handPaidPayNow": {
+        "trigger": "标记为已付款（手动付款）",
+        "title": "将 PayNow 提款标记为已付款",
+        "instructions": "仅当下方的全部净额已到达用户时使用（例如您已手动付款，或 Airwallex 后台显示该转账已付款）。此处不会发送任何款项。请上传收据或截图作为凭证。如果原转账仍可能完成，此操作可能导致重复付款——请先检查 Airwallex 后台。",
+        "netLine": "确认用户已收到：{net}",
+        "complete": "确认已付款并完成"
       }
     },
     "reconcile": {
@@ -1815,9 +1841,9 @@
       "title": "需要人工处理",
       "description": "自动付款经过多次检查（{attempts} 次对账）仍无法确认。请先在 Airwallex 控制台核实转账，再执行任何操作。",
       "confirmationLine": "Airwallex 确认编号：",
-      "noConfirmation": "未记录确认编号——付款很可能从未离开 Airwallex。",
+      "noConfirmation": "尚未记录确认号。转账可能仍然存在；采取任何操作前请先刷新状态。",
       "sliceErrors": "{count} 笔退款分段的退款创建失败——请在上方“退款凭证”中查看每个分段的原因。",
-      "chooseAction": "如果款项已从 Airwallex 转出，请强制完成；如果不存在转账，请拒绝并退款给用户，或重新排队以重试自动付款。",
+      "chooseAction": "原转账已失败。可重新排队以再次自动付款、上传收据以标记已有人工付款，或拒绝并释放预留余额。",
       "reject": "拒绝并退款",
       "forceComplete": {
         "trigger": "强制完成",
@@ -1835,7 +1861,12 @@
         "success": "已将 {amount} 的提款重新排队等待自动付款。",
         "failed": "重新排队提款失败"
       },
-      "chooseActionCard": "银行卡退款没有确认编号，因此无法强制完成。如果完整的净额已经通过人工方式到达用户（例如在 Airwallex 控制台退款，其余部分通过 PayNow 支付），请上传收据并手动完成。如果没有任何款项转出，请拒绝并退款给用户，或重新排队以重试自动退款。"
+      "chooseActionCard": "银行卡退款没有确认编号，因此无法强制完成。如果完整的净额已经通过人工方式到达用户（例如在 Airwallex 控制台退款，其余部分通过 PayNow 支付），请上传收据并手动完成。如果没有任何款项转出，请拒绝并退款给用户，或重新排队以重试自动退款。",
+      "payoutFailedHint": "Airwallex 已确认此转账在结算前失败。重新排队或标记人工付款前，请先刷新状态。服务器会再次检查原转账后才允许操作。",
+      "postSettlement": "Airwallex 先报告该转账已付款，随后又判定失败（银行延迟退回）。账目已入账，因此无法在此重试、标记已付款、强制完成或拒绝。需要财务人员手动对账。",
+      "outcomeUnknown": "付款结果未知，原转账可能仍在处理中。请勿再次付款、重新排队、标记已付款或拒绝。请先刷新状态并核对原转账。",
+      "customerTitle": "提现进度",
+      "customerStatus": "我们正在处理您的提现。"
     },
     "export": {
       "trigger": "导出 CSV",
@@ -1844,6 +1875,25 @@
       "unavailable": "此环境暂不支持提款导出。",
       "failed": "导出提款记录失败",
       "searchHint": "导出使用服务器端筛选条件，不包含文本搜索。"
+    },
+    "payout": {
+      "label": "PayNow 付款：",
+      "stage": {
+        "sending": "发送中",
+        "awaitingApproval": "等待在 Airwallex 中批准",
+        "paid": "已付款",
+        "failed": "失败",
+        "unknown": "结果未知"
+      },
+      "awaitingHint": "转账已在 Airwallex 创建，但需要有人在 Airwallex 后台批准后才会发出。",
+      "transferId": "转账编号：",
+      "reference": "参考编号：",
+      "gatewayStatus": "Airwallex 状态：",
+      "checkedAt": "上次检查时间 {at}（新加坡时间）",
+      "notChecked": "尚未与 Airwallex 核对",
+      "lastError": "最近错误：{message}",
+      "refresh": "刷新状态",
+      "downloadReceipt": "下载收据（PDF）"
     }
   },
   "status": {
