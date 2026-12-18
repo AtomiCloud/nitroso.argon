@@ -2048,7 +2048,7 @@
         "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi.",
         "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
         "release": "Saya sahkan ia tidak dihantar: buka kunci",
-        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses. Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
+        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",

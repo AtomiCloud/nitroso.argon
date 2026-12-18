@@ -2048,7 +2048,7 @@
         "partial": "Some legs started and some did not. Refresh and review before pressing again.",
         "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now.",
         "release": "I confirm it was not sent: unlock",
-        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed. Otherwise a payment may be repeated. Unlock anyway?"
+        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed: no refund was requested and no new PayNow transfer attempt was created (a retried payout counts too). Otherwise a payment may be repeated. Unlock anyway?"
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",

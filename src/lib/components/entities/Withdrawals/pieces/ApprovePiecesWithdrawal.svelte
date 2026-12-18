@@ -22,7 +22,7 @@
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
     import {callPieces} from "./call";
-    import {legStarted, readApproveAttempt, writeApproveAttempt} from "./approve-attempt";
+    import {attemptLegOf, legStarted, readApproveAttempt, writeApproveAttempt, type AttemptLeg} from "./approve-attempt";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
@@ -52,6 +52,8 @@
         signature: string;
         views: ReturnType<typeof legView>[];
         executableIds: string[];
+        /** what each submitted leg looked like (status, payout attempt, refund/payout present) */
+        evidence: AttemptLeg[];
         redriveIds: Set<string>;
         expectedLegs: ReturnType<typeof expectedLegsFor>;
         /** the beneficiary shown for each PayNow leg (and sent with it) */
@@ -64,6 +66,7 @@
             signature: legsSignature(w),
             views: exec.map(l => legView(l, {admin: true})),
             executableIds: exec.map(l => l.id),
+            evidence: exec.map(attemptLegOf),
             // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
             redriveIds: new Set(exec.filter(l => l.status === 'Processing').map(l => l.id)),
             expectedLegs: expectedLegsFor(w),
@@ -125,7 +128,7 @@
             return;
         }
         if (!safety.begin(withdrawal)) return;
-        writeApproveAttempt(id, {legs: review.expectedLegs.map(l => ({id: l.legId, status: l.status}))});
+        writeApproveAttempt(id, {legs: review.evidence});
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
@@ -142,7 +145,7 @@
         submitting = false;
         if (accepted) {
             // trust only the fresh GET, and only for the reviewed legs (re-sent ones aside): each must show a start (status moved on, or a refund / payout now exists)
-            const toStart = reviewedNow.expectedLegs.filter(l => !reviewedNow.redriveIds.has(l.legId));
+            const toStart = reviewedNow.evidence.filter(l => !reviewedNow.redriveIds.has(l.id));
             const started = fresh ? toStart.filter(l => legStarted(fresh, l)) : [];
             if (fresh && toStart.length > 0 && started.length === toStart.length) {
                 toast.info($_('withdrawals.pieces.approve.started', {locale: $lang}));

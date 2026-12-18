@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WithdrawalRes } from '$lib/api/core/data-contracts';
 import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 import { ApprovalSafety } from '../approval';
-import { attemptUnresolved, legStarted, readApproveAttempt, writeApproveAttempt } from './approve-attempt';
+import {
+  attemptLegOf,
+  attemptUnresolved,
+  legStarted,
+  readApproveAttempt,
+  writeApproveAttempt,
+} from './approve-attempt';
 import { executableLegs, piecesApprovalPolicy, reevaluatePiecesApproval } from './legs';
 
 const mem = () => {
@@ -30,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const submitted = (w: WithdrawalRes) => ({ legs: executableLegs(w).map(l => ({ id: l.id, status: l.status })) });
+const submitted = (w: WithdrawalRes) => ({ legs: executableLegs(w).map(attemptLegOf) });
 const started = (w: WithdrawalRes): WithdrawalRes => {
   const c = structuredClone(w);
   for (const l of c.legs!) {
@@ -91,12 +97,56 @@ describe('the approve attempt is enforced by the approval policy itself, on ever
 
   it('a start is a status that moved on or a refund / payout that now exists, not merely leaving the executable set', () => {
     const w = fresh(WID.mixed);
-    const reviewed = { legId: w.legs![0].id, status: 'Pending' };
+    const reviewed = attemptLegOf(w.legs![0]);
     expect(legStarted(w, reviewed)).toBe(false);
     const notExecutableButUntouched = structuredClone(w);
     notExecutableButUntouched.legs![0].executable = false;
     expect(legStarted(notExecutableButUntouched, reviewed)).toBe(false);
     expect(legStarted(started(w), reviewed)).toBe(true);
     expect(legStarted({ ...w, legs: [] }, reviewed)).toBe(false);
+  });
+
+  it('a retried PayNow leg (Pending, OLD failed payout) is only started once the payout attempt advances', () => {
+    const w = fresh(WID.mixed);
+    w.legs![1].payout = { ...failedPayout, attempt: 1 };
+    const submittedRetry = attemptLegOf(w.legs![1]);
+    expect(submittedRetry).toMatchObject({ attempt: 1, hadPayout: true, status: 'Pending' });
+    // the old failed payout is still there: nothing happened this time
+    expect(legStarted(w, submittedRetry)).toBe(false);
+    const advanced = structuredClone(w);
+    advanced.legs![1].payout = {
+      ...failedPayout,
+      attempt: 2,
+      definitivelyFailed: false,
+      gatewayStatus: 'PROCESSING',
+      lastError: null,
+    };
+    expect(legStarted(advanced, submittedRetry)).toBe(true);
+    // and an unchanged read of it stays unresolved
+    expect(attemptUnresolved(w, { legs: [submittedRetry] }, l => l.executable)).toBe(true);
+    expect(attemptUnresolved(advanced, { legs: [submittedRetry] }, () => true)).toBe(false);
+  });
+
+  it('a submitted leg MISSING from a fresh read is unresolved (fail closed), never settled', () => {
+    const w = fresh(WID.mixed);
+    const attempt = submitted(w);
+    expect(attemptUnresolved({ ...w, legs: [] }, attempt, l => l.executable)).toBe(true);
+    // missing one of two while the other moved on is still unresolved
+    const oneGone = structuredClone(started(w));
+    oneGone.legs = oneGone.legs!.slice(1);
+    expect(attemptUnresolved(oneGone, attempt, l => l.executable)).toBe(true);
+    // both present and moved on: settled
+    expect(attemptUnresolved(started(w), attempt, l => l.executable)).toBe(false);
+  });
+
+  it('an old-format marker (no evidence fields) is read as unresolved, never as settled', () => {
+    const w = fresh(WID.mixed);
+    store.setItem(
+      'withdrawal-approve-attempt:' + w.principal.id,
+      JSON.stringify({ legs: [{ id: w.legs![0].id, status: 'Pending' }] }),
+    );
+    const a = readApproveAttempt(w.principal.id);
+    expect(a?.legs).toEqual([]);
+    expect(attemptUnresolved(started(w), a!, l => l.executable)).toBe(true);
   });
 });

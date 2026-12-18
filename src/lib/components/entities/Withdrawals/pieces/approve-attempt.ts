@@ -7,9 +7,35 @@ import type { ApprovalStorage } from '../approval';
  * is consulted by the approval policy itself, so no path can re-open Approve on a snapshot that does
  * not show the submitted legs having moved on.
  */
-export interface ApproveAttempt {
-  legs: { id: string; status: string }[];
+export interface AttemptLeg {
+  id: string;
+  status: string;
+  /** payout.attempt at submission (0 when there was no payout): a retried PayNow leg is 'started' only when this advances */
+  attempt: number;
+  /** a refund / payout already existed at submission */
+  hadRefund: boolean;
+  hadPayout: boolean;
 }
+
+export interface ApproveAttempt {
+  legs: AttemptLeg[];
+}
+
+/** The evidence to keep for a leg that is about to be submitted. */
+export const attemptLegOf = (l: WithdrawalLegRes): AttemptLeg => ({
+  id: l.id,
+  status: l.status,
+  attempt: l.payout?.attempt ?? 0,
+  hadRefund: l.refund != null,
+  hadPayout: l.payout != null,
+});
+
+/** Is this leg still exactly as it was submitted (nothing visibly happened to it)? */
+const asSubmitted = (l: WithdrawalLegRes, a: AttemptLeg): boolean =>
+  l.status === a.status &&
+  (l.payout?.attempt ?? 0) === a.attempt &&
+  (l.refund != null) === a.hadRefund &&
+  (l.payout != null) === a.hadPayout;
 
 const keyFor = (id: string): string => `withdrawal-approve-attempt:${id}`;
 
@@ -29,7 +55,15 @@ export function readApproveAttempt(
     const raw = storage?.getItem(keyFor(id));
     if (!raw) return null;
     const a = JSON.parse(raw) as ApproveAttempt;
-    return Array.isArray(a?.legs) && a.legs.every(l => typeof l?.id === 'string' && typeof l?.status === 'string')
+    return Array.isArray(a?.legs) &&
+      a.legs.every(
+        l =>
+          typeof l?.id === 'string' &&
+          typeof l?.status === 'string' &&
+          Number.isFinite(l?.attempt) &&
+          typeof l?.hadRefund === 'boolean' &&
+          typeof l?.hadPayout === 'boolean',
+      )
       ? a
       : // an unreadable marker is treated as an attempt we cannot prove settled
         { legs: [] };
@@ -62,11 +96,20 @@ export function attemptUnresolved(
   isExecutable: (leg: WithdrawalLegRes) => boolean,
 ): boolean {
   if (attempt.legs.length === 0) return true;
-  return attempt.legs.some(a => (w.legs ?? []).some(l => l.id === a.id && l.status === a.status && isExecutable(l)));
+  return attempt.legs.some(a => {
+    const now = (w.legs ?? []).find(l => l.id === a.id);
+    // a submitted leg that is missing from a fresh read proves nothing: fail closed
+    if (!now) return true;
+    return asSubmitted(now, a) && isExecutable(now);
+  });
 }
 
-/** Did a submitted (non re-drive) leg visibly start? Its status moved on, or a refund / payout now exists. */
-export function legStarted(fresh: WithdrawalRes, reviewed: { legId: string; status: string }): boolean {
-  const now = (fresh.legs ?? []).find(l => l.id === reviewed.legId);
-  return !!now && (now.status !== reviewed.status || now.refund != null || now.payout != null);
+/**
+ * Did a submitted (non re-drive) leg visibly start? Its status moved on, a refund / payout appeared that
+ * was not there, or the payout attempt number advanced (a retried PayNow leg: its OLD failed payout is not
+ * evidence that anything happened this time).
+ */
+export function legStarted(fresh: WithdrawalRes, submitted: AttemptLeg): boolean {
+  const now = (fresh.legs ?? []).find(l => l.id === submitted.id);
+  return !!now && !asSubmitted(now, submitted);
 }
