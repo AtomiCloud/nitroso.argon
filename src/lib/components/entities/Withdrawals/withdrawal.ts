@@ -33,19 +33,26 @@ export const DEFAULT_WITHDRAWAL_SETTINGS: WithdrawalSettingsRes = {
  * How each method option should render given the platform policy and the
  * user's live input.
  *
- * - card: 'selectable' | 'disabled' — the card option always stays visible;
- *   when the policy turns it off it renders disabled with a note.
+ * - card: 'selectable' | 'disabled' | 'empty' — the card option always stays
+ *   visible. 'disabled' = the policy turns card refunds off (note: currently
+ *   unavailable). 'empty' = the policy allows it but the user has nothing
+ *   refundable to a card (pool loaded and 0 — zinc sums an empty set of card
+ *   payments to 0) AND PayNow is open as the alternative, so the card option is
+ *   greyed out with a "no refundable card payments" note instead of being a
+ *   dead-end selection.
  * - payNow: 'selectable' | 'locked' | 'hidden' — mode Disabled hides the
  *   option entirely; FallbackOnly renders it 'locked' (disabled, with a note
  *   that it unlocks when card refunds can't cover the amount) until the typed
  *   amount strictly exceeds the refundable pool, mirroring zinc's rule
- *   (PayNow iff Enabled, or FallbackOnly AND pool < amount).
+ *   (PayNow iff Enabled, or FallbackOnly AND pool < amount). A pool of 0 can
+ *   never cover any valid (> 0) amount, so FallbackOnly PayNow opens straight
+ *   away in that case — no need to type an amount first.
  * - unavailable: no method can ever be selected (card off + PayNow hidden) —
  *   the dialog shows a "withdrawals are currently unavailable" alert and
  *   blocks submission.
  */
 export interface MethodAvailability {
-  card: 'selectable' | 'disabled';
+  card: 'selectable' | 'disabled' | 'empty';
   payNow: 'selectable' | 'locked' | 'hidden';
   unavailable: boolean;
 }
@@ -53,18 +60,21 @@ export interface MethodAvailability {
 /**
  * Pure policy → UI-availability mapping, recomputed on every amount keystroke
  * so the FallbackOnly unlock is live. `pool` is null while the refundable
- * pool is loading or failed to load: fallback PayNow then stays locked (we
- * cannot prove the pool is insufficient; the server would reject anyway).
- * An unrecognized payNowMode is treated as FallbackOnly — zinc's default and
- * the most conservative visible option (never shows an always-on PayNow, never
- * hides a rail the server might allow).
+ * pool is loading or failed to load: fallback PayNow then stays locked and the
+ * card option stays selectable (we cannot prove the pool is empty or
+ * insufficient; the server would reject anyway) — so nothing flips while the
+ * pool loads. An unrecognized payNowMode is treated as FallbackOnly — zinc's
+ * default and the most conservative visible option (never shows an always-on
+ * PayNow, never hides a rail the server might allow).
  */
 export function methodAvailability(
   settings: Pick<WithdrawalSettingsRes, 'cardRefundEnabled' | 'payNowMode'>,
   pool: number | null,
   amount: number,
 ): MethodAvailability {
-  const card = settings.cardRefundEnabled ? 'selectable' : 'disabled';
+  // loaded and nothing refundable to a card (a user with no card payments
+  // in the window gets exactly 0 from zinc)
+  const noCardMoney = pool != null && pool <= 0;
 
   let payNow: MethodAvailability['payNow'];
   if (settings.payNowMode === 'Enabled') {
@@ -72,12 +82,57 @@ export function methodAvailability(
   } else if (settings.payNowMode === 'Disabled') {
     payNow = 'hidden';
   } else {
-    // FallbackOnly (and unknown modes): unlocked only once the typed amount
-    // strictly exceeds the known pool — same strict inequality as zinc
-    payNow = pool != null && Number.isFinite(amount) && amount > pool ? 'selectable' : 'locked';
+    // FallbackOnly (and unknown modes): unlocked once the typed amount
+    // strictly exceeds the known pool — same strict inequality as zinc — or
+    // straight away when the pool is empty (every valid amount exceeds 0)
+    const exceeds = pool != null && Number.isFinite(amount) && amount > pool;
+    payNow = noCardMoney || exceeds ? 'selectable' : 'locked';
   }
 
+  // card is only greyed out for an empty pool when PayNow is there to take
+  // over; with PayNow hidden the card stays the (explained, blocked) option
+  const card = !settings.cardRefundEnabled
+    ? 'disabled'
+    : noCardMoney && payNow === 'selectable'
+      ? 'empty'
+      : 'selectable';
+
   return { card, payNow, unavailable: card === 'disabled' && payNow === 'hidden' };
+}
+
+/**
+ * Reconcile the selected method with (re)computed availability. Returns the
+ * method to select and whether to announce a flip back to card.
+ *
+ * - PayNow selected, then the amount drops back within the pool (or PayNow
+ *   turns off): flip back to card; announced only when it was the live
+ *   fallback unlock re-locking (amount lowered) — not a mode/policy change.
+ * - card selected but not selectable (policy off, or nothing refundable to a
+ *   card) while PayNow is open: move over to PayNow — this is what makes
+ *   PayNow the default when the pool is empty.
+ * - otherwise the user's choice stands (never silently switched).
+ */
+export function reconcileMethod(
+  method: WithdrawalMethod,
+  a: MethodAvailability,
+): { method: WithdrawalMethod; announceBackToCard: boolean } {
+  if (method === 'PayNow' && a.payNow !== 'selectable' && a.card === 'selectable') {
+    return { method: 'CardRefund', announceBackToCard: a.payNow === 'locked' };
+  }
+  if (method === 'CardRefund' && a.card !== 'selectable' && a.payNow === 'selectable') {
+    return { method: 'PayNow', announceBackToCard: false };
+  }
+  return { method, announceBackToCard: false };
+}
+
+/**
+ * Whether the selected method can be submitted at all (independent of the
+ * form fields). Card additionally needs the refundable pool loaded and
+ * positive; when it is 0 or failed to load the submit stays blocked (unless
+ * PayNow is selected instead).
+ */
+export function methodSubmittable(method: WithdrawalMethod, a: MethodAvailability, pool: number | null): boolean {
+  return method === 'CardRefund' ? a.card === 'selectable' && pool != null && pool > 0 : a.payNow === 'selectable';
 }
 
 /**

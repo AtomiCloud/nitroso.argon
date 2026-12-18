@@ -9,6 +9,8 @@ import {
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
   methodAvailability,
+  methodSubmittable,
+  reconcileMethod,
   rmiActions,
   REFUND_STATUS_BADGE,
   REFUND_SLOW_DAYS,
@@ -171,6 +173,149 @@ describe('methodAvailability', () => {
     const a = methodAvailability(DEFAULT_WITHDRAWAL_SETTINGS, null, 0);
     expect(a).toEqual({ card: 'selectable', payNow: 'locked', unavailable: false });
     expect(DEFAULT_WITHDRAWAL_SETTINGS.sweepEnabled).toBe(false);
+  });
+});
+
+/**
+ * Walks the create-withdrawal dialog's derived state the same way
+ * CreateWithdrawal.svelte does: availability from policy + pool + amount,
+ * reconcile the selected method, then gate the Request button on the method
+ * being submittable AND the form passing the method's schema.
+ */
+function dialog(
+  settings: { cardRefundEnabled: boolean; payNowMode: string },
+  pool: number | null,
+  form: { amount: number; payNowNumber?: string },
+  selected: WithdrawalMethod = 'CardRefund',
+) {
+  const availability = methodAvailability(settings, pool, form.amount);
+  const { method, announceBackToCard } = reconcileMethod(selected, availability);
+  const formValid = makeCreateWithdrawalSchema('en', { usable: 100, method, pool }).safeParse(form).success;
+  return {
+    availability,
+    method,
+    announceBackToCard,
+    requestEnabled: methodSubmittable(method, availability, pool) && formValid,
+  };
+}
+
+describe('withdraw dialog — no refundable card money (empty pool)', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('pool 0 at amount 0: card is not selectable, PayNow is open and selected by default', () => {
+    const d = dialog(fallback, 0, { amount: 0, payNowNumber: '' });
+    expect(d.availability).toEqual({ card: 'empty', payNow: 'selectable', unavailable: false });
+    expect(d.method).toBe('PayNow');
+    expect(d.announceBackToCard).toBe(false);
+    // nothing typed yet, so Request waits for a valid amount
+    expect(d.requestEnabled).toBe(false);
+  });
+
+  it('pool 0: Request is enabled once the amount (and PayNow number) are valid', () => {
+    expect(dialog(fallback, 0, { amount: 25, payNowNumber: '' }).requestEnabled).toBe(false);
+    const d = dialog(fallback, 0, { amount: 25, payNowNumber: '91234567' });
+    expect(d.method).toBe('PayNow');
+    expect(d.requestEnabled).toBe(true);
+  });
+
+  it('pool 0 stays on PayNow for every amount, including a non-number while typing', () => {
+    for (const amount of [0, 0.01, 50, NaN]) {
+      const d = dialog(fallback, 0, { amount }, 'PayNow');
+      expect(d.availability.card).toBe('empty');
+      expect(d.availability.payNow).toBe('selectable');
+      expect(d.method).toBe('PayNow');
+    }
+  });
+
+  it('a user with no card payments at all (zinc sums no payments to a pool of 0) gets the same dialog', () => {
+    // zinc's RefundablePool is the Sum() over the user's card payments in the
+    // window, so "no card payments" reaches the client as a loaded pool of 0
+    const noPayments = 0;
+    const d = dialog(fallback, noPayments, { amount: 10, payNowNumber: '91234567' });
+    expect(d.availability.card).toBe('empty');
+    expect(d.method).toBe('PayNow');
+    expect(d.requestEnabled).toBe(true);
+  });
+
+  it('pool 0 with PayNow Enabled also greys out card and selects PayNow', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Enabled' }, 0, { amount: 0 });
+    expect(d.availability.card).toBe('empty');
+    expect(d.method).toBe('PayNow');
+  });
+
+  it('pool 0 with PayNow Disabled keeps card as the (explained, blocked) option — never a dead "unavailable"', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Disabled' }, 0, { amount: 10 });
+    expect(d.availability).toEqual({ card: 'selectable', payNow: 'hidden', unavailable: false });
+    expect(d.method).toBe('CardRefund');
+    expect(d.requestEnabled).toBe(false);
+  });
+
+  it('policy-disabled card still reads as disabled (not empty) when the pool is 0', () => {
+    const a = methodAvailability({ cardRefundEnabled: false, payNowMode: 'FallbackOnly' }, 0, 0);
+    expect(a.card).toBe('disabled');
+    expect(a.payNow).toBe('selectable');
+  });
+});
+
+describe('withdraw dialog — pool still loading or failed to load (null)', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('keeps today’s behaviour: card selected and selectable, PayNow locked, no flash-select', () => {
+    for (const amount of [0, 10, 500]) {
+      const d = dialog(fallback, null, { amount, payNowNumber: '91234567' });
+      expect(d.availability).toEqual({ card: 'selectable', payNow: 'locked', unavailable: false });
+      expect(d.method).toBe('CardRefund');
+      // card can't be submitted until the pool is known
+      expect(d.requestEnabled).toBe(false);
+    }
+  });
+});
+
+describe('withdraw dialog — refundable card money available (pool > 0) is unchanged', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('card is the default; PayNow stays locked while the amount fits the pool', () => {
+    const d = dialog(fallback, 40, { amount: 0 });
+    expect(d.availability).toEqual({ card: 'selectable', payNow: 'locked', unavailable: false });
+    expect(d.method).toBe('CardRefund');
+  });
+
+  it('card within the pool can be requested', () => {
+    expect(dialog(fallback, 40, { amount: 40 }).requestEnabled).toBe(true);
+  });
+
+  it('PayNow unlocks only once the amount exceeds the pool, without moving the user off card', () => {
+    const d = dialog(fallback, 40, { amount: 40.01 });
+    expect(d.availability.payNow).toBe('selectable');
+    expect(d.availability.card).toBe('selectable');
+    // the user's card choice is not silently switched to PayNow
+    expect(d.method).toBe('CardRefund');
+    // card can't cover it, so Request stays off until they pick PayNow
+    expect(d.requestEnabled).toBe(false);
+    const p = dialog(fallback, 40, { amount: 40.01, payNowNumber: '91234567' }, 'PayNow');
+    expect(p.method).toBe('PayNow');
+    expect(p.requestEnabled).toBe(true);
+  });
+
+  it('a user who picked PayNow keeps it while the amount stays above the pool', () => {
+    expect(dialog(fallback, 40, { amount: 80 }, 'PayNow').method).toBe('PayNow');
+  });
+
+  it('lowering the amount back within the pool flips PayNow to card with the announced note (existing behaviour)', () => {
+    const d = dialog(fallback, 40, { amount: 20 }, 'PayNow');
+    expect(d.method).toBe('CardRefund');
+    expect(d.announceBackToCard).toBe(true);
+  });
+
+  it('a PayNow-mode change on load flips back to card silently (existing behaviour)', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Disabled' }, 40, { amount: 80 }, 'PayNow');
+    expect(d.method).toBe('CardRefund');
+    expect(d.announceBackToCard).toBe(false);
+  });
+
+  it('policy-disabled card moves the selection to an open PayNow (existing behaviour)', () => {
+    const d = dialog({ cardRefundEnabled: false, payNowMode: 'Enabled' }, 40, { amount: 10 });
+    expect(d.method).toBe('PayNow');
   });
 });
 

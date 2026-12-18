@@ -1780,6 +1780,7 @@
       "methodPayNowDesc": "Transfer to an 8-digit PayNow mobile number",
       "methodPayNowFallback": "Available when card refund can't cover your amount",
       "methodCardRefundDisabled": "Currently unavailable",
+      "methodCardRefundEmpty": "No refundable card payments in the last {windowDays} days",
       "backToCard": "Your amount fits within what is refundable to your cards, so the card refund method was selected.",
       "unavailableTitle": "Withdrawals unavailable",
       "unavailable": "Withdrawals are currently unavailable. Please try again later.",
