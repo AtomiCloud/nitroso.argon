@@ -240,9 +240,14 @@ export function createRepairFlow(deps: RepairDeps): RepairFlow {
   const state = writable<RepairState>(initialRepairState());
   const patch = (p: Partial<RepairState>) => state.update(s => ({ ...s, ...p }));
 
+  // only the latest count request may write: a slow earlier one (e.g. the
+  // initial load) must not overwrite the refresh that follows an Apply
+  let countSeq = 0;
   async function loadCount(): Promise<void> {
+    const id = ++countSeq;
     patch({ countLoading: true });
     const r = await deps.count();
+    if (id !== countSeq) return;
     if (r.ok) patch({ count: r.data.count, countFailed: null, countLoading: false });
     else patch({ countFailed: r.problem, countLoading: false });
   }
@@ -289,7 +294,8 @@ export function createRepairFlow(deps: RepairDeps): RepairFlow {
 
   function nextCursor(): string | null {
     const s = get(state);
-    const c = s.applied?.nextCursor ?? s.dryRun?.res.nextCursor ?? null;
+    // after an Apply its answer is the truth, even when it says "no more pages"
+    const c = s.applied != null ? s.applied.nextCursor : (s.dryRun?.res.nextCursor ?? null);
     return c != null && c !== '' ? c : null;
   }
 

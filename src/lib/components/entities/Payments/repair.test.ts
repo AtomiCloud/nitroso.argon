@@ -351,4 +351,36 @@ describe('createRepairFlow', () => {
     void flow.nextPage();
     expect(z.calls[2]).toEqual({ scope: 'credited', dryRun: true, pageSize: 200, cursor: 'c2' });
   });
+
+  it('after an Apply that says there are no more pages, Next page is not offered', async () => {
+    const z = fakeZinc();
+    const flow = createRepairFlow(z.deps);
+    const d = flow.checkDryRun();
+    z.respond(ok(page({ nextCursor: 'c2', repairs: [repair()] })));
+    await d;
+    expect(flow.nextCursor()).toBe('c2');
+    const a = flow.apply();
+    z.respond(ok(page({ dryRun: false, applied: 1, nextCursor: null })));
+    await a;
+    expect(flow.nextCursor()).toBeNull();
+    await flow.nextPage();
+    expect(z.calls).toHaveLength(2);
+  });
+
+  it('a slow earlier count response never overwrites a newer one', async () => {
+    const answers: ((n: number) => void)[] = [];
+    const flow = createRepairFlow({
+      count: () => new Promise(res => answers.push(n => res(ok({ count: n })))),
+      resync: async () => ok(page()),
+      now: () => 0,
+    });
+    const first = flow.loadCount();
+    const second = flow.loadCount();
+    answers[1](3); // newer request (e.g. after Apply) answers first
+    await second;
+    answers[0](9); // stale answer arrives late
+    await first;
+    expect(get(flow).count).toBe(3);
+    expect(get(flow).countLoading).toBe(false);
+  });
 });

@@ -71,7 +71,8 @@
     $: stale = dry != null && $flow.canApply && isExpired(dry, now);
     $: canApply = applyEnabled($flow) && !stale;
     $: canCheck = dryRunEnabled($flow);
-    $: nextCursor = ($flow.applied?.nextCursor ?? dry?.res.nextCursor) || null;
+    // after an Apply its answer wins, even a null "no more pages"
+    $: nextCursor = ($flow.applied != null ? $flow.applied.nextCursor : dry?.res.nextCursor) || null;
 
     function problemText(p: ProblemDetails): string {
         return p?.detail || p?.title || p?.type || $_('admin.repairPayments.requestFailed', {locale: $lang});
