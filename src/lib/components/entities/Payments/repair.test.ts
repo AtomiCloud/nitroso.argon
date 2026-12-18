@@ -4,6 +4,8 @@ import type { ResyncPaymentsReq, ResyncPaymentsRes, ResyncRepairRes } from '$lib
 import type { ProblemDetails } from '../../../../errors/problem_details';
 import {
   CONFIRM_MAX_AGE_MS,
+  HUMAN_LOOK_REASONS,
+  parseEvidence,
   REPAIR_PAGE_SIZE,
   applyEnabled,
   applyReq,
@@ -25,12 +27,11 @@ const repair = (over: Partial<ResyncRepairRes> = {}): ResyncRepairRes => ({
   oldCaptured: 0,
   newStatus: 'SUCCEEDED',
   newCaptured: 10.5,
-  evidence: 'attempt SETTLED',
+  evidence: 'intent=SUCCEEDED intent-captured=10.50 captured=10.50 deposit=10.50 attempts=SETTLED(card:10.50)',
   verified: true,
   disposition: 'planned',
   needsHumanLook: false,
   needsHumanLookReason: null,
-  createdAt: '2026-12-01T03:04:05Z',
   ...over,
 });
 
@@ -99,13 +100,64 @@ describe('row classification', () => {
     expect(needsHumanLook(repair({ needsHumanLook: undefined }))).toBe(false);
   });
 
-  it('keeps known reasons and derives one when missing', () => {
-    expect(humanLookReason(repair({ needsHumanLookReason: 'gateway_not_found' }))).toBe('gateway_not_found');
-    expect(humanLookReason(repair({ needsHumanLookReason: 'amount_mismatch' }))).toBe('amount_mismatch');
-    expect(humanLookReason(repair({ needsHumanLookReason: 'unverified' }))).toBe('unverified');
-    expect(humanLookReason(repair({ needsHumanLookReason: null, kind: 'amount-mismatch' }))).toBe('amount_mismatch');
-    expect(humanLookReason(repair({ needsHumanLookReason: null, verified: false }))).toBe('unverified');
-    expect(humanLookReason(repair({ needsHumanLookReason: 'weird' }))).toBe('other');
+  it('keeps all six zinc reasons as-is', () => {
+    const zinc = [
+      'gateway_not_found',
+      'gateway_not_paid',
+      'amount_mismatch',
+      'missed_credit',
+      'unexpected_state',
+      'unverified',
+    ];
+    for (const reason of zinc) {
+      expect(HUMAN_LOOK_REASONS).toContain(reason);
+      expect(humanLookReason(repair({ needsHumanLook: true, needsHumanLookReason: reason }))).toBe(reason);
+    }
+    expect(humanLookReason(repair({ needsHumanLookReason: 'something_new' }))).toBe('other');
+  });
+
+  it('derives the reason from the kind when zinc sends none', () => {
+    const r = (kind: string, verified = true) =>
+      humanLookReason(repair({ kind, verified, needsHumanLookReason: null }));
+    expect(r('gateway-not-found')).toBe('gateway_not_found');
+    expect(r('gateway-not-paid')).toBe('gateway_not_paid');
+    expect(r('amount-mismatch')).toBe('amount_mismatch');
+    expect(r('missed-credit')).toBe('missed_credit');
+    expect(r('unexpected-state')).toBe('unexpected_state');
+    expect(r('unverified', false)).toBe('unverified');
+    expect(r('amount-mismatch', false)).toBe('unverified');
+    expect(r('mystery')).toBe('other');
+  });
+
+  it('every reason has a label in every language', async () => {
+    for (const l of ['en', 'zh', 'ms']) {
+      const cat = (await import(`$lib/i18n/locales/${l}.json`)).default;
+      for (const reason of HUMAN_LOOK_REASONS) {
+        expect(cat.admin.repairPayments.reasons[reason], `${l} ${reason}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('pulls deposit, Airwallex captured amount and status out of the evidence', () => {
+    expect(
+      parseEvidence('intent=SUCCEEDED intent-captured=12.00 captured=9.50 deposit=12.00 attempts=SETTLED(card:9.50)'),
+    ).toEqual({ deposit: 12, gatewayCaptured: 9.5, gatewayStatus: 'SUCCEEDED' });
+    expect(parseEvidence('gateway: intent=REQUIRES_PAYMENT_METHOD, no attempt took money deposit=30.00')).toEqual({
+      deposit: 30,
+      gatewayCaptured: null,
+      gatewayStatus: 'REQUIRES_PAYMENT_METHOD',
+    });
+    expect(parseEvidence('gateway: intent not found (HTTP 404) deposit=none')).toEqual({
+      deposit: null,
+      gatewayCaptured: null,
+      gatewayStatus: null,
+    });
+    expect(parseEvidence('intent=PENDING intent-captured=5.00 captured=unknown deposit=5.00 attempts=none')).toEqual({
+      deposit: 5,
+      gatewayCaptured: null,
+      gatewayStatus: 'PENDING',
+    });
+    expect(parseEvidence('')).toEqual({ deposit: null, gatewayCaptured: null, gatewayStatus: null });
   });
 
   it('parses applied / skipped dispositions', () => {
@@ -123,14 +175,15 @@ describe('summarizePage (what the page renders)', () => {
         nextCursor: 'c2',
         repairs: [
           repair({ paymentId: 'a', newCaptured: 10.1 }),
-          repair({ paymentId: 'b', newCaptured: 20.2, createdAt: null }),
+          repair({ paymentId: 'b', newCaptured: 20.2 }),
           repair({
             paymentId: 'c',
             needsHumanLook: true,
             needsHumanLookReason: 'gateway_not_found',
             disposition: 'report-only',
-            newCaptured: 0,
-            oldCaptured: 5,
+            kind: 'gateway-not-found',
+            intentId: 'int_c',
+            evidence: 'gateway: intent not found (HTTP 404) deposit=5.00',
           }),
           repair({
             paymentId: 'd',
@@ -138,6 +191,8 @@ describe('summarizePage (what the page renders)', () => {
             needsHumanLook: true,
             needsHumanLookReason: 'amount_mismatch',
             disposition: 'report-only',
+            intentId: 'int_d',
+            evidence: 'intent=SUCCEEDED intent-captured=12.00 captured=9.50 deposit=12.00 attempts=SETTLED(card:9.50)',
           }),
         ],
       }),
@@ -149,13 +204,31 @@ describe('summarizePage (what the page renders)', () => {
       fromStatus: 'PENDING',
       toStatus: 'SUCCEEDED',
       amount: 10.1,
-      createdAt: '2026-12-01T03:04:05Z',
+      intentId: 'int_1',
       outcome: 'planned',
     });
-    expect(s.restore[1].createdAt).toBeNull();
     expect(s.humanLook).toEqual([
-      { paymentId: 'c', createdAt: '2026-12-01T03:04:05Z', amount: 5, status: 'PENDING', reason: 'gateway_not_found' },
-      { paymentId: 'd', createdAt: '2026-12-01T03:04:05Z', amount: 10.5, status: 'PENDING', reason: 'amount_mismatch' },
+      {
+        paymentId: 'c',
+        intentId: 'int_c',
+        status: 'PENDING',
+        reason: 'gateway_not_found',
+        deposit: 5,
+        gatewayCaptured: null,
+        gatewayStatus: null,
+        evidence: 'gateway: intent not found (HTTP 404) deposit=5.00',
+      },
+      {
+        paymentId: 'd',
+        intentId: 'int_d',
+        status: 'PENDING',
+        reason: 'amount_mismatch',
+        // both figures, so the admin sees the mismatch
+        deposit: 12,
+        gatewayCaptured: 9.5,
+        gatewayStatus: 'SUCCEEDED',
+        evidence: 'intent=SUCCEEDED intent-captured=12.00 captured=9.50 deposit=12.00 attempts=SETTLED(card:9.50)',
+      },
     ]);
     expect(s.hasNext).toBe(true);
     expect(s.appliedCount).toBe(0);
@@ -189,14 +262,15 @@ describe('summarizePage (what the page renders)', () => {
 });
 
 describe('requests', () => {
-  it('dry run uses scope credited and page size 200', () => {
-    expect(dryRunReq(null)).toEqual({ scope: 'credited', dryRun: true, pageSize: 200 });
-    expect(dryRunReq('c2')).toEqual({ scope: 'credited', dryRun: true, pageSize: 200, cursor: 'c2' });
+  it('dry run uses scope credited and page size 50', () => {
+    expect(REPAIR_PAGE_SIZE).toBe(50);
+    expect(dryRunReq(null)).toEqual({ scope: 'credited', dryRun: true, pageSize: 50 });
+    expect(dryRunReq('c2')).toEqual({ scope: 'credited', dryRun: true, pageSize: 50, cursor: 'c2' });
   });
 
   it('apply echoes the dry run token, cursor and page size', () => {
-    const req = applyReq({ cursor: 'c2', pageSize: 200, res: page({ confirmToken: 'tok-9' }), receivedAt: 0 });
-    expect(req).toEqual({ scope: 'credited', dryRun: false, pageSize: 200, cursor: 'c2', confirm: 'tok-9' });
+    const req = applyReq({ cursor: 'c2', pageSize: 50, res: page({ confirmToken: 'tok-9' }), receivedAt: 0 });
+    expect(req).toEqual({ scope: 'credited', dryRun: false, pageSize: 50, cursor: 'c2', confirm: 'tok-9' });
   });
 });
 
@@ -217,12 +291,12 @@ describe('createRepairFlow', () => {
     z.respond(ok(page({ confirmToken: 'tok-1', nextCursor: 'c2', repairs: [repair()] })));
     await d1;
     const n = flow.nextPage();
-    expect(z.calls[1]).toEqual({ scope: 'credited', dryRun: true, pageSize: 200, cursor: 'c2' });
+    expect(z.calls[1]).toEqual({ scope: 'credited', dryRun: true, pageSize: 50, cursor: 'c2' });
     z.respond(ok(page({ confirmToken: 'tok-2', repairs: [repair({ paymentId: 'x' })] })));
     await n;
 
     const a = flow.apply();
-    expect(z.calls[2]).toEqual({ scope: 'credited', dryRun: false, pageSize: 200, cursor: 'c2', confirm: 'tok-2' });
+    expect(z.calls[2]).toEqual({ scope: 'credited', dryRun: false, pageSize: 50, cursor: 'c2', confirm: 'tok-2' });
     z.respond(ok(page({ dryRun: false, applied: 1, repairs: [repair({ paymentId: 'x', disposition: 'applied' })] })));
     await a;
     await flush();
@@ -241,7 +315,7 @@ describe('createRepairFlow', () => {
     z.respond(ok(page({ confirmToken: 'tok-1', repairs: [repair()] })));
     await d;
     void flow.apply();
-    expect(z.calls[1]).toEqual({ scope: 'credited', dryRun: false, pageSize: 200, confirm: 'tok-1' });
+    expect(z.calls[1]).toEqual({ scope: 'credited', dryRun: false, pageSize: 50, confirm: 'tok-1' });
   });
 
   it('disables every button while a request is in flight and ignores extra clicks', async () => {
@@ -311,7 +385,7 @@ describe('createRepairFlow', () => {
     expect(dryRunEnabled(get(flow))).toBe(true);
   });
 
-  it('other errors surface the problem and are never retried automatically', async () => {
+  it('other Apply errors surface the problem, lock Apply until a new Check, and are never retried', async () => {
     const z = fakeZinc();
     const flow = createRepairFlow(z.deps);
     const d = flow.checkDryRun();
@@ -325,6 +399,32 @@ describe('createRepairFlow', () => {
     expect(z.calls).toHaveLength(2);
     expect(get(flow).error).toEqual({ kind: 'problem', action: 'apply', problem: p });
     expect(get(flow).busy).toBeNull();
+    expect(applyEnabled(get(flow))).toBe(false);
+    await flow.apply();
+    expect(z.calls).toHaveLength(2);
+    // a fresh Check unlocks Apply again
+    const d2 = flow.checkDryRun();
+    z.respond(ok(page({ confirmToken: 'tok-new', repairs: [repair()] })));
+    await d2;
+    expect(applyEnabled(get(flow))).toBe(true);
+    expect(get(flow).error).toBeNull();
+  });
+
+  it('counts pages: a fresh Check is page 1, Next page counts up', async () => {
+    const z = fakeZinc();
+    const flow = createRepairFlow(z.deps);
+    const d1 = flow.checkDryRun();
+    z.respond(ok(page({ nextCursor: 'c2', repairs: [repair()] })));
+    await d1;
+    expect(get(flow).pageNumber).toBe(1);
+    const d2 = flow.nextPage();
+    z.respond(ok(page({ nextCursor: 'c3' })));
+    await d2;
+    expect(get(flow).pageNumber).toBe(2);
+    const d3 = flow.checkDryRun();
+    z.respond(ok(page()));
+    await d3;
+    expect(get(flow).pageNumber).toBe(1);
   });
 
   it('a failed dry run reports the problem', async () => {
@@ -349,7 +449,7 @@ describe('createRepairFlow', () => {
     await a;
     expect(flow.nextCursor()).toBe('c2');
     void flow.nextPage();
-    expect(z.calls[2]).toEqual({ scope: 'credited', dryRun: true, pageSize: 200, cursor: 'c2' });
+    expect(z.calls[2]).toEqual({ scope: 'credited', dryRun: true, pageSize: 50, cursor: 'c2' });
   });
 
   it('after an Apply that says there are no more pages, Next page is not offered', async () => {

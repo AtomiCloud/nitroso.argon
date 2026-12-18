@@ -9,16 +9,18 @@
     import * as Alert from "$lib/components/ui/alert";
     import {Badge} from "$lib/components/ui/badge";
     import {Button} from "$lib/components/ui/button";
-    import {AlertTriangle, LucideLoader, RotateCw} from "lucide-svelte";
+    import {AlertTriangle, ArrowRight, Copy, LucideLoader, RotateCw} from "lucide-svelte";
     import {onDestroy, onMount} from "svelte";
     import {api} from "../../../../store";
     import {toResult} from "$lib/utility";
+    import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime, formatNumber} from "$lib/i18n";
+    import {lang, formatMoney, formatNumber} from "$lib/i18n";
     import type {ProblemDetails} from "../../../../errors/problem_details";
     import type {ResyncPaymentsReq} from "$lib/api/core/data-contracts";
     import {shortenId} from "../Withdrawals/withdrawal";
     import {
+        REPAIR_PAGE_SIZE,
         applyEnabled,
         createRepairFlow,
         dryRunEnabled,
@@ -78,6 +80,19 @@
         return p?.detail || p?.title || p?.type || $_('admin.repairPayments.requestFailed', {locale: $lang});
     }
 
+    function money(v: number | null): string {
+        return v == null ? '—' : formatMoney(v, $lang);
+    }
+
+    async function copy(text: string) {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.info($_('admin.repairPayments.copied', {locale: $lang}));
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
     async function confirmApply() {
         confirmOpen = false;
         await flow.apply();
@@ -97,7 +112,7 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-4">
-            <div class="text-lg" data-testid="repair-count">
+            <div class="text-lg">
                 {#if $flow.countLoading && $flow.count == null}
                     <LucideLoader class="inline h-4 w-4 animate-spin"/>
                 {:else if $flow.count != null}
@@ -141,6 +156,9 @@
 
         {#if shown && dry}
             <div class="rounded-md border p-4 flex flex-col gap-1">
+                <div class="text-xs uppercase tracking-wide text-muted-foreground">
+                    {$_('admin.repairPayments.pageLabel', {locale: $lang, values: {page: formatNumber($flow.pageNumber, $lang), size: formatNumber(REPAIR_PAGE_SIZE, $lang)}})}
+                </div>
                 {#if result}
                     <div class="font-semibold">
                         {$_('admin.repairPayments.appliedSummary', {locale: $lang, values: {applied: formatNumber(result.appliedCount, $lang), skipped: formatNumber(result.skippedCount, $lang)}})}
@@ -149,42 +167,49 @@
                     <div class="font-semibold">
                         {$_('admin.repairPayments.planSummary', {locale: $lang, values: {count: formatNumber(shown.restoreCount, $lang), total: formatMoney(shown.restoreTotal, $lang)}})}
                     </div>
-                    {#if shown.humanLook.length > 0}
-                        <div class="text-sm">
-                            {$_('admin.repairPayments.humanLookSummary', {locale: $lang, values: {count: formatNumber(shown.humanLook.length, $lang)}})}
-                        </div>
-                    {/if}
+                {/if}
+                {#if shown.humanLook.length > 0}
+                    <div class="text-sm">
+                        {$_('admin.repairPayments.humanLookSummary', {locale: $lang, values: {count: formatNumber(shown.humanLook.length, $lang)}})}
+                    </div>
                 {/if}
             </div>
 
             {#if shown.restore.length > 0}
-                <Table.Root>
-                    <Table.Header>
-                        <Table.Row>
-                            <Table.Head>{$_('admin.repairPayments.colPaymentId', {locale: $lang})}</Table.Head>
-                            <Table.Head>{$_('admin.repairPayments.colCreated', {locale: $lang})}</Table.Head>
-                            <Table.Head class="text-right">{$_('admin.repairPayments.colAmount', {locale: $lang})}</Table.Head>
-                            <Table.Head>{$_('admin.repairPayments.colStatus', {locale: $lang})}</Table.Head>
-                            <Table.Head>{$_('admin.repairPayments.colOutcome', {locale: $lang})}</Table.Head>
-                        </Table.Row>
-                    </Table.Header>
-                    <Table.Body>
-                        {#each shown.restore as r (r.paymentId)}
+                <div class="overflow-x-auto">
+                    <Table.Root>
+                        <Table.Header>
                             <Table.Row>
-                                <Table.Cell><code class="text-xs" title={r.paymentId}>{shortenId(r.paymentId)}</code></Table.Cell>
-                                <Table.Cell class="whitespace-nowrap">{r.createdAt ? formatDateTime(r.createdAt, $lang) : '—'}</Table.Cell>
-                                <Table.Cell class="text-right">{formatMoney(r.amount, $lang)}</Table.Cell>
-                                <Table.Cell class="whitespace-nowrap">{r.fromStatus} → {r.toStatus}</Table.Cell>
-                                <Table.Cell>
-                                    <Badge class={OUTCOME_BADGE[r.outcome]}>{$_(`admin.repairPayments.outcome.${r.outcome}`, {locale: $lang})}</Badge>
-                                    {#if r.skipReason}
-                                        <div class="text-xs text-muted-foreground">{r.skipReason}</div>
-                                    {/if}
-                                </Table.Cell>
+                                <Table.Head>{$_('admin.repairPayments.colPaymentId', {locale: $lang})}</Table.Head>
+                                <Table.Head>{$_('admin.repairPayments.colIntent', {locale: $lang})}</Table.Head>
+                                <Table.Head class="text-right">{$_('admin.repairPayments.colAmount', {locale: $lang})}</Table.Head>
+                                <Table.Head>{$_('admin.repairPayments.colStatus', {locale: $lang})}</Table.Head>
+                                <Table.Head>{$_('admin.repairPayments.colOutcome', {locale: $lang})}</Table.Head>
                             </Table.Row>
-                        {/each}
-                    </Table.Body>
-                </Table.Root>
+                        </Table.Header>
+                        <Table.Body>
+                            {#each shown.restore as r (r.paymentId)}
+                                <Table.Row>
+                                    <Table.Cell><code class="text-xs" title={r.paymentId}>{shortenId(r.paymentId)}</code></Table.Cell>
+                                    <Table.Cell>
+                                        <button type="button" class="inline-flex items-center gap-1 font-mono text-xs hover:underline"
+                                                title={$_('admin.repairPayments.copy', {locale: $lang})} on:click={() => copy(r.intentId)}>
+                                            {r.intentId}<Copy class="h-3 w-3"/>
+                                        </button>
+                                    </Table.Cell>
+                                    <Table.Cell class="text-right">{formatMoney(r.amount, $lang)}</Table.Cell>
+                                    <Table.Cell class="whitespace-nowrap">{r.fromStatus} → {r.toStatus}</Table.Cell>
+                                    <Table.Cell>
+                                        <Badge class={OUTCOME_BADGE[r.outcome]}>{$_(`admin.repairPayments.outcome.${r.outcome}`, {locale: $lang})}</Badge>
+                                        {#if r.skipReason}
+                                            <div class="text-xs text-muted-foreground">{r.skipReason}</div>
+                                        {/if}
+                                    </Table.Cell>
+                                </Table.Row>
+                            {/each}
+                        </Table.Body>
+                    </Table.Root>
+                </div>
             {:else}
                 <div class="text-sm text-muted-foreground">{$_('admin.repairPayments.nothingToRestore', {locale: $lang})}</div>
             {/if}
@@ -193,48 +218,87 @@
                 <div class="flex flex-col gap-2">
                     <h3 class="font-semibold">{$_('admin.repairPayments.humanLookTitle', {locale: $lang})}</h3>
                     <p class="text-sm text-muted-foreground">{$_('admin.repairPayments.humanLookDescription', {locale: $lang})}</p>
-                    <Table.Root>
-                        <Table.Header>
-                            <Table.Row>
-                                <Table.Head>{$_('admin.repairPayments.colPaymentId', {locale: $lang})}</Table.Head>
-                                <Table.Head>{$_('admin.repairPayments.colCreated', {locale: $lang})}</Table.Head>
-                                <Table.Head class="text-right">{$_('admin.repairPayments.colAmount', {locale: $lang})}</Table.Head>
-                                <Table.Head>{$_('admin.repairPayments.colCurrentStatus', {locale: $lang})}</Table.Head>
-                                <Table.Head>{$_('admin.repairPayments.colReason', {locale: $lang})}</Table.Head>
-                            </Table.Row>
-                        </Table.Header>
-                        <Table.Body>
-                            {#each shown.humanLook as h (h.paymentId)}
+                    <div class="overflow-x-auto">
+                        <Table.Root>
+                            <Table.Header>
                                 <Table.Row>
-                                    <Table.Cell><code class="text-xs" title={h.paymentId}>{shortenId(h.paymentId)}</code></Table.Cell>
-                                    <Table.Cell class="whitespace-nowrap">{h.createdAt ? formatDateTime(h.createdAt, $lang) : '—'}</Table.Cell>
-                                    <Table.Cell class="text-right">{formatMoney(h.amount, $lang)}</Table.Cell>
-                                    <Table.Cell>{h.status}</Table.Cell>
-                                    <Table.Cell>{$_(`admin.repairPayments.reasons.${h.reason}`, {locale: $lang})}</Table.Cell>
+                                    <Table.Head>{$_('admin.repairPayments.colIntent', {locale: $lang})}</Table.Head>
+                                    <Table.Head>{$_('admin.repairPayments.colReason', {locale: $lang})}</Table.Head>
+                                    <Table.Head class="text-right">{$_('admin.repairPayments.colDeposit', {locale: $lang})}</Table.Head>
+                                    <Table.Head class="text-right">{$_('admin.repairPayments.colGatewayCaptured', {locale: $lang})}</Table.Head>
+                                    <Table.Head>{$_('admin.repairPayments.colCurrentStatus', {locale: $lang})}</Table.Head>
                                 </Table.Row>
-                            {/each}
-                        </Table.Body>
-                    </Table.Root>
+                            </Table.Header>
+                            <Table.Body>
+                                {#each shown.humanLook as h (h.paymentId)}
+                                    {@const mismatch = h.reason === 'amount_mismatch'}
+                                    <Table.Row>
+                                        <Table.Cell class="align-top">
+                                            <button type="button" class="inline-flex items-center gap-1 font-mono text-xs hover:underline"
+                                                    title={$_('admin.repairPayments.copy', {locale: $lang})} on:click={() => copy(h.intentId)}>
+                                                {h.intentId}<Copy class="h-3 w-3"/>
+                                            </button>
+                                            <div class="text-xs text-muted-foreground">
+                                                {$_('admin.repairPayments.paymentLabel', {locale: $lang})} <code title={h.paymentId}>{shortenId(h.paymentId)}</code>
+                                            </div>
+                                        </Table.Cell>
+                                        <Table.Cell class="align-top">
+                                            <div>{$_(`admin.repairPayments.reasons.${h.reason}`, {locale: $lang})}</div>
+                                            {#if h.evidence}
+                                                <div class="mt-1 font-mono text-xs text-muted-foreground break-all">{h.evidence}</div>
+                                            {/if}
+                                        </Table.Cell>
+                                        <Table.Cell class="align-top text-right whitespace-nowrap {mismatch ? 'font-semibold' : ''}">{money(h.deposit)}</Table.Cell>
+                                        <Table.Cell class="align-top text-right whitespace-nowrap {mismatch ? 'font-semibold text-destructive' : ''}">{money(h.gatewayCaptured)}</Table.Cell>
+                                        <Table.Cell class="align-top whitespace-nowrap">
+                                            {h.status}
+                                            {#if h.gatewayStatus}
+                                                <div class="text-xs text-muted-foreground">{$_('admin.repairPayments.airwallexStatus', {locale: $lang, values: {status: h.gatewayStatus}})}</div>
+                                            {/if}
+                                        </Table.Cell>
+                                    </Table.Row>
+                                {/each}
+                            </Table.Body>
+                        </Table.Root>
+                    </div>
                 </div>
             {/if}
 
-            <div class="flex flex-wrap gap-2">
-                {#if !result}
+            {#if !result}
+                <div class="flex flex-wrap gap-2">
                     <Button on:click={() => (confirmOpen = true)} disabled={!canApply}>
                         {#if $flow.busy === 'apply'}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
                         {/if}
                         {$_('admin.repairPayments.apply', {locale: $lang, values: {count: formatNumber(shown.restoreCount, $lang)}})}
                     </Button>
-                {/if}
+                    {#if nextCursor}
+                        <Button variant="outline" on:click={() => flow.nextPage()} disabled={!canCheck}>
+                            {$_('admin.repairPayments.skipToNextPage', {locale: $lang})}
+                        </Button>
+                    {/if}
+                </div>
                 {#if nextCursor}
-                    <Button variant="outline" on:click={() => flow.nextPage()} disabled={!canCheck}>
-                        {$_('admin.repairPayments.nextPage', {locale: $lang})}
-                    </Button>
+                    <p class="text-xs text-muted-foreground">{$_('admin.repairPayments.nextPageHint', {locale: $lang})}</p>
                 {/if}
-            </div>
-            {#if !result && nextCursor}
-                <p class="text-xs text-muted-foreground">{$_('admin.repairPayments.nextPageHint', {locale: $lang})}</p>
+            {:else if nextCursor}
+                <div class="rounded-md border-2 border-primary p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <div class="font-semibold">{$_('admin.repairPayments.moreTitle', {locale: $lang})}</div>
+                        <div class="text-sm text-muted-foreground">
+                            {$_('admin.repairPayments.moreBody', {locale: $lang, values: {page: formatNumber($flow.pageNumber, $lang), size: formatNumber(REPAIR_PAGE_SIZE, $lang)}})}
+                        </div>
+                    </div>
+                    <Button size="lg" on:click={() => flow.nextPage()} disabled={!canCheck}>
+                        {#if $flow.busy === 'dryRun'}
+                            <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+                        {/if}
+                        {$_('admin.repairPayments.checkNextPage', {locale: $lang})}
+                        <ArrowRight class="ml-2 h-4 w-4"/>
+                    </Button>
+                </div>
+            {:else}
+                <p class="text-sm text-muted-foreground">{$_('admin.repairPayments.lastPage', {locale: $lang})}</p>
             {/if}
         {/if}
     </Card.Content>

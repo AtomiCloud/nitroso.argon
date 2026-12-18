@@ -18,21 +18,42 @@ import type {
 import type { ProblemDetails } from '../../../../errors/problem_details';
 
 export const REPAIR_SCOPE = 'credited';
-export const REPAIR_PAGE_SIZE = 200;
+// each candidate costs ~3 Airwallex GETs; 50 keeps one dry run or apply well
+// inside the ingress timeout
+export const REPAIR_PAGE_SIZE = 50;
 
 // zinc accepts a confirm token for 30 minutes; stop offering Apply a little
 // before that so a click near the edge is not refused in flight
 export const CONFIRM_MAX_AGE_MS = 30 * 60 * 1000;
 export const CONFIRM_SAFETY_MS = 30 * 1000;
 
-export const HUMAN_LOOK_REASONS = ['gateway_not_found', 'amount_mismatch', 'unverified', 'other'] as const;
+// zinc HumanLookReasons wire values, plus 'other' for anything newer
+export const HUMAN_LOOK_REASONS = [
+  'gateway_not_found',
+  'gateway_not_paid',
+  'amount_mismatch',
+  'missed_credit',
+  'unexpected_state',
+  'unverified',
+  'other',
+] as const;
 export type HumanLookReason = (typeof HUMAN_LOOK_REASONS)[number];
+
+// repair kind (kebab) -> reason, for a zinc that sends no reason
+const KIND_REASON: Record<string, HumanLookReason> = {
+  'gateway-not-found': 'gateway_not_found',
+  'gateway-not-paid': 'gateway_not_paid',
+  'amount-mismatch': 'amount_mismatch',
+  'missed-credit': 'missed_credit',
+  'unexpected-state': 'unexpected_state',
+  unverified: 'unverified',
+};
 
 export type RowOutcome = 'planned' | 'applied' | 'skipped';
 
 export interface RestoreRow {
   paymentId: string;
-  createdAt: string | null;
+  intentId: string;
   amount: number;
   fromStatus: string;
   toStatus: string;
@@ -42,10 +63,18 @@ export interface RestoreRow {
 
 export interface HumanLookRow {
   paymentId: string;
-  createdAt: string | null;
-  amount: number;
+  // the Airwallex payment intent id, to search Airwallex with
+  intentId: string;
   status: string;
   reason: HumanLookReason;
+  // what the wallet was credited (Deposit ledger row); null = none / unknown
+  deposit: number | null;
+  // what Airwallex says was captured; null = unknown
+  gatewayCaptured: number | null;
+  // Airwallex intent status, when zinc could read it
+  gatewayStatus: string | null;
+  // zinc's raw gateway facts, shown as-is
+  evidence: string;
 }
 
 export interface PageSummary {
@@ -69,10 +98,37 @@ export function needsHumanLook(r: ResyncRepairRes): boolean {
 
 export function humanLookReason(r: ResyncRepairRes): HumanLookReason {
   const given = r.needsHumanLookReason;
-  if (given != null && (HUMAN_LOOK_REASONS as readonly string[]).includes(given)) return given as HumanLookReason;
-  if (r.kind === 'amount-mismatch') return 'amount_mismatch';
+  if (given != null)
+    return (HUMAN_LOOK_REASONS as readonly string[]).includes(given) ? (given as HumanLookReason) : 'other';
   if (!r.verified) return 'unverified';
-  return 'other';
+  return KIND_REASON[r.kind] ?? 'other';
+}
+
+export interface EvidenceFacts {
+  deposit: number | null;
+  gatewayCaptured: number | null;
+  gatewayStatus: string | null;
+}
+
+// zinc's evidence is free text such as
+//   "intent=SUCCEEDED intent-captured=10.00 captured=10.00 deposit=12.00 attempts=…"
+//   "gateway: intent=REQUIRES_PAYMENT_METHOD, no attempt took money deposit=12.00"
+//   "gateway: intent not found (HTTP 404) deposit=none"
+// pull out the figures the admin compares; anything missing stays null
+export function parseEvidence(evidence: string | null | undefined): EvidenceFacts {
+  const e = evidence ?? '';
+  const num = (re: RegExp): number | null => {
+    const m = e.match(re);
+    if (m == null) return null;
+    const n = Number(m[1]);
+    return Number.isFinite(n) ? n : null;
+  };
+  const status = e.match(/(?:^|[\s(])intent=([A-Za-z_]+)/);
+  return {
+    deposit: num(/(?:^|\s)deposit=(-?\d+(?:\.\d+)?)/),
+    gatewayCaptured: num(/(?:^|\s)captured=(-?\d+(?:\.\d+)?)/),
+    gatewayStatus: status ? status[1] : null,
+  };
 }
 
 export function rowOutcome(disposition: string): { outcome: RowOutcome; skipReason: string | null } {
@@ -102,16 +158,17 @@ export function summarizePage(res: ResyncPaymentsRes): PageSummary {
     if (needsHumanLook(r)) {
       humanLook.push({
         paymentId: r.paymentId,
-        createdAt: r.createdAt ?? null,
-        amount: amountOf(r),
+        intentId: r.intentId,
         status: r.oldStatus,
         reason: humanLookReason(r),
+        ...parseEvidence(r.evidence),
+        evidence: r.evidence ?? '',
       });
     } else if (r.kind === 'restore-succeeded') {
       const { outcome, skipReason } = rowOutcome(r.disposition);
       restore.push({
         paymentId: r.paymentId,
-        createdAt: r.createdAt ?? null,
+        intentId: r.intentId,
         amount: amountOf(r),
         fromStatus: r.oldStatus,
         toStatus: r.newStatus,
@@ -204,6 +261,8 @@ export interface RepairState {
   canApply: boolean;
   // the result of applying `dryRun`
   applied: ResyncPaymentsRes | null;
+  // 1-based page of the dry run on screen (Next page counts up)
+  pageNumber: number;
   error: RepairError | null;
 }
 
@@ -224,6 +283,7 @@ export function initialRepairState(): RepairState {
     dryRun: null,
     canApply: false,
     applied: null,
+    pageNumber: 0,
     error: null,
   };
 }
@@ -236,6 +296,7 @@ export function dryRunEnabled(s: RepairState): boolean {
 export function applyEnabled(s: RepairState): boolean {
   return s.busy == null && s.canApply && s.dryRun != null && summarizePage(s.dryRun.res).restoreCount > 0;
 }
+
 export function createRepairFlow(deps: RepairDeps): RepairFlow {
   const state = writable<RepairState>(initialRepairState());
   const patch = (p: Partial<RepairState>) => state.update(s => ({ ...s, ...p }));
@@ -256,10 +317,12 @@ export function createRepairFlow(deps: RepairDeps): RepairFlow {
     if (get(state).busy != null) return;
     patch({ busy: 'dryRun', error: null });
     const req = dryRunReq(cursor);
+    const pageNumber = cursor == null ? 1 : get(state).pageNumber + 1;
     const r = await deps.resync(req);
     if (r.ok) {
       patch({
         busy: null,
+        pageNumber,
         dryRun: { cursor, pageSize: req.pageSize, res: r.data, receivedAt: deps.now() },
         canApply: true,
         applied: null,
@@ -285,10 +348,9 @@ export function createRepairFlow(deps: RepairDeps): RepairFlow {
     } else if (isConfirmRejected(r.problem)) {
       patch({ busy: null, canApply: false, error: { kind: 'expired' } });
     } else {
-      // unknown outcome (network / 5xx): leave Apply clickable. Re-sending the
-      // same token is safe: zinc re-plans the page and refuses (409) if the
-      // first attempt already changed it.
-      patch({ busy: null, error: { kind: 'problem', action: 'apply', problem: r.problem } });
+      // unknown outcome (network / 5xx): the apply may or may not have run.
+      // Lock Apply until a fresh Check shows what is left.
+      patch({ busy: null, canApply: false, error: { kind: 'problem', action: 'apply', problem: r.problem } });
     }
   }
 

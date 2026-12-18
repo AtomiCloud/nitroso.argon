@@ -1237,7 +1237,10 @@ export interface ResyncPaymentsReq {
 
 /** HAND-ADDED pending swagger regeneration. One planned / applied repair. */
 export interface ResyncRepairRes {
-  /** restore-succeeded | missed-credit | amount-mismatch | unexpected-state */
+  /**
+   * restore-succeeded | missed-credit | amount-mismatch | unexpected-state |
+   * gateway-not-found | gateway-not-paid | unverified
+   */
   kind: string;
   /** @format uuid */
   paymentId: string;
@@ -1248,19 +1251,18 @@ export interface ResyncRepairRes {
   newStatus: string;
   /** @format double */
   newCaptured: number;
+  /** gateway facts as text, e.g. "intent=… intent-captured=… captured=… deposit=… attempts=…" */
   evidence: string;
   verified: boolean;
   /** planned | applied | skipped: <reason> | report-only */
   disposition: string;
   /** set by the "credited" scope: this row is never auto-repaired, a person must check it */
   needsHumanLook?: boolean;
-  /** gateway_not_found | amount_mismatch | unverified */
-  needsHumanLookReason?: string | null;
   /**
-   * when the payment row was created (optional until zinc sends it)
-   * @format date-time
+   * gateway_not_found | gateway_not_paid | amount_mismatch | missed_credit |
+   * unexpected_state | unverified; null when needsHumanLook is false
    */
-  createdAt?: string | null;
+  needsHumanLookReason?: string | null;
 }
 
 /** HAND-ADDED pending swagger regeneration. A row that moved before the write. */
