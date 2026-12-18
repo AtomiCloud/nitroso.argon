@@ -1987,7 +1987,9 @@
         "sync_unverified": "有一笔付款尚未核实。请重新同步后再试。",
         "leg_not_failed": "该部分尚未被确认失败。",
         "leg_rail_changed": "其中一部分已无法退回银行卡。请先改用 PayNow。",
-        "pieces_unavailable": "我们正在检查您的钱包，期间暂停提现。请联系客服。"
+        "pieces_unavailable": "我们正在检查您的钱包，期间暂停提现。请联系客服。",
+        "legs_changed": "您查看期间提现发生了变化。未支付任何款项。请重新查看。",
+        "amount_below_fee": "金额太小：手续费会将其全部扣完。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2033,7 +2035,9 @@
         "instructions": "批准后，下面每个部分会立即开始：发起银行卡退款，并立即发送 PayNow 付款。",
         "started": "已批准。付款已开始。",
         "payRemaining": "支付剩余部分",
-        "instructionsRemaining": "现在批准只会支付下面仍在等待的部分。已支付或处理中的部分不受影响。"
+        "instructionsRemaining": "现在批准只会支付下面仍在等待的部分。已支付或处理中的部分不受影响。",
+        "changed": "自您打开以来，各部分已发生变化。未发送任何款项。请重新查看。",
+        "legBusy": "某一部分的变更仍在进行中。请等待其完成。"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",
@@ -2045,7 +2049,8 @@
         "unverified": "有一部分尚未与 Airwallex 核实。请先点击重新同步。",
         "noDetails": "缺少 PayNow 姓名或号码。",
         "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。",
-        "nothingToPay": "此提现没有等待支付的部分。"
+        "nothingToPay": "此提现没有等待支付的部分。",
+        "unconfirmed": "有一笔付款仍在等待 Airwallex 确认。请等确认后再支付其他部分。"
       },
       "admin": {
         "title": "管理员",
@@ -2095,6 +2100,12 @@
         "Usable": "可用",
         "BookingReserve": "预订预留",
         "WithdrawReserve": "提现预留"
+      },
+      "cardUnknown": "您的银行卡",
+      "reconcile": {
+        "created": "您的提现已创建。您可以在列表中找到它。",
+        "none": "没有创建新的提现。您可以重试。",
+        "failed": "我们无法检查您的提现。请重试。"
       }
     }
   },

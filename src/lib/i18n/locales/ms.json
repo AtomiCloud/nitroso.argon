@@ -1987,7 +1987,9 @@
         "sync_unverified": "Satu bayaran belum dapat disahkan. Segerak semula dan cuba lagi.",
         "leg_not_failed": "Bahagian pengeluaran itu belum gagal secara muktamad.",
         "leg_rail_changed": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian. Tukar ke PayNow dahulu.",
-        "pieces_unavailable": "Pengeluaran dihentikan buat sementara untuk dompet anda semasa kami menyemaknya. Sila hubungi sokongan."
+        "pieces_unavailable": "Pengeluaran dihentikan buat sementara untuk dompet anda semasa kami menyemaknya. Sila hubungi sokongan.",
+        "legs_changed": "Pengeluaran berubah semasa anda menyemaknya. Tiada bayaran dibuat. Sila semak semula.",
+        "amount_below_fee": "Jumlah itu terlalu kecil: yuran akan mengambil kesemuanya."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2033,7 +2035,9 @@
         "instructions": "Kelulusan memulakan setiap bahagian di bawah serta-merta: bayaran balik kad diminta dan bayaran PayNow dihantar sekarang.",
         "started": "Diluluskan. Pembayaran telah bermula.",
         "payRemaining": "Bayar bahagian yang tinggal",
-        "instructionsRemaining": "Kelulusan kini hanya membayar bahagian di bawah yang masih menunggu. Bahagian yang sudah dibayar atau sedang diproses tidak disentuh."
+        "instructionsRemaining": "Kelulusan kini hanya membayar bahagian di bawah yang masih menunggu. Bahagian yang sudah dibayar atau sedang diproses tidak disentuh.",
+        "changed": "Bahagian berubah sejak anda membukanya. Tiada apa dihantar. Sila semak semula.",
+        "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2045,7 +2049,8 @@
         "unverified": "Satu bahagian belum disahkan dengan Airwallex. Tekan Segerak semula dahulu.",
         "noDetails": "Nama atau nombor PayNow tiada.",
         "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu.",
-        "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar."
+        "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar.",
+        "unconfirmed": "Satu pembayaran masih menunggu pengesahan Airwallex. Tunggu sehingga disahkan sebelum membayar bahagian lain."
       },
       "admin": {
         "title": "Admin",
@@ -2095,6 +2100,12 @@
         "Usable": "Boleh guna",
         "BookingReserve": "Rizab tempahan",
         "WithdrawReserve": "Rizab pengeluaran"
+      },
+      "cardUnknown": "kad anda",
+      "reconcile": {
+        "created": "Pengeluaran anda telah dibuat. Anda boleh menemuinya dalam senarai anda.",
+        "none": "Tiada pengeluaran baharu dibuat. Anda boleh mencuba lagi.",
+        "failed": "Kami tidak dapat menyemak pengeluaran anda. Sila cuba lagi."
       }
     }
   },

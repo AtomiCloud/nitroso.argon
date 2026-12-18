@@ -133,14 +133,38 @@ describe('quote panel display (numbers come straight from the quote)', () => {
 
   it('absorbedByFee card leg: the whole leg is eaten, nothing is sent', () => {
     const only = computeQuote({
-      pieces: SCENARIOS.absorbedByFee.pieces,
+      pieces: SCENARIOS.cardOnly.pieces,
       feeSpec: { percentage: 0, flatAmount: 5, cap: null },
-      picks: [{ lotId: LOT.cardNew, amount: 3 }],
+      picks: [
+        { lotId: LOT.card, amount: 10 },
+        { lotId: LOT.cardNew, amount: 3 },
+      ],
       verified: true,
     });
     if (!('quote' in only)) throw new Error('no quote');
-    expect(only.quote.cardLegs[0]).toMatchObject({ gross: 3, fee: 3, net: 0, absorbedByFee: true });
-    expect(quoteView(only.quote).cardLines[0].absorbedByFee).toBe(true);
+    // the fee comes off the newest piece first and swallows it whole; the rest comes off the older card
+    expect(only.quote.cardLegs.find(l => l.lotId === LOT.cardNew)).toMatchObject({
+      gross: 3,
+      fee: 3,
+      net: 0,
+      absorbedByFee: true,
+    });
+    expect(only.quote.cardLegs.find(l => l.lotId === LOT.card)).toMatchObject({
+      gross: 10,
+      fee: 2,
+      net: 8,
+      absorbedByFee: false,
+    });
+    expect(quoteView(only.quote).cardLines.find(l => l.lotId === LOT.cardNew)?.absorbedByFee).toBe(true);
+    // v1.9: a withdrawal the fee eats completely is never quoted
+    expect(
+      computeQuote({
+        pieces: SCENARIOS.cardOnly.pieces,
+        feeSpec: { percentage: 0, flatAmount: 5, cap: null },
+        picks: [{ lotId: LOT.cardNew, amount: 3 }],
+        verified: true,
+      }),
+    ).toEqual({ problem: 'amount_below_fee' });
   });
 
   it('too_old / no_refund_room pieces quote PayNow parts with their reason; promo is refused', () => {

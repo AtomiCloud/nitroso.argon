@@ -16,7 +16,7 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import {checkPayNowDetails} from "./validation";
-    import {problemI18nKey, type ProblemLike} from "./problem";
+    import {parseCreated, problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawalId: string;
 
@@ -36,13 +36,15 @@
         if (submitting || !check.ok || !check.value) return;
         submitting = true;
         const r = await callPieces(() => $api.vWithdrawalPaynowDetailsUpdate(withdrawalId, "1.0", check.value!), $_('withdrawals.pieces.details.failed', {locale: $lang}));
-        if (r.kind === 'ok') {
+        if (r.kind === 'ok' && parseCreated(r.data)) {
             toast.info($_('withdrawals.pieces.details.saved', {locale: $lang}));
             dispatch('updated', r.data);
             invalidateAll();
         } else {
-            console.error(r.problem);
-            problem = r.problem;
+            // an unreadable 2xx is not proof it was saved: show the true state
+            problem = r.kind === 'problem' ? r.problem : {detail: $_('withdrawals.pieces.details.failed', {locale: $lang}), status: 0};
+            console.error(problem);
+            if (r.kind === 'ok') invalidateAll();
         }
         submitting = false;
     }

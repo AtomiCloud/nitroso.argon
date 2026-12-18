@@ -75,3 +75,6 @@ export function pieceBadges(p: WithdrawalPieceRes): PieceBadge[] {
     });
   return out;
 }
+
+/** The card label, or the i18n key to use when the card details are unavailable (null brand and last4). */
+export const CARD_UNKNOWN_KEY = 'withdrawals.pieces.cardUnknown';

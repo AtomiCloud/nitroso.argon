@@ -35,9 +35,10 @@
         type QuoteOutcome,
     } from "./quote";
     import {checkPayNowDetails} from "./validation";
-    import {parsePieces, parseQuote, problemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {parseCreated, parsePieces, parseQuote, problemCode, problemI18nKey, type ProblemLike} from "./problem";
     import {callPieces} from "./call";
-    import {acknowledgeUnresolvedCreate, createLock, runCreate} from "./create-lock";
+    import {createLock, reconcileUnresolvedCreate, runCreate} from "./create-lock";
+    import {CARD_UNKNOWN_KEY} from "./badges";
     import QuotePanel from "./QuotePanel.svelte";
 
     export let initial: WithdrawalPiecesRes;
@@ -50,13 +51,16 @@
     let loadingPieces = false;
     let piecesFailed: ProblemLike | null = null;
     let loadGeneration = 0;
+    // a balance-changed reload that failed is retried with the SAME picks kept
+    let retryKeep = false;
+    let retrySelection: Selection | null = null;
 
     // quote ---------------------------------------------------------------
     const ctl = createQuoteController({
         request: async (picks): Promise<QuoteOutcome> => {
             const r = await callPieces(() => $api.vWithdrawalQuoteCreate("1.0", {picks}), $_('withdrawals.pieces.quote.failed', {locale: $lang}));
             if (r.kind === 'problem') return {kind: 'problem', problem: r.problem};
-            const parsed = parseQuote(r.data);
+            const parsed = parseQuote(r.data, picks);
             return parsed
                 ? {kind: 'quote', quote: parsed}
                 : {kind: 'problem', problem: {detail: $_('withdrawals.pieces.quote.failed', {locale: $lang}), status: 0}};
@@ -91,9 +95,11 @@
     // confirm ----------------------------------------------------------------
     // the create lock lives outside this dialog: closing/reopening never resets it
     $: submitting = $createLock === 'busy';
-    $: locked = $createLock === 'unknown';
+    $: locked = $createLock === 'unknown' || $createLock === 'resolving';
     let awaitingReconfirm = false;
-    let reconfirmed = false;
+    // the acknowledgment belongs to ONE quote: a new quote (refresh, new picks) needs a new tick
+    let ackedHash: string | null = null;
+    $: reconfirmed = quote != null && ackedHash === quote.quoteHash;
     let noticeKind: 'quote' | 'selection' = 'quote';
     let rejected: ProblemLike | null = null;
     let now = new Date();
@@ -117,7 +123,8 @@
 
     async function loadPieces(opts: {keepPicks?: boolean} = {}) {
         const generation = ++loadGeneration;
-        const previous = selection;
+        const previous = opts.keepPicks && retrySelection ? retrySelection : selection;
+        if (opts.keepPicks) retrySelection = previous;
         loadingPieces = true;
         listingReady = false;
         piecesFailed = null;
@@ -127,11 +134,13 @@
         if (r.kind === 'problem') {
             console.error(r.problem);
             piecesFailed = r.problem;
+            retryKeep = opts.keepPicks === true;
             return;
         }
         const parsed = parsePieces(r.data);
         if (!parsed) {
             piecesFailed = {detail: $_('withdrawals.pieces.loadFailed', {locale: $lang}), status: 0};
+            retryKeep = opts.keepPicks === true;
             return;
         }
         data = parsed;
@@ -141,10 +150,12 @@
             adoptedKey = buildPicks(parsed.pieces, selection).key;
             noticeKind = 'selection';
             awaitingReconfirm = true;
-            reconfirmed = false;
+            ackedHash = null;
         } else {
             selection = initialSelection(parsed.pieces);
         }
+        retryKeep = false;
+        retrySelection = null;
         listingReady = true;
     }
 
@@ -152,7 +163,7 @@
         if (!open) return;
         // the create lock is deliberately NOT touched here
         awaitingReconfirm = false;
-        reconfirmed = false;
+        ackedHash = null;
         adoptedKey = null;
         rejected = null;
         payName = payPhone = "";
@@ -175,7 +186,9 @@
         rejected = null;
         const outcome = await runCreate(async (): Promise<CreateOutcome> => {
             const r = await callPieces(() => $api.vWithdrawalPiecesCreate("1.0", req), $_('withdrawals.create.failed', {locale: $lang}));
-            return r.kind === 'ok' ? {kind: 'created'} : classifyCreateError(r.problem);
+            if (r.kind === 'problem') return classifyCreateError(r.problem, picks);
+            // a 2xx only counts when the body really is the created Pieces withdrawal; otherwise we cannot know
+            return parseCreated(r.data) ? {kind: 'created'} : {kind: 'ambiguous', problem: {status: 0, detail: $_('withdrawals.create.failed', {locale: $lang})}};
         });
         switch (outcome.kind) {
             case 'locked':
@@ -193,7 +206,7 @@
                     ctl.adopt(picks, outcome.quote);
                     noticeKind = 'quote';
                     awaitingReconfirm = true;
-                    reconfirmed = false;
+                    ackedHash = null;
                 }
                 break;
             case 'quoteChangedNoQuote':
@@ -201,7 +214,7 @@
                     adoptedKey = submittedKey;
                     noticeKind = 'quote';
                     awaitingReconfirm = true;
-                    reconfirmed = false;
+                    ackedHash = null;
                     ctl.refresh();
                 }
                 break;
@@ -218,6 +231,23 @@
                 rejected = outcome.problem;
                 invalidateAll();
                 break;
+        }
+    }
+
+    // settle a lost create from a FRESH read of the customer's own withdrawals
+    async function checkList() {
+        const result = await reconcileUnresolvedCreate(async () => {
+            const r = await callPieces(() => $api.vWithdrawalDetail("1.0", {Limit: 10, Skip: 0}), $_('withdrawals.pieces.loadFailed', {locale: $lang}));
+            if (r.kind !== 'ok' || !Array.isArray(r.data)) return null;
+            return r.data.filter(w => typeof w?.createAt === 'string');
+        });
+        if (result === 'created') toast.info($_('withdrawals.pieces.reconcile.created', {locale: $lang}));
+        else if (result === 'none') toast.info($_('withdrawals.pieces.reconcile.none', {locale: $lang}));
+        else if (result === 'failed') toast.error($_('withdrawals.pieces.reconcile.failed', {locale: $lang}));
+        if (result === 'created' || result === 'none') {
+            // anything shown before this is stale: start from a fresh listing
+            void loadPieces();
+            invalidateAll();
         }
     }
 
@@ -246,7 +276,7 @@
                             <AlertTriangle class="h-4 w-4"/>
                             <Alert.Title>{failedText}</Alert.Title>
                             <Alert.Description>
-                                <Button variant="outline" size="sm" on:click={() => loadPieces()}>{$_('actions.retry', {locale: $lang})}</Button>
+                                <Button variant="outline" size="sm" on:click={() => loadPieces({keepPicks: retryKeep})}>{$_('actions.retry', {locale: $lang})}</Button>
                             </Alert.Description>
                         </Alert.Root>
                     {/if}
@@ -300,7 +330,7 @@
                                                 <Badge variant="outline" class="max-w-full whitespace-normal text-left">
                                                     {#if b.kind === 'card'}
                                                         <CreditCard class="h-3 w-3 mr-1 shrink-0"/>
-                                                        {$_(b.key, {locale: $lang, values: b.values})}
+                                                        {$_(b.key, {locale: $lang, values: {card: b.values.card || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                                                     {:else if b.kind === 'payNow'}
                                                         <Smartphone class="h-3 w-3 mr-1 shrink-0"/>
                                                         {$_(b.key, {locale: $lang, values: {reason: $_(b.reasonKey, {locale: $lang})}})}
@@ -352,7 +382,8 @@
                             <Alert.Description>
                                 <p>{$_(noticeKind === 'selection' ? 'withdrawals.pieces.changed.selection' : 'withdrawals.pieces.changed.body', {locale: $lang})}</p>
                                 <label class="flex items-center gap-2 mt-2 text-foreground">
-                                    <input type="checkbox" bind:checked={reconfirmed} data-testid="reconfirm"/>
+                                    <input type="checkbox" checked={reconfirmed} disabled={!editable || quote == null} data-testid="reconfirm"
+                                           on:change={(e) => (ackedHash = e.currentTarget.checked && quote ? quote.quoteHash : null)}/>
                                     {$_('withdrawals.pieces.changed.ack', {locale: $lang})}
                                 </label>
                             </Alert.Description>
@@ -364,7 +395,7 @@
                             <p class="text-sm font-medium text-foreground">{$_('withdrawals.pieces.details.title', {locale: $lang})}</p>
                             <div class="flex flex-col gap-1">
                                 <label for="pn-name" class="text-sm text-foreground">{$_('withdrawals.pieces.details.name', {locale: $lang})}</label>
-                                <Input id="pn-name" autocomplete="off" maxlength={200} bind:value={payName}
+                                <Input id="pn-name" autocomplete="off" maxlength={200} bind:value={payName} disabled={!editable}
                                        on:blur={() => (nameTouched = true)} aria-invalid={nameTouched && details.errors.name != null}/>
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.details.nameHint', {locale: $lang})}</p>
                                 {#if nameTouched && details.errors.name}
@@ -373,7 +404,7 @@
                             </div>
                             <div class="flex flex-col gap-1">
                                 <label for="pn-phone" class="text-sm text-foreground">{$_('withdrawals.pieces.details.phone', {locale: $lang})}</label>
-                                <Input id="pn-phone" inputmode="tel" autocomplete="tel" bind:value={payPhone}
+                                <Input id="pn-phone" inputmode="tel" autocomplete="tel" bind:value={payPhone} disabled={!editable}
                                        on:blur={() => (phoneTouched = true)} aria-invalid={phoneTouched && details.errors.phone != null}/>
                                 {#if phoneTouched && details.errors.phone}
                                     <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.pieces.details.phoneError.${details.errors.phone}`, {locale: $lang})}</p>
@@ -389,8 +420,8 @@
                         <div class="flex flex-col gap-2" data-testid="create-locked">
                             <p class="text-sm text-destructive" role="alert">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
                             <div class="flex flex-wrap gap-2">
-                                <Button variant="outline" size="sm" href="/withdrawals">{$_('withdrawals.pieces.viewList', {locale: $lang})}</Button>
-                                <Button variant="outline" size="sm" on:click={() => acknowledgeUnresolvedCreate()}>{$_('withdrawals.pieces.checkedList', {locale: $lang})}</Button>
+                                <Button variant="outline" size="sm" href="/withdrawals" data-testid="view-list">{$_('withdrawals.pieces.viewList', {locale: $lang})}</Button>
+                                <Button variant="outline" size="sm" on:click={checkList} disabled={$createLock === 'resolving'}>{$_('withdrawals.pieces.checkedList', {locale: $lang})}</Button>
                             </div>
                         </div>
                     {/if}

@@ -22,7 +22,9 @@
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
     import {callPieces} from "./call";
-    import {executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
+    import {CARD_UNKNOWN_KEY} from "./badges";
+    import {expectedLegsFor, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {hasProblemCode, problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
@@ -49,10 +51,15 @@
     let payeeTouched = false;
     let serverPayeeError = false;
     $: payeeError = payNowLeg ? validatePayeeName(payeeName) : null;
-    $: canSubmit = !submitting && approvalState === 'ready' && safety.canSubmit(withdrawal) && payeeError == null;
+    // a Switch / Mark paid in progress (or unresolved) on ANY leg changes what Approve would pay
+    $: legBusy = legsOf(withdrawal).some(l => isLegLocked(legLockKey(id, l.id), $legLocks));
+    // what the admin reviewed when the dialog opened: if the legs change underneath, they must review again
+    let reviewed = "";
+    $: canSubmit = !submitting && !legBusy && approvalState === 'ready' && safety.canSubmit(withdrawal) && payeeError == null;
 
     function onOpenChange(open: boolean) {
         if (!open) return;
+        reviewed = legsSignature(withdrawal);
         payeeName = withdrawal.principal.payNowFullName ?? withdrawal.principal.payeeName ?? "";
         payeeTouched = false;
         serverPayeeError = false;
@@ -79,9 +86,16 @@
         payeeTouched = true;
         serverPayeeError = false;
         if (!canSubmit) return;
+        if (legsSignature(withdrawal) !== reviewed) {
+            // the amounts or legs changed since the dialog was opened: nothing is sent
+            toast.error($_('withdrawals.pieces.approve.changed', {locale: $lang}));
+            dialogOpen = false;
+            return;
+        }
         if (!safety.begin(withdrawal)) return;
         submitting = true;
-        const body = payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : undefined;
+        // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
+        const body = {...(payNowLeg ? {payeeName: normalizePayeeName(payeeName)} : {}), expectedLegs: expectedLegsFor(withdrawal)};
         const call = await callPieces(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}));
         const accepted = call.kind === 'ok';
         const problem: ProblemLike | null = call.kind === 'problem' ? call.problem : null;
@@ -132,7 +146,7 @@
                                 <li class="flex justify-between gap-2">
                                     <span>
                                         {#if v.rail === 'Card'}
-                                            {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel}})}
+                                            {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                                         {:else}
                                             {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {maskPayNow(withdrawal.principal.payNowPhone)}
                                         {/if}
@@ -161,6 +175,9 @@
                                     {$_('withdrawals.approve.sendsNow', {locale: $lang, values: {net: formatMoney(l.net, $lang), payNowNumber: maskPayNow(withdrawal.principal.payNowPhone)}})}
                                 </p>
                             {/each}
+                        {/if}
+                        {#if legBusy}
+                            <p class="text-sm text-destructive" data-testid="approve-leg-busy">{$_('withdrawals.pieces.approve.legBusy', {locale: $lang})}</p>
                         {/if}
                         <Button on:click={approve} disabled={!canSubmit} data-testid="approve-confirm">
                             {#if submitting}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}

@@ -33,7 +33,16 @@ import {
 type Json = Record<string, unknown>;
 
 export type MockEndpoint =
-  'pieces' | 'quote' | 'create' | 'details' | 'sync' | 'approve' | 'switch' | 'markPaid' | 'adminPieces' | 'detail';
+  | 'pieces'
+  | 'quote'
+  | 'create'
+  | 'details'
+  | 'sync'
+  | 'approve'
+  | 'switch'
+  | 'markPaid'
+  | 'adminPieces'
+  | 'detail';
 
 export interface MockOptions {
   scenario: PiecesScenario;
@@ -110,6 +119,8 @@ export function computeQuote(
     total,
   );
   let feeLeft = feeTotal;
+  // v1.9: a withdrawal the fee eats completely is never quoted or created
+  if (total - feeTotal <= 0) return { problem: 'amount_below_fee' };
   const payFee = Math.min(feeLeft, payGross);
   feeLeft -= payFee;
 
@@ -383,16 +394,61 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
     if (method === 'POST' && rest === 'approve') {
       const f = forced('approve');
       if (f) return f;
-      if ((cur.legs ?? []).some(l => l.rail === 'Card' && l.status === 'Pending' && l.railChanged === true))
+      // the legs this press would pay: still Pending, not absorbed, not retired
+      const executable = (cur.legs ?? []).filter(l => l.status === 'Pending' && !l.absorbedByFee);
+      const expected = (
+        body as { expectedLegs?: { legId: string; status: string; gross: number; net: number }[] } | null
+      )?.expectedLegs;
+      if (
+        !expected ||
+        expected.length !== executable.length ||
+        executable.some(
+          l =>
+            !expected.some(
+              e =>
+                e.legId === l.id &&
+                e.status === l.status &&
+                cents(e.gross) === cents(l.gross) &&
+                cents(e.net) === cents(l.net),
+            ),
+        )
+      )
+        return json(409, problemBody('legs_changed'));
+      if (executable.some(l => l.rail === 'Card' && l.railChanged === true))
         return json(409, problemBody('leg_rail_changed'));
-      if (cur.principal.verified === false || (cur.legs ?? []).some(l => !l.absorbedByFee && !l.verified))
+      if (cur.principal.verified === false || executable.some(l => !l.verified))
         return json(409, problemBody('sync_unverified'));
       return json(
         200,
         redact(
           update(id, w => {
             w.principal.status = { status: 'Processing' };
-            for (const l of w.legs ?? []) if (!l.absorbedByFee) l.status = 'Processing';
+            // only the legs that were Pending start; siblings that are done, in flight or retired are left alone
+            for (const l of w.legs ?? []) {
+              if (l.status !== 'Pending' || l.absorbedByFee) continue;
+              l.status = 'Processing';
+              // Airwallex confirmed it (ids), so a later press does not re-drive it
+              if (l.rail === 'Card')
+                l.refund = {
+                  paymentIntentId: 'int_mock',
+                  airwallexRefundId: 'rf_mock',
+                  amount: l.gross,
+                  status: 'Created',
+                  createdAt: new Date().toISOString(),
+                  gatewayStatus: 'RECEIVED',
+                };
+              else
+                l.payout = {
+                  fee: l.fee,
+                  reconcileAttempts: 0,
+                  attempt: 1,
+                  transferId: 'tr_mock',
+                  gatewayStatus: 'PROCESSING',
+                  lastError: null,
+                  postSettlementFailure: false,
+                  definitivelyFailed: false,
+                };
+            }
             return w;
           }) as WithdrawalRes,
         ),

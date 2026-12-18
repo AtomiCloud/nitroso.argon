@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Api } from '$lib/api/core/Api';
-import type { WithdrawalPiecesRes } from '$lib/api/core/data-contracts';
+import type { WithdrawalPiecesRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { createPiecesMockFetch, type MockEndpoint, type MockOptions } from './server';
 import { LOT, SCENARIOS, WID, type PiecesScenario } from './fixtures';
 import {
@@ -25,6 +25,7 @@ import {
   selectAll,
 } from '$lib/components/entities/Withdrawals/pieces/selection';
 import {
+  expectedLegsFor,
   parsePiecesWithdrawal,
   piecesApproveGate,
   legActionGate,
@@ -48,6 +49,9 @@ const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
   return { api, calls, passthrough };
 };
 /** Every pieces call goes through callPieces: problems carry the REAL http status. */
+/** what an admin reviewed: the Pending legs, sent with Approve (v1.9) */
+const expectedFor = (w: WithdrawalRes) => ({ expectedLegs: expectedLegsFor(w) });
+
 const out = async <T>(p: () => Promise<{ data: T }>): Promise<['ok', T] | ['err', ProblemLike]> => {
   const r = await callPieces(p, 'local failure');
   return r.kind === 'ok' ? ['ok', r.data] : ['err', r.problem];
@@ -103,6 +107,8 @@ describe('every problem code reaches the client as a matchable problem', () => {
     leg_not_failed: 'switch',
     leg_rail_changed: 'approve',
     pieces_unavailable: 'pieces',
+    legs_changed: 'approve',
+    amount_below_fee: 'quote',
   };
   const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
     switch (e) {
@@ -279,13 +285,15 @@ describe('admin flows through the real client + mock', () => {
     const w1 = await get_(api, WID.unverified);
     expect(piecesApproveGate(w1)).toEqual({ allowed: false, reason: 'unverified' });
     // the server refuses too
-    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0'));
+    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0', expectedFor(w1)));
     expect(problemCode(refused as ProblemLike)).toBe('sync_unverified');
     const [, synced] = await out(() => api.vWithdrawalSyncCreate(WID.unverified, '1.0'));
     const w2 = parsePiecesWithdrawal(synced);
     expect(w2).not.toBeNull();
     expect(piecesApproveGate(w2!).allowed).toBe(true);
-    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0', { payeeName: 'TAN AH KOW' }));
+    const [ak] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.unverified, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2!) }),
+    );
     expect(ak).toBe('ok');
     const w3 = await get_(api, WID.unverified);
     expect(w3.principal.status.status).toBe('Processing');
@@ -367,15 +375,60 @@ describe('dev-only switch', () => {
 describe('contract v1.3 through the client', () => {
   it('approve → 409 leg_rail_changed; switching the Pending card leg then lets Approve through', async () => {
     const { api } = make({ scenario: 'mixed', admin: true });
-    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0'));
-    expect(problemCode(refused as ProblemLike)).toBe('leg_rail_changed');
     const [, d] = await out(() => api.vWithdrawalDetail2(WID.railChanged, '1.0'));
     const w = parsePiecesWithdrawal(d)!;
+    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0', expectedFor(w)));
+    expect(problemCode(refused as ProblemLike)).toBe('leg_rail_changed');
     expect(legActionGate(w, w.legs![0].id, 'switchToPayNow', 'ready').allowed).toBe(true);
     const [sk] = await out(() => api.vWithdrawalLegSwitchToPaynowCreate(WID.railChanged, w.legs![0].id, '1.0'));
     expect(sk).toBe('ok');
-    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0', { payeeName: 'TAN AH KOW' }));
+    const [, d2] = await out(() => api.vWithdrawalDetail2(WID.railChanged, '1.0'));
+    const w2 = parsePiecesWithdrawal(d2)!;
+    const [ak] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.railChanged, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2) }),
+    );
     expect(ak).toBe('ok');
+  });
+});
+
+describe('contract v1.9: expectedLegs, Pay remaining legs, below-fee', () => {
+  it('Approve without the reviewed legs, or with other amounts, is refused with legs_changed and nothing is executed', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const [, d] = await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0'));
+    const w = parsePiecesWithdrawal(d)!;
+    const [, none] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0'));
+    expect(problemCode(none as ProblemLike)).toBe('legs_changed');
+    const stale = { expectedLegs: expectedLegsFor(w).map(l => ({ ...l, net: l.net + 1 })) };
+    const [, other] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0', stale));
+    expect(problemCode(other as ProblemLike)).toBe('legs_changed');
+    expect((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1]).toMatchObject({
+      principal: { status: { status: 'Pending' } },
+    });
+  });
+
+  it('failover: Pay remaining legs pays only the new PayNow leg and leaves the paid sibling alone', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const [, d] = await out(() => api.vWithdrawalDetail2(WID.failover, '1.0'));
+    const w = parsePiecesWithdrawal(d)!;
+    const card = w.legs![0];
+    await out(() => api.vWithdrawalLegSwitchToPaynowCreate(WID.failover, card.id, '1.0'));
+    const w2 = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.failover, '1.0')))[1])!;
+    // nothing paid automatically: the new leg is Pending and Approve is open for it
+    expect(piecesApproveGate(w2)).toEqual({ allowed: true, reason: null });
+    const [ak] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.failover, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2) }),
+    );
+    expect(ak).toBe('ok');
+    const w3 = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.failover, '1.0')))[1])!;
+    expect(w3.legs!.find(l => l.id === w.legs![1].id)!.status).toBe('Completed');
+    expect(w3.legs!.filter(l => l.rail === 'PayNow' && l.status === 'Processing')).toHaveLength(1);
+  });
+
+  it('a quote the fee would eat completely is refused with 400 amount_below_fee', async () => {
+    const { api } = make({ scenario: 'absorbedByFee' });
+    const [, e] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: [{ lotId: LOT.tiny, amount: 0.02 }] }));
+    expect(problemCode(e as ProblemLike)).toBe('amount_below_fee');
+    expect((e as ProblemLike).status).toBe(400);
   });
 });
 

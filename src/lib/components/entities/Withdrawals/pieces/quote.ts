@@ -226,8 +226,8 @@ export type CreateOutcome =
   /** unknown whether the withdrawal was created (network error, 5xx, ...) */
   | { kind: 'ambiguous'; problem: ProblemLike };
 
-export function classifyCreateError(e: ProblemLike): CreateOutcome {
-  const fresh = quoteFromProblem(e);
+export function classifyCreateError(e: ProblemLike, picks?: readonly WithdrawalPickReq[]): CreateOutcome {
+  const fresh = quoteFromProblem(e, picks);
   if (fresh) return { kind: 'quoteChanged', quote: fresh };
   if (e.status === 409 && problemCode(e) === 'quote_changed') return { kind: 'quoteChangedNoQuote' };
   if (isDefinitiveRejection(e)) return { kind: 'rejected', problem: e };

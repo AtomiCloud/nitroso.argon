@@ -75,6 +75,7 @@ export function buildPicks(pieces: readonly WithdrawalPieceRes[], sel: Selection
       errors[p.id] = parsed.error;
       continue;
     }
+    // piece amounts are floored to cents by the server (v1.9), so a displayed amount is always pickable
     if (parsed.cents > withdrawableCents(p)) {
       errors[p.id] = 'exceedsAvailable';
       continue;

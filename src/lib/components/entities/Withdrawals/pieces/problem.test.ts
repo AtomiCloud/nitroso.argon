@@ -123,13 +123,31 @@ describe('quote_changed', () => {
     expect(parseQuote({ ...r.quote, needsPayNowDetails: false })).toBeNull();
     const card = quote();
     expect(parseQuote({ ...card, needsPayNowDetails: true })).toBeNull();
-    const absorbed = {
-      ...r.quote,
-      payNowLeg: { ...r.quote.payNowLeg!, absorbedByFee: true },
-      needsPayNowDetails: false,
-    };
-    expect(parseQuote(absorbed)).not.toBeNull();
-    expect(parseQuote({ ...absorbed, needsPayNowDetails: true })).toBeNull();
+    // a PayNow leg the fee fully absorbed needs no details; claiming it does is a contradiction
+    const s2 = SCENARIOS.feeBiggerThanPayNow;
+    const ab = computeQuote({
+      pieces: s2.pieces,
+      feeSpec: s2.feeSpec,
+      picks: [
+        { lotId: LOT.card, amount: 10 },
+        { lotId: LOT.tiny, amount: 0.02 },
+      ],
+      verified: true,
+    });
+    if (!('quote' in ab)) throw new Error('x');
+    expect(ab.quote.payNowLeg?.absorbedByFee).toBe(true);
+    expect(parseQuote(ab.quote)).not.toBeNull();
+    expect(parseQuote({ ...ab.quote, needsPayNowDetails: true })).toBeNull();
+    // an "absorbed" leg that still has money left, or an allocation that does not add up, is refused
+    expect(parseQuote({ ...ab.quote, payNowLeg: { ...ab.quote.payNowLeg!, net: 0.01, fee: 0.01 } })).toBeNull();
+    expect(parseQuote({ ...r.quote, totalNet: r.quote.totalNet + 1 })).toBeNull();
+    // the quote must be for exactly the picks it was asked for
+    expect(parseQuote(r.quote, [{ lotId: LOT.payNow, amount: 26 }])).not.toBeNull();
+    expect(parseQuote(r.quote, [{ lotId: LOT.payNow, amount: 25 }])).toBeNull();
+    expect(parseQuote(r.quote, [{ lotId: LOT.card, amount: 26 }])).toBeNull();
+    // unavailable card metadata is legitimate
+    const q = quote();
+    expect(parseQuote({ ...q, cardLegs: [{ ...q.cardLegs[0], card: { brand: null, last4: null } }] })).not.toBeNull();
   });
 });
 

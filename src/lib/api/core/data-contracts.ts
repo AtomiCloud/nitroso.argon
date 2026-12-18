@@ -1343,6 +1343,21 @@ export interface WithdrawalPayoutRes {
  */
 export interface ApproveWithdrawalReq {
   payeeName?: string | null;
+  /**
+   * HAND-ADDED (pieces contract v1.9): the legs the admin reviewed. A Pieces
+   * approve always sends them; zinc answers 409 legs_changed (nothing executed)
+   * if the withdrawal no longer matches.
+   */
+  expectedLegs?: ApproveExpectedLegReq[] | null;
+}
+
+export interface ApproveExpectedLegReq {
+  legId: string;
+  status: string;
+  /** @format double */
+  gross: number;
+  /** @format double */
+  net: number;
 }
 
 /**
@@ -1648,7 +1663,13 @@ export type WithdrawalFlow = 'Legacy' | 'Pieces';
 export type WithdrawalLegRail = 'Card' | 'PayNow';
 
 export type WithdrawalLegStatus =
-  'Pending' | 'Processing' | 'Completed' | 'Failed' | 'SwitchedToPayNow' | 'Cancelled' | 'Skipped';
+  | 'Pending'
+  | 'Processing'
+  | 'Completed'
+  | 'Failed'
+  | 'SwitchedToPayNow'
+  | 'Cancelled'
+  | 'Skipped';
 
 export interface WithdrawalSyncDiffRes {
   /** @format uuid */

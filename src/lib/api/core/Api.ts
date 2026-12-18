@@ -2825,6 +2825,30 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (pieces contract v1.8) — customer cancels a Pending Pieces
+   * withdrawal; the reserved slices return to the same pieces.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalPiecesCancelCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/cancel
+   * @secure
+   */
+  vWithdrawalPiecesCancelCreate = (
+    id: string,
+    version: string,
+    data: CancelWithdrawalReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/cancel`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
    * HAND-ADDED (existing zinc admin endpoint) — per-user piece ledger with movements.
    *
    * @tags WalletPieces

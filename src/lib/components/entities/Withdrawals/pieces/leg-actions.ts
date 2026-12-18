@@ -8,7 +8,7 @@ import type { ApprovalStorage } from '../approval';
  * GET of the withdrawal has been read. In-memory state drives rendering;
  * sessionStorage keeps an unresolved attempt across reloads. No storage → locked.
  */
-export type LegLock = 'busy' | 'unknown';
+export type LegLock = 'busy' | 'unknown' | 'resolving';
 
 const states = writable<Readonly<Record<string, LegLock>>>({});
 export const legLocks = readonly(states);
@@ -96,7 +96,10 @@ export class LegActionGuard {
    * that is still running ('busy') is never resolved from here. Returns whether it did.
    */
   async resolve(key: string, reload: () => Promise<boolean>): Promise<boolean> {
-    if (get(states)[key] === 'busy') return false;
+    // only ONE recovery read at a time, and never over a running action: whoever holds the lock owns it
+    const current = get(states)[key];
+    if (current === 'busy' || current === 'resolving') return false;
+    setState(key, 'resolving');
     let fresh = false;
     try {
       fresh = await reload();

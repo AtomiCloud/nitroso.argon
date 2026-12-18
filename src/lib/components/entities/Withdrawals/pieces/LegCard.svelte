@@ -10,6 +10,7 @@
     import {lang, formatMoney, formatDate, formatDateTime} from "$lib/i18n";
     import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N} from "../payout";
     import {legReceiptUrl, legView} from "./legs";
+    import {CARD_UNKNOWN_KEY} from "./badges";
     import {REFUND_SLOW_DAYS, REFUND_TYPICAL_DAYS} from "../withdrawal";
 
     export let withdrawal: WithdrawalRes;
@@ -32,7 +33,7 @@
             <Card.Title class="flex items-center gap-2 text-lg">
                 {#if v.rail === 'Card'}
                     <CreditCard class="h-4 w-4"/>
-                    {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel}})}
+                    {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                 {:else}
                     <Smartphone class="h-4 w-4"/>
                     {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})}

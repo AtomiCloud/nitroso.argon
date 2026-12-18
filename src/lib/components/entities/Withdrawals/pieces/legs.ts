@@ -37,6 +37,16 @@ function validRefund(r: unknown): boolean {
   );
 }
 
+function validSlice(x: unknown): boolean {
+  return (
+    object(x) &&
+    typeof x.lotId === 'string' &&
+    finite(x.amount) &&
+    typeof x.source === 'string' &&
+    typeof x.pieceCreatedAt === 'string'
+  );
+}
+
 function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (!object(leg)) return false;
   if (typeof leg.id !== 'string' || !leg.id) return false;
@@ -47,35 +57,43 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (typeof leg.definitivelyFailed !== 'boolean' || typeof leg.railChanged !== 'boolean') return false;
   if (!('refund' in leg) || !('payout' in leg)) return false;
   if (!finite(leg.gross) || !finite(leg.fee) || !finite(leg.net)) return false;
-  if (!Array.isArray(leg.slices)) return false;
+  if (!Array.isArray(leg.slices) || !leg.slices.every(validSlice)) return false;
   if (leg.refund != null && !validRefund(leg.refund)) return false;
   if (leg.payout != null && !payoutIsValid(leg.payout)) return false;
-  // a card leg only ever has a refund, a PayNow leg only a payout
+  // contract v1.9: a refund exists only on a card leg, a payout only on a PayNow leg
   if (leg.rail === 'Card' && leg.payout != null) return false;
   if (leg.rail === 'PayNow' && leg.refund != null) return false;
+  // `definitivelyFailed` is THE server-computed failure signal: only a Failed leg has it, never a Completed one
   if (leg.definitivelyFailed) {
-    // "definitively failed" must agree with the rest of the leg's own evidence
     if (leg.status !== 'Failed') return false;
-    if (leg.rail === 'Card' && (leg.refund as { status?: string } | null)?.status === 'Settled') return false;
-    if (leg.rail === 'PayNow') {
-      const p = leg.payout as { definitivelyFailed?: boolean; postSettlementFailure?: boolean } | null;
-      if (!p || p.definitivelyFailed !== true || p.postSettlementFailure === true) return false;
-    }
+    if ((leg.refund as { status?: string } | null)?.status === 'Settled') return false;
   }
   return true;
 }
 
+/** Cents of a leg, for the completeness check only. */
+const c = (n: number): number => Math.round(n * 100);
+
 /**
  * Validate a full Pieces withdrawal payload (principal + legs). Anything partial
- * is refused, so a truncated response can never prove another payment is safe.
+ * is refused, so a truncated response can never prove another payment is safe:
+ * every safety field must be present, ids unique, and the legs that still carry
+ * money must add up to the withdrawal's total (a missing sibling is caught).
  */
 export function parsePiecesWithdrawal(value: unknown): WithdrawalRes | null {
   if (!object(value)) return null;
   const principal = parseWithdrawalPrincipal(value.principal);
   if (!principal || !isPiecesFlow(principal)) return null;
   if (!Array.isArray(value.legs) || !value.legs.every(validLeg)) return null;
-  if (new Set(value.legs.map(l => (l as { id: string }).id)).size !== value.legs.length) return null;
+  const legs = value.legs as WithdrawalLegRes[];
+  if (new Set(legs.map(l => l.id)).size !== legs.length) return null;
   if (typeof principal.verified !== 'boolean') return null;
+  // legs moved to PayNow are replaced by the leg that took their slices: count each cent once
+  const moved = legs.filter(l => l.status === 'SwitchedToPayNow');
+  const carried = legs.filter(l => l.status !== 'SwitchedToPayNow').reduce((a, l) => a + c(l.gross), 0);
+  // slack: per-leg rounding, and the fee a moved leg had already been charged
+  const slack = legs.length + moved.reduce((a, l) => a + c(l.fee), 0);
+  if (Math.abs(carried - c(principal.record.amount)) > slack) return null;
   return value as unknown as WithdrawalRes;
 }
 
@@ -90,6 +108,7 @@ export type ApproveBlockReason =
   | 'status'
   | 'noLegs'
   | 'nothingToPay'
+  | 'unconfirmed'
   | 'inFlight'
   | 'needsLegResolution'
   | 'railChanged'
@@ -104,18 +123,34 @@ const blocked = (reason: ApproveBlockReason): ApproveGate => ({ allowed: false, 
 const APPROVABLE_STATUSES = new Set(['Pending', 'Processing', 'RequireManualIntervention']);
 
 /**
- * Is this leg one Approve would execute? Nothing may have started for it: a
- * card leg has no refund yet; a PayNow leg has no payout, or its payout was
- * DEFINITIVELY failed by Airwallex (a safe retry; never after a post-settlement
- * failure). Absence of evidence is not enough on its own: the parser has
- * already required the evidence fields to be present.
+ * Has this leg been claimed / started? Any refund or payout, or any status
+ * beyond Pending, counts.
+ */
+const hasStarted = (leg: WithdrawalLegRes): boolean =>
+  leg.refund != null || leg.payout != null || leg.status !== 'Pending';
+
+/**
+ * A Processing leg Airwallex has not confirmed yet (no refund id / transfer id):
+ * Approve would RE-DRIVE it (same attempt) as well as paying the Pending legs
+ * (contract v1.8). That is more than the dialog discloses, so such a leg blocks
+ * Approve until it is confirmed or reconciled.
+ */
+export function isUnconfirmedInFlight(leg: WithdrawalLegRes): boolean {
+  if (leg.status !== 'Processing') return false;
+  const confirmed = !!(leg.refund?.airwallexRefundId || leg.payout?.transferId || leg.payout?.confirmationNumber);
+  return !confirmed;
+}
+
+/**
+ * Is this leg one Approve would execute (a new attempt)? contract v1.8: only legs
+ * that are still Pending, and untouched: no refund, and no payout unless Airwallex
+ * DEFINITIVELY failed the earlier attempt (never after a post-settlement failure).
  */
 export function isExecutableLeg(leg: WithdrawalLegRes): boolean {
-  if (leg.absorbedByFee || RETIRED_LEG_STATUSES.has(leg.status)) return false;
-  if (leg.rail === 'Card') return leg.status === 'Pending' && leg.refund == null && !leg.definitivelyFailed;
-  const retriable = leg.payout?.definitivelyFailed === true && leg.payout?.postSettlementFailure !== true;
-  if (leg.payout != null) return retriable && (leg.status === 'Pending' || leg.status === 'Failed');
-  return leg.status === 'Pending';
+  if (leg.absorbedByFee || RETIRED_LEG_STATUSES.has(leg.status) || leg.status !== 'Pending') return false;
+  if (leg.refund != null || leg.definitivelyFailed) return false;
+  if (leg.payout == null) return true;
+  return leg.payout.definitivelyFailed === true && leg.payout.postSettlementFailure !== true;
 }
 
 /** The legs a press of Approve would pay (contract v1.5: only the still-Pending ones). */
@@ -139,13 +174,18 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   const live = legsOf(w).filter(l => !l.absorbedByFee && !RETIRED_LEG_STATUSES.has(l.status));
   if (live.length === 0) return blocked('noLegs');
   if (legsOf(w).some(l => l.payout?.postSettlementFailure === true)) return blocked('postSettlement');
-  // a Pending card leg that can no longer use the card: switch it first
-  if (live.some(l => l.rail === 'Card' && l.railChanged === true && isExecutableLeg(l))) return blocked('railChanged');
   const exec = live.filter(isExecutableLeg);
+  // a Pending card leg that can no longer use the card: switch it first
+  if (exec.some(l => l.rail === 'Card' && l.railChanged === true)) return blocked('railChanged');
+  // an unconfirmed in-flight leg would be re-driven by the same press: not disclosed, so blocked
+  if (live.some(isUnconfirmedInFlight)) return blocked('unconfirmed');
   if (status === 'Pending') {
-    // nothing may have started: a failed card leg needs resolving, anything else in flight blocks
+    // nothing may be mid-flight, and a failed card leg needs resolving first;
+    // siblings already Completed (e.g. a failover) do not matter
     if (live.some(l => l.rail === 'Card' && l.definitivelyFailed)) return blocked('needsLegResolution');
-    if (exec.length !== live.length) return blocked('inFlight');
+    if (live.some(l => l.status === 'Processing' || (hasStarted(l) && !exec.includes(l) && l.status !== 'Completed')))
+      return blocked('inFlight');
+    if (exec.length === 0) return blocked('nothingToPay');
   } else if (exec.length === 0) {
     return blocked('nothingToPay');
   }
@@ -184,7 +224,13 @@ export function piecesApproveAvailability(
 
 export type LegAction = 'switchToPayNow' | 'markPaid';
 export type LegActionBlockReason =
-  'invalid' | 'terminal' | 'notFailed' | 'wrongRail' | 'postSettlement' | 'locked' | 'unverified';
+  | 'invalid'
+  | 'terminal'
+  | 'notFailed'
+  | 'wrongRail'
+  | 'postSettlement'
+  | 'locked'
+  | 'unverified';
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -219,7 +265,6 @@ export function legActionGate(
     leg.railChanged === true &&
     leg.refund == null;
   if (!railChangedPending && (leg.definitivelyFailed !== true || leg.status !== 'Failed')) return no('notFailed');
-  if (leg.rail === 'PayNow' && leg.payout?.definitivelyFailed !== true) return no('notFailed');
   return { allowed: true, reason: null };
 }
 
@@ -236,11 +281,9 @@ export function resyncAllowed(w: WithdrawalRes, state: ApprovalState): boolean {
 /** Customer: cancel is for a Pending withdrawal whose legs have not started at all. */
 export function customerCanCancelPieces(w: WithdrawalRes): boolean {
   if (!parsePiecesWithdrawal(w) || w.principal.status.status !== 'Pending') return false;
-  const legs = legsOf(w);
-  return (
-    legs.length > 0 &&
-    legs.every(l => l.refund == null && l.payout == null && (l.status === 'Pending' || l.status === 'Skipped'))
-  );
+  // legs the server retired (moved to PayNow) or that carry nothing do not matter; every live leg must be untouched
+  const live = legsOf(w).filter(l => !l.absorbedByFee && !RETIRED_LEG_STATUSES.has(l.status));
+  return live.length > 0 && live.every(l => !hasStarted(l) && !l.definitivelyFailed);
 }
 
 /**
@@ -387,3 +430,14 @@ export function piecesWithdrawalView(w: WithdrawalRes, opts: { admin: boolean; n
     manualReason: w.principal.manualReason ?? null,
   };
 }
+
+/** What the admin reviewed: the legs this press would pay, in a comparable form. */
+export function expectedLegsFor(w: WithdrawalRes): { legId: string; status: string; gross: number; net: number }[] {
+  return executableLegs(w).map(x => ({ legId: x.id, status: x.status, gross: x.gross, net: x.net }));
+}
+
+/** A signature of the reviewed legs: if it changes, the confirmation must be reviewed again. */
+export const legsSignature = (w: WithdrawalRes): string =>
+  expectedLegsFor(w)
+    .map(x => `${x.legId}:${x.status}:${Math.round(x.gross * 100)}:${Math.round(x.net * 100)}`)
+    .join('|');

@@ -1987,7 +1987,9 @@
         "sync_unverified": "A payment could not be verified yet. Re-sync and try again.",
         "leg_not_failed": "That part of the withdrawal has not definitively failed.",
         "leg_rail_changed": "A card refund is no longer possible for one part. Switch it to PayNow first.",
-        "pieces_unavailable": "Withdrawals are paused for your wallet while we check it. Please contact support."
+        "pieces_unavailable": "Withdrawals are paused for your wallet while we check it. Please contact support.",
+        "legs_changed": "The withdrawal changed while you were reviewing it. Nothing was paid. Please review it again.",
+        "amount_below_fee": "That amount is too small: the fee would take all of it."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2033,7 +2035,9 @@
         "instructions": "Approving starts every part below at once: card refunds are requested and the PayNow payout is sent now.",
         "started": "Approved. The payments have started.",
         "payRemaining": "Pay remaining legs",
-        "instructionsRemaining": "Approving now pays only the parts below that are still waiting. Parts already paid or in progress are left alone."
+        "instructionsRemaining": "Approving now pays only the parts below that are still waiting. Parts already paid or in progress are left alone.",
+        "changed": "The legs changed since you opened this. Nothing was sent. Please review again.",
+        "legBusy": "A change to one of the legs is still in progress. Wait for it to finish."
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",
@@ -2045,7 +2049,8 @@
         "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
         "noDetails": "The PayNow name or number is missing.",
         "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first.",
-        "nothingToPay": "No part of this withdrawal is waiting to be paid."
+        "nothingToPay": "No part of this withdrawal is waiting to be paid.",
+        "unconfirmed": "A payment is still waiting for Airwallex to confirm it. Wait until it is confirmed before paying other parts."
       },
       "admin": {
         "title": "Admin",
@@ -2095,6 +2100,12 @@
         "Usable": "Usable",
         "BookingReserve": "Booking reserve",
         "WithdrawReserve": "Withdraw reserve"
+      },
+      "cardUnknown": "your card",
+      "reconcile": {
+        "created": "Your withdrawal was created. You can find it in your list.",
+        "none": "No new withdrawal was created. You can try again.",
+        "failed": "We could not check your withdrawals. Please try again."
       }
     }
   },

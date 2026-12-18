@@ -7,6 +7,7 @@
     import {lang, formatMoney, formatTime} from "$lib/i18n";
     import {quoteExpired, quoteView, type QuoteState} from "./quote";
     import {problemI18nKey} from "./problem";
+    import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let state: QuoteState;
     /** the picks currently on screen; a quote for other picks is never shown as current */
@@ -35,7 +36,7 @@
     {:else if view}
         {#each view.cardLines as l (l.lotId)}
             <div class="flex justify-between gap-2" data-testid="quote-card-line">
-                <span>{$_('withdrawals.pieces.quote.cardLine', {locale: $lang, values: {card: l.label}})}</span>
+                <span>{$_('withdrawals.pieces.quote.cardLine', {locale: $lang, values: {card: l.label || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}</span>
                 <span class="tabular-nums">
                     {#if l.absorbedByFee}
                         <span class="text-muted-foreground">{$_('withdrawals.pieces.quote.absorbed', {locale: $lang})}</span>

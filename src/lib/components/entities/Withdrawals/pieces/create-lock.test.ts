@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import type { ApprovalStorage } from '../approval';
-import { acknowledgeUnresolvedCreate, createLock, isCreateLocked, runCreate } from './create-lock';
+import { createLock, isCreateLocked, reconcileUnresolvedCreate, runCreate } from './create-lock';
 import type { CreateOutcome } from './quote';
 
 const mem = (): ApprovalStorage & { data: Map<string, string> } => {
@@ -14,9 +14,11 @@ const mem = (): ApprovalStorage & { data: Map<string, string> } => {
   };
 };
 const created = async (): Promise<CreateOutcome> => ({ kind: 'created' });
+const lost = async (): Promise<CreateOutcome> => ({ kind: 'ambiguous', problem: { status: 503 } });
+const NOW = () => new Date('2026-12-18T04:00:00Z');
 
 describe('create lock', () => {
-  it('created and definitive refusals unlock', async () => {
+  it('created, definitive refusals and fresh quotes unlock', async () => {
     const s = mem();
     expect((await runCreate(created, s)).kind).toBe('created');
     expect(isCreateLocked(get(createLock), s)).toBe(false);
@@ -34,22 +36,38 @@ describe('create lock', () => {
     let called = 0;
     expect((await runCreate(async () => (called++, { kind: 'created' } as CreateOutcome), s)).kind).toBe('locked');
     expect(called).toBe(0);
-    expect(acknowledgeUnresolvedCreate(s)).toBe(false); // a running create cannot be acknowledged away
+    expect(await reconcileUnresolvedCreate(async () => [], s)).toBe('busy'); // a running create is never reconciled away
     release({ kind: 'created' });
     expect((await first).kind).toBe('created');
     expect(isCreateLocked(get(createLock), s)).toBe(false);
   });
 
-  it('a lost response keeps it locked, across reloads, until the customer acknowledges', async () => {
+  it('a lost response keeps it locked, across reloads, until a fresh read of the list succeeds', async () => {
     const s = mem();
-    const r = await runCreate(async () => ({ kind: 'ambiguous', problem: { status: 503 } }), s);
-    expect(r.kind).toBe('ambiguous');
+    expect((await runCreate(lost, s, NOW)).kind).toBe('ambiguous');
     expect(isCreateLocked(get(createLock), s)).toBe(true);
     expect(isCreateLocked(null, s)).toBe(true); // fresh page: only storage remembers
     expect((await runCreate(created, s)).kind).toBe('locked');
-    expect(acknowledgeUnresolvedCreate(s)).toBe(true);
+    // a failed read changes nothing
+    expect(await reconcileUnresolvedCreate(async () => null, s)).toBe('failed');
+    expect(
+      await reconcileUnresolvedCreate(async () => {
+        throw new Error('offline');
+      }, s),
+    ).toBe('failed');
+    expect(isCreateLocked(get(createLock), s)).toBe(true);
+    expect(get(createLock)).toBe('unknown');
+    // a successful read lifts it and says whether a withdrawal showed up since the attempt
+    expect(await reconcileUnresolvedCreate(async () => [{ createAt: '2026-12-18T04:00:30Z' }], s)).toBe('created');
     expect(isCreateLocked(get(createLock), s)).toBe(false);
     expect((await runCreate(created, s)).kind).toBe('created');
+  });
+
+  it('reconcile reports none when nothing new appeared', async () => {
+    const s = mem();
+    await runCreate(lost, s, NOW);
+    expect(await reconcileUnresolvedCreate(async () => [{ createAt: '2026-12-01T00:00:00Z' }], s)).toBe('none');
+    expect(isCreateLocked(get(createLock), s)).toBe(false);
   });
 
   it('a thrown call is treated as a lost response', async () => {
@@ -59,7 +77,7 @@ describe('create lock', () => {
     }, s);
     expect(r.kind).toBe('ambiguous');
     expect(isCreateLocked(get(createLock), s)).toBe(true);
-    acknowledgeUnresolvedCreate(s);
+    await reconcileUnresolvedCreate(async () => [], s);
   });
 
   it('fails closed without storage', async () => {
@@ -76,6 +94,6 @@ describe('create lock', () => {
     };
     expect(isCreateLocked(null, broken)).toBe(true);
     expect((await runCreate(created, broken)).kind).toBe('locked');
-    acknowledgeUnresolvedCreate(mem());
+    await reconcileUnresolvedCreate(async () => [], mem());
   });
 });

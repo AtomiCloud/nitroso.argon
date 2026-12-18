@@ -35,9 +35,11 @@
         syncing = true;
         const id = withdrawal.principal.id;
         const r = await callPieces(() => $api.vWithdrawalSyncCreate(id, "1.0"), $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
-        if (r.kind === 'ok') {
+        // a re-sync only counts when it answers with a valid withdrawal of THIS id
+        const synced = r.kind === 'ok' ? parsePiecesWithdrawal(r.data) : null;
+        if (r.kind === 'ok' && synced && synced.principal.id === id) {
             // the sync response only refreshes the screen; what unlocks Approve is a fresh GET
-            const fresh = parsePiecesWithdrawal(r.data);
+            const fresh = synced;
             if (fresh && fresh.principal.id === id) {
                 withdrawal = fresh;
                 dispatch('updated', fresh);
@@ -46,7 +48,7 @@
                 const res = await $api.vWithdrawalDetail2(id, "1.0", undefined, {cache: 'no-store'});
                 if (!res.ok) throw new Error('reload failed');
                 const reread = parsePiecesWithdrawal(res.data);
-                if (reread) {
+                if (reread && reread.principal.id === id) {
                     withdrawal = reread;
                     dispatch('updated', reread);
                 }
@@ -55,8 +57,8 @@
             toast.info($_('withdrawals.pieces.admin.resynced', {locale: $lang}));
             invalidateAll();
         } else {
-            console.error(r.problem);
-            toast.error(r.problem.detail ?? $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
+            if (r.kind === 'problem') console.error(r.problem);
+            toast.error((r.kind === 'problem' ? r.problem.detail : null) ?? $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
         }
         syncing = false;
     }
