@@ -102,9 +102,9 @@
     }
 </script>
 
-{#if leg.definitivelyFailed}
+{#if leg.definitivelyFailed || (leg.rail === 'Card' && leg.railChanged === true)}
     <div class="flex flex-col gap-2 pt-2 border-t" data-testid="leg-actions-{leg.id}">
-        <p class="text-sm text-destructive">{$_('withdrawals.pieces.leg.failedHint', {locale: $lang})}</p>
+        <p class="text-sm text-destructive">{$_(leg.definitivelyFailed ? 'withdrawals.pieces.leg.failedHint' : 'withdrawals.pieces.leg.railChangedHint', {locale: $lang})}</p>
         <div class="flex flex-wrap gap-2">
             {#if leg.rail === 'Card'}
                 <Dialog.Root bind:open={switchOpen}>

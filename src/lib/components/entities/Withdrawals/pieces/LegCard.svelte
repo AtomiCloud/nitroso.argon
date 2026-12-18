@@ -68,6 +68,9 @@
                 <Badge class={PAYOUT_STAGE_BADGE[v.payout]}>{$_(PAYOUT_STAGE_I18N[v.payout], {locale: $lang})}</Badge>
             </div>
         {/if}
+        {#if admin && leg.railChanged === true}
+            <p class="text-xs text-destructive" data-testid="leg-rail-changed">{$_('withdrawals.pieces.leg.railChanged', {locale: $lang, values: {reason: $_(`withdrawals.pieces.reason.${leg.railChangedReason ?? 'unknown'}`, {locale: $lang})}})}</p>
+        {/if}
         {#if v.completedAt}
             <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatDateTime(v.completedAt, $lang)}})}</p>
         {/if}

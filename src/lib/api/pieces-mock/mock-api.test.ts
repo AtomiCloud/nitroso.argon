@@ -102,6 +102,8 @@ describe('every problem code reaches the client as a matchable problem', () => {
     withdrawal_flow_upgraded: 'create',
     sync_unverified: 'approve',
     leg_not_failed: 'switch',
+    leg_rail_changed: 'approve',
+    pieces_unavailable: 'pieces',
   };
   const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
     switch (e) {
@@ -358,5 +360,20 @@ describe('dev-only switch', () => {
     expect(res.status).toBe(200);
     expect(parsePieces(await res.json())).not.toBeNull();
     vi.unstubAllEnvs();
+  });
+});
+
+describe('contract v1.3 through the client', () => {
+  it('approve → 409 leg_rail_changed; switching the Pending card leg then lets Approve through', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0'));
+    expect(problemCode(refused as ProblemLike)).toBe('leg_rail_changed');
+    const [, d] = await out(() => api.vWithdrawalDetail2(WID.railChanged, '1.0'));
+    const w = parsePiecesWithdrawal(d)!;
+    expect(legActionGate(w, w.legs![0].id, 'switchToPayNow', 'ready').allowed).toBe(true);
+    const [sk] = await out(() => api.vWithdrawalLegSwitchToPaynowCreate(WID.railChanged, w.legs![0].id, '1.0'));
+    expect(sk).toBe('ok');
+    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0', { payeeName: 'TAN AH KOW' }));
+    expect(ak).toBe('ok');
   });
 });

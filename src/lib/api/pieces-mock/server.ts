@@ -62,6 +62,8 @@ const STATUS_FOR: Record<PiecesProblemCode, number> = {
   withdrawal_flow_upgraded: 400,
   sync_unverified: 409,
   leg_not_failed: 409,
+  leg_rail_changed: 409,
+  pieces_unavailable: 409,
 };
 
 export function problemBody(code: PiecesProblemCode, extra: Json = {}, detail?: string): Json {
@@ -396,6 +398,8 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
     if (method === 'POST' && rest === 'approve') {
       const f = forced('approve');
       if (f) return f;
+      if ((cur.legs ?? []).some(l => l.rail === 'Card' && l.status === 'Pending' && l.railChanged === true))
+        return json(409, problemBody('leg_rail_changed'));
       if (cur.principal.verified === false || (cur.legs ?? []).some(l => !l.absorbedByFee && !l.verified))
         return json(409, problemBody('sync_unverified'));
       return json(
@@ -414,7 +418,12 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const f = forced(leg[2] === 'mark-paid' ? 'markPaid' : 'switch');
       if (f) return f;
       const target = (cur.legs ?? []).find(l => l.id === leg[1]);
-      if (!target?.definitivelyFailed) return json(409, problemBody('leg_not_failed'));
+      const allowed =
+        leg[2] === 'mark-paid'
+          ? target?.definitivelyFailed
+          : target?.definitivelyFailed ||
+            (target?.rail === 'Card' && target.status === 'Pending' && target.railChanged === true);
+      if (!allowed) return json(409, problemBody('leg_not_failed'));
       return json(
         200,
         redact(

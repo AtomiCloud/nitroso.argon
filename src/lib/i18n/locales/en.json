@@ -1984,7 +1984,9 @@
         "payee_name_invalid": "That name is not valid for PayNow.",
         "withdrawal_flow_upgraded": "Withdrawals have been upgraded. Please reload the page and try again.",
         "sync_unverified": "A payment could not be verified yet. Re-sync and try again.",
-        "leg_not_failed": "That part of the withdrawal has not definitively failed."
+        "leg_not_failed": "That part of the withdrawal has not definitively failed.",
+        "leg_rail_changed": "A card refund is no longer possible for one part. Switch it to PayNow first.",
+        "pieces_unavailable": "Withdrawals are paused for your wallet while we check it. Please contact support."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2012,7 +2014,9 @@
         "markPaidConfirm": "Confirm {amount} was already paid by hand, and upload the receipt.",
         "markPaidDone": "Marked as paid.",
         "actionFailed": "That action failed.",
-        "unclear": "We could not confirm what happened. Actions stay locked until the status is refreshed."
+        "unclear": "We could not confirm what happened. Actions stay locked until the status is refreshed.",
+        "railChangedHint": "The card can no longer take this refund. Switch it to PayNow.",
+        "railChanged": "Card refund no longer possible: {reason}"
       },
       "legStatus": {
         "Pending": "Pending",
@@ -2035,7 +2039,8 @@
         "needsLegResolution": "A card refund failed. Switch it to PayNow or mark it paid first.",
         "postSettlement": "A payout was paid and then failed. Finance must reconcile it by hand.",
         "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
-        "noDetails": "The PayNow name or number is missing."
+        "noDetails": "The PayNow name or number is missing.",
+        "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first."
       },
       "admin": {
         "title": "Admin",

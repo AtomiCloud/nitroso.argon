@@ -42,6 +42,7 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (typeof leg.status !== 'string' || !LEG_STATUSES.includes(leg.status)) return false;
   if (typeof leg.absorbedByFee !== 'boolean' || typeof leg.verified !== 'boolean') return false;
   if (typeof leg.definitivelyFailed !== 'boolean') return false;
+  if (leg.railChanged != null && typeof leg.railChanged !== 'boolean') return false;
   if (!finite(leg.gross) || !finite(leg.fee) || !finite(leg.net)) return false;
   if (!Array.isArray(leg.slices)) return false;
   if (leg.refund != null && !validRefund(leg.refund)) return false;
@@ -69,7 +70,15 @@ export const legsOf = (w: Pick<WithdrawalRes, 'legs'>): WithdrawalLegRes[] => w.
 // ---------------------------------------------------------------------------
 
 export type ApproveBlockReason =
-  'invalid' | 'status' | 'noLegs' | 'inFlight' | 'needsLegResolution' | 'postSettlement' | 'unverified' | 'noDetails';
+  | 'invalid'
+  | 'status'
+  | 'noLegs'
+  | 'inFlight'
+  | 'needsLegResolution'
+  | 'railChanged'
+  | 'postSettlement'
+  | 'unverified'
+  | 'noDetails';
 
 export type ApproveGate = { allowed: true; reason: null } | { allowed: false; reason: ApproveBlockReason };
 
@@ -90,6 +99,8 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   for (const leg of legs) {
     if (leg.payout?.postSettlementFailure === true) return blocked('postSettlement');
     if (leg.definitivelyFailed && leg.rail === 'Card') return blocked('needsLegResolution');
+    // the card can no longer take this refund: the admin switches it to PayNow first
+    if (leg.rail === 'Card' && leg.railChanged === true) return blocked('railChanged');
     if (leg.rail === 'Card') {
       if (leg.status !== 'Pending' || leg.refund != null) return blocked('inFlight');
     } else {
@@ -131,7 +142,8 @@ export type LegActionGate = { allowed: true; reason: null } | { allowed: false; 
 /**
  * Switch to PayNow / Mark paid exist only for a leg Airwallex DEFINITIVELY
  * failed (the server says `definitivelyFailed`; its absence is never
- * permission). Switch is for card legs; Mark paid for a failed card leg or a
+ * permission). Switch is for card legs (a still-Pending card leg whose rail
+ * changed may also be switched); Mark paid for a failed card leg or a
  * failed PayNow leg (and never after a post-settlement failure — that is
  * finance's manual reconciliation).
  */
@@ -149,8 +161,15 @@ export function legActionGate(
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (leg.payout?.postSettlementFailure === true) return no('postSettlement');
-  if (leg.definitivelyFailed !== true || leg.status !== 'Failed') return no('notFailed');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
+  // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)
+  const railChangedPending =
+    action === 'switchToPayNow' &&
+    leg.rail === 'Card' &&
+    leg.status === 'Pending' &&
+    leg.railChanged === true &&
+    leg.refund == null;
+  if (!railChangedPending && (leg.definitivelyFailed !== true || leg.status !== 'Failed')) return no('notFailed');
   if (leg.rail === 'PayNow' && leg.payout?.definitivelyFailed !== true) return no('notFailed');
   return { allowed: true, reason: null };
 }

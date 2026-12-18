@@ -1984,7 +1984,9 @@
         "payee_name_invalid": "Nama itu tidak sah untuk PayNow.",
         "withdrawal_flow_upgraded": "Pengeluaran telah dinaik taraf. Sila muat semula halaman dan cuba lagi.",
         "sync_unverified": "Satu bayaran belum dapat disahkan. Segerak semula dan cuba lagi.",
-        "leg_not_failed": "Bahagian pengeluaran itu belum gagal secara muktamad."
+        "leg_not_failed": "Bahagian pengeluaran itu belum gagal secara muktamad.",
+        "leg_rail_changed": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian. Tukar ke PayNow dahulu.",
+        "pieces_unavailable": "Pengeluaran dihentikan buat sementara untuk dompet anda semasa kami menyemaknya. Sila hubungi sokongan."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2012,7 +2014,9 @@
         "markPaidConfirm": "Sahkan {amount} telah dibayar secara manual, dan muat naik resit.",
         "markPaidDone": "Ditandakan sebagai dibayar.",
         "actionFailed": "Tindakan itu gagal.",
-        "unclear": "Kami tidak dapat mengesahkan apa yang berlaku. Tindakan kekal dikunci sehingga status dimuat semula."
+        "unclear": "Kami tidak dapat mengesahkan apa yang berlaku. Tindakan kekal dikunci sehingga status dimuat semula.",
+        "railChangedHint": "Kad tidak lagi boleh menerima bayaran balik ini. Tukar ke PayNow.",
+        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan: {reason}"
       },
       "legStatus": {
         "Pending": "Menunggu",
@@ -2035,7 +2039,8 @@
         "needsLegResolution": "Satu bayaran balik kad gagal. Tukar ke PayNow atau tandakan dibayar dahulu.",
         "postSettlement": "Satu bayaran telah dibayar kemudian gagal. Kewangan mesti menyelaraskannya secara manual.",
         "unverified": "Satu bahagian belum disahkan dengan Airwallex. Tekan Segerak semula dahulu.",
-        "noDetails": "Nama atau nombor PayNow tiada."
+        "noDetails": "Nama atau nombor PayNow tiada.",
+        "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu."
       },
       "admin": {
         "title": "Admin",

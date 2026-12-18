@@ -1697,6 +1697,14 @@ export interface WithdrawalLegRes {
    * principal.payoutReceipt is always null; receipts are read from legs only.
    */
   receipt?: PayoutReceiptRes | null;
+  /**
+   * Contract v1.3: a Pending card leg that no longer qualifies for the card rail
+   * (age, refund room, card refund disabled). Approve refuses it; the admin may
+   * switch it to PayNow.
+   */
+  railChanged?: boolean;
+  /** too_old | no_refund_room | card_refund_disabled */
+  railChangedReason?: string | null;
 }
 
 /** Wallet-pieces admin ledger (existing zinc endpoint; shape from zinc WalletPiecesDetails). */

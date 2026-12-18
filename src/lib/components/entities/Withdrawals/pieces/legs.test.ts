@@ -380,3 +380,40 @@ describe('customer-only affordances', () => {
     expect(customerCanCancelPieces({ ...mixed(), legs: undefined } as never)).toBe(false);
   });
 });
+
+describe('contract v1.3: railChanged card leg', () => {
+  const changed = () => w(WID.railChanged);
+  const cardId = () => changed().legs![0].id;
+
+  it('Approve is refused until the leg is switched', () => {
+    expect(piecesApproveGate(changed())).toEqual({ allowed: false, reason: 'railChanged' });
+    expect(piecesApproveAvailability(changed(), 'ready').allowed).toBe(false);
+  });
+  it('Switch to PayNow is allowed for the still-Pending card leg; Mark paid is not (nothing was attempted)', () => {
+    expect(legActionGate(changed(), cardId(), 'switchToPayNow', 'ready')).toEqual({ allowed: true, reason: null });
+    expect(legActionGate(changed(), cardId(), 'markPaid', 'ready').reason).toBe('notFailed');
+  });
+  it('not once a refund exists for it, nor when the flag is absent or the leg is not a card leg', () => {
+    const refund = { paymentIntentId: 'i', amount: 20, status: 'Created', createdAt: '2026-12-18T03:20:00Z' };
+    expect(
+      legActionGate(
+        withLegs(changed(), l => l.map((x, i) => (i === 0 ? { ...x, refund } : x))),
+        cardId(),
+        'switchToPayNow',
+        'ready',
+      ).allowed,
+    ).toBe(false);
+    expect(
+      legActionGate(
+        withLegs(changed(), l => l.map((x, i) => (i === 0 ? { ...x, railChanged: false } : x))),
+        cardId(),
+        'switchToPayNow',
+        'ready',
+      ).reason,
+    ).toBe('notFailed');
+    expect(legActionGate(changed(), changed().legs![1].id, 'switchToPayNow', 'ready').reason).toBe('wrongRail');
+  });
+  it('a malformed railChanged is refused', () => {
+    expect(parsePiecesWithdrawal(withLegs(changed(), l => [{ ...l[0], railChanged: 'yes' as never }]))).toBeNull();
+  });
+});

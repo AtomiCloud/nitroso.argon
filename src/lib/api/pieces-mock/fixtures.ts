@@ -197,6 +197,7 @@ export const WID = {
   payNowOnly: 'aaaaaaaa-0000-4000-8000-000000000007',
   legacy: 'aaaaaaaa-0000-4000-8000-000000000008',
   failover: 'aaaaaaaa-0000-4000-8000-000000000009',
+  railChanged: 'aaaaaaaa-0000-4000-8000-000000000010',
 } as const;
 
 export const WALLET_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
@@ -387,6 +388,9 @@ export const WITHDRAWALS: Record<string, () => WithdrawalRes> = {
         receipt: { key: 'r-first', url: 'https://example.com/receipt-first.pdf' },
       }),
     ]),
+  /** the card leg aged out of the refund window before approval: Approve refuses until it is switched */
+  [WID.railChanged]: () =>
+    wrap(principal(WID.railChanged), [cardLeg({ railChanged: true, railChangedReason: 'too_old' }), payNowLeg()]),
   [WID.legacy]: () =>
     ({
       principal: {

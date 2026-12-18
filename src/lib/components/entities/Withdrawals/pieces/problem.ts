@@ -18,6 +18,8 @@ export const PIECES_PROBLEM_CODES = [
   'withdrawal_flow_upgraded',
   'sync_unverified',
   'leg_not_failed',
+  'leg_rail_changed',
+  'pieces_unavailable',
 ] as const;
 
 export type PiecesProblemCode = (typeof PIECES_PROBLEM_CODES)[number];

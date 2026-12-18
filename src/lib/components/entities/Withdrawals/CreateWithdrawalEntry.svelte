@@ -20,7 +20,7 @@
     import {lang} from "$lib/i18n";
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
     import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
-    import {parsePieces, shouldUseLegacyForm} from "./pieces/problem";
+    import {parsePieces, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
 
     export let userId: string;
     export let wallet: WalletPrincipalRes;
@@ -28,9 +28,11 @@
     type Mode = "loading" | "legacy" | "pieces" | "error";
     let mode: Mode = "loading";
     let initial: WithdrawalPiecesRes | null = null;
+    let failure: ProblemLike | null = null;
 
     async function probe() {
         mode = "loading";
+        failure = null;
         await toResult(() => $api.vWithdrawalPiecesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}))
             .match({
                 ok: (res: WithdrawalPiecesRes) => {
@@ -44,7 +46,10 @@
                 },
                 err: (e: ProblemDetails) => {
                     mode = shouldUseLegacyForm(e) ? "legacy" : "error";
-                    if (mode === "error") console.error(e);
+                    if (mode === "error") {
+                        failure = e as ProblemLike;
+                        console.error(e);
+                    }
                 },
             });
     }
@@ -58,7 +63,7 @@
     <CreatePiecesWithdrawal {initial}/>
 {:else if mode === "error"}
     <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
-        <p class="text-sm text-destructive">{$_('withdrawals.pieces.loadFailed', {locale: $lang})}</p>
+        <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>
         <Button variant="outline" size="sm" on:click={probe}>{$_('actions.retry', {locale: $lang})}</Button>
     </div>
 {:else}

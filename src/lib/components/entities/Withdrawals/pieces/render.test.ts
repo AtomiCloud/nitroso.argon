@@ -102,7 +102,7 @@ describe('rendered quote panel', () => {
     expect(html).toContain(money(24.85));
     expect(html).toContain(money(1.15));
     expect(html).toContain(money(44.85));
-    expect(quoteView((state as { quote: never }).quote).totalNet).toBe(44.85);
+    expect(quoteView((state as unknown as { quote: never }).quote).totalNet).toBe(44.85);
   });
 
   it('a quote for other picks is not shown as current', () => {

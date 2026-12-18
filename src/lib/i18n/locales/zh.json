@@ -1984,7 +1984,9 @@
         "payee_name_invalid": "该姓名不适用于 PayNow。",
         "withdrawal_flow_upgraded": "提现流程已升级。请刷新页面后重试。",
         "sync_unverified": "有一笔付款尚未核实。请重新同步后再试。",
-        "leg_not_failed": "该部分尚未被确认失败。"
+        "leg_not_failed": "该部分尚未被确认失败。",
+        "leg_rail_changed": "其中一部分已无法退回银行卡。请先改用 PayNow。",
+        "pieces_unavailable": "我们正在检查您的钱包，期间暂停提现。请联系客服。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2012,7 +2014,9 @@
         "markPaidConfirm": "确认 {amount} 已手动支付，并上传收据。",
         "markPaidDone": "已标记为已付。",
         "actionFailed": "操作失败。",
-        "unclear": "我们无法确认发生了什么。在刷新状态之前，操作将保持锁定。"
+        "unclear": "我们无法确认发生了什么。在刷新状态之前，操作将保持锁定。",
+        "railChangedHint": "此卡已无法接收这笔退款。请改用 PayNow。",
+        "railChanged": "已无法退回银行卡：{reason}"
       },
       "legStatus": {
         "Pending": "待处理",
@@ -2035,7 +2039,8 @@
         "needsLegResolution": "有一笔银行卡退款失败。请先改用 PayNow 或标记为已付。",
         "postSettlement": "有一笔付款已支付后又失败。财务必须手动对账。",
         "unverified": "有一部分尚未与 Airwallex 核实。请先点击重新同步。",
-        "noDetails": "缺少 PayNow 姓名或号码。"
+        "noDetails": "缺少 PayNow 姓名或号码。",
+        "railChanged": "其中一部分已无法退回银行卡（卡通道已变化）。请先改用 PayNow。"
       },
       "admin": {
         "title": "管理员",
