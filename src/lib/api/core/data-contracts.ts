@@ -1648,8 +1648,8 @@ export interface WithdrawalQuoteRes {
   totalNet: number;
   /** true iff payNowLeg exists and is not absorbedByFee */
   needsPayNowDetails: boolean;
-  /** contract v2.0: the source the quote was asked for, echoed */
-  source?: string | null;
+  /** contract v2.0: the source the quote was asked for, echoed as {key, kind, card} (zinc WithdrawalSourceRes) */
+  source?: WithdrawalSourceRefRes | null;
 }
 
 export interface CreatePiecesWithdrawalReq {

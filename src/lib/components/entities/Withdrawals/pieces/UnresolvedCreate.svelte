@@ -63,7 +63,8 @@
 {:else if $createLock === 'unknown' || $createLock === 'resolving'}
     <div class="flex flex-col gap-2" data-testid="create-locked">
         {#if !conflictId}
-            <p class="text-sm text-destructive" role="alert" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
+            <!-- the answer was lost (5xx, network, empty body): a withdrawal MAY exist, so never say "nothing was withdrawn" here -->
+            <p class="text-sm text-destructive" role="alert" data-testid="create-unsure">{$_('withdrawals.sources.unsure', {locale: $lang})}</p>
             <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.ambiguous', {locale: $lang})}</p>
         {/if}
         {#if conflictId}

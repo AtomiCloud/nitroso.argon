@@ -132,8 +132,15 @@ describe('parseSourceQuote', () => {
     const pn = quoteFor(PAYNOW_SOURCE, 20);
     expect(parseSourceQuote(pn, { source: PAYNOW_SOURCE, amount: 20 })).not.toBeNull();
     // a PayNow quote that also carries card legs is not a PayNow-only withdrawal
-    expect(parseSourceQuote({ ...pn, source: VISA }, { source: VISA, amount: 20 })).toBeNull();
-    expect(parseSourceQuote({ ...q, source: PAYNOW_SOURCE }, { source: PAYNOW_SOURCE, amount: 20 })).toBeNull();
+    expect(
+      parseSourceQuote({ ...pn, source: { key: VISA, kind: 'card', card: null } }, { source: VISA, amount: 20 }),
+    ).toBeNull();
+    expect(
+      parseSourceQuote(
+        { ...q, source: { key: PAYNOW_SOURCE, kind: 'paynow', card: null } },
+        { source: PAYNOW_SOURCE, amount: 20 },
+      ),
+    ).toBeNull();
   });
   it('a card source can pay several card legs (one per payment), fee off the newest first', () => {
     const r = computeSourceQuote({
@@ -149,6 +156,86 @@ describe('parseSourceQuote', () => {
       [10, 1],
     ]);
     expect(parseSourceQuote(r.quote, { source: VISA, amount: 40 })).not.toBeNull();
+  });
+});
+
+describe('parseSourceQuote: the quote exactly as zinc (Z8) serialises it', () => {
+  // zinc WithdrawalQuoteRes, camelCase JSON: `source` is a WithdrawalSourceRes object {key, kind, card}
+  const zincCardQuote: Record<string, unknown> = {
+    quoteHash: 'qh-real-1',
+    expiresAt: '2099-12-18T03:22:44Z',
+    syncedAt: '2026-12-18T03:12:44Z',
+    verified: true,
+    feeSpec: { percentage: 2.5, flatAmount: 0, cap: null },
+    cardLegs: [
+      {
+        lotId: '8c0a0000-0000-4000-8000-000000000001',
+        card: { brand: 'visa', last4: '4242' },
+        pieceCreatedAt: '2026-10-01T09:30:00Z',
+        gross: 20.0,
+        fee: 0.5,
+        net: 19.5,
+        absorbedByFee: false,
+        verified: true,
+      },
+    ],
+    payNowLeg: null,
+    totalGross: 20.0,
+    totalFee: 0.5,
+    totalNet: 19.5,
+    needsPayNowDetails: false,
+    source: { key: 'card:fp_9a', kind: 'card', card: { brand: 'visa', last4: '4242' } },
+  };
+  const zincPayNowQuote: Record<string, unknown> = {
+    ...zincCardQuote,
+    quoteHash: 'qh-real-2',
+    cardLegs: [],
+    payNowLeg: {
+      gross: 26.0,
+      fee: 0.65,
+      net: 25.35,
+      absorbedByFee: false,
+      parts: [{ lotId: '1f3e0000-0000-4000-8000-000000000003', amount: 26.0, reason: 'paynow_deposit' }],
+    },
+    totalGross: 26.0,
+    totalFee: 0.65,
+    totalNet: 25.35,
+    needsPayNowDetails: true,
+    source: { key: 'paynow', kind: 'paynow', card: null },
+  };
+
+  it('accepts the real card and PayNow quotes', () => {
+    expect(parseSourceQuote(zincCardQuote, { source: 'card:fp_9a', amount: 20 })).not.toBeNull();
+    expect(parseSourceQuote(zincPayNowQuote, { source: 'paynow', amount: 26 })).not.toBeNull();
+  });
+
+  it('accepts the real fresh quote inside a 409 quote_changed', () => {
+    const problem = {
+      status: 409,
+      type: 'https://api.example.test/problems/quote_changed',
+      data: { quote: zincCardQuote },
+    };
+    const out = classifyCreateCall(
+      { kind: 'problem', problem },
+      { source: 'card:fp_9a', amount: 20, quoteHash: 'old', clientRequestId: 'k' },
+      20,
+      v => parseSourceQuote(v, { source: 'card:fp_9a', amount: 20 }),
+      'x',
+    );
+    expect(out).toEqual({ kind: 'quoteChanged', quote: zincCardQuote });
+  });
+
+  it('refuses another key, a kind that does not match, or a bare string', () => {
+    expect(parseSourceQuote(zincCardQuote, { source: 'card:other', amount: 20 })).toBeNull();
+    expect(
+      parseSourceQuote(
+        { ...zincCardQuote, source: { key: 'card:fp_9a', kind: 'paynow', card: null } },
+        { source: 'card:fp_9a', amount: 20 },
+      ),
+    ).toBeNull();
+    expect(
+      parseSourceQuote({ ...zincCardQuote, source: 'card:fp_9a' }, { source: 'card:fp_9a', amount: 20 }),
+    ).toBeNull();
   });
 });
 

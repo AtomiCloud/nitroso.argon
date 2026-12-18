@@ -131,13 +131,16 @@ export const sourceRequestKey = (r: SourceRequest | null | undefined): string =>
 
 /**
  * A quote that really prices THIS request: well-formed (see parseQuote), the
- * source echoed, the gross equal to the amount asked, and the legs of the right
- * rail only (a card source pays card legs only; PayNow has exactly its one leg).
+ * source echoed (zinc sends it as an object {key, kind, card}), the gross equal
+ * to the amount asked, and the legs of the right rail only (a card source pays
+ * card legs only; PayNow has exactly its one leg).
  */
 export function parseSourceQuote(value: unknown, req: SourceRequest): WithdrawalQuoteRes | null {
   const q = parseQuote(value);
   if (!q) return null;
-  if (q.source !== req.source) return null;
+  const src: unknown = q.source;
+  if (!isObject(src) || src.key !== req.source) return null;
+  if (src.kind !== (req.source === PAYNOW_SOURCE ? 'paynow' : 'card')) return null;
   if (toCents(q.totalGross) !== toCents(req.amount)) return null;
   if (req.source === PAYNOW_SOURCE) {
     if (q.cardLegs.length !== 0 || q.payNowLeg == null) return null;

@@ -29,7 +29,7 @@
     import {lang, formatMoney, formatDate} from "$lib/i18n";
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
     import {checkPayNowDetails} from "./validation";
-    import {problemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
     import {callPieces} from "./call";
     import {createLock, newClientRequestId, runCreate, syncCreateLock} from "./create-lock";
     import {classifyCreateCall} from "./create-send";
@@ -263,7 +263,9 @@
         return classifyCreateCall(r, req, totalGross, (v) => parseSourceQuote(v, {source: req.source, amount: req.amount}), failed);
     }
 
-    $: problemText = rejected ? ((k) => (k ? $_(k, {locale: $lang}) : $_('withdrawals.sources.failedSafe', {locale: $lang})))(problemI18nKey(rejected)) : null;
+    $: problemText = rejected ? ((k) => (k ? $_(k, {locale: $lang}) : (rejected?.detail ?? $_('withdrawals.create.failed', {locale: $lang}))))(problemI18nKey(rejected)) : null;
+    // only a DEFINITIVE refusal (a contract 4xx with its exact status) proves nothing was withdrawn
+    $: definitivelyRefused = rejected != null && isDefinitiveRejection(rejected) && problemCode(rejected) !== 'wallet_busy';
     $: failedText = sourcesFailed ? $_(problemI18nKey(sourcesFailed) ?? 'withdrawals.pieces.loadFailed', {locale: $lang}) : null;
     $: anyAvailable = rows.some(r => !r.disabled);
 </script>
@@ -401,7 +403,12 @@
                     {/if}
 
                     {#if problemText}
-                        <p class="text-sm text-destructive" role="alert" data-testid="create-problem">{problemText}</p>
+                        <div class="flex flex-col gap-1" role="alert">
+                            {#if definitivelyRefused}
+                                <p class="text-sm text-destructive font-medium" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
+                            {/if}
+                            <p class="text-sm text-destructive" data-testid="create-problem">{problemText}</p>
+                        </div>
                     {/if}
                     <UnresolvedCreate {owner} on:created={() => (dialogOpen = false)} on:refused={() => loadSources()}/>
 

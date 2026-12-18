@@ -358,7 +358,10 @@ describe('create', () => {
         await settleQuote();
         confirmButton().click();
         await settle();
-        expect(text()).toContain('Your withdrawal did not go through. Nothing was withdrawn. Please try again.');
+        // the answer was lost: a withdrawal MAY exist, so never claim nothing was withdrawn
+        expect(text()).toContain('We are not sure yet whether your withdrawal went through. Trying again is safe');
+        expect(text()).not.toContain('Nothing was withdrawn');
+        expect(document.querySelector('[data-testid="create-failed-safe"]')).toBeNull();
         expect(mocks.toastInfo).not.toHaveBeenCalled();
         // a different withdrawal cannot start while this one is unsettled
         expect(confirmButton().disabled).toBe(true);
@@ -397,6 +400,10 @@ describe('create', () => {
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')).not.toBeNull();
+    // a definitive zinc refusal (contract code + its exact 4xx) is the only proof nothing was withdrawn
+    expect(document.querySelector('[data-testid="create-failed-safe"]')!.textContent).toContain(
+      'Your withdrawal did not go through. Nothing was withdrawn. Please try again.',
+    );
     expect(mocks.sources.mock.calls.length).toBe(loads + 1);
     expect(document.querySelector('[data-testid="create-locked"]')).toBeNull();
     expect(sessionStorage.length).toBe(0);

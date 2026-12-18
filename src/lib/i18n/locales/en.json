@@ -1910,7 +1910,7 @@
       "confirm": "Confirm withdrawal",
       "confirmChanged": "Confirm new amounts",
       "created": "Withdrawal requested. You will receive {amount}.",
-      "ambiguous": "Trying again is safe: it can never withdraw twice. You cannot start a different withdrawal until this one is settled.",
+      "ambiguous": "You cannot start a different withdrawal until this one is settled.",
       "reason": {
         "paynow_deposit": "you paid by PayNow",
         "admin_credit": "credit added by our team",
@@ -1980,7 +1980,8 @@
         "idempotency_conflict": "This request was already used for a different withdrawal.",
         "wallet_busy": "Busy, please try again in a moment. Nothing was changed.",
         "source_not_found": "That option is no longer available. Please choose again.",
-        "use_sources": "Withdrawals have been updated. Please close this window and start again."
+        "use_sources": "Withdrawals have been updated. Please close this window and start again.",
+        "not_supported_for_single_source": "This action is not available for a withdrawal from a single source."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2045,11 +2046,11 @@
         "inFlight": "A payment on this withdrawal has already started.",
         "needsLegResolution": "A card refund failed. Switch it to PayNow or mark it paid first.",
         "postSettlement": "A payout was paid and then failed. Finance must reconcile it by hand.",
-        "unverified": "A part is not verified with Airwallex yet. Press Re-sync first.",
+        "unverified": "A part is not verified with Airwallex yet. Press \"Re-sync\" first.",
         "noDetails": "The PayNow name or number is missing.",
         "railChanged": "A card refund is no longer possible for a part (the card rail changed). Switch it to PayNow first.",
         "nothingToPay": "No part of this withdrawal is waiting to be paid.",
-        "needsLegResolutionSingle": "A card refund failed. Mark it paid first, only if it was paid by hand.",
+        "needsLegResolutionSingle": "A card refund failed. Press \"Re-sync\" first so the money is returned to the customer's wallet. Use \"Mark paid\" only if it was truly paid by hand.",
         "railChangedSingle": "The card can no longer take this refund. Reject this withdrawal so the customer can request it again by PayNow."
       },
       "admin": {
@@ -2128,8 +2129,9 @@
       "detailsReadOnly": "As entered by the customer. To correct them, use the PayNow details form on this withdrawal while it is Pending.",
       "returnedAdmin": "Card refund failed: money returned to the customer's wallet",
       "returnedCustomer": "The refund to your card did not go through, so this money is back in your wallet. You can withdraw it by PayNow.",
-      "failedHintSingle": "This card refund definitively failed. Mark it paid only if it was paid by hand.",
-      "railChangedHintSingle": "The card can no longer take this refund, and this withdrawal cannot switch to PayNow. Reject it so the customer can request it again by PayNow."
+      "failedHintSingle": "This card refund definitively failed. Press \"Re-sync\" first so the money is returned to the customer's wallet. Use \"Mark paid\" only if it was truly paid by hand.",
+      "railChangedHintSingle": "The card can no longer take this refund, and this withdrawal cannot switch to PayNow. Reject it so the customer can request it again by PayNow.",
+      "unsure": "We are not sure yet whether your withdrawal went through. Trying again is safe: it re-sends the same request, so it can never withdraw twice."
     }
   },
   "status": {
@@ -2157,7 +2159,8 @@
       "WithdrawRejected": "Withdraw Rejected",
       "Promotional": "Promotional",
       "Transfer": "Transfer",
-      "BookingDuplicate": "Booking Duplicate"
+      "BookingDuplicate": "Booking Duplicate",
+      "WithdrawReturned": "Withdraw Returned"
     },
     "discountType": {
       "Percentage": "Percentage",

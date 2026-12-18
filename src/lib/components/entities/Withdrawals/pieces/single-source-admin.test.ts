@@ -9,6 +9,10 @@ import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalRes } from '$lib/api/core/data-contracts';
 import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
+import { TRANSACTION_TYPES } from '../../../../../routes/transactions/transaction_type';
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
 
 vi.mock('$app/stores', async () => {
   const { readable } = await import('svelte/store');
@@ -112,6 +116,42 @@ describe('admin Approve of a single-source withdrawal', () => {
     expect(legs.legActionGate(w, w.legs![0].id, 'switchToPayNow', 'ready').allowed).toBe(true);
     mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
     expect(document.querySelector('[data-testid="switch-trigger"]')).not.toBeNull();
+  });
+});
+
+describe('a single-source card leg that definitively failed (not yet returned)', () => {
+  const failed = () => {
+    const w = WITHDRAWALS[WID.singleCard]();
+    w.principal.status = { status: 'RequireManualIntervention' };
+    const l = w.legs![0];
+    l.status = 'Failed';
+    l.definitivelyFailed = true;
+    l.executable = false;
+    l.refund = {
+      paymentIntentId: 'int_sample_1',
+      amount: 20,
+      status: 'Failed',
+      createdAt: '2026-12-18T03:20:00Z',
+      gatewayStatus: 'FAILED',
+    };
+    return w;
+  };
+
+  it('tells the admin to Re-sync first (zinc returns the money), Mark paid only if truly paid by hand; no switch', () => {
+    const w = failed();
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    const t = document.body.textContent ?? '';
+    expect(t).toContain('Press "Re-sync" first so the money is returned to the customer\'s wallet');
+    expect(t).toContain('Use "Mark paid" only if it was truly paid by hand');
+    expect(document.querySelector('[data-testid="switch-trigger"]')).toBeNull();
+    expect(document.querySelector('[data-testid="markpaid-trigger"]')).not.toBeNull();
+  });
+});
+
+describe('WithdrawReturned transaction type', () => {
+  it("is listed with zinc's enum name and translated in every locale", () => {
+    expect(TRANSACTION_TYPES.WithdrawReturned).toEqual({ value: 'WithdrawReturned', label: 'Withdraw Returned' });
+    for (const cat of [en, ms, zh]) expect(cat.status.transactionType.WithdrawReturned).toBeTruthy();
   });
 });
 

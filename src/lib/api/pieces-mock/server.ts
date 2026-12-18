@@ -283,7 +283,10 @@ export function computeSourceQuote(
       totalFee: fee / 100,
       totalNet: (want - fee) / 100,
       needsPayNowDetails: payNowLeg != null,
-      source: input.source,
+      // zinc echoes the source as WithdrawalSourceRes {key, kind, card}
+      source: isPayNow
+        ? { key: 'paynow', kind: 'paynow', card: null }
+        : { key: input.source, kind: 'card', card: cardLegs[0]?.card ?? null },
     },
   };
 }

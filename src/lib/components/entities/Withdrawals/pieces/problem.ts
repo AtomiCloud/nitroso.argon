@@ -30,6 +30,7 @@ export const PIECES_PROBLEM_STATUS = {
   // contract v2.0 (single-source withdrawals)
   source_not_found: 400,
   use_sources: 400,
+  not_supported_for_single_source: 400,
 } as const;
 
 export type PiecesProblemCode = keyof typeof PIECES_PROBLEM_STATUS;

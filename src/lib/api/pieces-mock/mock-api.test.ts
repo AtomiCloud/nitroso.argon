@@ -127,6 +127,7 @@ describe('every problem code reaches the client as a matchable problem', () => {
     amount_below_fee: 'quote',
     source_not_found: 'quote',
     use_sources: 'create',
+    not_supported_for_single_source: 'switch',
   };
   const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
     switch (e) {

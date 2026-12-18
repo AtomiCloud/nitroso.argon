@@ -1910,7 +1910,7 @@
       "confirm": "Sahkan pengeluaran",
       "confirmChanged": "Sahkan jumlah baharu",
       "created": "Pengeluaran diminta. Anda akan menerima {amount}.",
-      "ambiguous": "Mencuba lagi adalah selamat: ia tidak akan mengeluarkan dua kali. Anda tidak boleh memulakan pengeluaran lain sehingga yang ini selesai.",
+      "ambiguous": "Anda tidak boleh memulakan pengeluaran lain sehingga yang ini selesai.",
       "reason": {
         "paynow_deposit": "anda membayar melalui PayNow",
         "admin_credit": "kredit ditambah oleh pasukan kami",
@@ -1980,7 +1980,8 @@
         "idempotency_conflict": "Permintaan ini sudah digunakan untuk pengeluaran lain.",
         "wallet_busy": "Sibuk, sila cuba lagi sebentar lagi. Tiada apa diubah.",
         "source_not_found": "Pilihan itu tidak lagi tersedia. Sila pilih semula.",
-        "use_sources": "Pengeluaran telah dikemas kini. Sila tutup tetingkap ini dan mulakan semula."
+        "use_sources": "Pengeluaran telah dikemas kini. Sila tutup tetingkap ini dan mulakan semula.",
+        "not_supported_for_single_source": "Tindakan ini tidak tersedia untuk pengeluaran dari satu sumber."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2049,7 +2050,7 @@
         "noDetails": "Nama atau nombor PayNow tiada.",
         "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian (laluan kad berubah). Tukar ke PayNow dahulu.",
         "nothingToPay": "Tiada bahagian pengeluaran ini yang menunggu untuk dibayar.",
-        "needsLegResolutionSingle": "Bayaran balik kad gagal. Tandakan sebagai dibayar dahulu, hanya jika ia dibayar secara manual.",
+        "needsLegResolutionSingle": "Bayaran balik kad gagal. Tekan \"Segerak semula\" dahulu supaya wang dikembalikan ke dompet pelanggan. Gunakan \"Tandakan dibayar\" hanya jika ia benar-benar dibayar secara manual.",
         "railChangedSingle": "Kad ini tidak lagi boleh menerima bayaran balik ini. Tolak pengeluaran ini supaya pelanggan boleh memohon semula melalui PayNow."
       },
       "admin": {
@@ -2128,8 +2129,9 @@
       "detailsReadOnly": "Seperti yang dimasukkan oleh pelanggan. Untuk membetulkannya, gunakan borang butiran PayNow pada pengeluaran ini semasa ia Belum Selesai.",
       "returnedAdmin": "Bayaran balik kad gagal: wang dikembalikan ke dompet pelanggan",
       "returnedCustomer": "Bayaran balik ke kad anda tidak berjaya, jadi wang ini kembali ke dompet anda. Anda boleh mengeluarkannya melalui PayNow.",
-      "failedHintSingle": "Bayaran balik kad ini gagal sepenuhnya. Tandakan sebagai dibayar hanya jika ia dibayar secara manual.",
-      "railChangedHintSingle": "Kad ini tidak lagi boleh menerima bayaran balik ini, dan pengeluaran ini tidak boleh beralih ke PayNow. Tolaknya supaya pelanggan boleh memohon semula melalui PayNow."
+      "failedHintSingle": "Bayaran balik kad ini gagal sepenuhnya. Tekan \"Segerak semula\" dahulu supaya wang dikembalikan ke dompet pelanggan. Gunakan \"Tandakan dibayar\" hanya jika ia benar-benar dibayar secara manual.",
+      "railChangedHintSingle": "Kad ini tidak lagi boleh menerima bayaran balik ini, dan pengeluaran ini tidak boleh beralih ke PayNow. Tolaknya supaya pelanggan boleh memohon semula melalui PayNow.",
+      "unsure": "Kami belum pasti sama ada pengeluaran anda berjaya. Mencuba lagi adalah selamat: ia menghantar semula permintaan yang sama, jadi ia tidak akan mengeluarkan dua kali."
     }
   },
   "status": {
@@ -2157,7 +2159,8 @@
       "WithdrawRejected": "Pengeluaran Ditolak",
       "Promotional": "Promosi",
       "Transfer": "Pemindahan",
-      "BookingDuplicate": "Pendua Tempahan"
+      "BookingDuplicate": "Pendua Tempahan",
+      "WithdrawReturned": "Pengeluaran Dikembalikan"
     },
     "discountType": {
       "Percentage": "Peratusan",
