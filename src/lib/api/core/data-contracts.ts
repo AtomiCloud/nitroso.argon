@@ -1309,6 +1309,50 @@ export interface WithdrawalPayoutRes {
   fee: number;
   /** @format int32 */
   reconcileAttempts: number;
+  /**
+   * HAND-ADDED (zinc PR feat/paynow-approve-payout) pending swagger
+   * regeneration: Airwallex PayNow payout progress.
+   * @format int32
+   */
+  attempt?: number;
+  /** Airwallex transfer id; null = the transfer has not been created yet */
+  transferId?: string | null;
+  /** Raw Airwallex transfer status (IN_APPROVAL, PROCESSING, SENT, PAID, FAILED, ...) */
+  gatewayStatus?: string | null;
+  /** @format date-time — when zinc last saw gatewayStatus */
+  gatewayCheckedAt?: string | null;
+  /** why the payout last failed; null = no failure recorded */
+  lastError?: string | null;
+  reference?: string | null;
+  remarks?: string | null;
+  /**
+   * HAND-ADDED (zinc safety contract): Airwallex reported PAID and then
+   * FAILED (a late bank rejection). The ledger was already collected, so the
+   * payout cannot be safely retried or marked paid automatically: finance
+   * must reconcile by hand. Defaults to false when absent.
+   */
+  postSettlementFailure?: boolean;
+  /** Authoritative pre-settlement gateway failure; absent/false is unsafe to retry. */
+  definitivelyFailed?: boolean;
+}
+
+/**
+ * HAND-ADDED (zinc PR feat/paynow-approve-payout) pending swagger
+ * regeneration. POST Withdrawal/{id}/approve body (the body itself is
+ * optional): the payee's legal name, required for a PayNow payout.
+ */
+export interface ApproveWithdrawalReq {
+  payeeName?: string | null;
+}
+
+/**
+ * HAND-ADDED (zinc PR feat/paynow-approve-payout) pending swagger
+ * regeneration. The generated payout receipt PDF (separate from the
+ * admin-uploaded `complete.receipt`); url is signed and short-lived (~1h).
+ */
+export interface PayoutReceiptRes {
+  key: string;
+  url?: string | null;
 }
 
 export interface WithdrawalPrincipalRes {
@@ -1320,6 +1364,10 @@ export interface WithdrawalPrincipalRes {
   record: WithdrawalRecordRes;
   complete: WithdrawalCompleteRes;
   payout?: WithdrawalPayoutRes | null;
+  /** HAND-ADDED (zinc PR feat/paynow-approve-payout): the payee's legal name for a PayNow payout */
+  payeeName?: string | null;
+  /** HAND-ADDED (zinc PR feat/paynow-approve-payout): generated payout receipt PDF */
+  payoutReceipt?: PayoutReceiptRes | null;
 }
 
 export interface WithdrawalRecordRes {

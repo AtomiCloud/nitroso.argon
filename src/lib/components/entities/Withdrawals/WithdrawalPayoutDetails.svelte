@@ -9,7 +9,8 @@
 </script>
 
 <div class="flex flex-col gap-1 {compact ? 'text-sm text-muted-foreground' : ''}">
-    {#if payout.confirmationNumber}
+    <!-- the PayNow transfer id is shown by PayoutStatus; skip the duplicate -->
+    {#if payout.confirmationNumber && payout.confirmationNumber !== payout.transferId}
         <div>
             {$_('withdrawals.card.confirmationNo', { locale: $lang })}
             <span class="font-mono">{payout.confirmationNumber}</span>

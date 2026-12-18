@@ -89,6 +89,7 @@ import type {
   WalletPrincipalRes,
   WalletRes,
   WithdrawalPrincipalRes,
+  ApproveWithdrawalReq,
   WithdrawalRes,
   WithdrawalSettingsRes,
 } from './data-contracts';
@@ -2520,11 +2521,13 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
    * @request POST:/api/v{version}/Withdrawal/{id}/approve
    * @secure
    */
-  vWithdrawalApproveCreate = (id: string, version: string, params: RequestParams = {}) =>
+  vWithdrawalApproveCreate = (id: string, version: string, data?: ApproveWithdrawalReq, params: RequestParams = {}) =>
     this.request<WithdrawalPrincipalRes, any>({
       path: `/api/v${version}/Withdrawal/${id}/approve`,
       method: 'POST',
+      body: data,
       secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });
