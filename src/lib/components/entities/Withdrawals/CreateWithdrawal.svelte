@@ -23,6 +23,10 @@
         DEFAULT_WITHDRAWAL_SETTINGS,
         makeCreateWithdrawalSchema,
         methodAvailability,
+        methodSubmittable,
+        reconcileMethod,
+        classifyCreateWithdrawalFailure,
+        isCreatedWithdrawal,
         toCreateWithdrawalReq,
         type WithdrawalMethod,
     } from "./withdrawal";
@@ -112,14 +116,6 @@
             });
     }
 
-    // form validations — rebuilt per method / pool / locale so bounds and
-    // messages always match the current state
-    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
-        usable: wallet.usable,
-        method,
-        pool: refundable?.pool ?? null,
-    });
-
     type Withdrawal = { amount: number; payNowNumber?: string };
 
     const val: Withdrawal = {
@@ -143,10 +139,6 @@
         }
     }
 
-    // re-validate when the schema itself changes (method switch, pool arriving,
-    // locale switch) so a stale bound never gates or un-gates the submit
-    $: revalidateOnSchema(createWithdrawalSchema);
-
     function revalidateOnSchema(_schema: ReturnType<typeof makeCreateWithdrawalSchema>) {
         if (Object.keys(taints).length === 0) return;
         validate();
@@ -166,22 +158,58 @@
         }
     }
 
+    // a failed create must never throw out of the click handler, and the
+    // button always comes back (finally). A clear zinc rejection says "nothing
+    // was withdrawn" and keeps the dialog open with the form as typed; any
+    // other failure may have created the withdrawal (see
+    // classifyCreateWithdrawalFailure), so the dialog closes onto the
+    // refreshed list instead of offering a quick (possibly duplicate) retry.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
-        await toResult(() => $api.vWithdrawalCreate(
-            userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
-            .match({
-                ok: () => {
-                    toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
-                    dialogOpen = false;
-                    invalidateAll();
-                },
-                err: (e) => {
-                    console.error(e);
-                    toast.error(e.detail);
-                }
-            })
-        submitting = false;
+        try {
+            await toResult(() => $api.vWithdrawalCreate(
+                userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
+                .match({
+                    ok: (created) => {
+                        // 2xx without the withdrawal in the body: can't confirm it
+                        if (!isCreatedWithdrawal(created)) return unconfirmed();
+                        toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
+                        dialogOpen = false;
+                        refresh();
+                    },
+                    err: (e) => {
+                        console.error(e);
+                        const failure = classifyCreateWithdrawalFailure(e);
+                        if (failure.kind === "rejected") {
+                            toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
+                        } else {
+                            unconfirmed();
+                        }
+                    }
+                });
+        } catch (e) {
+            console.error(e);
+            unconfirmed();
+        } finally {
+            submitting = false;
+        }
+    }
+
+    // the outcome is unknown: never claim nothing moved. Close the dialog so
+    // the user lands on the withdrawals list, refreshed so a withdrawal that
+    // did go through shows up there (create has no idempotency key, so Request
+    // must not stay one click away). The typed values stay in the form.
+    function unconfirmed() {
+        toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
+        dialogOpen = false;
+        refresh();
+    }
+
+    // reload page data after a create; a failing reload must not surface as an
+    // unhandled rejection from the dialog
+    function refresh() {
+        // wrapped so a synchronous throw is caught too, not just a rejection
+        Promise.resolve().then(() => invalidateAll()).catch((e) => console.error(e));
     }
 
     $: amountNum = Number(val.amount);
@@ -193,32 +221,47 @@
     $: availability = methodAvailability(settings ?? DEFAULT_WITHDRAWAL_SETTINGS,
         refundable?.pool ?? null, amountNum);
 
-    // reconcile the selection with the (re)computed availability:
-    // - PayNow selected, then the amount drops back within the pool (or PayNow
-    //   turns off): flip back to card with a note.
-    // - card selected but policy-disabled while PayNow is open: move over.
-    $: reconcileSelection(availability);
+    // reconcile the selection with the (re)computed availability (see
+    // reconcileMethod): flip PayNow back to card when the fallback re-locks,
+    // and move card → PayNow when card can't be used but PayNow can (policy
+    // off, or nothing refundable to a card — PayNow is then the default).
+    //
+    // ORDER MATTERS. Svelte 4 runs `$:` statements once per tick, sorted by
+    // the assignments it can SEE — it cannot see an assignment hidden inside a
+    // called function. So this must stay a visible `method = …` assignment
+    // (re-runs only when `availability` changes; `method` itself is not a
+    // dependency of its own assignment), and the schema + revalidation below
+    // must stay after it. Otherwise the schema is built for the old method in
+    // the same tick the method flips and never rebuilt (pool 0 → PayNow shown
+    // selected but validated with the card schema → Request stuck disabled).
+    // CreateWithdrawal.test.ts mounts the component to pin this.
+    $: method = reconcileSelection(availability);
 
-    function reconcileSelection(a: ReturnType<typeof methodAvailability>) {
-        if (method === "PayNow" && a.payNow !== "selectable" && a.card === "selectable") {
-            method = "CardRefund";
-            // only announce the flip when it was the live fallback unlock
-            // re-locking (amount lowered) — not a mode/policy change on load
-            if (a.payNow === "locked") {
-                toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
-            }
-        } else if (method === "CardRefund" && a.card !== "selectable" && a.payNow === "selectable") {
-            method = "PayNow";
+    function reconcileSelection(a: ReturnType<typeof methodAvailability>): WithdrawalMethod {
+        const r = reconcileMethod(method, a);
+        if (r.announceBackToCard) {
+            toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
         }
+        return r.method;
     }
 
+    // form validations — rebuilt per method / pool / locale so bounds and
+    // messages always match the current state (must come after the method
+    // reconcile above — see the note there)
+    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
+        usable: wallet.usable,
+        method,
+        pool: refundable?.pool ?? null,
+    });
+
+    // re-validate when the schema itself changes (method switch, pool arriving,
+    // locale switch) so a stale bound never gates or un-gates the submit
+    $: revalidateOnSchema(createWithdrawalSchema);
+
     // the card option additionally needs the refundable pool to be loaded and
-    // positive; when it is 0 or failed to load the option stays visible but
-    // explains why and the submit stays blocked (unless PayNow opens up)
-    $: poolUsable = refundable != null && refundable.pool > 0;
-    $: methodAvailable = method === "CardRefund"
-        ? availability.card === "selectable" && poolUsable
-        : availability.payNow === "selectable";
+    // positive; when it failed to load (or is 0 with PayNow hidden) the option
+    // stays visible but explains why and the submit stays blocked
+    $: methodAvailable = methodSubmittable(method, availability, refundable?.pool ?? null);
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 
@@ -273,6 +316,8 @@
                             <span class="text-xs text-muted-foreground">
                                 {#if availability.card === "selectable"}
                                     {$_('withdrawals.create.methodCardRefundDesc', { locale: $lang })}
+                                {:else if availability.card === "empty"}
+                                    {$_('withdrawals.create.methodCardRefundEmpty', { locale: $lang, values: { windowDays: refundable?.windowDays } })}
                                 {:else}
                                     {$_('withdrawals.create.methodCardRefundDisabled', { locale: $lang })}
                                 {/if}
