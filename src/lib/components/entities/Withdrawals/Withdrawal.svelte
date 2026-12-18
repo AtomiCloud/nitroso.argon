@@ -23,6 +23,8 @@
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
+    import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
+    import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
@@ -72,6 +74,10 @@
 </script>
 
 
+{#if isPiecesFlow(withdrawal.principal)}
+    <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
+    <PiecesWithdrawal {withdrawal} {admin}/>
+{:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">
         <Card.Header>
@@ -300,3 +306,4 @@
         </Card.Root>
     {/if}
 </div>
+{/if}

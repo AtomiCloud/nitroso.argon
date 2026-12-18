@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { get } from 'svelte/store';
+import type { ApprovalStorage } from '../approval';
+import { LegActionGuard, isLegLocked, legLockKey, legLocks, type LegCallOutcome } from './leg-actions';
+
+function memoryStorage(): ApprovalStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: k => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: k => void data.delete(k),
+  };
+}
+let n = 0;
+const key = () => legLockKey('w', `leg-${++n}`, 'markPaid');
+const ok = async (): Promise<LegCallOutcome> => ({ kind: 'ok' });
+
+describe('LegActionGuard (lost-response lock, per leg)', () => {
+  it('ok + a successful fresh read → done and unlocked', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    expect(await g.run(k, ok, async () => true)).toBe('done');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+    expect(s.data.size).toBe(0);
+  });
+
+  it('a definitive 4xx rejection unlocks immediately and does not require a re-read', async () => {
+    const s = memoryStorage();
+    let reads = 0;
+    const k = key();
+    expect(
+      await new LegActionGuard(s).run(
+        k,
+        async () => ({ kind: 'rejected' }),
+        async () => (reads++, true),
+      ),
+    ).toBe('rejected');
+    expect(reads).toBe(0);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('an ambiguous outcome stays LOCKED until a fresh read succeeds', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const k = key();
+    expect(
+      await g.run(
+        k,
+        async () => ({ kind: 'ambiguous' }),
+        async () => false,
+      ),
+    ).toBe('unknown');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    // while locked, no second attempt reaches the server
+    let called = 0;
+    expect(
+      await g.run(
+        k,
+        async () => (called++, { kind: 'ok' } as LegCallOutcome),
+        async () => true,
+      ),
+    ).toBe('locked');
+    expect(called).toBe(0);
+    // the lock survives a reload (sessionStorage) even with fresh in-memory state
+    expect(isLegLocked(k, {}, s)).toBe(true);
+    expect(await g.resolve(k, async () => false)).toBe(false);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+    expect(await g.resolve(k, async () => true)).toBe(true);
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('a thrown call is ambiguous; ambiguous + successful re-read lifts the lock but reports unknown', async () => {
+    const s = memoryStorage();
+    const k = key();
+    const r = await new LegActionGuard(s).run(
+      k,
+      async () => {
+        throw new Error('network');
+      },
+      async () => true,
+    );
+    expect(r).toBe('unknown');
+    expect(isLegLocked(k, get(legLocks), s)).toBe(false);
+  });
+
+  it('a throwing reload keeps the lock', async () => {
+    const s = memoryStorage();
+    const k = key();
+    await new LegActionGuard(s).run(k, ok, async () => {
+      throw new Error('boom');
+    });
+    expect(isLegLocked(k, get(legLocks), s)).toBe(true);
+  });
+
+  it('fails closed without usable storage (never runs the action)', async () => {
+    let called = 0;
+    const k = key();
+    expect(
+      await new LegActionGuard(null).run(
+        k,
+        async () => (called++, { kind: 'ok' } as LegCallOutcome),
+        async () => true,
+      ),
+    ).toBe('locked');
+    expect(called).toBe(0);
+    const broken: ApprovalStorage = {
+      getItem: () => {
+        throw new Error('x');
+      },
+      setItem: () => {
+        throw new Error('x');
+      },
+      removeItem: () => {},
+    };
+    expect(isLegLocked(key(), {}, broken)).toBe(true);
+    expect(await new LegActionGuard(broken).run(key(), ok, async () => true)).toBe('locked');
+  });
+
+  it('locks are per leg and per action', async () => {
+    const s = memoryStorage();
+    const g = new LegActionGuard(s);
+    const a = legLockKey('w', 'a', 'markPaid');
+    const b = legLockKey('w', 'b', 'markPaid');
+    const c = legLockKey('w', 'a', 'switchToPayNow');
+    await g.run(
+      a,
+      async () => ({ kind: 'ambiguous' }),
+      async () => false,
+    );
+    expect(isLegLocked(a, get(legLocks), s)).toBe(true);
+    expect(isLegLocked(b, get(legLocks), s)).toBe(false);
+    expect(isLegLocked(c, get(legLocks), s)).toBe(false);
+  });
+});

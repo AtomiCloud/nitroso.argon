@@ -1747,7 +1747,8 @@
       "noteRequired": "Sila masukkan nota.",
       "noteTooLong": "Nota tidak boleh melebihi 4096 aksara.",
       "success": "Berjaya membatalkan pengeluaran {amount}.",
-      "failed": "Gagal membatalkan pengeluaran"
+      "failed": "Gagal membatalkan pengeluaran",
+      "confirmPieces": "Batalkan pengeluaran {amount} ini? Wang dikembalikan ke bayaran yang sama dalam dompet anda."
     },
     "reject": {
       "title": "Tolak pengeluaran",
@@ -1894,6 +1895,183 @@
       "lastError": "Ralat terakhir: {message}",
       "refresh": "Muat semula status",
       "downloadReceipt": "Muat turun resit (PDF)"
+    },
+    "pieces": {
+      "title": "Keluarkan wang anda",
+      "intro": "Pilih berapa banyak daripada setiap bayaran yang anda mahu semula. Bayaran kad dikembalikan ke kad yang sama. Apa-apa yang tidak boleh dikembalikan ke kad dibayar melalui PayNow.",
+      "loadFailed": "Kami tidak dapat memuatkan pilihan pengeluaran anda.",
+      "loading": "Memuatkan bayaran anda…",
+      "none": "Anda tiada apa-apa untuk dikeluarkan sekarang.",
+      "selectAll": "Pilih semua",
+      "balance": "Tersedia: {amount}",
+      "depositedOn": "dibayar {date}",
+      "amountLabel": "Jumlah untuk dikeluarkan",
+      "upTo": "sehingga {max}",
+      "cardUntil": "Bayaran balik ke kad boleh dibuat sehingga {date}",
+      "unverifiedNote": "Kami tidak dapat menyemak semula bayaran ini dengan penyedia pembayaran sekarang. Anda masih boleh membuat permintaan, tetapi ia hanya dibayar selepas disahkan.",
+      "refreshQuote": "Muat semula jumlah",
+      "confirm": "Sahkan pengeluaran",
+      "confirmChanged": "Sahkan jumlah baharu",
+      "created": "Pengeluaran diminta. Anda akan menerima {amount}.",
+      "ambiguous": "Kami tidak pasti sama ada permintaan anda berjaya. Sila semak senarai pengeluaran anda sebelum mencuba lagi.",
+      "badge": {
+        "card": "{card} — dikembalikan ke kad ini",
+        "payNow": "PayNow — {reason}"
+      },
+      "reason": {
+        "paynow_deposit": "anda membayar melalui PayNow",
+        "admin_credit": "kredit ditambah oleh pasukan kami",
+        "unknown_source": "kami tidak dapat pastikan cara bayaran dibuat",
+        "too_old": "bayaran kad ini terlalu lama untuk dikembalikan",
+        "no_refund_room": "kad ini sudah dikembalikan sebanyak yang boleh",
+        "card_refund_failed": "bayaran balik terdahulu ke kad ini tidak berjaya",
+        "card_refund_disabled": "bayaran balik kad dimatikan buat masa ini",
+        "unknown": "dibayar melalui PayNow"
+      },
+      "blocked": {
+        "promo": "Tidak boleh dikeluarkan (kredit promosi)",
+        "paynow_disabled": "Tidak boleh dikeluarkan buat masa ini (bayaran PayNow dimatikan)",
+        "unknown": "Tidak boleh dikeluarkan"
+      },
+      "amountError": {
+        "required": "Masukkan jumlah",
+        "invalid": "Masukkan jumlah yang sah, contohnya 12.50",
+        "tooManyDecimals": "Gunakan paling banyak 2 tempat perpuluhan",
+        "notPositive": "Jumlah mesti lebih daripada sifar",
+        "exceedsAvailable": "Itu melebihi jumlah yang tersedia pada bayaran ini"
+      },
+      "quote": {
+        "title": "Pengeluaran anda",
+        "loading": "Mengira jumlah anda…",
+        "failed": "Kami tidak dapat mengira jumlah anda.",
+        "cardLine": "Bayaran balik ke {card}",
+        "payNowLine": "Bayaran PayNow",
+        "absorbed": "Ditampung oleh yuran",
+        "fee": "Yuran pengeluaran",
+        "total": "Anda terima",
+        "validUntil": "Jumlah ini dikekalkan sehingga {time}",
+        "expired": "Jumlah ini telah tamat tempoh. Muat semula untuk teruskan.",
+        "unverified": "Belum disemak semula dengan penyedia pembayaran. Ia dibayar selepas disahkan."
+      },
+      "changed": {
+        "title": "Baki anda berubah",
+        "body": "Bayaran anda berubah semasa anda membuat keputusan. Jumlah di atas ialah yang baharu. Sila semak sebelum anda sahkan.",
+        "ack": "Saya telah menyemak jumlah baharu"
+      },
+      "details": {
+        "title": "Butiran PayNow",
+        "needed": "Sebahagian wang anda dibayar melalui PayNow. Sila tambah nama dan nombor mudah alih yang didaftarkan untuk PayNow.",
+        "name": "Nama penuh pada akaun PayNow anda",
+        "nameHint": "Nama sah yang didaftarkan dengan bank anda, seperti dalam profil PayNow anda.",
+        "phone": "Nombor mudah alih PayNow",
+        "phoneError": {
+          "required": "Masukkan nombor mudah alih PayNow anda",
+          "invalid": "Masukkan nombor mudah alih Singapura, contohnya +65 9123 4567"
+        },
+        "submit": "Simpan butiran PayNow",
+        "saved": "Butiran PayNow disimpan.",
+        "failed": "Kami tidak dapat menyimpan butiran PayNow anda."
+      },
+      "problem": {
+        "pieces_not_enabled": "Pengeluaran mengikut bayaran belum tersedia.",
+        "piece_not_found": "Salah satu bayaran yang dipilih tidak ditemui. Sila buka semula skrin ini.",
+        "piece_not_withdrawable": "Sebahagian bayaran yang dipilih tidak boleh dikeluarkan.",
+        "amount_invalid": "Salah satu jumlah tidak sah.",
+        "amount_exceeds_available": "Salah satu jumlah melebihi yang tersedia.",
+        "quote_changed": "Baki anda berubah. Sila semak jumlah baharu.",
+        "paynow_details_required": "Sila tambah nama dan nombor mudah alih PayNow anda.",
+        "paynow_phone_invalid": "Itu bukan nombor mudah alih Singapura yang sah.",
+        "payee_name_invalid": "Nama itu tidak sah untuk PayNow.",
+        "withdrawal_flow_upgraded": "Pengeluaran telah dinaik taraf. Sila muat semula halaman dan cuba lagi.",
+        "sync_unverified": "Satu bayaran belum dapat disahkan. Segerak semula dan cuba lagi.",
+        "leg_not_failed": "Bahagian pengeluaran itu belum gagal secara muktamad."
+      },
+      "detail": {
+        "title": "Pengeluaran {amount}",
+        "payNowTo": "PayNow kepada {name}, {phone}"
+      },
+      "rmi": {
+        "admin": "Pengeluaran ini memerlukan perhatian. Sebab: {reason}"
+      },
+      "leg": {
+        "cardTitle": "Bayaran balik ke {card}",
+        "payNowTitle": "Bayaran PayNow",
+        "cardNote": "Dipaparkan dalam penyata anda sebagai AIRWALLEX. Jika kad ini dibatalkan, bank masih mengkreditkan akaun pemiliknya.",
+        "absorbed": "Bahagian ini ditampung sepenuhnya oleh yuran, jadi tiada apa dihantar.",
+        "gross": "Jumlah",
+        "net": "Anda terima",
+        "refundStatus": "Bayaran balik:",
+        "completedAt": "Selesai {at}",
+        "slices": "Bayaran mana yang menjadi sumber",
+        "diagnostics": "Butiran admin",
+        "failedHint": "Bahagian ini gagal secara muktamad. Bayar dengan cara lain atau tandakan sebagai dibayar.",
+        "switchToPayNow": "Tukar ke PayNow",
+        "switchConfirm": "Hantar {amount} melalui PayNow dan bukan dikembalikan ke kad?",
+        "switchDone": "Ditukar ke PayNow.",
+        "markPaid": "Tandakan dibayar",
+        "markPaidConfirm": "Sahkan {amount} telah dibayar secara manual, dan muat naik resit.",
+        "markPaidDone": "Ditandakan sebagai dibayar.",
+        "actionFailed": "Tindakan itu gagal.",
+        "unclear": "Kami tidak dapat mengesahkan apa yang berlaku. Tindakan kekal dikunci sehingga status dimuat semula."
+      },
+      "legStatus": {
+        "Pending": "Menunggu",
+        "Processing": "Sedang diproses",
+        "Completed": "Selesai",
+        "Failed": "Gagal",
+        "SwitchedToPayNow": "Ditukar ke PayNow",
+        "Cancelled": "Dibatalkan",
+        "Skipped": "Tidak diperlukan"
+      },
+      "approve": {
+        "instructions": "Kelulusan memulakan setiap bahagian di bawah serta-merta: bayaran balik kad diminta dan bayaran PayNow dihantar sekarang.",
+        "started": "Diluluskan. Pembayaran telah bermula."
+      },
+      "approveBlocked": {
+        "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
+        "status": "Hanya pengeluaran yang menunggu boleh diluluskan.",
+        "noLegs": "Tiada apa untuk dibayar pada pengeluaran ini.",
+        "inFlight": "Satu pembayaran pada pengeluaran ini sudah bermula.",
+        "needsLegResolution": "Satu bayaran balik kad gagal. Tukar ke PayNow atau tandakan dibayar dahulu.",
+        "postSettlement": "Satu bayaran telah dibayar kemudian gagal. Kewangan mesti menyelaraskannya secara manual.",
+        "unverified": "Satu bahagian belum disahkan dengan Airwallex. Tekan Segerak semula dahulu.",
+        "noDetails": "Nama atau nombor PayNow tiada."
+      },
+      "admin": {
+        "title": "Admin",
+        "resync": "Segerak semula",
+        "resynced": "Disegerakkan dengan Airwallex.",
+        "resyncFailed": "Segerak semula gagal.",
+        "syncedAt": "Disegerakkan terakhir {at}",
+        "neverSynced": "Belum disegerakkan",
+        "verified": "Disahkan",
+        "unverified": "Belum disahkan",
+        "viewPieces": "Lihat bahagian pengguna",
+        "diffTitle": "Apa yang berubah pada penyegerakan terakhir",
+        "diffPiece": "Bahagian",
+        "diffField": "Medan",
+        "diffBefore": "Sebelum",
+        "diffAfter": "Selepas"
+      },
+      "ledger": {
+        "title": "Bahagian dompet",
+        "notFound": "Tiada bahagian ditemui untuk dompet ini.",
+        "broken": "Bahagian ditandakan rosak untuk dompet ini",
+        "balance": "Dompet: boleh guna {usable}, rizab tempahan {booking}, rizab pengeluaran {withdraw}",
+        "pieces": "Bahagian",
+        "movements": "Pergerakan",
+        "source": "Sumber",
+        "created": "Dicipta",
+        "original": "Asal",
+        "usable": "Boleh guna",
+        "bookingReserve": "Rizab tempahan",
+        "withdrawReserve": "Rizab pengeluaran",
+        "when": "Bila",
+        "piece": "Bahagian",
+        "from": "Dari",
+        "to": "Ke",
+        "more": "Halaman seterusnya"
+      }
     }
   },
   "status": {

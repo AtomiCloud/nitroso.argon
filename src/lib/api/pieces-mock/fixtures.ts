@@ -1,0 +1,413 @@
+/**
+ * Fixtures for the withdrawal-pieces API contract v1 (zinc PR #88).
+ *
+ * TEST / DEV ONLY. Nothing here may be imported by production code paths; the
+ * dev switch in ./dev.ts is dead-code-eliminated from production builds.
+ * Every value is a made-up sample: no real card, name or phone number.
+ */
+import type {
+  WithdrawalPayoutRes,
+  WithdrawalPrincipalRes,
+  WithdrawalFeeSpecRes,
+  WithdrawalLegRes,
+  WithdrawalPieceRes,
+  WithdrawalPiecesRes,
+  WithdrawalRes,
+} from '$lib/api/core/data-contracts';
+
+export const NOW = '2026-12-18T03:12:44Z';
+export const FEE_SPEC: WithdrawalFeeSpecRes = { percentage: 2.5, flatAmount: 0, cap: null };
+
+export const LOT = {
+  card: '8c0a0000-0000-4000-8000-000000000001',
+  cardNew: '8c0a0000-0000-4000-8000-000000000002',
+  payNow: '1f3e0000-0000-4000-8000-000000000003',
+  tiny: '1f3e0000-0000-4000-8000-000000000004',
+  promo: '5e100000-0000-4000-8000-000000000005',
+  old: '0d100000-0000-4000-8000-000000000006',
+  room: '2a200000-0000-4000-8000-000000000007',
+  admin: '3b300000-0000-4000-8000-000000000008',
+} as const;
+
+const base = (
+  over: Partial<WithdrawalPieceRes> & Pick<WithdrawalPieceRes, 'id' | 'source' | 'createdAt'>,
+): WithdrawalPieceRes => ({
+  original: over.available ?? 0,
+  available: 0,
+  cardAmount: 0,
+  payNowAmount: 0,
+  blockedAmount: 0,
+  payNowReason: null,
+  blockedReason: null,
+  card: null,
+  cardRailUntil: null,
+  verified: true,
+  ...over,
+});
+
+export const PIECES = {
+  /** a recent card deposit: refunds to the card */
+  card: base({
+    id: LOT.card,
+    source: 'Card',
+    createdAt: '2026-10-01T09:30:00Z',
+    original: 50,
+    available: 30,
+    cardAmount: 30,
+    card: { brand: 'visa', last4: '4242' },
+    cardRailUntil: '2027-03-27T09:30:00Z',
+  }),
+  /** a newer card deposit on another card */
+  cardNew: base({
+    id: LOT.cardNew,
+    source: 'Card',
+    createdAt: '2026-12-01T09:30:00Z',
+    original: 20,
+    available: 20,
+    cardAmount: 20,
+    card: { brand: 'mastercard', last4: '5100' },
+    cardRailUntil: '2027-05-30T09:30:00Z',
+  }),
+  payNow: base({
+    id: LOT.payNow,
+    source: 'PayNow',
+    createdAt: '2026-11-02T10:00:00Z',
+    original: 26,
+    available: 26,
+    payNowAmount: 26,
+    payNowReason: 'paynow_deposit',
+  }),
+  /** small enough that the fee swallows it */
+  tiny: base({
+    id: LOT.tiny,
+    source: 'PayNow',
+    createdAt: '2026-11-03T10:00:00Z',
+    original: 0.02,
+    available: 0.02,
+    payNowAmount: 0.02,
+    payNowReason: 'paynow_deposit',
+  }),
+  promo: base({
+    id: LOT.promo,
+    source: 'Promo',
+    createdAt: '2026-11-10T10:00:00Z',
+    original: 5,
+    available: 5,
+    blockedAmount: 5,
+    blockedReason: 'promo',
+  }),
+  /** card deposit past the card-refund window: goes by PayNow */
+  old: base({
+    id: LOT.old,
+    source: 'Card',
+    createdAt: '2026-04-01T09:30:00Z',
+    original: 40,
+    available: 40,
+    payNowAmount: 40,
+    payNowReason: 'too_old',
+    card: { brand: 'visa', last4: '1881' },
+    cardRailUntil: null,
+  }),
+  /** card deposit already mostly refunded: part card, part PayNow */
+  room: base({
+    id: LOT.room,
+    source: 'Card',
+    createdAt: '2026-09-01T09:30:00Z',
+    original: 30,
+    available: 30,
+    cardAmount: 10,
+    payNowAmount: 20,
+    payNowReason: 'no_refund_room',
+    card: { brand: 'amex', last4: '0005' },
+    cardRailUntil: '2027-02-26T09:30:00Z',
+  }),
+  admin: base({
+    id: LOT.admin,
+    source: 'AdminCredit',
+    createdAt: '2026-11-20T10:00:00Z',
+    original: 8,
+    available: 8,
+    payNowAmount: 8,
+    payNowReason: 'admin_credit',
+  }),
+} satisfies Record<string, WithdrawalPieceRes>;
+
+export function totalsOf(pieces: readonly WithdrawalPieceRes[]) {
+  const cents = (n: number) => Math.round(n * 100);
+  const sum = (f: (p: WithdrawalPieceRes) => number) => pieces.reduce((a, p) => a + cents(f(p)), 0) / 100;
+  return {
+    available: sum(p => p.available),
+    card: sum(p => p.cardAmount),
+    payNow: sum(p => p.payNowAmount),
+    blocked: sum(p => p.blockedAmount),
+  };
+}
+
+const piecesRes = (pieces: WithdrawalPieceRes[], over: Partial<WithdrawalPiecesRes> = {}): WithdrawalPiecesRes => ({
+  syncedAt: NOW,
+  verified: true,
+  feeSpec: FEE_SPEC,
+  totals: totalsOf(pieces),
+  pieces,
+  ...over,
+});
+
+export type PiecesScenario =
+  | 'cardOnly'
+  | 'payNowOnly'
+  | 'mixed'
+  | 'feeBiggerThanPayNow'
+  | 'absorbedByFee'
+  | 'restricted'
+  | 'unverified'
+  | 'notEnabled'
+  | 'notDeployed'
+  | 'serverError';
+
+export const SCENARIOS: Record<
+  Exclude<PiecesScenario, 'notEnabled' | 'notDeployed' | 'serverError'>,
+  WithdrawalPiecesRes
+> = {
+  cardOnly: piecesRes([PIECES.card, PIECES.cardNew]),
+  payNowOnly: piecesRes([PIECES.payNow, PIECES.admin]),
+  mixed: piecesRes([PIECES.card, PIECES.payNow]),
+  /** fee (2.5% of 46 = 1.15) is bigger than the tiny PayNow leg */
+  feeBiggerThanPayNow: piecesRes([PIECES.card, PIECES.tiny], { feeSpec: { percentage: 0, flatAmount: 1, cap: null } }),
+  /** the PayNow leg is smaller than the fee, so the fee eats it whole */
+  absorbedByFee: piecesRes([PIECES.cardNew, PIECES.tiny], { feeSpec: { percentage: 0, flatAmount: 0.5, cap: null } }),
+  /** promo (blocked), too_old and no_refund_room pieces */
+  restricted: piecesRes([PIECES.old, PIECES.room, PIECES.promo, PIECES.card]),
+  unverified: piecesRes(
+    [PIECES.card, PIECES.payNow].map(p => ({ ...p, verified: false })),
+    { verified: false },
+  ),
+};
+
+// ---------------------------------------------------------------------------
+// Withdrawals (WithdrawalRes with legs)
+// ---------------------------------------------------------------------------
+
+export const WID = {
+  cardOnly: 'aaaaaaaa-0000-4000-8000-000000000001',
+  mixed: 'aaaaaaaa-0000-4000-8000-000000000002',
+  unverified: 'aaaaaaaa-0000-4000-8000-000000000003',
+  cardFailed: 'aaaaaaaa-0000-4000-8000-000000000004',
+  detailsRequired: 'aaaaaaaa-0000-4000-8000-000000000005',
+  completed: 'aaaaaaaa-0000-4000-8000-000000000006',
+  payNowOnly: 'aaaaaaaa-0000-4000-8000-000000000007',
+  legacy: 'aaaaaaaa-0000-4000-8000-000000000008',
+  failover: 'aaaaaaaa-0000-4000-8000-000000000009',
+} as const;
+
+export const WALLET_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
+export const USER_ID = 'cccccccc-0000-4000-8000-000000000001';
+
+const user = { id: USER_ID, username: 'sample.user', email: 'sample.user@example.com' };
+
+const cardLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
+  id: 'dddddddd-0000-4000-8000-0000000000c1',
+  rail: 'Card',
+  status: 'Pending',
+  absorbedByFee: false,
+  gross: 20,
+  fee: 0,
+  net: 20,
+  verified: true,
+  card: { brand: 'visa', last4: '4242' },
+  slices: [{ lotId: LOT.card, amount: 20, source: 'Card', pieceCreatedAt: '2026-10-01T09:30:00Z' }],
+  refund: null,
+  payout: null,
+  definitivelyFailed: false,
+  completedAt: null,
+  ...over,
+});
+
+const payNowLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
+  id: 'dddddddd-0000-4000-8000-0000000000e1',
+  rail: 'PayNow',
+  status: 'Pending',
+  absorbedByFee: false,
+  gross: 26,
+  fee: 1.15,
+  net: 24.85,
+  verified: true,
+  card: null,
+  slices: [{ lotId: LOT.payNow, amount: 26, source: 'PayNow', pieceCreatedAt: '2026-11-02T10:00:00Z' }],
+  refund: null,
+  payout: null,
+  definitivelyFailed: false,
+  completedAt: null,
+  ...over,
+});
+
+const principal = (
+  id: string,
+  over: Record<string, unknown> = {},
+  totals: { gross: number; phone?: string | null } = { gross: 46, phone: '+65-91234567' },
+): WithdrawalPrincipalRes => ({
+  id,
+  createAt: '2026-12-18T03:13:10Z',
+  status: { status: 'Pending' },
+  record: { amount: totals.gross, method: 'Pieces', payNowNumber: totals.phone ?? null },
+  complete: null as never,
+  payout: null,
+  payeeName: null,
+  payoutReceipt: null,
+  flow: 'Pieces',
+  quoteHash: 'sample-hash',
+  syncedAt: NOW,
+  verified: true,
+  syncDiff: null,
+  payNowFullName: 'TAN AH KOW',
+  payNowPhone: totals.phone ?? null,
+  manualReason: null,
+  ...over,
+});
+
+const wrap = (p: WithdrawalPrincipalRes, legs: WithdrawalLegRes[]): WithdrawalRes =>
+  ({
+    principal: p,
+    user,
+    completer: null,
+    wallet: { id: WALLET_ID },
+    refunds: [],
+    legs,
+  }) as unknown as WithdrawalRes;
+
+export const failedPayout: WithdrawalPayoutRes = {
+  fee: 1.15,
+  reconcileAttempts: 0,
+  attempt: 1,
+  transferId: 'tr_sample_1',
+  gatewayStatus: 'FAILED',
+  gatewayCheckedAt: NOW,
+  lastError: 'ADMIN-ONLY: beneficiary bank rejected the transfer',
+  confirmationNumber: null,
+  reference: null,
+  remarks: null,
+  postSettlementFailure: false,
+  definitivelyFailed: true,
+};
+
+export const WITHDRAWALS: Record<string, () => WithdrawalRes> = {
+  [WID.cardOnly]: () => wrap(principal(WID.cardOnly, {}, { gross: 20, phone: null }), [cardLeg()]),
+  [WID.mixed]: () =>
+    wrap(principal(WID.mixed, { syncDiff: [{ lotId: LOT.card, field: 'refundRoom', before: 30, after: 25 }] }), [
+      cardLeg(),
+      payNowLeg(),
+    ]),
+  [WID.unverified]: () =>
+    wrap(principal(WID.unverified, { verified: false }), [cardLeg({ verified: false }), payNowLeg()]),
+  [WID.cardFailed]: () =>
+    wrap(
+      principal(WID.cardFailed, { status: { status: 'RequireManualIntervention' }, manualReason: 'payout_unknown' }),
+      [
+        cardLeg({
+          status: 'Failed',
+          definitivelyFailed: true,
+          refund: {
+            paymentIntentId: 'int_sample_1',
+            amount: 20,
+            status: 'Failed',
+            createdAt: '2026-12-18T03:20:00Z',
+            lastError: 'ADMIN-ONLY: card scheme declined the refund',
+            gatewayStatus: 'FAILED',
+          },
+        }),
+        payNowLeg({ status: 'Pending' }),
+      ],
+    ),
+  [WID.detailsRequired]: () =>
+    wrap(
+      principal(
+        WID.detailsRequired,
+        {
+          status: { status: 'RequireManualIntervention' },
+          manualReason: 'paynow_details_required',
+          payNowFullName: null,
+          payNowPhone: null,
+        },
+        { gross: 20, phone: null },
+      ),
+      [
+        cardLeg({ status: 'SwitchedToPayNow' }),
+        payNowLeg({
+          gross: 20,
+          fee: 0.5,
+          net: 19.5,
+          slices: [{ lotId: LOT.card, amount: 20, source: 'Card', pieceCreatedAt: '2026-10-01T09:30:00Z' }],
+        }),
+      ],
+    ),
+  [WID.completed]: () =>
+    wrap(
+      principal(WID.completed, {
+        status: { status: 'Completed' },
+        complete: { completedAt: '2026-12-19T01:00:00Z', note: 'ok', receipt: null },
+      }),
+      [
+        cardLeg({
+          status: 'Completed',
+          completedAt: '2026-12-19T00:30:00Z',
+          refund: {
+            paymentIntentId: 'int_sample_1',
+            amount: 20,
+            status: 'Settled',
+            createdAt: '2026-12-18T03:20:00Z',
+            gatewayStatus: 'SETTLED',
+          },
+        }),
+        payNowLeg({
+          status: 'Completed',
+          completedAt: '2026-12-19T01:00:00Z',
+          payout: { ...failedPayout, gatewayStatus: 'PAID', definitivelyFailed: false, lastError: null, attempt: 1 },
+          receipt: { key: 'r1', url: 'https://example.com/receipt.pdf' },
+        }),
+      ],
+    ),
+  [WID.payNowOnly]: () => wrap(principal(WID.payNowOnly, {}, { gross: 26, phone: '+65-91234567' }), [payNowLeg()]),
+  /** card leg failed after the PayNow leg was already paid: switching adds a NEW PayNow leg (v1.2) */
+  [WID.failover]: () =>
+    wrap(principal(WID.failover, { status: { status: 'RequireManualIntervention' }, manualReason: 'payout_unknown' }), [
+      cardLeg({
+        status: 'Failed',
+        definitivelyFailed: true,
+        refund: {
+          paymentIntentId: 'int_sample_1',
+          amount: 20,
+          status: 'Failed',
+          createdAt: '2026-12-18T03:20:00Z',
+          gatewayStatus: 'FAILED',
+        },
+      }),
+      payNowLeg({
+        status: 'Completed',
+        completedAt: '2026-12-19T01:00:00Z',
+        payout: { ...failedPayout, gatewayStatus: 'PAID', definitivelyFailed: false, lastError: null, attempt: 1 },
+        receipt: { key: 'r-first', url: 'https://example.com/receipt-first.pdf' },
+      }),
+    ]),
+  [WID.legacy]: () =>
+    ({
+      principal: {
+        id: WID.legacy,
+        createAt: '2026-12-01T03:13:10Z',
+        status: { status: 'Pending' },
+        record: { amount: 10, method: 'PayNow', payNowNumber: '91234567' },
+        complete: null,
+        payout: null,
+      },
+      user,
+      completer: null,
+      wallet: { id: WALLET_ID },
+      refunds: [],
+      legs: [],
+    }) as unknown as WithdrawalRes,
+};
+
+export {
+  cardLeg as sampleCardLeg,
+  payNowLeg as samplePayNowLeg,
+  wrap as sampleWithdrawal,
+  principal as samplePrincipal,
+};

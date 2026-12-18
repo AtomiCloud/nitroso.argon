@@ -1,0 +1,69 @@
+<script lang="ts">
+    /**
+     * The "Withdraw" entry on the withdrawals page. It asks zinc whether the
+     * pieces flow is live (GET /Withdrawal/pieces):
+     *  - 400 pieces_not_enabled or 404 (endpoint not deployed yet) → the
+     *    EXISTING withdraw form, untouched, so this can ship before the flag;
+     *  - success → the pick-pieces screen;
+     *  - anything else (5xx, network, 401) → an error with Retry. Never the
+     *    legacy form: zinc rejects it with withdrawal_flow_upgraded once pieces
+     *    are on, and we must not guess which flow is live.
+     */
+    import {onMount} from "svelte";
+    import {Button} from "$lib/components/ui/button";
+    import {toResult} from "$lib/utility";
+    import {api} from "../../../../store";
+    import type {ProblemDetails} from "../../../../errors/problem_details";
+    import type {WalletPrincipalRes, WithdrawalPiecesRes} from "$lib/api/core/data-contracts";
+    import {LucideLoader} from "lucide-svelte";
+    import {_} from "svelte-i18n";
+    import {lang} from "$lib/i18n";
+    import CreateWithdrawal from "./CreateWithdrawal.svelte";
+    import CreatePiecesWithdrawal from "./pieces/CreatePiecesWithdrawal.svelte";
+    import {parsePieces, shouldUseLegacyForm} from "./pieces/problem";
+
+    export let userId: string;
+    export let wallet: WalletPrincipalRes;
+
+    type Mode = "loading" | "legacy" | "pieces" | "error";
+    let mode: Mode = "loading";
+    let initial: WithdrawalPiecesRes | null = null;
+
+    async function probe() {
+        mode = "loading";
+        await toResult(() => $api.vWithdrawalPiecesDetail("1.0"), $_('withdrawals.pieces.loadFailed', {locale: $lang}))
+            .match({
+                ok: (res: WithdrawalPiecesRes) => {
+                    const parsed = parsePieces(res);
+                    if (parsed) {
+                        initial = parsed;
+                        mode = "pieces";
+                    } else {
+                        mode = "error";
+                    }
+                },
+                err: (e: ProblemDetails) => {
+                    mode = shouldUseLegacyForm(e) ? "legacy" : "error";
+                    if (mode === "error") console.error(e);
+                },
+            });
+    }
+
+    onMount(probe);
+</script>
+
+{#if mode === "legacy"}
+    <CreateWithdrawal {userId} {wallet}/>
+{:else if mode === "pieces" && initial}
+    <CreatePiecesWithdrawal {initial}/>
+{:else if mode === "error"}
+    <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
+        <p class="text-sm text-destructive">{$_('withdrawals.pieces.loadFailed', {locale: $lang})}</p>
+        <Button variant="outline" size="sm" on:click={probe}>{$_('actions.retry', {locale: $lang})}</Button>
+    </div>
+{:else}
+    <Button class="w-full max-w-80" disabled>
+        <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+        {$_('withdrawals.create.trigger', {locale: $lang})}
+    </Button>
+{/if}

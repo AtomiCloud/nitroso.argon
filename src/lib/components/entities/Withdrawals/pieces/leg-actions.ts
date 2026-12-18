@@ -1,0 +1,118 @@
+import { get, readonly, writable } from 'svelte/store';
+import type { ApprovalStorage } from '../approval';
+
+/**
+ * Ambiguous-response locking for per-leg admin actions (Switch to PayNow,
+ * Mark paid, Re-sync), the same rule 393 applies to Approve: if a request may
+ * have moved money but its answer was lost, the leg stays locked until a fresh
+ * GET of the withdrawal has been read. In-memory state drives rendering;
+ * sessionStorage keeps an unresolved attempt across reloads. No storage → locked.
+ */
+export type LegLock = 'busy' | 'unknown';
+
+const states = writable<Readonly<Record<string, LegLock>>>({});
+export const legLocks = readonly(states);
+
+export const legLockKey = (withdrawalId: string, legId: string, action: string): string =>
+  `${withdrawalId}:${legId}:${action}`;
+
+const storageKey = (key: string) => `withdrawal-leg-unresolved:${key}`;
+
+function sessionStorageOrNull(): ApprovalStorage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+export type LegCallOutcome =
+  | { kind: 'ok' }
+  /** the server definitively refused (recognised 4xx): nothing happened */
+  | { kind: 'rejected' }
+  /** unknown whether it happened (network error, 5xx, unparseable) */
+  | { kind: 'ambiguous' };
+
+export type LegRunResult = 'done' | 'rejected' | 'locked' | 'unknown';
+
+/** Is this action locked right now? Anything unresolved, or unreadable storage, is locked. */
+export function isLegLocked(
+  key: string,
+  current: Readonly<Record<string, LegLock>> = get(states),
+  storage: ApprovalStorage | null = sessionStorageOrNull(),
+): boolean {
+  if (current[key]) return true;
+  try {
+    if (!storage) return true;
+    return storage.getItem(storageKey(key)) !== null;
+  } catch {
+    return true;
+  }
+}
+
+const setState = (key: string, v: LegLock | null) =>
+  states.update(cur => {
+    const next = { ...cur };
+    if (v) next[key] = v;
+    else delete next[key];
+    return next;
+  });
+
+export class LegActionGuard {
+  constructor(private readonly storage: ApprovalStorage | null = sessionStorageOrNull()) {}
+
+  /**
+   * Run one leg action under the lock. `reload` must GET the withdrawal and
+   * throw/return false when the fresh data could not be read and validated.
+   * ok/ambiguous → a successful reload is required before the lock lifts.
+   */
+  async run(key: string, call: () => Promise<LegCallOutcome>, reload: () => Promise<boolean>): Promise<LegRunResult> {
+    if (isLegLocked(key, get(states), this.storage)) return 'locked';
+    try {
+      if (!this.storage) throw new Error('storage unavailable');
+      this.storage.setItem(storageKey(key), '1');
+    } catch {
+      setState(key, 'unknown');
+      return 'locked';
+    }
+    setState(key, 'busy');
+    let outcome: LegCallOutcome;
+    try {
+      outcome = await call();
+    } catch {
+      outcome = { kind: 'ambiguous' };
+    }
+    if (outcome.kind === 'rejected') {
+      this.clear(key);
+      return 'rejected';
+    }
+    return (await this.resolve(key, reload)) ? (outcome.kind === 'ok' ? 'done' : 'unknown') : 'unknown';
+  }
+
+  /** Read fresh state; only a successful read lifts the lock. Returns whether it did. */
+  async resolve(key: string, reload: () => Promise<boolean>): Promise<boolean> {
+    let fresh = false;
+    try {
+      fresh = await reload();
+    } catch {
+      fresh = false;
+    }
+    if (fresh) {
+      this.clear(key);
+      return true;
+    }
+    setState(key, 'unknown');
+    return false;
+  }
+
+  private clear(key: string) {
+    try {
+      this.storage?.removeItem(storageKey(key));
+    } catch {
+      // keep the in-memory lock cleared only when storage agrees
+      setState(key, 'unknown');
+      return;
+    }
+    setState(key, null);
+  }
+}

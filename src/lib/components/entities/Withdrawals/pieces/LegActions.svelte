@@ -1,0 +1,160 @@
+<script lang="ts">
+    /**
+     * Admin tools for a leg Airwallex DEFINITIVELY failed: "Switch to PayNow"
+     * (card legs) and "Mark paid" (receipt upload). Both only enable when
+     * legActionGate allows, and both run under the same lost-response lock as
+     * Approve: after any unclear outcome the leg stays locked until a fresh GET
+     * of the withdrawal has been read.
+     */
+    import {createEventDispatcher} from "svelte";
+    import {Button, buttonVariants} from "$lib/components/ui/button";
+    //@ts-ignore
+    import * as Dialog from "$lib/components/ui/dialog";
+    import {toResult} from "$lib/utility";
+    import {api} from "../../../../../store";
+    import {toast} from "svelte-sonner";
+    import {invalidateAll} from "$app/navigation";
+    import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
+    import {LucideLoader} from "lucide-svelte";
+    import {_} from "svelte-i18n";
+    import {lang, formatMoney} from "$lib/i18n";
+    import {approvalStates, approvalStateFor} from "../approval";
+    import {legActionGate, parsePiecesWithdrawal, type LegAction} from "./legs";
+    import {LegActionGuard, legLockKey, legLocks, isLegLocked, type LegCallOutcome} from "./leg-actions";
+    import {isDefinitiveRejection, problemI18nKey, type ProblemLike} from "./problem";
+
+    type CallResult = {ok: boolean; problem?: ProblemLike};
+
+    export let withdrawal: WithdrawalRes;
+    export let leg: WithdrawalLegRes;
+
+    const dispatch = createEventDispatcher<{updated: WithdrawalRes}>();
+    const guard = new LegActionGuard();
+    const wid = withdrawal.principal.id;
+
+    let switchOpen = false;
+    let markOpen = false;
+    let files: FileList | null = null;
+    let busy = false;
+    let unclear = false;
+
+    $: state = approvalStateFor(wid, $approvalStates);
+    $: lockedFor = (a: LegAction) => isLegLocked(legLockKey(wid, leg.id, a), $legLocks);
+    $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, lockedFor('switchToPayNow'));
+    $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, lockedFor('markPaid'));
+    $: file = files?.[0] ?? null;
+
+    async function reload(): Promise<boolean> {
+        const res = await $api.vWithdrawalDetail2(wid, "1.0", undefined, {cache: 'no-store'});
+        if (!res.ok) return false;
+        const fresh = parsePiecesWithdrawal(res.data);
+        if (!fresh || fresh.principal.id !== wid) return false;
+        withdrawal = fresh;
+        dispatch('updated', fresh);
+        void invalidateAll().catch(() => {});
+        return true;
+    }
+
+    async function run(action: LegAction, call: () => Promise<CallResult>) {
+        if (busy) return;
+        busy = true;
+        unclear = false;
+        let shown: ProblemLike | null = null;
+        const result = await guard.run(
+            legLockKey(wid, leg.id, action),
+            async (): Promise<LegCallOutcome> => {
+                const r = await call();
+                if (r.ok) return {kind: 'ok'};
+                shown = r.problem ?? null;
+                return isDefinitiveRejection(r.problem) ? {kind: 'rejected'} : {kind: 'ambiguous'};
+            },
+            reload,
+        );
+        busy = false;
+        if (result === 'done') {
+            toast.info($_(action === 'markPaid' ? 'withdrawals.pieces.leg.markPaidDone' : 'withdrawals.pieces.leg.switchDone', {locale: $lang}));
+            switchOpen = markOpen = false;
+        } else if (result === 'rejected') {
+            const key = problemI18nKey(shown);
+            toast.error(key ? $_(key, {locale: $lang}) : ((shown as ProblemLike | null)?.detail ?? $_('withdrawals.pieces.leg.actionFailed', {locale: $lang})));
+        } else {
+            unclear = true;
+        }
+    }
+
+    const doSwitch = () =>
+        run('switchToPayNow', () =>
+            toResult(() => $api.vWithdrawalLegSwitchToPaynowCreate(wid, leg.id, "1.0"), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))
+                .match({ok: (): CallResult => ({ok: true}), err: (e): CallResult => ({ok: false, problem: e as ProblemLike})}));
+
+    const doMarkPaid = () => {
+        const f = file;
+        if (!f) return Promise.resolve();
+        return run('markPaid', () =>
+            toResult(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0", {file: f}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))
+                .match({ok: (): CallResult => ({ok: true}), err: (e): CallResult => ({ok: false, problem: e as ProblemLike})}));
+    };
+
+    async function resolveUnclear() {
+        await guard.resolve(legLockKey(wid, leg.id, 'switchToPayNow'), reload);
+        await guard.resolve(legLockKey(wid, leg.id, 'markPaid'), reload);
+        unclear = false;
+    }
+</script>
+
+{#if leg.definitivelyFailed}
+    <div class="flex flex-col gap-2 pt-2 border-t" data-testid="leg-actions-{leg.id}">
+        <p class="text-sm text-destructive">{$_('withdrawals.pieces.leg.failedHint', {locale: $lang})}</p>
+        <div class="flex flex-wrap gap-2">
+            {#if leg.rail === 'Card'}
+                <Dialog.Root bind:open={switchOpen}>
+                    <Dialog.Trigger disabled={!switchGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="switch-trigger">
+                        {$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
+                    </Dialog.Trigger>
+                    <Dialog.Content>
+                        <Dialog.Header>
+                            <Dialog.Title>{$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}</Dialog.Title>
+                            <Dialog.Description>
+                                <div class="flex flex-col gap-4">
+                                    <p class="text-justify py-2">{$_('withdrawals.pieces.leg.switchConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                    <Button on:click={doSwitch} disabled={!switchGate.allowed || busy}>
+                                        {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                        {$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
+                                    </Button>
+                                </div>
+                            </Dialog.Description>
+                        </Dialog.Header>
+                    </Dialog.Content>
+                </Dialog.Root>
+            {/if}
+            <Dialog.Root bind:open={markOpen}>
+                <Dialog.Trigger disabled={!markGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger">
+                    {$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}
+                </Dialog.Trigger>
+                <Dialog.Content>
+                    <Dialog.Header>
+                        <Dialog.Title>{$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}</Dialog.Title>
+                        <Dialog.Description>
+                            <div class="flex flex-col gap-4">
+                                <p class="text-justify py-2">{$_('withdrawals.pieces.leg.markPaidConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                <input type="file" accept="image/*,application/pdf" bind:files class="text-sm"/>
+                                <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file}>
+                                    {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                    {$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}
+                                </Button>
+                            </div>
+                        </Dialog.Description>
+                    </Dialog.Header>
+                </Dialog.Content>
+            </Dialog.Root>
+        </div>
+        {#if !switchGate.allowed && !markGate.allowed && (switchGate.reason === 'locked' || markGate.reason === 'locked')}
+            <div class="flex flex-col gap-2 text-sm">
+                <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
+                <Button variant="outline" size="sm" class="self-start" on:click={resolveUnclear}>{$_('withdrawals.payout.refresh', {locale: $lang})}</Button>
+            </div>
+        {:else if unclear}
+            <p role="status" class="text-sm text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
+        {/if}
+    </div>
+{/if}

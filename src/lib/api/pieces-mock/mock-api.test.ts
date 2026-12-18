@@ -1,0 +1,362 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Api } from '$lib/api/core/Api';
+import type { WithdrawalPiecesRes } from '$lib/api/core/data-contracts';
+import { createPiecesMockFetch, type MockEndpoint, type MockOptions } from './server';
+import { LOT, SCENARIOS, WID, type PiecesScenario } from './fixtures';
+import {
+  PIECES_PROBLEM_CODES,
+  isDefinitiveRejection,
+  parsePieces,
+  problemCode,
+  shouldUseLegacyForm,
+  type ProblemLike,
+} from '$lib/components/entities/Withdrawals/pieces/problem';
+import {
+  buildCreateReq,
+  classifyCreateError,
+  confirmBlocker,
+  createQuoteController,
+  type CreateOutcome,
+} from '$lib/components/entities/Withdrawals/pieces/quote';
+import { buildPicks, initialSelection, selectAll } from '$lib/components/entities/Withdrawals/pieces/selection';
+import {
+  parsePiecesWithdrawal,
+  piecesApproveGate,
+  legActionGate,
+} from '$lib/components/entities/Withdrawals/pieces/legs';
+import { get } from 'svelte/store';
+
+const make = (opts: Partial<MockOptions> & { scenario: PiecesScenario }) => {
+  const calls: NonNullable<MockOptions['calls']> = [];
+  const passthrough = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ title: 'passthrough', status: 418, type: 'x' }), {
+        status: 418,
+        headers: { 'content-type': 'application/json' },
+      }),
+  );
+  const api = new Api({
+    baseUrl: 'http://api.test',
+    customFetch: createPiecesMockFetch({ calls, passthrough, ...opts }),
+  });
+  return { api, calls, passthrough };
+};
+/**
+ * What the app's toResult sees: a non-2xx response makes the generated client
+ * throw the response, whose parsed JSON body is `.error` (a problem+json that
+ * toResult returns as-is).
+ */
+const out = async <T>(p: () => Promise<{ data: T }>): Promise<['ok', T] | ['err', ProblemLike]> => {
+  try {
+    return ['ok', (await p()).data];
+  } catch (e) {
+    return ['err', ((e as { error?: ProblemLike }).error ?? e) as ProblemLike];
+  }
+};
+
+describe('mock + real API client: GET /Withdrawal/pieces', () => {
+  it.each(Object.keys(SCENARIOS))('%s scenario parses and totals are consistent', async name => {
+    const { api } = make({ scenario: name as PiecesScenario });
+    const [k, v] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+    expect(k).toBe('ok');
+    const parsed = parsePieces(v);
+    expect(parsed).not.toBeNull();
+    const cents = (n: number) => Math.round(n * 100);
+    const p = parsed as WithdrawalPiecesRes;
+    expect(cents(p.totals.available)).toBe(p.pieces.reduce((a, x) => a + cents(x.available), 0));
+    for (const x of p.pieces)
+      expect(cents(x.cardAmount) + cents(x.payNowAmount) + cents(x.blockedAmount)).toBe(cents(x.available));
+  });
+
+  it('pieces_not_enabled (400) and 404 → legacy form; 503 → error with retry, not legacy', async () => {
+    for (const [scenario, legacy] of [
+      ['notEnabled', true],
+      ['notDeployed', true],
+      ['serverError', false],
+    ] as const) {
+      const { api } = make({ scenario });
+      const [k, e] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+      expect(k).toBe('err');
+      expect(shouldUseLegacyForm(e as ProblemLike), scenario).toBe(legacy);
+    }
+  });
+
+  it('the legacy list still works: an unknown withdrawal id is passed through untouched', async () => {
+    const { api, passthrough } = make({ scenario: 'mixed' });
+    await out(() => api.vWithdrawalDetail2('11111111-1111-4111-8111-111111111111', '1.0'));
+    expect(passthrough).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('every problem code reaches the client as a matchable problem', () => {
+  const where: Record<string, MockEndpoint> = {
+    pieces_not_enabled: 'pieces',
+    piece_not_found: 'quote',
+    piece_not_withdrawable: 'quote',
+    amount_invalid: 'quote',
+    amount_exceeds_available: 'quote',
+    quote_changed: 'create',
+    paynow_details_required: 'create',
+    paynow_phone_invalid: 'details',
+    payee_name_invalid: 'approve',
+    withdrawal_flow_upgraded: 'create',
+    sync_unverified: 'approve',
+    leg_not_failed: 'switch',
+  };
+  const call = (api: Api, e: MockEndpoint): Promise<{ data: unknown }> => {
+    switch (e) {
+      case 'pieces':
+        return api.vWithdrawalPiecesDetail('1.0');
+      case 'quote':
+        return api.vWithdrawalQuoteCreate('1.0', { picks: [{ lotId: LOT.card, amount: 1 }] });
+      case 'create':
+        return api.vWithdrawalPiecesCreate('1.0', { picks: [{ lotId: LOT.card, amount: 1 }], quoteHash: 'h' });
+      case 'details':
+        return api.vWithdrawalPaynowDetailsUpdate(WID.detailsRequired, '1.0', {
+          payNowFullName: 'A B',
+          payNowPhone: '+65-91234567',
+        });
+      case 'approve':
+        return api.vWithdrawalApproveCreate(WID.mixed, '1.0');
+      default:
+        return api.vWithdrawalLegSwitchToPaynowCreate(WID.cardFailed, 'x', '1.0');
+    }
+  };
+  it.each([...PIECES_PROBLEM_CODES])('%s', async code => {
+    const endpoint = where[code];
+    const { api } = make({ scenario: 'mixed', problems: { [endpoint]: code } });
+    const [k, e] = await out(() => call(api, endpoint));
+    expect(k).toBe('err');
+    expect(problemCode(e as ProblemLike)).toBe(code);
+    expect(isDefinitiveRejection(e as ProblemLike)).toBe(true);
+  });
+  it('the table covers every code', () => expect(Object.keys(where).sort()).toEqual([...PIECES_PROBLEM_CODES].sort()));
+
+  it('real validation problems come out of the quote endpoint', async () => {
+    const { api } = make({ scenario: 'restricted' });
+    const codes = async (picks: { lotId: string; amount: number }[]) => {
+      const [, e] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks }));
+      return problemCode(e as ProblemLike);
+    };
+    expect(await codes([{ lotId: 'nope', amount: 1 }])).toBe('piece_not_found');
+    expect(await codes([{ lotId: LOT.promo, amount: 1 }])).toBe('piece_not_withdrawable');
+    expect(await codes([{ lotId: LOT.card, amount: 0 }])).toBe('amount_invalid');
+    expect(await codes([{ lotId: LOT.card, amount: 1.234 }])).toBe('amount_invalid');
+    expect(
+      await codes([
+        { lotId: LOT.card, amount: 1 },
+        { lotId: LOT.card, amount: 2 },
+      ]),
+    ).toBe('amount_invalid');
+    expect(await codes([{ lotId: LOT.card, amount: 31 }])).toBe('amount_exceeds_available');
+  });
+});
+
+describe('customer flow end to end: pick → quote → confirm (incl. quote_changed)', () => {
+  it('quote → create returns a Pieces withdrawal with legs', async () => {
+    const { api, calls } = make({ scenario: 'mixed' });
+    const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+    const p = parsePieces(pieces) as WithdrawalPiecesRes;
+    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const [qk, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
+    expect(qk).toBe('ok');
+    const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
+    expect(q.needsPayNowDetails).toBe(true);
+    // without details the server refuses
+    const [, e] = await out(() => api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, q, null)));
+    expect(problemCode(e as ProblemLike)).toBe('paynow_details_required');
+    const [ck, created] = await out(() =>
+      api.vWithdrawalPiecesCreate(
+        '1.0',
+        buildCreateReq(built.picks, q, { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' }),
+      ),
+    );
+    expect(ck).toBe('ok');
+    const w = created as never as import('$lib/api/core/data-contracts').WithdrawalRes;
+    expect(w.principal.flow).toBe('Pieces');
+    expect(w.legs?.map(l => l.rail)).toEqual(['Card', 'PayNow']);
+    expect(w.principal.record.method).toBe('Pieces');
+    expect(parsePiecesWithdrawal(w)).not.toBeNull();
+    // the create body never carries userId, and details were sent only because the quote needed them
+    const body = calls.find(
+      c => c.method === 'POST' && c.path === '/Withdrawal' && (c.body as { payNowPhone?: string }).payNowPhone,
+    )?.body as Record<string, unknown>;
+    expect(body.userId).toBeUndefined();
+    expect(Object.keys(body).sort()).toEqual(['payNowFullName', 'payNowPhone', 'picks', 'quoteHash']);
+  });
+
+  it('card-only create sends no PayNow details', async () => {
+    const { api, calls } = make({ scenario: 'cardOnly' });
+    const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+    const p = parsePieces(pieces) as WithdrawalPiecesRes;
+    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const [, quote] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks: built.picks }));
+    const q = quote as never as import('$lib/api/core/data-contracts').WithdrawalQuoteRes;
+    expect(q.needsPayNowDetails).toBe(false);
+    const [ck] = await out(() =>
+      api.vWithdrawalPiecesCreate(
+        '1.0',
+        buildCreateReq(built.picks, q, { payNowFullName: 'X Y', payNowPhone: '+65-91234567' }),
+      ),
+    );
+    expect(ck).toBe('ok');
+    const body = calls.filter(c => c.method === 'POST' && c.path === '/Withdrawal').at(-1)?.body as Record<
+      string,
+      unknown
+    >;
+    expect('payNowPhone' in body).toBe(false);
+  });
+
+  it('409 quote_changed: shows the fresh quote, requires re-confirm, and only then succeeds', async () => {
+    const { api } = make({ scenario: 'mixed', quoteChangedOnce: true });
+    const [, pieces] = await out(() => api.vWithdrawalPiecesDetail('1.0'));
+    const p = parsePieces(pieces) as WithdrawalPiecesRes;
+    const built = buildPicks(p.pieces, selectAll(p.pieces, initialSelection(p.pieces)));
+    const details = { payNowFullName: 'TAN AH KOW', payNowPhone: '+65-91234567' };
+
+    const ctl = createQuoteController({
+      request: async picks => {
+        const [k, v] = await out(() => api.vWithdrawalQuoteCreate('1.0', { picks }));
+        return k === 'ok' ? { kind: 'quote', quote: v as never } : { kind: 'problem', problem: v as ProblemLike };
+      },
+      delayMs: 0,
+    });
+    ctl.update(built.picks);
+    await vi.waitFor(() => expect(get(ctl.state).status).toBe('ready'));
+    const first = get(ctl.state);
+    if (first.status !== 'ready') throw new Error('not ready');
+
+    // first confirm hits "balance changed"
+    const [, err] = await out(() =>
+      api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, first.quote, details)),
+    );
+    const outcome: CreateOutcome = classifyCreateError(err as ProblemLike);
+    expect(outcome.kind).toBe('quoteChanged');
+    if (outcome.kind !== 'quoteChanged') return;
+    expect(outcome.quote.quoteHash).not.toBe(first.quote.quoteHash);
+    expect(outcome.quote.totalNet).not.toBe(first.quote.totalNet);
+
+    ctl.adopt(built.picks, outcome.quote);
+    const base = {
+      picksKey: built.key,
+      hasPickErrors: false,
+      quote: get(ctl.state),
+      detailsValid: true,
+      submitting: false,
+      locked: false,
+      awaitingReconfirm: true,
+      now: new Date(),
+    };
+    // nothing is submitted for the user: Confirm stays blocked until they re-confirm
+    expect(confirmBlocker({ ...base, reconfirmed: false })).toBe('needsReconfirm');
+    expect(confirmBlocker({ ...base, reconfirmed: true })).toBeNull();
+
+    const [ck, created] = await out(() =>
+      api.vWithdrawalPiecesCreate('1.0', buildCreateReq(built.picks, outcome.quote, details)),
+    );
+    expect(ck).toBe('ok');
+    expect(parsePiecesWithdrawal(created)).not.toBeNull();
+    ctl.destroy();
+  });
+});
+
+describe('admin flows through the real client + mock', () => {
+  const get_ = async (api: Api, id: string) => {
+    const [k, v] = await out(() => api.vWithdrawalDetail2(id, '1.0'));
+    expect(k).toBe('ok');
+    return (
+      parsePiecesWithdrawal(v) ??
+      (() => {
+        throw new Error('unparseable');
+      })()
+    );
+  };
+
+  it('unverified: Approve is gated, Re-sync verifies, then Approve is allowed and starts the legs', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const w1 = await get_(api, WID.unverified);
+    expect(piecesApproveGate(w1)).toEqual({ allowed: false, reason: 'unverified' });
+    // the server refuses too
+    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0'));
+    expect(problemCode(refused as ProblemLike)).toBe('sync_unverified');
+    const [, synced] = await out(() => api.vWithdrawalSyncCreate(WID.unverified, '1.0'));
+    const w2 = parsePiecesWithdrawal(synced);
+    expect(w2).not.toBeNull();
+    expect(piecesApproveGate(w2!).allowed).toBe(true);
+    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0', { payeeName: 'TAN AH KOW' }));
+    expect(ak).toBe('ok');
+    const w3 = await get_(api, WID.unverified);
+    expect(w3.principal.status.status).toBe('Processing');
+    expect(piecesApproveGate(w3).reason).toBe('status');
+  });
+
+  it('failed card leg: Switch creates a NEW PayNow leg (fee 0) when the PayNow leg was already submitted (v1.2)', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const w1 = await get_(api, WID.failover);
+    const card = w1.legs![0];
+    expect(legActionGate(w1, card.id, 'switchToPayNow', 'ready').allowed).toBe(true);
+    const [k] = await out(() => api.vWithdrawalLegSwitchToPaynowCreate(WID.failover, card.id, '1.0'));
+    expect(k).toBe('ok');
+    const w2 = await get_(api, WID.failover);
+    expect(w2.legs!.filter(l => l.rail === 'PayNow')).toHaveLength(2);
+    expect(w2.legs!.find(l => l.id === card.id)!.status).toBe('SwitchedToPayNow');
+    expect(w2.legs!.filter(l => l.rail === 'PayNow')[1]).toMatchObject({ fee: 0, status: 'Pending' });
+    // the gate is closed again (no double switch)
+    expect(legActionGate(w2, card.id, 'switchToPayNow', 'ready').allowed).toBe(false);
+  });
+
+  it('the server refuses switch / mark paid on a leg that has not definitively failed', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const w = await get_(api, WID.mixed);
+    const [, e] = await out(() => api.vWithdrawalLegMarkPaidCreate(WID.mixed, w.legs![0].id, '1.0', {}));
+    expect(problemCode(e as ProblemLike)).toBe('leg_not_failed');
+  });
+
+  it('customer GET is redacted by the server fake (no lastError, no syncDiff); admin GET has them', async () => {
+    const cust = await get_(make({ scenario: 'mixed', admin: false }).api, WID.cardFailed);
+    expect(JSON.stringify(cust)).not.toContain('ADMIN-ONLY');
+    expect(cust.principal.syncDiff).toBeNull();
+    const adm = await get_(make({ scenario: 'mixed', admin: true }).api, WID.cardFailed);
+    expect(JSON.stringify(adm)).toContain('ADMIN-ONLY');
+  });
+
+  it('customer PUT paynow-details un-parks a paynow_details_required withdrawal', async () => {
+    const { api } = make({ scenario: 'mixed' });
+    const [k, v] = await out(() =>
+      api.vWithdrawalPaynowDetailsUpdate(WID.detailsRequired, '1.0', {
+        payNowFullName: 'TAN AH KOW',
+        payNowPhone: '+65-91234567',
+      }),
+    );
+    expect(k).toBe('ok');
+    expect(parsePiecesWithdrawal(v)?.principal).toMatchObject({
+      payNowFullName: 'TAN AH KOW',
+      payNowPhone: '+65-91234567',
+      manualReason: null,
+    });
+  });
+
+  it('admin per-user pieces ledger', async () => {
+    const { api } = make({ scenario: 'mixed', admin: true });
+    const [k, v] = await out(() =>
+      api.vAdminWalletPiecesDetail('bbbbbbbb-0000-4000-8000-000000000001', '1.0', { skip: 0, limit: 100 }),
+    );
+    expect(k).toBe('ok');
+    expect((v as never as { pieces: unknown[]; movements: unknown[] }).pieces.length).toBeGreaterThan(0);
+  });
+});
+
+describe('dev-only switch', () => {
+  it('is off unless VITE_PIECES_MOCK is set, and then serves the pieces endpoints lazily', async () => {
+    const { devPiecesMockFetch } = await import('./dev');
+    vi.stubEnv('VITE_PIECES_MOCK', '');
+    expect(devPiecesMockFetch()).toBeUndefined();
+    vi.stubEnv('VITE_PIECES_MOCK', 'cardOnly');
+    const f = devPiecesMockFetch();
+    expect(f).toBeTypeOf('function');
+    const res = await f!('http://api.test/api/v1/Withdrawal/pieces');
+    expect(res.status).toBe(200);
+    expect(parsePieces(await res.json())).not.toBeNull();
+    vi.unstubAllEnvs();
+  });
+});
