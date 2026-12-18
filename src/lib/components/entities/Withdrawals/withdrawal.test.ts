@@ -5,7 +5,9 @@ import {
   DEFAULT_WITHDRAWAL_SETTINGS,
   cardRefundTitleI18nKey,
   completeManualI18nPrefix,
+  createWithdrawalFailureMessage,
   isCardRefund,
+  isCreatedWithdrawal,
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
   methodAvailability,
@@ -571,5 +573,46 @@ describe('refundProgress', () => {
   it('never goes negative or NaN on a bad/future timestamp', () => {
     expect(refundProgress(slice({ createdAt: 'nope' }), now).daysWaiting).toBe(0);
     expect(refundProgress(slice({ createdAt: '2027-01-01T00:00:00Z' }), now).daysWaiting).toBe(0);
+  });
+});
+
+describe('createWithdrawalFailureMessage', () => {
+  const generic = 'Something went wrong, nothing was withdrawn. Please try again.';
+
+  it('shows a deliberate zinc 4xx rejection as-is', () => {
+    const e = {
+      type: 'https://api.zinc.test/docs/x/v1/insufficient_refundable_pool',
+      status: 400,
+      detail: 'Pool too small',
+    };
+    expect(createWithdrawalFailureMessage(e, generic)).toBe('Pool too small');
+  });
+
+  it('uses the generic message for 5xx, local errors and empty problems', () => {
+    expect(
+      createWithdrawalFailureMessage(
+        { status: 500, title: 'An error occurred', type: 'https://tools.ietf.org/x' },
+        generic,
+      ),
+    ).toBe(generic);
+    expect(
+      createWithdrawalFailureMessage(
+        { status: 400, detail: 'Failed to make withdrawal', type: 'https://x/v1/local_exception_error' },
+        generic,
+      ),
+    ).toBe(generic);
+    expect(createWithdrawalFailureMessage(null, generic)).toBe(generic);
+  });
+});
+
+describe('isCreatedWithdrawal', () => {
+  it('accepts a body carrying the created withdrawal', () => {
+    expect(isCreatedWithdrawal({ id: 'w1', record: {}, status: {} })).toBe(true);
+  });
+
+  it('rejects null, empty and malformed bodies', () => {
+    for (const v of [null, undefined, '', 'ok', 0, {}, { id: 1 }, []]) {
+      expect(isCreatedWithdrawal(v)).toBe(false);
+    }
   });
 });

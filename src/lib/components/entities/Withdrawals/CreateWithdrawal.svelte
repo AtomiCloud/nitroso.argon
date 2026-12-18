@@ -25,6 +25,8 @@
         methodAvailability,
         methodSubmittable,
         reconcileMethod,
+        createWithdrawalFailureMessage,
+        isCreatedWithdrawal,
         toCreateWithdrawalReq,
         type WithdrawalMethod,
     } from "./withdrawal";
@@ -156,22 +158,47 @@
         }
     }
 
+    // a failed create must never throw out of the click handler: show a clear
+    // message, keep the dialog open with the form as typed, and always give
+    // the button back (finally)
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
-        await toResult(() => $api.vWithdrawalCreate(
-            userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
-            .match({
-                ok: () => {
-                    toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
-                    dialogOpen = false;
-                    invalidateAll();
-                },
-                err: (e) => {
-                    console.error(e);
-                    toast.error(e.detail);
-                }
-            })
-        submitting = false;
+        const generic = $_('withdrawals.create.failedGeneric', { locale: $lang });
+        try {
+            await toResult(() => $api.vWithdrawalCreate(
+                userId, "1.0", toCreateWithdrawalReq(method, v)), generic)
+                .match({
+                    ok: (created) => {
+                        if (!isCreatedWithdrawal(created)) {
+                            // 2xx without the withdrawal in the body: we cannot tell
+                            // whether it went through, so neither claim success nor
+                            // "nothing was withdrawn" — point at the list (refreshed)
+                            toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
+                            refresh();
+                            return;
+                        }
+                        toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
+                        dialogOpen = false;
+                        refresh();
+                    },
+                    err: (e) => {
+                        console.error(e);
+                        toast.error(createWithdrawalFailureMessage(e, generic));
+                    }
+                });
+        } catch (e) {
+            console.error(e);
+            toast.error(generic);
+        } finally {
+            submitting = false;
+        }
+    }
+
+    // reload page data after a create; a failing reload must not surface as an
+    // unhandled rejection from the dialog
+    function refresh() {
+        // wrapped so a synchronous throw is caught too, not just a rejection
+        Promise.resolve().then(() => invalidateAll()).catch((e) => console.error(e));
     }
 
     $: amountNum = Number(val.amount);

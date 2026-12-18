@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';
+import { isServerRejection } from '$lib/problem-message';
+import type { ProblemDetails } from '../../../../errors/problem_details';
 import type {
   CreateWithdrawalReq,
   WithdrawalRecordRes,
@@ -392,4 +394,25 @@ export function completeManualI18nPrefix(w: ParkableWithdrawal): string {
  */
 export function withdrawalNet(amount: number, fee: number | null | undefined): number | null {
   return fee == null ? null : roundToEvenCents(amount - fee);
+}
+
+/**
+ * The message for a failed create-withdrawal call. A deliberate zinc
+ * rejection (4xx with its own message, e.g. the pool no longer covers the
+ * amount) is shown as-is; anything else — 5xx, network error, an unparseable
+ * or empty problem body — gets the generic "nothing was withdrawn, try again"
+ * message (zinc creates the withdrawal in one transaction, so a failed call
+ * has not moved any money).
+ */
+export function createWithdrawalFailureMessage(e: Partial<ProblemDetails> | null | undefined, generic: string): string {
+  return isServerRejection(e) ? (e?.detail as string) : generic;
+}
+
+/**
+ * Whether a 2xx create response actually carries the created withdrawal. A
+ * success status with an empty / null / malformed body cannot confirm the
+ * withdrawal went through, so the dialog must not claim success.
+ */
+export function isCreatedWithdrawal(v: unknown): v is WithdrawalPrincipalRes {
+  return typeof v === 'object' && v !== null && typeof (v as { id?: unknown }).id === 'string';
 }

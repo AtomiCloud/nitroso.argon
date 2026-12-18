@@ -1799,6 +1799,8 @@
       "invalidPayNow": "PayNow number must be exactly 8 digits",
       "success": "Successfully requested withdrawal of {amount} from your USABLE balance.",
       "failed": "Failed to make withdrawal",
+      "failedGeneric": "Something went wrong, nothing was withdrawn. Please try again.",
+      "unconfirmed": "We could not confirm your withdrawal. Please check your withdrawals list before trying again.",
       "feeLine": "Withdrawal fee ({desc}): −{fee}",
       "youReceive": "You'll receive: {net}",
       "feeTooltip": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",

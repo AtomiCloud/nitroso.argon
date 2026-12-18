@@ -2,6 +2,7 @@
 
 
     import {toResult} from "$lib/utility";
+    import {problemMessage} from "$lib/problem-message";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -87,7 +88,7 @@
                 },
                 err: (e) => {
                     console.error(e);
-                    toast.error(e.detail);
+                    toast.error(problemMessage(e, $_('wallets.adminIn.errorToast', { locale: $lang })));
                 }
             })
         submitting = false;

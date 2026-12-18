@@ -1799,6 +1799,8 @@
       "invalidPayNow": "PayNow 号码必须是 8 位数字",
       "success": "已成功从您的可用余额申请提款 {amount}。",
       "failed": "申请提款失败",
+      "failedGeneric": "出了点问题，没有提取任何款项。请重试。",
+      "unconfirmed": "我们无法确认您的提款。请先查看您的提款列表，再决定是否重试。",
       "feeLine": "提款手续费（{desc}）：−{fee}",
       "youReceive": "您将收到：{net}",
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
