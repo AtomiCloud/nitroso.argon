@@ -24,8 +24,8 @@
     import {callPieces} from "./call";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
-    import {expectedLegsFor, expectedPayNowFor, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
-    import {hasProblemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {problemI18nKey, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
 
@@ -53,7 +53,8 @@
         executableIds: string[];
         redriveIds: Set<string>;
         expectedLegs: ReturnType<typeof expectedLegsFor>;
-        beneficiary: ReturnType<typeof expectedPayNowFor>;
+        /** the beneficiary shown for each PayNow leg (and sent with it) */
+        beneficiaries: Map<string, { fullName: string; phone: string }>;
         payNow: boolean;
     }
     const takeReview = (w: WithdrawalRes): Review => {
@@ -65,7 +66,7 @@
             // legs Airwallex has not confirmed: Approve re-sends them with the SAME payment reference (never a second payment)
             redriveIds: new Set(exec.filter(l => l.status === 'Processing').map(l => l.id)),
             expectedLegs: expectedLegsFor(w),
-            beneficiary: expectedPayNowFor(w),
+            beneficiaries: new Map(exec.flatMap(l => { const b = l.rail === 'PayNow' ? legBeneficiary(l) : null; return b ? [[l.id, b] as const] : []; })),
             payNow: exec.some(l => l.rail === 'PayNow' && !l.absorbedByFee),
         };
     };
@@ -76,21 +77,13 @@
     $: payNowLegs = views.filter(v => v.rail === 'PayNow' && !v.absorbedByFee);
     $: payNowLeg = review.payNow;
 
-    // the PayNow payee's legal name: prefilled from the withdrawal, confirmed by the admin
-    let payeeName = "";
-    let payeeTouched = false;
-    let serverPayeeError = false;
-    $: payeeError = payNowLeg ? validatePayeeName(payeeName) : null;
     // a Switch / Mark paid in progress (or unresolved) on ANY leg changes what Approve would pay
     $: legBusy = legsOf(withdrawal).some(l => isLegLocked(legLockKey(id, l.id), $legLocks));
-    $: canSubmit = !submitting && !legBusy && approvalState === 'ready' && safety.canSubmit(withdrawal) && payeeError == null;
+    $: canSubmit = !submitting && !legBusy && approvalState === 'ready' && safety.canSubmit(withdrawal);
 
     function onOpenChange(open: boolean) {
         if (!open) return;
         review = takeReview(withdrawal);
-        payeeName = withdrawal.principal.payNowFullName ?? withdrawal.principal.payeeName ?? "";
-        payeeTouched = false;
-        serverPayeeError = false;
     }
 
     async function load(): Promise<unknown> {
@@ -111,8 +104,6 @@
 
     async function approve() {
         if (submitting) return;
-        payeeTouched = true;
-        serverPayeeError = false;
         if (!canSubmit) return;
         if (legsSignature(withdrawal) !== review.signature) {
             // the amounts or legs changed since the dialog was opened: nothing is sent
@@ -124,11 +115,9 @@
         submitting = true;
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
-        const body = {
-            ...(reviewedNow.payNow ? {payeeName: normalizePayeeName(payeeName)} : {}),
-            expectedLegs: reviewedNow.expectedLegs,
-            ...(reviewedNow.beneficiary ? {expectedPayNow: reviewedNow.beneficiary} : {}),
-        };
+        // v1.12: no payeeName override for a Pieces approve (the name is fixed through the details first);
+        // each PayNow leg travels with the beneficiary that was shown for it
+        const body = {expectedLegs: reviewedNow.expectedLegs};
         const call = await callPieces(() => $api.vWithdrawalApproveCreate(id, "1.0", body), $_('withdrawals.approve.failed', {locale: $lang}));
         const accepted = call.kind === 'ok';
         const problem: ProblemLike | null = call.kind === 'problem' ? call.problem : null;
@@ -152,10 +141,6 @@
             return;
         }
         const p = problem as ProblemLike | null;
-        if (hasProblemCode(p, 'payee_name_invalid') || hasProblemCode(p, 'paynow_details_required')) {
-            serverPayeeError = true;
-            return;
-        }
         const key = problemI18nKey(p);
         toast.error(key ? $_(key, {locale: $lang}) : (p?.detail ?? $_('withdrawals.approve.failed', {locale: $lang})));
     }
@@ -185,7 +170,7 @@
                                         {#if v.rail === 'Card'}
                                             {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                                         {:else}
-                                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {maskPayNow(withdrawal.principal.payNowPhone)}
+                                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {review.beneficiaries.get(v.id)?.fullName ?? ''} {maskPayNow(review.beneficiaries.get(v.id)?.phone)}
                                         {/if}
                                     </span>
                                     {#if redriveIds.has(v.id)}
@@ -198,21 +183,9 @@
                             {/each}
                         </ul>
                         {#if payNowLeg}
-                            <div class="flex flex-col gap-1">
-                                <label for="pp-payee-{id}" class="text-sm font-medium text-foreground">{$_('withdrawals.approve.payeeLabel', {locale: $lang})}</label>
-                                <Input id="pp-payee-{id}" type="text" autocomplete="off" maxlength={200} bind:value={payeeName}
-                                       on:blur={() => payeeTouched = true} on:input={() => serverPayeeError = false}
-                                       aria-invalid={(payeeTouched && payeeError != null) || serverPayeeError}/>
-                                <p class="text-xs text-muted-foreground">{$_('withdrawals.approve.payeeHint', {locale: $lang})}</p>
-                                {#if serverPayeeError}
-                                    <p class="text-xs text-destructive" role="alert">{$_('withdrawals.approve.payeeInvalid', {locale: $lang})}</p>
-                                {:else if payeeTouched && payeeError}
-                                    <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.approve.payeeError.${payeeError}`, {locale: $lang})}</p>
-                                {/if}
-                            </div>
                             {#each payNowLegs as l (l.id)}
                                 <p class="text-destructive font-medium text-sm" data-testid="sends-now">
-                                    {$_('withdrawals.approve.sendsNow', {locale: $lang, values: {net: formatMoney(l.net, $lang), payNowNumber: maskPayNow(withdrawal.principal.payNowPhone)}})}
+                                    {$_('withdrawals.pieces.approve.sendsTo', {locale: $lang, values: {net: formatMoney(l.net, $lang), name: review.beneficiaries.get(l.id)?.fullName ?? '', phone: maskPayNow(review.beneficiaries.get(l.id)?.phone)}})}
                                 </p>
                             {/each}
                         {/if}

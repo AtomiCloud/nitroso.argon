@@ -96,7 +96,8 @@ export function parsePiecesWithdrawal(value: unknown): WithdrawalRes | null {
   if (!Array.isArray(value.legs) || !value.legs.every(validLeg)) return null;
   const legs = value.legs as WithdrawalLegRes[];
   if (new Set(legs.map(l => l.id)).size !== legs.length) return null;
-  if (typeof principal.verified !== 'boolean') return null;
+  // principal.verified is informational (v1.14); what gates Approve is each executable leg's own flag
+  if (principal.verified != null && typeof principal.verified !== 'boolean') return null;
   // render-bound beneficiary fields must be what they claim to be
   if (
     !nullableText(principal.payNowFullName) ||
@@ -196,15 +197,15 @@ export function piecesApproveGate(w: WithdrawalRes): ApproveGate {
   // a failed card leg of a still-Pending withdrawal is resolved (switch / mark paid) before paying the rest
   if (status === 'Pending' && live.some(l => l.rail === 'Card' && l.definitivelyFailed))
     return blocked('needsLegResolution');
-  if (w.principal.verified === false || exec.some(l => !l.verified)) return blocked('unverified');
-  if (exec.some(l => l.rail === 'PayNow') && !payNowBeneficiary(w)) return blocked('noDetails');
+  if (exec.some(l => !l.verified)) return blocked('unverified');
+  if (exec.some(l => l.rail === 'PayNow' && !legBeneficiary(l))) return blocked('noDetails');
   return { allowed: true, reason: null };
 }
 
-/** The reviewed PayNow beneficiary, in the exact form sent as expectedPayNow; null when it is not usable. */
-export function payNowBeneficiary(w: Pick<WithdrawalRes, 'principal'>): { fullName: string; phone: string } | null {
-  const fullName = (w.principal.payNowFullName ?? '').trim();
-  const phone = (w.principal.payNowPhone ?? '').trim();
+/** A PayNow leg's effective beneficiary as published by zinc (frozen at transfer creation, else the stored details). */
+export function legBeneficiary(leg: WithdrawalLegRes): { fullName: string; phone: string } | null {
+  const fullName = (leg.payNow?.fullName ?? '').trim();
+  const phone = (leg.payNow?.phone ?? '').trim();
   return fullName && phone ? { fullName, phone } : null;
 }
 
@@ -318,7 +319,7 @@ export function needsPayNowDetailsForm(w: Pick<WithdrawalRes, 'principal' | 'leg
   const status = w.principal.status.status;
   const payNow = (w.legs ?? []).filter(l => l.rail === 'PayNow' && !l.absorbedByFee);
   // v1.11: the details are frozen once ANY PayNow leg has a transfer created (a persisted attempt counts), whatever the status
-  if (payNow.some(l => l.payout != null || l.status === 'Processing' || l.status === 'Completed')) return false;
+  if (payNow.some(l => l.payout != null || ['Processing', 'Completed', 'Failed'].includes(l.status))) return false;
   if (status === 'RequireManualIntervention') return w.principal.manualReason === 'paynow_details_required';
   if (status !== 'Pending') return false;
   return payNow.some(l => l.status === 'Pending');
@@ -451,20 +452,28 @@ export function piecesWithdrawalView(w: WithdrawalRes, opts: { admin: boolean; n
   };
 }
 
-/** What the admin reviewed: the legs this press would pay, in a comparable form. */
-export function expectedLegsFor(w: WithdrawalRes): { legId: string; status: string; gross: number; net: number }[] {
-  return executableLegs(w).map(x => ({ legId: x.id, status: x.status, gross: x.gross, net: x.net }));
+export interface ExpectedLeg {
+  legId: string;
+  status: string;
+  gross: number;
+  net: number;
+  /** PayNow legs: the beneficiary shown for THIS leg */
+  payNow?: { fullName: string; phone: string };
 }
 
-/** A signature of the reviewed legs: if it changes, the confirmation must be reviewed again. */
+/** What the admin reviewed: exactly the executable legs, each PayNow leg with the beneficiary shown for it. */
+export function expectedLegsFor(w: WithdrawalRes): ExpectedLeg[] {
+  return executableLegs(w).map(x => {
+    const b = x.rail === 'PayNow' ? legBeneficiary(x) : null;
+    return { legId: x.id, status: x.status, gross: x.gross, net: x.net, ...(b ? { payNow: b } : {}) };
+  });
+}
+
+/** A signature of the reviewed legs (amounts AND beneficiaries): if it changes, the confirmation must be reviewed again. */
 export const legsSignature = (w: WithdrawalRes): string =>
-  // the beneficiary is part of what was reviewed: a changed name or phone must be reviewed again
-  `${w.principal.payNowFullName ?? ''}#${w.principal.payNowPhone ?? ''}#` +
   expectedLegsFor(w)
-    .map(x => `${x.legId}:${x.status}:${Math.round(x.gross * 100)}:${Math.round(x.net * 100)}`)
+    .map(
+      x =>
+        `${x.legId}:${x.status}:${Math.round(x.gross * 100)}:${Math.round(x.net * 100)}:${x.payNow?.fullName ?? ''}#${x.payNow?.phone ?? ''}`,
+    )
     .join('|');
-
-/** The beneficiary the admin reviewed, sent as expectedPayNow (null when no PayNow leg will run). */
-export function expectedPayNowFor(w: WithdrawalRes): { fullName: string; phone: string } | null {
-  return executableLegs(w).some(l => l.rail === 'PayNow') ? payNowBeneficiary(w) : null;
-}

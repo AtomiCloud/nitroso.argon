@@ -5,7 +5,14 @@ import { classifyCreateCall } from './create-send';
 const T = (c: string) => `https://api.example.test/problems/${c}`;
 const req: CreatePiecesWithdrawalReq = { picks: [{ lotId: 'a', amount: 46 }], quoteHash: 'h', clientRequestId: 'k' };
 const body = (status = 'Pending') => ({
-  principal: { id: 'w1', flow: 'Pieces', quoteHash: 'h', record: { amount: 46, method: 'Pieces' }, status: { status } },
+  principal: {
+    id: 'w1',
+    flow: 'Pieces',
+    quoteHash: 'h',
+    clientRequestId: 'k',
+    record: { amount: 46, method: 'Pieces' },
+    status: { status },
+  },
   legs: [{ id: 'l1', rail: 'Card', status: 'Pending', gross: 46 }],
 });
 const call = (status: number, data: unknown) => ({ kind: 'ok' as const, status, data });
@@ -32,6 +39,10 @@ describe('classifyCreateCall', () => {
         .kind,
     ).toBe('ambiguous');
   });
+  it('the echoed key must be the one that was sent', () => {
+    const other = { ...body(), principal: { ...body().principal, clientRequestId: 'someone-else' } };
+    expect(classify(call(200, other)).kind).toBe('ambiguous');
+  });
   it('409 idempotency_conflict names the committed withdrawal and is NOT a refusal', () => {
     const out = classify({
       kind: 'problem',
@@ -43,6 +54,9 @@ describe('classifyCreateCall', () => {
     expect(classify({ kind: 'problem', problem: { status: 400, type: T('pieces_not_enabled') } }).kind).toBe(
       'ambiguous',
     );
+  });
+  it('409 wallet_busy changed nothing and says nothing about an earlier attempt: unresolved, retry later', () => {
+    expect(classify({ kind: 'problem', problem: { status: 409, type: T('wallet_busy') } }).kind).toBe('ambiguous');
   });
   it('a real refusal is rejected, a 5xx or network error is ambiguous', () => {
     expect(classify({ kind: 'problem', problem: { status: 400, type: T('amount_invalid') } }).kind).toBe('rejected');

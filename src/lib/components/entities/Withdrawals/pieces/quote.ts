@@ -245,7 +245,9 @@ export function classifyCreateError(e: ProblemLike, picks?: readonly WithdrawalP
     return { kind: 'conflict', withdrawalId: typeof id === 'string' ? id : null };
   }
   // the flag being off says nothing about whether an EARLIER attempt with this key committed: keep it unresolved
-  if (problemCode(e) === 'pieces_not_enabled') return { kind: 'ambiguous', problem: e };
+  // wallet_busy (v1.13) also changed nothing, which says nothing about an EARLIER attempt with this key either
+  if (problemCode(e) === 'pieces_not_enabled' || problemCode(e) === 'wallet_busy')
+    return { kind: 'ambiguous', problem: e };
   if (isDefinitiveRejection(e)) return { kind: 'rejected', problem: e };
   return { kind: 'ambiguous', problem: e };
 }

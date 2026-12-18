@@ -225,6 +225,7 @@ const cardLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   railChangedReason: null,
   redrivableUntil: null,
   postSettlementFailure: false,
+  payNow: null,
   executable: (over.status ?? 'Pending') === 'Pending' && !(over.absorbedByFee ?? false),
   ...over,
 });
@@ -249,6 +250,7 @@ const payNowLeg = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes => ({
   railChangedReason: null,
   redrivableUntil: null,
   postSettlementFailure: false,
+  payNow: { fullName: 'TAN AH KOW', phone: '+65-91234567' },
   executable: (over.status ?? 'Pending') === 'Pending' && !(over.absorbedByFee ?? false),
   ...over,
 });

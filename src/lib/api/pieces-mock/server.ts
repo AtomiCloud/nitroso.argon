@@ -300,6 +300,10 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         ...(r.quote.payNowLeg
           ? [
               samplePayNowLeg({
+                payNow:
+                  req.payNowFullName && req.payNowPhone
+                    ? { fullName: req.payNowFullName, phone: req.payNowPhone }
+                    : null,
                 slices: r.quote.payNowLeg.parts.map(p => ({
                   lotId: p.lotId,
                   amount: p.amount,
@@ -319,6 +323,7 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
           id,
           {
             quoteHash: r.quote.quoteHash,
+            clientRequestId: req.clientRequestId ?? null,
             payNowFullName: req.payNowFullName ?? null,
             payNowPhone: req.payNowPhone ?? null,
           },
@@ -386,6 +391,10 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const next = update(id, w => {
         w.principal.payNowFullName = b.payNowFullName;
         w.principal.payNowPhone = b.payNowPhone;
+        // an unattempted PayNow leg follows the stored details (a frozen one keeps its own)
+        for (const l of w.legs ?? [])
+          if (l.rail === 'PayNow' && l.payout == null && l.status === 'Pending')
+            l.payNow = { fullName: b.payNowFullName, phone: b.payNowPhone };
         if (w.principal.manualReason === 'paynow_details_required') {
           w.principal.status = { status: 'Processing' };
           w.principal.manualReason = null;
@@ -414,8 +423,18 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       if (f) return f;
       // the legs this press would pay: still Pending, not absorbed, not retired
       const executable = (cur.legs ?? []).filter(l => l.executable === true);
+      // v1.12: a Pieces approve takes no payeeName override
+      if ((body as { payeeName?: unknown } | null)?.payeeName) return json(400, problemBody('payee_name_invalid'));
       const expected = (
-        body as { expectedLegs?: { legId: string; status: string; gross: number; net: number }[] } | null
+        body as {
+          expectedLegs?: {
+            legId: string;
+            status: string;
+            gross: number;
+            net: number;
+            payNow?: { fullName: string; phone: string };
+          }[];
+        } | null
       )?.expectedLegs;
       if (
         expected &&
@@ -432,16 +451,19 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
           ))
       )
         return json(409, problemBody('legs_changed'));
-      const expectedPayNow = (body as { expectedPayNow?: { fullName: string; phone: string } } | null)?.expectedPayNow;
-      if (
-        expectedPayNow &&
-        (expectedPayNow.fullName !== cur.principal.payNowFullName || expectedPayNow.phone !== cur.principal.payNowPhone)
-      )
-        return json(409, problemBody('beneficiary_changed'));
+      // v1.12: each PayNow entry carries the beneficiary shown for THAT leg
+      const wrongBeneficiary = executable.some(l => {
+        const e = expected?.find(x => x.legId === l.id);
+        return (
+          l.rail === 'PayNow' &&
+          e?.payNow &&
+          (e.payNow.fullName !== l.payNow?.fullName || e.payNow.phone !== l.payNow?.phone)
+        );
+      });
+      if (wrongBeneficiary) return json(409, problemBody('beneficiary_changed'));
       if (executable.some(l => l.rail === 'Card' && l.railChanged === true))
         return json(409, problemBody('leg_rail_changed'));
-      if (cur.principal.verified === false || executable.some(l => !l.verified))
-        return json(409, problemBody('sync_unverified'));
+      if (executable.some(l => !l.verified)) return json(409, problemBody('sync_unverified'));
       return json(
         200,
         redact(

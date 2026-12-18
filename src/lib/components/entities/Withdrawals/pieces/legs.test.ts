@@ -12,6 +12,7 @@ import {
 import {
   customerCanCancelPieces,
   expectedLegsFor,
+  legBeneficiary,
   legsSignature,
   executableLegs,
   legActionGate,
@@ -126,7 +127,8 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
     expect(piecesApproveGate(w(WID.unverified))).toEqual({ allowed: false, reason: 'unverified' });
     const oneLeg = withLegs(mixed(), l => l.map((x, i) => (i === 1 ? { ...x, verified: false } : x)));
     expect(piecesApproveGate(oneLeg).reason).toBe('unverified');
-    expect(piecesApproveGate(setPrincipal(mixed(), { verified: false })).reason).toBe('unverified');
+    // principal.verified is informational (v1.14): only the executable legs' own flags gate Approve
+    expect(piecesApproveGate(setPrincipal(mixed(), { verified: false })).allowed).toBe(true);
   });
 
   it('an unverified leg that the fee fully absorbed does not block (it never executes)', () => {
@@ -252,7 +254,11 @@ describe('Approve gate (per leg, 393 rules kept)', () => {
   });
 
   it('needs PayNow details to exist when a PayNow leg will run; no legs = nothing to approve', () => {
-    expect(piecesApproveGate(setPrincipal(mixed(), { payNowPhone: null })).reason).toBe('noDetails');
+    // a PayNow leg without its published beneficiary cannot be shown, so it cannot be approved
+    expect(piecesApproveGate(withLegs(mixed(), l => [l[0], { ...l[1], payNow: null }])).reason).toBe('noDetails');
+    expect(
+      piecesApproveGate(withLegs(mixed(), l => [l[0], { ...l[1], payNow: { fullName: '', phone: '' } }])).reason,
+    ).toBe('noDetails');
     // no legs at all cannot add up to the withdrawal's total: unreadable, never "nothing to do"
     expect(piecesApproveGate(withLegs(mixed(), () => [])).reason).toBe('invalid');
     const allAbsorbed = withLegs(mixed(), l =>
@@ -540,7 +546,7 @@ describe('strict parsing: a partial GET can never prove that nothing started', (
     expect(
       parsePiecesWithdrawal(setPrincipal(mixed(), { record: { amount: 46, method: 'whatever', payNowNumber: null } })),
     ).toBeNull();
-    expect(parsePiecesWithdrawal(setPrincipal(mixed(), { verified: undefined }))).toBeNull();
+    expect(parsePiecesWithdrawal(setPrincipal(mixed(), { verified: 'yes' }))).toBeNull();
     expect(parsePiecesWithdrawal(withLegs(mixed(), l => [l[0], { ...l[1], id: l[0].id }]))).toBeNull();
   });
   it('refuses a leg whose own evidence contradicts itself', () => {
@@ -653,5 +659,33 @@ describe('PayNow details editor freeze', () => {
     const withPayout = withLegs(d, l => l.map(x => (x.rail === 'PayNow' ? { ...x, payout: failedPayout } : x)));
     expect(needsPayNowDetailsForm(withPayout, false)).toBe(false);
     expect(needsPayNowDetailsForm(setPrincipal(withPayout, { status: { status: 'Pending' } }), false)).toBe(false);
+  });
+});
+
+describe('v1.12 beneficiary per leg', () => {
+  it('expectedLegs carries each PayNow leg own beneficiary, the card leg none; the signature covers it', () => {
+    const a = mixed();
+    const [card, pn] = expectedLegsFor(a);
+    expect('payNow' in card).toBe(false);
+    expect(pn.payNow).toEqual({ fullName: 'TAN AH KOW', phone: '+65-91234567' });
+    // a different phone on the leg is a different review, even if every amount is the same
+    const other = withLegs(a, l => [l[0], { ...l[1], payNow: { fullName: 'TAN AH KOW', phone: '+65-98765432' } }]);
+    expect(legsSignature(other)).not.toBe(legsSignature(a));
+    // a leg frozen to its own beneficiary shows THAT one, not the principal's
+    const frozen = withLegs(a, l => [l[0], { ...l[1], payNow: { fullName: 'OLD NAME', phone: '+65-91234567' } }]);
+    expect(expectedLegsFor(frozen)[1].payNow?.fullName).toBe('OLD NAME');
+    expect(legBeneficiary(a.legs![1])).toEqual({ fullName: 'TAN AH KOW', phone: '+65-91234567' });
+    expect(legBeneficiary(a.legs![0])).toBeNull();
+  });
+  it('the details editor is frozen by Processing / Completed / Failed PayNow legs but not by Skipped ones', () => {
+    const d = w(WID.detailsRequired);
+    expect(needsPayNowDetailsForm(d, false)).toBe(true);
+    for (const status of ['Processing', 'Completed', 'Failed'] as const)
+      expect(
+        needsPayNowDetailsForm(
+          withLegs(d, l => l.map(x => (x.rail === 'PayNow' ? { ...x, status } : x))),
+          false,
+        ),
+      ).toBe(false);
   });
 });

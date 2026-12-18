@@ -26,7 +26,6 @@ import {
 } from '$lib/components/entities/Withdrawals/pieces/selection';
 import {
   expectedLegsFor,
-  expectedPayNowFor,
   parsePiecesWithdrawal,
   piecesApproveGate,
   legActionGate,
@@ -118,6 +117,7 @@ describe('every problem code reaches the client as a matchable problem', () => {
     leg_rail_changed: 'approve',
     pieces_unavailable: 'pieces',
     legs_changed: 'approve',
+    wallet_busy: 'quote',
     beneficiary_changed: 'approve',
     idempotency_conflict: 'create',
     amount_below_fee: 'quote',
@@ -308,9 +308,7 @@ describe('admin flows through the real client + mock', () => {
     const w2 = parsePiecesWithdrawal(synced);
     expect(w2).not.toBeNull();
     expect(piecesApproveGate(w2!).allowed).toBe(true);
-    const [ak] = await out(() =>
-      api.vWithdrawalApproveCreate(WID.unverified, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2!) }),
-    );
+    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.unverified, '1.0', expectedFor(w2!)));
     expect(ak).toBe('ok');
     const w3 = await get_(api, WID.unverified);
     expect(w3.principal.status.status).toBe('Processing');
@@ -401,9 +399,7 @@ describe('contract v1.3 through the client', () => {
     expect(sk).toBe('ok');
     const [, d2] = await out(() => api.vWithdrawalDetail2(WID.railChanged, '1.0'));
     const w2 = parsePiecesWithdrawal(d2)!;
-    const [ak] = await out(() =>
-      api.vWithdrawalApproveCreate(WID.railChanged, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2) }),
-    );
+    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.railChanged, '1.0', expectedFor(w2)));
     expect(ak).toBe('ok');
   });
 });
@@ -430,9 +426,7 @@ describe('contract v1.9: expectedLegs, Pay remaining legs, below-fee', () => {
     const w2 = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.failover, '1.0')))[1])!;
     // nothing paid automatically: the new leg is Pending and Approve is open for it
     expect(piecesApproveGate(w2)).toEqual({ allowed: true, reason: null });
-    const [ak] = await out(() =>
-      api.vWithdrawalApproveCreate(WID.failover, '1.0', { payeeName: 'TAN AH KOW', ...expectedFor(w2) }),
-    );
+    const [ak] = await out(() => api.vWithdrawalApproveCreate(WID.failover, '1.0', expectedFor(w2)));
     expect(ak).toBe('ok');
     const w3 = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.failover, '1.0')))[1])!;
     expect(w3.legs!.find(l => l.id === w.legs![1].id)!.status).toBe('Completed');
@@ -516,31 +510,40 @@ describe('contract v1.11: idempotent create and the reviewed beneficiary', () =>
     );
   });
 
-  it('Approve carries the reviewed beneficiary; a changed one is refused with beneficiary_changed and nothing runs', async () => {
+  it('each PayNow leg carries the beneficiary shown for it; a changed one is refused with beneficiary_changed and nothing runs', async () => {
     const { api } = make({ scenario: 'mixed', admin: true });
     const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1])!;
-    const reviewed = expectedPayNowFor(w)!;
-    expect(reviewed).toEqual({ fullName: 'TAN AH KOW', phone: '+65-91234567' });
-    const [, refused] = await out(() =>
-      api.vWithdrawalApproveCreate(WID.mixed, '1.0', {
-        ...expectedFor(w),
-        expectedPayNow: { fullName: 'TAN AH KOW', phone: '+65-98765432' },
-      }),
+    const reviewed = expectedLegsFor(w);
+    expect(reviewed.find(l => l.payNow)?.payNow).toEqual({ fullName: 'TAN AH KOW', phone: '+65-91234567' });
+    expect(reviewed.filter(l => !l.payNow)).toHaveLength(1); // the card leg has no beneficiary
+    const swapped = reviewed.map(l =>
+      l.payNow ? { ...l, payNow: { fullName: 'TAN AH KOW', phone: '+65-98765432' } } : l,
     );
+    const [, refused] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0', { expectedLegs: swapped }));
     expect(problemCode(refused as ProblemLike)).toBe('beneficiary_changed');
-    const [ok] = await out(() =>
-      api.vWithdrawalApproveCreate(WID.mixed, '1.0', {
-        payeeName: 'TAN AH KOW',
-        ...expectedFor(w),
-        expectedPayNow: reviewed,
-      }),
-    );
+    expect(
+      parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1])?.principal.status.status,
+    ).toBe('Pending');
+    const [ok] = await out(() => api.vWithdrawalApproveCreate(WID.mixed, '1.0', { expectedLegs: reviewed }));
     expect(ok).toBe('ok');
   });
 
-  it('a card-only withdrawal has no beneficiary to review', async () => {
+  it('a Pieces approve takes NO payeeName override (400)', async () => {
     const { api } = make({ scenario: 'mixed', admin: true });
-    const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.cardOnly, '1.0')))[1])!;
-    expect(expectedPayNowFor(w)).toBeNull();
+    const w = parsePiecesWithdrawal((await out(() => api.vWithdrawalDetail2(WID.mixed, '1.0')))[1])!;
+    const [, e] = await out(() =>
+      api.vWithdrawalApproveCreate(WID.mixed, '1.0', { payeeName: 'X Y', expectedLegs: expectedLegsFor(w) }),
+    );
+    expect((e as ProblemLike).status).toBe(400);
+  });
+
+  it('create echoes the key on the principal', async () => {
+    const { api, built, quote } = await setup();
+    const req = mkReq(built.picks, quote, details, '77777777-7777-4777-8777-777777777777');
+    const r = await callPieces(() => api.vWithdrawalPiecesCreate('1.0', req), 'x');
+    expect(r.kind === 'ok' && (r.data as WithdrawalRes).principal.clientRequestId).toBe(req.clientRequestId);
+    expect(r.kind === 'ok' && (r.data as WithdrawalRes).legs?.find(l => l.rail === 'PayNow')?.payNow).toEqual(
+      details && { fullName: details.payNowFullName, phone: details.payNowPhone },
+    );
   });
 });

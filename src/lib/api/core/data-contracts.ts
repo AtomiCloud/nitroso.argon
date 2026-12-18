@@ -1349,12 +1349,12 @@ export interface ApproveWithdrawalReq {
    * if the withdrawal no longer matches.
    */
   expectedLegs?: ApproveExpectedLegReq[] | null;
-  /** v1.11: the PayNow beneficiary the admin reviewed (phone as +65-XXXXXXXX); mismatch → 409 beneficiary_changed */
-  expectedPayNow?: { fullName: string; phone: string } | null;
 }
 
 export interface ApproveExpectedLegReq {
   legId: string;
+  /** each PayNow leg carries the beneficiary the admin was shown for THAT leg (phone +65-XXXXXXXX) */
+  payNow?: { fullName: string; phone: string } | null;
   status: string;
   /** @format double */
   gross: number;
@@ -1398,6 +1398,8 @@ export interface WithdrawalPrincipalRes {
   payNowPhone?: string | null;
   /** paynow_details_required | payout_unknown | ... when RequireManualIntervention */
   manualReason?: string | null;
+  /** v1.12: echoes the create key */
+  clientRequestId?: string | null;
 }
 
 export interface WithdrawalRecordRes {
@@ -1738,6 +1740,8 @@ export interface WithdrawalLegRes {
   redrivableUntil?: string | null;
   /** both rails */
   postSettlementFailure: boolean;
+  /** v1.12: PayNow legs: the effective beneficiary (frozen at transfer creation, else the current stored details) */
+  payNow?: { fullName: string; phone: string } | null;
   /** too_old | no_refund_room | card_refund_disabled */
   railChangedReason?: string | null;
 }

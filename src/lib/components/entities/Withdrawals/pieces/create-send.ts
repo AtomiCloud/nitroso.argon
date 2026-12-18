@@ -17,7 +17,12 @@ export function classifyCreateCall(
   localDetail: string,
 ): CreateOutcome {
   if (call.kind === 'problem') return classifyCreateError(call.problem, picks);
-  const expect = { quoteHash: req.quoteHash, totalGross, ...(call.status === 201 ? { status: 'Pending' } : {}) };
+  const expect = {
+    quoteHash: req.quoteHash,
+    clientRequestId: req.clientRequestId,
+    totalGross,
+    ...(call.status === 201 ? { status: 'Pending' } : {}),
+  };
   const ok = (call.status === 200 || call.status === 201) && parseCreated(call.data, expect) !== null;
   return ok ? { kind: 'created' } : { kind: 'ambiguous', problem: { status: 0, detail: localDetail } };
 }

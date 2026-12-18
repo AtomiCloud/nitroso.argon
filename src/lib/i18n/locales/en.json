@@ -1991,7 +1991,8 @@
         "legs_changed": "The withdrawal changed while you were reviewing it. Nothing was paid. Please review it again.",
         "amount_below_fee": "That amount is too small: the fee would take all of it.",
         "beneficiary_changed": "The PayNow name or number changed while you were reviewing. Nothing was sent. Please review again.",
-        "idempotency_conflict": "This request was already used for a different withdrawal."
+        "idempotency_conflict": "This request was already used for a different withdrawal.",
+        "wallet_busy": "Busy, please try again in a moment. Nothing was changed."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2043,7 +2044,8 @@
         "changed": "The legs changed since you opened this. Nothing was sent. Please review again.",
         "legBusy": "A change to one of the legs is still in progress. Wait for it to finish.",
         "redriveNote": "Not yet confirmed by Airwallex: it is re-sent with the same payment reference, never as a second payment.",
-        "partial": "Some legs started and some did not. Refresh and review before pressing again."
+        "partial": "Some legs started and some did not. Refresh and review before pressing again.",
+        "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now."
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",

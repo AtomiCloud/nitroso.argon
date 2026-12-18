@@ -1991,7 +1991,8 @@
         "legs_changed": "Pengeluaran berubah semasa anda menyemaknya. Tiada bayaran dibuat. Sila semak semula.",
         "amount_below_fee": "Jumlah itu terlalu kecil: yuran akan mengambil kesemuanya.",
         "beneficiary_changed": "Nama atau nombor PayNow berubah semasa anda menyemak. Tiada apa dihantar. Sila semak semula.",
-        "idempotency_conflict": "Permintaan ini sudah digunakan untuk pengeluaran lain."
+        "idempotency_conflict": "Permintaan ini sudah digunakan untuk pengeluaran lain.",
+        "wallet_busy": "Sibuk, sila cuba lagi sebentar lagi. Tiada apa diubah."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2043,7 +2044,8 @@
         "changed": "Bahagian berubah sejak anda membukanya. Tiada apa dihantar. Sila semak semula.",
         "legBusy": "Satu perubahan pada salah satu bahagian masih berjalan. Tunggu sehingga selesai.",
         "redriveNote": "Belum disahkan oleh Airwallex: ia dihantar semula dengan rujukan pembayaran yang sama, bukan sebagai pembayaran kedua.",
-        "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi."
+        "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi.",
+        "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",

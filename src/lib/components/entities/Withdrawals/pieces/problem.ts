@@ -26,6 +26,7 @@ export const PIECES_PROBLEM_STATUS = {
   amount_below_fee: 400,
   beneficiary_changed: 409,
   idempotency_conflict: 409,
+  wallet_busy: 409,
 } as const;
 
 export type PiecesProblemCode = keyof typeof PIECES_PROBLEM_STATUS;
@@ -266,6 +267,7 @@ export function parseCreated(
     quoteHash?: string;
     totalGross?: number;
     status?: string;
+    clientRequestId?: string;
     payNow?: { fullName: string; phone: string };
   } = {},
 ): { id: string } | null {
@@ -288,6 +290,7 @@ export function parseCreated(
   if (expect.quoteHash !== undefined && p.quoteHash !== expect.quoteHash) return null;
   if (expect.totalGross !== undefined && cents(p.record.amount) !== cents(expect.totalGross)) return null;
   if (expect.status !== undefined && p.status.status !== expect.status) return null;
+  if (expect.clientRequestId !== undefined && p.clientRequestId !== expect.clientRequestId) return null;
   if (
     expect.payNow !== undefined &&
     (p.payNowFullName !== expect.payNow.fullName || p.payNowPhone !== expect.payNow.phone)

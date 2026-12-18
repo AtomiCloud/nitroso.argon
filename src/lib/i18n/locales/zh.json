@@ -1991,7 +1991,8 @@
         "legs_changed": "您查看期间提现发生了变化。未支付任何款项。请重新查看。",
         "amount_below_fee": "金额太小：手续费会将其全部扣完。",
         "beneficiary_changed": "您查看期间 PayNow 姓名或号码发生了变化。未发送任何款项。请重新查看。",
-        "idempotency_conflict": "此请求已用于另一笔提现。"
+        "idempotency_conflict": "此请求已用于另一笔提现。",
+        "wallet_busy": "系统繁忙，请稍后再试。未做任何更改。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2043,7 +2044,8 @@
         "changed": "自您打开以来，各部分已发生变化。未发送任何款项。请重新查看。",
         "legBusy": "某一部分的变更仍在进行中。请等待其完成。",
         "redriveNote": "Airwallex 尚未确认：将以相同的付款参考号重新发送，绝不会成为第二笔付款。",
-        "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。"
+        "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。",
+        "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",
