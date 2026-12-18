@@ -23,6 +23,8 @@
         DEFAULT_WITHDRAWAL_SETTINGS,
         makeCreateWithdrawalSchema,
         methodAvailability,
+        methodSubmittable,
+        reconcileMethod,
         toCreateWithdrawalReq,
         type WithdrawalMethod,
     } from "./withdrawal";
@@ -193,32 +195,25 @@
     $: availability = methodAvailability(settings ?? DEFAULT_WITHDRAWAL_SETTINGS,
         refundable?.pool ?? null, amountNum);
 
-    // reconcile the selection with the (re)computed availability:
-    // - PayNow selected, then the amount drops back within the pool (or PayNow
-    //   turns off): flip back to card with a note.
-    // - card selected but policy-disabled while PayNow is open: move over.
+    // reconcile the selection with the (re)computed availability (see
+    // reconcileMethod): flip PayNow back to card when the fallback re-locks,
+    // and move card → PayNow when card can't be used but PayNow can (policy
+    // off, or nothing refundable to a card — PayNow is then the default).
     $: reconcileSelection(availability);
 
     function reconcileSelection(a: ReturnType<typeof methodAvailability>) {
-        if (method === "PayNow" && a.payNow !== "selectable" && a.card === "selectable") {
-            method = "CardRefund";
-            // only announce the flip when it was the live fallback unlock
-            // re-locking (amount lowered) — not a mode/policy change on load
-            if (a.payNow === "locked") {
-                toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
-            }
-        } else if (method === "CardRefund" && a.card !== "selectable" && a.payNow === "selectable") {
-            method = "PayNow";
+        const r = reconcileMethod(method, a);
+        if (r.method === method) return;
+        method = r.method;
+        if (r.announceBackToCard) {
+            toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
         }
     }
 
     // the card option additionally needs the refundable pool to be loaded and
-    // positive; when it is 0 or failed to load the option stays visible but
-    // explains why and the submit stays blocked (unless PayNow opens up)
-    $: poolUsable = refundable != null && refundable.pool > 0;
-    $: methodAvailable = method === "CardRefund"
-        ? availability.card === "selectable" && poolUsable
-        : availability.payNow === "selectable";
+    // positive; when it failed to load (or is 0 with PayNow hidden) the option
+    // stays visible but explains why and the submit stays blocked
+    $: methodAvailable = methodSubmittable(method, availability, refundable?.pool ?? null);
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 
@@ -273,6 +268,8 @@
                             <span class="text-xs text-muted-foreground">
                                 {#if availability.card === "selectable"}
                                     {$_('withdrawals.create.methodCardRefundDesc', { locale: $lang })}
+                                {:else if availability.card === "empty"}
+                                    {$_('withdrawals.create.methodCardRefundEmpty', { locale: $lang, values: { windowDays: refundable?.windowDays } })}
                                 {:else}
                                     {$_('withdrawals.create.methodCardRefundDisabled', { locale: $lang })}
                                 {/if}
