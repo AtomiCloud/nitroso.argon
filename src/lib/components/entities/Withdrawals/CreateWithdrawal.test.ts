@@ -98,6 +98,14 @@ async function type(input: HTMLInputElement | null, value: string) {
 
 const amountInput = () => document.querySelector<HTMLInputElement>('input[inputmode="numeric"]');
 const payNowInput = () => document.querySelector<HTMLInputElement>('input[placeholder="8-digit PayNow mobile number"]');
+const PAYEE_LABEL = 'Full legal name (as on your bank account)';
+const PAYEE_HINT =
+  'Use the exact name on the bank account linked to this PayNow number. A wrong name can make the payout fail.';
+/** the legal-name input, found through its visible label (null when not rendered) */
+function payeeInput(): HTMLInputElement | null {
+  const label = [...document.querySelectorAll('label')].find(l => l.textContent?.trim() === PAYEE_LABEL);
+  return label ? (document.getElementById(label.htmlFor) as HTMLInputElement | null) : null;
+}
 
 beforeAll(async () => {
   await waitLocale('en');
@@ -127,6 +135,9 @@ describe('CreateWithdrawal — no refundable card money (pool 0)', () => {
 
     await type(amountInput(), '25');
     await type(payNowInput(), '91234567');
+    // the legal name is still missing
+    expect(requestButton().disabled).toBe(true);
+    await type(payeeInput(), '  Tan   Ah Kow ');
 
     // validated with the PayNow schema, not the card schema capped at pool 0
     expect(document.body.textContent).not.toContain('Amount must be within what is refundable to your cards');
@@ -134,7 +145,12 @@ describe('CreateWithdrawal — no refundable card money (pool 0)', () => {
 
     requestButton().click();
     await settle();
-    expect(mocks.create).toHaveBeenCalledWith('u1', '1.0', { amount: 25, payNowNumber: '91234567', method: 'PayNow' });
+    expect(mocks.create).toHaveBeenCalledWith('u1', '1.0', {
+      amount: 25,
+      payNowNumber: '91234567',
+      payeeName: 'Tan Ah Kow',
+      method: 'PayNow',
+    });
   });
 });
 
@@ -182,6 +198,78 @@ describe('CreateWithdrawal — refundable card money available (pool > 0)', () =
     // PayNow schema: the number is required, so Request waits for it
     expect(requestButton().disabled).toBe(true);
     await type(payNowInput(), '91234567');
+    expect(requestButton().disabled).toBe(true);
+    await type(payeeInput(), 'Tan Ah Kow');
     expect(requestButton().disabled).toBe(false);
+  });
+});
+
+describe('CreateWithdrawal — PayNow full legal name', () => {
+  it('shows the name field with its hint under the PayNow number, and requires it', async () => {
+    await openDialog({ pool: 0, windowDays: 90 });
+    const name = payeeInput();
+    expect(name, 'name field rendered for PayNow').toBeTruthy();
+    // placed right after the PayNow number
+    expect(payNowInput()!.compareDocumentPosition(name!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.body.textContent).toContain(PAYEE_HINT);
+    expect(document.getElementById(name!.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(PAYEE_HINT);
+
+    await type(amountInput(), '25');
+    await type(payNowInput(), '91234567');
+    await type(name, 'Tan');
+    expect(requestButton().disabled).toBe(false);
+
+    // cleared again: Request goes back off and the field says why
+    await type(name, '   ');
+    expect(requestButton().disabled).toBe(true);
+    expect(document.body.textContent).toContain('Enter your full legal name.');
+    expect(name!.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it("rejects characters outside letters, spaces and . , ' -", async () => {
+    await openDialog({ pool: 0, windowDays: 90 });
+    await type(amountInput(), '25');
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), 'Tan & Co (Pte)');
+    expect(requestButton().disabled).toBe(true);
+    expect(document.body.textContent).toContain("Use only letters, spaces and . , ' -");
+
+    await type(payeeInput(), "Nur Aisyah binti Ahmad-O'Neil, Jr.");
+    expect(requestButton().disabled).toBe(false);
+    expect(payeeInput()!.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('card refund hides the name field and never sends a payeeName', async () => {
+    await openDialog({ pool: 40, windowDays: 90 });
+    expect(radio('Refund to card').getAttribute('aria-checked')).toBe('true');
+    expect(payeeInput()).toBeNull();
+    expect(document.body.textContent).not.toContain(PAYEE_LABEL);
+
+    await type(amountInput(), '30');
+    expect(requestButton().disabled).toBe(false);
+    requestButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    const body = mocks.create.mock.calls[0][2] as Record<string, unknown>;
+    expect(body).toEqual({ amount: 30, method: 'CardRefund' });
+    expect('payeeName' in body).toBe(false);
+  });
+
+  it('a name typed for PayNow is not sent after switching back to card', async () => {
+    await openDialog({ pool: 40, windowDays: 90 });
+    await type(amountInput(), '80');
+    radio('PayNow').click();
+    await settle();
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), 'Tan Ah Kow');
+    radio('Refund to card').click();
+    await settle();
+    await type(amountInput(), '20');
+    expect(payeeInput()).toBeNull();
+
+    requestButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledWith('u1', '1.0', { amount: 20, method: 'CardRefund' });
+    expect('payeeName' in (mocks.create.mock.calls[0][2] as object)).toBe(false);
   });
 });

@@ -30,6 +30,7 @@
         toCreateWithdrawalReq,
         type WithdrawalMethod,
     } from "./withdrawal";
+    import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
 
     export let userId: string;
 
@@ -116,11 +117,22 @@
             });
     }
 
-    type Withdrawal = { amount: number; payNowNumber?: string };
+    type Withdrawal = { amount: number; payNowNumber?: string; payeeName?: string };
 
     const val: Withdrawal = {
         amount: 0,
         payNowNumber: "",
+        payeeName: "",
+    }
+
+    // zinc's own verdict on the PayNow legal name (payee_name_required /
+    // payee_name_invalid on a 4xx create), shown at the field until the user
+    // edits the name or submits again
+    let serverPayeeError: 'required' | 'invalid' | null = null;
+
+    function onPayeeInput() {
+        serverPayeeError = null;
+        return onChange("payeeName")();
     }
 
     const onChange = (path: string) => async () => {
@@ -166,6 +178,7 @@
     // refreshed list instead of offering a quick (possibly duplicate) retry.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
+        serverPayeeError = null;
         try {
             await toResult(() => $api.vWithdrawalCreate(
                 userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
@@ -181,6 +194,11 @@
                         console.error(e);
                         const failure = classifyCreateWithdrawalFailure(e);
                         if (failure.kind === "rejected") {
+                            // a payee-name rejection is also pinned to the name
+                            // field (PayNow only) so the user sees what to fix
+                            if (method === "PayNow" && (isPayeeNameRequired(e) || isPayeeNameInvalid(e))) {
+                                serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
+                            }
                             toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
                         } else {
                             unconfirmed();
@@ -428,6 +446,31 @@
                                     bind:value={val.payNowNumber}
                                     on:input={onChange("payNowNumber")}
                             />
+                        </Validation>
+                        <!-- the PayNow account holder's legal name: Airwallex matches it
+                             against the bank account, so a wrong one can fail the payout -->
+                        <Validation {errors} {taints} path="payeeName">
+                            <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
+                                {$_('withdrawals.create.payeeLabel', { locale: $lang })}
+                            </label>
+                            <Input
+                                    id="withdraw-payee-name-{userId}"
+                                    type="text"
+                                    autocomplete="name"
+                                    maxlength={200}
+                                    aria-describedby="withdraw-payee-hint-{userId}"
+                                    aria-invalid={serverPayeeError != null || (taints.payeeName === true && errors.some(e => e.path.join(".") === "payeeName"))}
+                                    bind:value={val.payeeName}
+                                    on:input={onPayeeInput}
+                            />
+                            <p id="withdraw-payee-hint-{userId}" class="text-xs text-muted-foreground">
+                                {$_('withdrawals.create.payeeHint', { locale: $lang })}
+                            </p>
+                            {#if serverPayeeError}
+                                <p class="text-xs text-destructive" role="alert">
+                                    {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
+                                </p>
+                            {/if}
                         </Validation>
                     {/if}
                     <Button class="my-2" on:click={submit} disabled={submitting || !isValid || !methodAvailable}>

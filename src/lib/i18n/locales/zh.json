@@ -1797,6 +1797,16 @@
       "amountExceedsPool": "金额不能超过可退回银行卡的额度",
       "amountFinite": "金额必须是有限的数字",
       "invalidPayNow": "PayNow 号码必须是 8 位数字",
+      "payeeLabel": "法定全名（与银行账户一致）",
+      "payeeHint": "请填写与此 PayNow 号码绑定的银行账户上的准确姓名。姓名错误可能导致付款失败。",
+      "payeeName": {
+        "required": "请输入您的法定全名。",
+        "tooShort": "姓名至少需要 2 个字符。",
+        "tooLong": "姓名不能超过 140 个字符。",
+        "invalidChars": "只能使用字母、空格以及 . , ' -"
+      },
+      "payeeServerRequired": "申请 PayNow 提款前，请输入您的法定全名。",
+      "payeeServerInvalid": "此姓名未被接受。请使用银行账户上的准确姓名（仅限字母、空格以及 . , ' -）。",
       "success": "已成功从您的可用余额申请提款 {amount}。",
       "failed": "申请提款失败",
       "rejected": "{reason} 未提取任何款项。",

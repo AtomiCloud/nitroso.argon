@@ -11,6 +11,8 @@ import {
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
   methodAvailability,
+  normalizePayeeName,
+  validateLegalName,
   methodSubmittable,
   reconcileMethod,
   rmiActions,
@@ -87,16 +89,100 @@ describe('makeCreateWithdrawalSchema — CardRefund', () => {
 
 describe('makeCreateWithdrawalSchema — PayNow', () => {
   const opts: Opts = { usable: 100, method: 'PayNow', pool: null };
+  const payeeName = 'Tan Ah Kow';
 
   it('requires an 8-digit PayNow number', () => {
-    expect(issueFor(opts, { amount: 10, payNowNumber: '1234567' })).toEqual(['PayNow number must be exactly 8 digits']);
-    expect(issueFor(opts, { amount: 10, payNowNumber: '' })).toEqual(['PayNow number must be exactly 8 digits']);
-    expect(issueFor(opts, { amount: 10, payNowNumber: '91234567' })).toEqual([]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '1234567', payeeName })).toEqual([
+      'PayNow number must be exactly 8 digits',
+    ]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '', payeeName })).toEqual([
+      'PayNow number must be exactly 8 digits',
+    ]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '91234567', payeeName })).toEqual([]);
   });
 
   it('never applies a pool bound, even if a pool is passed', () => {
     const withPool: Opts = { usable: 100, method: 'PayNow', pool: 5 };
-    expect(issueFor(withPool, { amount: 50, payNowNumber: '91234567' })).toEqual([]);
+    expect(issueFor(withPool, { amount: 50, payNowNumber: '91234567', payeeName })).toEqual([]);
+  });
+
+  it('requires the full legal name, with a message per rule', () => {
+    const base = { amount: 10, payNowNumber: '91234567' };
+    expect(issueFor(opts, base)).toEqual(['Enter your full legal name.']);
+    expect(issueFor(opts, { ...base, payeeName: '   ' })).toEqual(['Enter your full legal name.']);
+    expect(issueFor(opts, { ...base, payeeName: ' A ' })).toEqual(['Your name must be at least 2 characters.']);
+    expect(issueFor(opts, { ...base, payeeName: 'a'.repeat(141) })).toEqual([
+      'Your name cannot be longer than 140 characters.',
+    ]);
+    expect(issueFor(opts, { ...base, payeeName: 'Tan & Co' })).toEqual(["Use only letters, spaces and . , ' -"]);
+  });
+
+  it('outputs the name trimmed with whitespace collapsed', () => {
+    const v = makeCreateWithdrawalSchema('en', opts).parse({
+      amount: 10,
+      payNowNumber: '91234567',
+      payeeName: '  Tan \t Ah   Kow ',
+    });
+    expect(v.payeeName).toBe('Tan Ah Kow');
+  });
+
+  it('localizes the name messages', () => {
+    const base = { amount: 10, payNowNumber: '91234567', payeeName: '' };
+    expect(issueFor(opts, base, 'zh')).toEqual(['请输入您的法定全名。']);
+    expect(issueFor(opts, base, 'ms')).toEqual(['Masukkan nama penuh sah anda.']);
+  });
+});
+
+describe('validateLegalName', () => {
+  it('requires a name', () => {
+    expect(validateLegalName('')).toBe('required');
+    expect(validateLegalName(' \t ')).toBe('required');
+    expect(validateLegalName(null)).toBe('required');
+    expect(validateLegalName(undefined)).toBe('required');
+  });
+
+  it('bounds the normalized length at 2–140', () => {
+    expect(validateLegalName('A')).toBe('tooShort');
+    expect(validateLegalName('  A  ')).toBe('tooShort');
+    expect(validateLegalName('Al')).toBeNull();
+    expect(validateLegalName('a'.repeat(140))).toBeNull();
+    expect(validateLegalName('a'.repeat(141))).toBe('tooLong');
+    // whitespace is collapsed before measuring
+    expect(validateLegalName('a' + ' '.repeat(200) + 'b')).toBeNull();
+  });
+
+  it("accepts letters of any script, combining marks, spaces and . , ' -", () => {
+    expect(validateLegalName("Tan Ah Kow, Jr. O'Brien-Lee")).toBeNull();
+    expect(validateLegalName('陈大文')).toBeNull();
+    expect(validateLegalName('José Muñoz')).toBeNull();
+    expect(validateLegalName('Jose\u0301 Mun\u0303oz')).toBeNull(); // decomposed accents
+    expect(validateLegalName('สมชาย ใจดี')).toBeNull(); // Thai vowel signs are combining marks
+    expect(validateLegalName('राजेश कुमार')).toBeNull(); // Devanagari matras
+    expect(validateLegalName('Nur Aisyah binti Ahmad')).toBeNull();
+    expect(validateLegalName('Tan\tAh')).toBeNull(); // tab collapses to a space
+  });
+
+  it('rejects anything else, and names with no letter', () => {
+    for (const bad of [
+      'Tan s/o Lim',
+      'Tan @ Home',
+      'Tan & Co',
+      'Tan (Pte)',
+      'Bob 99',
+      'O’Brien',
+      'Bob <b>',
+      '--',
+      '. ,',
+      "'-'",
+    ]) {
+      expect(validateLegalName(bad), bad).toBe('invalidChars');
+    }
+    expect(validateLegalName('\u0301\u0301')).toBe('invalidChars'); // marks alone are not letters
+  });
+
+  it('normalizes by trimming and collapsing whitespace', () => {
+    expect(normalizePayeeName('  Tan \t Ah\n  Kow ')).toBe('Tan Ah Kow');
+    expect(normalizePayeeName(undefined)).toBe('');
   });
 });
 
@@ -187,12 +273,16 @@ describe('methodAvailability', () => {
 function dialog(
   settings: { cardRefundEnabled: boolean; payNowMode: string },
   pool: number | null,
-  form: { amount: number; payNowNumber?: string },
+  form: { amount: number; payNowNumber?: string; payeeName?: string },
   selected: WithdrawalMethod = 'CardRefund',
 ) {
   const availability = methodAvailability(settings, pool, form.amount);
   const { method, announceBackToCard } = reconcileMethod(selected, availability);
-  const formValid = makeCreateWithdrawalSchema('en', { usable: 100, method, pool }).safeParse(form).success;
+  // a valid legal name unless the case says otherwise (the name has its own tests)
+  const formValid = makeCreateWithdrawalSchema('en', { usable: 100, method, pool }).safeParse({
+    payeeName: 'Tan Ah Kow',
+    ...form,
+  }).success;
   return {
     availability,
     method,
@@ -322,16 +412,20 @@ describe('withdraw dialog — refundable card money available (pool > 0) is unch
 });
 
 describe('toCreateWithdrawalReq', () => {
-  it('CardRefund sends method without any payNowNumber (zinc rejects one)', () => {
-    const req = toCreateWithdrawalReq('CardRefund', { amount: 25, payNowNumber: '91234567' });
+  it('CardRefund sends method without any payNowNumber or payeeName', () => {
+    const req = toCreateWithdrawalReq('CardRefund', { amount: 25, payNowNumber: '91234567', payeeName: 'Tan Ah Kow' });
     expect(req).toEqual({ amount: 25, method: 'CardRefund' });
     expect('payNowNumber' in req).toBe(false);
+    expect('payeeName' in req).toBe(false);
   });
 
-  it('PayNow sends the number and the explicit method', () => {
-    expect(toCreateWithdrawalReq('PayNow', { amount: 25, payNowNumber: '91234567' })).toEqual({
+  it('PayNow sends the number, the normalized legal name and the explicit method', () => {
+    expect(
+      toCreateWithdrawalReq('PayNow', { amount: 25, payNowNumber: '91234567', payeeName: '  Tan   Ah Kow ' }),
+    ).toEqual({
       amount: 25,
       payNowNumber: '91234567',
+      payeeName: 'Tan Ah Kow',
       method: 'PayNow',
     });
   });
