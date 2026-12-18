@@ -611,7 +611,7 @@ describe('isCreatedWithdrawal', () => {
   });
 
   it('rejects null, empty and malformed bodies', () => {
-    for (const v of [null, undefined, '', 'ok', 0, {}, { id: 1 }, []]) {
+    for (const v of [null, undefined, '', 'ok', 0, {}, { id: 1 }, { id: '' }, { id: '   ' }, []]) {
       expect(isCreatedWithdrawal(v)).toBe(false);
     }
   });

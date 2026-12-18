@@ -410,9 +410,10 @@ export function createWithdrawalFailureMessage(e: Partial<ProblemDetails> | null
 
 /**
  * Whether a 2xx create response actually carries the created withdrawal. A
- * success status with an empty / null / malformed body cannot confirm the
+ * success status with an empty / null / malformed body (or a blank id) cannot confirm the
  * withdrawal went through, so the dialog must not claim success.
  */
 export function isCreatedWithdrawal(v: unknown): v is WithdrawalPrincipalRes {
-  return typeof v === 'object' && v !== null && typeof (v as { id?: unknown }).id === 'string';
+  const id = typeof v === 'object' && v !== null ? (v as { id?: unknown }).id : undefined;
+  return typeof id === 'string' && id.trim() !== '';
 }
