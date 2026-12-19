@@ -2879,7 +2879,7 @@
       "admin": "管理员：日常运营——用户、预订、钱包、提现、费用、价格、设置和预订量分析。",
       "owner": "所有者：拥有管理员的全部权限，另加损益与利润、账单、合作伙伴损益、提现导出、审计记录，以及添加或移除管理员和所有者。",
       "descope": "来自登录系统（Descope）的角色会显示，但只能在 Descope 中移除。",
-      "delay": "更改最多需要 30 秒才会全部生效。"
+      "delay": "更改大约需要一分钟才会全部生效。"
     },
     "grantLine": "{role} —— 由 {by} 于 {at} 授予",
     "descopeLine": "{role} —— 来自登录令牌，最后出现于 {at}",
@@ -2889,23 +2889,40 @@
     "grant": {
       "open": "添加管理员或所有者",
       "title": "添加管理员或所有者",
-      "description": "此人必须至少登录过一次。",
+      "description": "按用户名查找此人，确认账户无误后再授予。此人必须至少登录过一次。",
       "username": "用户名",
       "role": "角色",
       "ownerWarning": "所有者可以查看全部财务数据，并可添加或移除其他所有者。",
       "confirm": "授予 {role}",
       "success": "已授予 @{username} {role} 角色。",
       "error": "无法授予该角色。",
-      "userNotFound": "找不到用户 @{username}。"
+      "userNotFound": "找不到用户 @{username}。",
+      "lookup": "查找",
+      "found": "请确认是正确的人：",
+      "userId": "用户 ID",
+      "emailUnverified": "电子邮件（自行填写，未验证）",
+      "back": "返回"
     },
     "revoke": {
       "open": "移除",
       "title": "移除角色？",
-      "description": "确定移除 {name} 的 {role} 角色吗？对方将在 30 秒内失去权限。",
+      "description": "确定移除 {name} 的 {role} 角色吗？对方将在约一分钟内失去权限。",
       "confirm": "移除角色",
       "success": "已移除 {name} 的 {role} 角色。",
       "error": "无法移除该角色。",
-      "lastOwner": "这是最后一位所有者。请先添加另一位所有者，然后再试。"
+      "self": "这是您自己。您将失去这些权限。"
+    },
+    "role": {
+      "admin": "管理员",
+      "owner": "所有者"
+    },
+    "errors": {
+      "lastOwner": "这是最后一位所有者。请先添加另一位所有者，然后再试。",
+      "actorNotOwner": "您已不再是所有者，无法更改角色。",
+      "alreadyGranted": "对方已拥有此角色。",
+      "notGranted": "对方在 BunnyBooker 中没有此角色（可能来自 Descope）。",
+      "userNotFound": "该用户尚不存在。对方必须先登录一次。",
+      "invalidRole": "请选择管理员或所有者。"
     }
   }
 }

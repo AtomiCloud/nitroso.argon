@@ -2879,7 +2879,7 @@
       "admin": "Pentadbir: operasi harian — pengguna, tempahan, dompet, pengeluaran, yuran, harga, tetapan dan analisis jumlah tempahan.",
       "owner": "Pemilik: semua yang pentadbir boleh buat, serta untung rugi dan keuntungan, invois, untung rugi rakan kongsi, eksport pengeluaran, jejak audit, dan menambah atau membuang pentadbir dan pemilik.",
       "descope": "Peranan daripada sistem log masuk (Descope) dipaparkan tetapi hanya boleh dibuang dalam Descope.",
-      "delay": "Perubahan mungkin mengambil masa sehingga 30 saat untuk berkuat kuasa di semua tempat."
+      "delay": "Perubahan mungkin mengambil masa kira-kira seminit untuk berkuat kuasa di semua tempat."
     },
     "grantLine": "{role} — diberi oleh {by} pada {at}",
     "descopeLine": "{role} — daripada token log masuk, terakhir dilihat {at}",
@@ -2889,23 +2889,40 @@
     "grant": {
       "open": "Tambah pentadbir atau pemilik",
       "title": "Tambah pentadbir atau pemilik",
-      "description": "Orang itu mesti pernah log masuk sekurang-kurangnya sekali.",
+      "description": "Cari orang itu melalui nama pengguna, pastikan akaun itu betul, kemudian beri. Mereka mesti pernah log masuk sekurang-kurangnya sekali.",
       "username": "Nama pengguna",
       "role": "Peranan",
       "ownerWarning": "Pemilik boleh melihat semua data kewangan dan menambah atau membuang pemilik lain.",
       "confirm": "Beri {role}",
       "success": "{role} telah diberi kepada @{username}.",
       "error": "Tidak dapat memberi peranan.",
-      "userNotFound": "Tiada pengguna bernama @{username}."
+      "userNotFound": "Tiada pengguna bernama @{username}.",
+      "lookup": "Cari",
+      "found": "Pastikan ini orang yang betul:",
+      "userId": "ID pengguna",
+      "emailUnverified": "E-mel (dilaporkan sendiri, belum disahkan)",
+      "back": "Kembali"
     },
     "revoke": {
       "open": "Buang",
       "title": "Buang peranan?",
-      "description": "Buang {role} daripada {name}? Mereka akan hilang akses dalam 30 saat.",
+      "description": "Buang {role} daripada {name}? Mereka akan hilang akses dalam kira-kira seminit.",
       "confirm": "Buang peranan",
       "success": "{role} telah dibuang daripada {name}.",
       "error": "Tidak dapat membuang peranan.",
-      "lastOwner": "Ini pemilik terakhir. Tambah pemilik lain dahulu, kemudian cuba lagi."
+      "self": "Ini anda. Anda sendiri akan hilang hak ini."
+    },
+    "role": {
+      "admin": "Pentadbir",
+      "owner": "Pemilik"
+    },
+    "errors": {
+      "lastOwner": "Ini pemilik terakhir. Tambah pemilik lain dahulu, kemudian cuba lagi.",
+      "actorNotOwner": "Anda bukan lagi pemilik, jadi anda tidak boleh mengubah peranan.",
+      "alreadyGranted": "Mereka sudah mempunyai peranan ini.",
+      "notGranted": "Mereka tiada peranan ini dalam BunnyBooker (mungkin daripada Descope).",
+      "userNotFound": "Pengguna itu belum wujud. Mereka mesti log masuk sekali dahulu.",
+      "invalidRole": "Pilih pentadbir atau pemilik."
     }
   }
 }

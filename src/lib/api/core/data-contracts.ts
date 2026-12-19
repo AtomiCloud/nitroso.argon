@@ -2051,11 +2051,12 @@ export interface RoleSightingRes {
 
 export interface RoleMemberRes {
   userId: string;
+  /** username / email are self-reported via the user sync (not verified) — userId is the identity */
   username?: string | null;
   email?: string | null;
   /** zinc grants — revocable from Argon */
   grants: RoleGrantRes[];
-  /** roles seen on the user's Descope sign-in token (last 30 days) — only removable in Descope */
+  /** roles seen on the user's Descope sign-in token (last 2 days) — only removable in Descope */
   jwtRoles: RoleSightingRes[];
   effectiveRoles: string[];
 }

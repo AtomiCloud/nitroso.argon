@@ -46,3 +46,22 @@ describe('problemCode', () => {
     expect(lastOwnerRefused(problemCode({ data: { code: 'role_not_granted' } }))).toBe(false);
   });
 });
+
+describe('roles page helpers', async () => {
+  const { roleErrorKey, roleNameKey } = await import('../../routes/roles/roles');
+  it('translates every zinc role_* refusal and the role names', () => {
+    for (const code of [
+      'role_last_owner',
+      'role_actor_not_owner',
+      'role_already_granted',
+      'role_not_granted',
+      'role_user_not_found',
+      'role_invalid',
+    ])
+      expect(roleErrorKey(code)).toMatch(/^roles\.errors\./);
+    expect(roleErrorKey('something_else')).toBeUndefined();
+    expect(roleErrorKey(undefined)).toBeUndefined();
+    expect(roleNameKey('owner')).toBe('roles.role.owner');
+    expect(roleNameKey('tin')).toBeUndefined();
+  });
+});

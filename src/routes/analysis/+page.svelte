@@ -788,6 +788,7 @@
                                 <span class="text-xs text-muted-foreground">{$_('analysis.summary.netHint', { locale: $lang })}</span>
                             </Card.Content>
                         </Card.Root>
+                        {#if owner}
                         <!-- withdrawal net cost: range total of the terminal-event
                              loss, same fetch as the Withdrawals tab. Em-dash when
                              the terminal fetch failed so the card never lies -->
@@ -802,6 +803,7 @@
                                 <span class="text-xs text-muted-foreground">{$_('analysis.overview.wdCostHint', { locale: $lang })}</span>
                             </Card.Content>
                         </Card.Root>
+                        {/if}
                     </div>
                     <p class="text-xs text-muted-foreground">{$_('analysis.grossNote', { locale: $lang })}</p>
 
@@ -938,6 +940,7 @@
                                                         </InfoTip>
                                                     </span>
                                                 </Table.Head>
+                                                {#if owner}
                                                 <Table.Head class="h-8 px-2 text-right whitespace-nowrap">
                                                     <span class="inline-flex items-center gap-1">
                                                         {$_('analysis.monthly.colWdCost', { locale: $lang })}
@@ -947,6 +950,7 @@
                                                     </span>
                                                 </Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right whitespace-nowrap">{$_('analysis.monthly.colWithdrawals', { locale: $lang })}</Table.Head>
+                                                {/if}
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.monthly.colNet', { locale: $lang })}</Table.Head>
                                             </Table.Row>
                                         </Table.Header>
@@ -959,6 +963,7 @@
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(m.gatewayPaymentFees, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(m.gatewayPayoutFees, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{formatMoney(m.internalFees, $lang)}</Table.Cell>
+                                                    {#if owner}
                                                     <!-- withdrawal cost (terminal-event loss) +
                                                          the count · gross subtitle, joined by month
                                                          from the same terminal fetch as the
@@ -983,6 +988,7 @@
                                                             } })}
                                                         {/if}
                                                     </Table.Cell>
+                                                    {/if}
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-bold {deltaClass(monthNet(m))}">{formatMoney(monthNet(m), $lang)}</Table.Cell>
                                                 </Table.Row>
                                                 <!-- per-direction sub-rows (muted; follow the
@@ -998,7 +1004,7 @@
                                                         </Table.Cell>
                                                         <Table.Cell class="px-2 py-1 text-right tabular-nums text-muted-foreground">{formatMoney(d.gross, $lang)}</Table.Cell>
                                                         <Table.Cell class="px-2 py-1 text-right tabular-nums text-muted-foreground">{formatMoney(d.ktmbCost, $lang)}</Table.Cell>
-                                                        <Table.Cell class="px-2 py-1" colspan={6}></Table.Cell>
+                                                        <Table.Cell class="px-2 py-1" colspan={owner ? 6 : 4}></Table.Cell>
                                                     </Table.Row>
                                                 {/each}
                                             {/each}

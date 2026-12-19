@@ -9,7 +9,8 @@
     import {toResult} from "$lib/utility";
     import {problemMessage} from "$lib/problem-message";
     import {problemCode} from "$lib/roles/roles";
-    import {lastOwnerRefused} from "./roles";
+    import {roleErrorKey, roleNameKey} from "./roles";
+    import {page} from "$app/stores";
     import type {RoleGrantRes, RoleMemberRes, UserRes} from "$lib/api/core/data-contracts";
     import {Button} from "$lib/components/ui/button";
     import {Badge} from "$lib/components/ui/badge";
@@ -48,50 +49,60 @@
 
     onMount(load);
 
-    // ---- grant ----
+    // ---- grant: look up by username, CONFIRM the account (user id is the
+    // identity; username / email are self-reported via the user sync), grant
+    // by user id ----
     let grantOpen = false;
     let username = "";
     let role: "admin" | "owner" = "admin";
     let reason = "";
     let submitting = false;
+    let resolved: {id: string; username: string; email?: string | null} | null = null;
 
     function openGrant() {
         username = "";
         role = "admin";
         reason = "";
+        resolved = null;
         grantOpen = true;
     }
 
-    async function grant() {
+    async function lookup() {
         const name = username.trim().replace(/^@/, "");
         if (name === "") return;
         submitting = true;
         const user = await toResult(() => $api.vUserUsernameDetail(name, "1"),
-            $_("roles.grant.userNotFound", {locale: $lang})).match({
+            $_("roles.grant.userNotFound", {locale: $lang, values: {username: name}})).match({
             ok: (u: UserRes) => u,
             err: (): UserRes | null => null,
         });
-        const userId = user?.principal?.id;
-        if (userId == null) {
+        const id = user?.principal?.id;
+        if (id == null) {
             toast.error($_("roles.grant.userNotFound", {locale: $lang, values: {username: name}}));
-            submitting = false;
-            return;
+        } else {
+            resolved = {id, username: user?.principal?.username ?? name, email: user?.principal?.email};
         }
-        await toResult(() => $api.vRolesGrantsCreate("1", {userId, role, reason: reason.trim() || null}),
+        submitting = false;
+    }
+
+    async function grant() {
+        if (resolved == null) return;
+        const target = resolved;
+        submitting = true;
+        await toResult(() => $api.vRolesGrantsCreate("1", {userId: target.id, role, reason: reason.trim() || null}),
             $_("roles.grant.error", {locale: $lang})).match({
             ok: () => {
-                toast.success($_("roles.grant.success", {locale: $lang, values: {username: name, role}}));
+                toast.success($_("roles.grant.success", {locale: $lang, values: {username: target.username, role: roleName(role)}}));
                 grantOpen = false;
                 load();
             },
             err: (e) => {
                 console.error(e);
-                toast.error(problemMessage(e, $_("roles.grant.error", {locale: $lang})));
+                toast.error(roleError(e, $_("roles.grant.error", {locale: $lang})));
             },
         });
         submitting = false;
     }
-
     // ---- revoke ----
     let revokeOpen = false;
     let revokeTarget: {member: RoleMemberRes; grant: RoleGrantRes} | null = null;
@@ -114,7 +125,7 @@
                 revokeReason.trim() ? {reason: revokeReason.trim()} : undefined),
             $_("roles.revoke.error", {locale: $lang})).match({
             ok: () => {
-                toast.success($_("roles.revoke.success", {locale: $lang, values: {name: label(member), role: g.role}}));
+                toast.success($_("roles.revoke.success", {locale: $lang, values: {name: label(member), role: roleName(g.role)}}));
                 revokeOpen = false;
                 load();
             },
@@ -122,9 +133,7 @@
                 console.error(e);
                 // the last-owner refusal stays in the dialog: it is the one
                 // error the owner must act on (grant another owner first)
-                revokeError = lastOwnerRefused(problemCode(e))
-                    ? $_("roles.revoke.lastOwner", {locale: $lang})
-                    : problemMessage(e, $_("roles.revoke.error", {locale: $lang}));
+                revokeError = roleError(e, $_("roles.revoke.error", {locale: $lang}));
             },
         });
         submitting = false;
@@ -133,6 +142,26 @@
     function label(m: RoleMemberRes): string {
         return m.username ? `@${m.username}` : m.userId;
     }
+
+    function roleName(r: string): string {
+        const key = roleNameKey(r);
+        return key ? $_(key, {locale: $lang}) : r;
+    }
+
+    // zinc's expected refusals (role_*) are translated; anything else uses the
+    // server message or the action's own fallback
+    function roleError(e: any, fallback: string): string {
+        const key = roleErrorKey(problemCode(e));
+        return key ? $_(key, {locale: $lang}) : problemMessage(e, fallback);
+    }
+
+    // grantedBy is a user id: show the username when that person is listed here
+    function who(id: string): string {
+        const m = members.find(x => x.userId === id);
+        return m ? label(m) : id;
+    }
+
+    const me: string | undefined = $page.data.user?.principal?.id;
 </script>
 
 <div class="flex flex-col">
@@ -173,11 +202,14 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex flex-col">
                                     <a class="font-medium hover:underline" href="/users/{m.userId}">{label(m)}</a>
-                                    <span class="text-xs text-muted-foreground break-all">{m.email ?? m.userId}</span>
+                                    <span class="text-xs text-muted-foreground break-all">{m.userId}</span>
+                                    {#if m.email}
+                                        <span class="text-xs text-muted-foreground break-all">{$_("roles.grant.emailUnverified", {locale: $lang})}: {m.email}</span>
+                                    {/if}
                                 </div>
                                 <div class="flex gap-1">
                                     {#each m.effectiveRoles as r}
-                                        <Badge variant={r === "owner" ? "default" : "secondary"}>{r}</Badge>
+                                        <Badge variant={r === "owner" ? "default" : "secondary"}>{roleName(r)}</Badge>
                                     {/each}
                                 </div>
                             </div>
@@ -187,7 +219,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2 border rounded-md px-3 py-2">
                                     <div class="flex flex-col">
                                         <span>
-                                            {$_("roles.grantLine", {locale: $lang, values: {role: g.role, by: g.grantedBy, at: formatDateTime(g.grantedAt, $lang)}})}
+                                            {$_("roles.grantLine", {locale: $lang, values: {role: roleName(g.role), by: who(g.grantedBy), at: formatDateTime(g.grantedAt, $lang)}})}
                                         </span>
                                         {#if g.reason}
                                             <span class="text-xs text-muted-foreground">{g.reason}</span>
@@ -200,7 +232,7 @@
                             {/each}
                             {#each m.jwtRoles as s}
                                 <div class="flex flex-wrap items-center justify-between gap-2 border border-dashed rounded-md px-3 py-2 text-muted-foreground">
-                                    <span>{$_("roles.descopeLine", {locale: $lang, values: {role: s.role, at: formatDateTime(s.lastSeenAt, $lang)}})}</span>
+                                    <span>{$_("roles.descopeLine", {locale: $lang, values: {role: roleName(s.role), at: formatDateTime(s.lastSeenAt, $lang)}})}</span>
                                     <span class="text-xs">{$_("roles.descopeOnly", {locale: $lang})}</span>
                                 </div>
                             {/each}
@@ -218,32 +250,49 @@
             <Dialog.Title>{$_("roles.grant.title", {locale: $lang})}</Dialog.Title>
             <Dialog.Description>{$_("roles.grant.description", {locale: $lang})}</Dialog.Description>
         </Dialog.Header>
-        <div class="flex flex-col gap-3">
+        {#if resolved == null}
             <div class="flex flex-col gap-1">
                 <Label for="role-username">{$_("roles.grant.username", {locale: $lang})}</Label>
                 <Input id="role-username" placeholder="@username" bind:value={username}/>
             </div>
-            <div class="flex flex-col gap-1">
-                <Label>{$_("roles.grant.role", {locale: $lang})}</Label>
-                <div class="flex gap-2">
-                    <Button variant={role === "admin" ? "default" : "outline"} size="sm" on:click={() => (role = "admin")}>admin</Button>
-                    <Button variant={role === "owner" ? "default" : "outline"} size="sm" on:click={() => (role = "owner")}>owner</Button>
+            <Dialog.Footer>
+                <Button variant="outline" on:click={() => (grantOpen = false)}>{$_("roles.cancel", {locale: $lang})}</Button>
+                <Button disabled={submitting || username.trim() === ""} on:click={lookup}>
+                    {$_("roles.grant.lookup", {locale: $lang})}
+                </Button>
+            </Dialog.Footer>
+        {:else}
+            <div class="flex flex-col gap-3">
+                <div class="rounded-md border px-3 py-2 text-sm flex flex-col gap-1">
+                    <span class="text-xs text-muted-foreground">{$_("roles.grant.found", {locale: $lang})}</span>
+                    <span class="font-medium">@{resolved.username}</span>
+                    <span class="text-xs break-all">{$_("roles.grant.userId", {locale: $lang})}: {resolved.id}</span>
+                    {#if resolved.email}
+                        <span class="text-xs text-muted-foreground break-all">{$_("roles.grant.emailUnverified", {locale: $lang})}: {resolved.email}</span>
+                    {/if}
                 </div>
-                {#if role === "owner"}
-                    <p class="text-xs text-destructive">{$_("roles.grant.ownerWarning", {locale: $lang})}</p>
-                {/if}
+                <div class="flex flex-col gap-1">
+                    <Label>{$_("roles.grant.role", {locale: $lang})}</Label>
+                    <div class="flex gap-2">
+                        <Button variant={role === "admin" ? "default" : "outline"} size="sm" on:click={() => (role = "admin")}>{roleName("admin")}</Button>
+                        <Button variant={role === "owner" ? "default" : "outline"} size="sm" on:click={() => (role = "owner")}>{roleName("owner")}</Button>
+                    </div>
+                    {#if role === "owner"}
+                        <p class="text-xs text-destructive">{$_("roles.grant.ownerWarning", {locale: $lang})}</p>
+                    {/if}
+                </div>
+                <div class="flex flex-col gap-1">
+                    <Label for="role-reason">{$_("roles.reason", {locale: $lang})}</Label>
+                    <Input id="role-reason" bind:value={reason} maxlength={1024}/>
+                </div>
             </div>
-            <div class="flex flex-col gap-1">
-                <Label for="role-reason">{$_("roles.reason", {locale: $lang})}</Label>
-                <Input id="role-reason" bind:value={reason} maxlength={1024}/>
-            </div>
-        </div>
-        <Dialog.Footer>
-            <Button variant="outline" on:click={() => (grantOpen = false)}>{$_("roles.cancel", {locale: $lang})}</Button>
-            <Button disabled={submitting || username.trim() === ""} on:click={grant}>
-                {$_("roles.grant.confirm", {locale: $lang, values: {role}})}
-            </Button>
-        </Dialog.Footer>
+            <Dialog.Footer>
+                <Button variant="outline" disabled={submitting} on:click={() => (resolved = null)}>{$_("roles.grant.back", {locale: $lang})}</Button>
+                <Button disabled={submitting} on:click={grant}>
+                    {$_("roles.grant.confirm", {locale: $lang, values: {role: roleName(role)}})}
+                </Button>
+            </Dialog.Footer>
+        {/if}
     </Dialog.Content>
 </Dialog.Root>
 
@@ -253,10 +302,15 @@
             <Dialog.Title>{$_("roles.revoke.title", {locale: $lang})}</Dialog.Title>
             <Dialog.Description>
                 {#if revokeTarget}
-                    {$_("roles.revoke.description", {locale: $lang, values: {name: label(revokeTarget.member), role: revokeTarget.grant.role}})}
+                    {$_("roles.revoke.description", {locale: $lang, values: {name: label(revokeTarget.member), role: roleName(revokeTarget.grant.role)}})}
                 {/if}
             </Dialog.Description>
         </Dialog.Header>
+        {#if revokeTarget && revokeTarget.member.userId === me}
+            <Alert.Root variant="destructive">
+                <Alert.Description>{$_("roles.revoke.self", {locale: $lang})}</Alert.Description>
+            </Alert.Root>
+        {/if}
         <div class="flex flex-col gap-1">
             <Label for="revoke-reason">{$_("roles.reason", {locale: $lang})}</Label>
             <Input id="revoke-reason" bind:value={revokeReason} maxlength={1024}/>
