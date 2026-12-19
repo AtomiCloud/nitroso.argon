@@ -12,6 +12,7 @@ import {
   buildQuery,
   detailRows,
   EMPTY_FILTERS,
+  filterProblem,
   filtersFromSearch,
   filtersToSearch,
   groupOf,
@@ -158,5 +159,20 @@ describe('paging', () => {
       ['b', '1'],
     ]);
     expect(detailRows(undefined)).toEqual([]);
+  });
+});
+
+describe('filterProblem (caught before zinc answers 400)', () => {
+  const G = '00000000-0000-4000-8000-000000000061';
+  it('accepts empty filters, GUID ids and an ordered range', () => {
+    expect(filterProblem(EMPTY_FILTERS)).toBeNull();
+    expect(
+      filterProblem({ ...EMPTY_FILTERS, withdrawalId: G, walletId: G, from: '2026-12-01', to: '2026-12-01' }),
+    ).toBeNull();
+  });
+  it('flags a non-GUID id and a reversed range', () => {
+    expect(filterProblem({ ...EMPTY_FILTERS, withdrawalId: 'abc' })).toBe('badId');
+    expect(filterProblem({ ...EMPTY_FILTERS, walletId: G + 'x' })).toBe('badId');
+    expect(filterProblem({ ...EMPTY_FILTERS, from: '2026-12-02', to: '2026-12-01' })).toBe('badRange');
   });
 });

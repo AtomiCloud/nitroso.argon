@@ -2967,10 +2967,12 @@
       "withdrawalId": "Withdrawal ID",
       "walletId": "Wallet ID",
       "clear": "Clear filters",
-      "sgtHint": "Dates are Singapore days."
+      "sgtHint": "Dates are Singapore days.",
+      "badId": "Withdrawal and wallet IDs look like 00000000-0000-0000-0000-000000000000.",
+      "badRange": "The From date must not be after the To date."
     },
     "group": {
-      "wallet": "Wallet credits",
+      "wallet": "Wallet changes",
       "withdrawals": "Withdrawals",
       "fees": "Fees & settings",
       "bookings": "Bookings",

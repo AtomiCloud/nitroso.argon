@@ -18,7 +18,7 @@
     import AuditEvent from "./AuditEvent.svelte";
     import {
         EMPTY_FILTERS, GROUPS, appendPage, buildQuery, filtersFromSearch, filtersToSearch, groupLabelKey, hasFilters,
-        nextCursorOf, shortId, type AuditFilters,
+        filterProblem, nextCursorOf, shortId, type AuditFilters,
     } from "./audit";
 
     let filters: AuditFilters = filtersFromSearch($page.url.searchParams);
@@ -28,6 +28,7 @@
     let loadingMore = false;
     let error = "";
     let moreError = "";
+    let filterError = "";
     let names: Record<string, string | null> = {};
     let staff: RoleMemberRes[] = [];
     // bumped on every (re)load: an answer for filters the owner already left is dropped
@@ -49,9 +50,18 @@
     async function reload() {
         const my = ++gen;
         const f = filters;
+        loadingMore = false;
         loading = true;
         error = "";
         moreError = "";
+        const bad = filterProblem(f);
+        filterError = bad ? $_(`audit.filter.${bad}`, {locale: $lang}) : "";
+        if (bad) {
+            events = [];
+            cursor = null;
+            loading = false;
+            return;
+        }
         try {
             const r = await fetchPage(f, null);
             if (my !== gen) return;
@@ -95,9 +105,9 @@
             if (e.actorKind !== "system" && e.actorKind !== "tin") ids.add(e.actorId);
             if (e.userId) ids.add(e.userId);
         }
-        const todo = [...ids].filter(id => !(id in names) && !requested.has(id)).slice(0, 40);
+        const todo = [...ids].filter(id => !(id in names) && !requested.has(id));
         todo.forEach(id => requested.add(id));
-        await Promise.all(todo.map(async id => {
+        for (let i = 0; i < todo.length; i += 10) await Promise.all(todo.slice(i, i + 10).map(async id => {
             const n = await toResult(() => $api.vUserDetail2(id, "1"), "").match({
                 ok: (u: UserRes) => u.principal?.username ?? null,
                 err: () => null as string | null,
@@ -143,10 +153,23 @@
         return opts;
     })();
 
+    let mounted = false;
     onMount(() => {
+        mounted = true;
         loadStaff();
         reload();
     });
+
+    // a link to /audit?... while already here (menu item, another deep link) follows the URL. Only the URL
+    // is a dependency: our own filter edits update `filters` first, then the URL, and then match.
+    function syncFromUrl(_search: string) {
+        if (!mounted) return;
+        const fromUrl = filtersFromSearch($page.url.searchParams);
+        if (filtersToSearch(fromUrl) === filtersToSearch(filters)) return;
+        filters = fromUrl;
+        reload();
+    }
+    $: syncFromUrl($page.url.search);
 
     const field = "flex h-10 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 </script>
@@ -208,7 +231,9 @@
             </div>
         </div>
 
-        {#if loading}
+        {#if filterError}
+            <p class="text-sm text-destructive" data-testid="audit-filter-error">{filterError}</p>
+        {:else if loading}
             <Loader/>
         {:else if error}
             <div class="flex flex-wrap items-center gap-3" data-testid="audit-error">

@@ -2967,10 +2967,12 @@
       "withdrawalId": "提现 ID",
       "walletId": "钱包 ID",
       "clear": "清除筛选",
-      "sgtHint": "日期按新加坡时间的日期计算。"
+      "sgtHint": "日期按新加坡时间的日期计算。",
+      "badId": "提现和钱包 ID 的格式类似 00000000-0000-0000-0000-000000000000。",
+      "badRange": "起始日期不能晚于截止日期。"
     },
     "group": {
-      "wallet": "钱包入账",
+      "wallet": "钱包变动",
       "withdrawals": "提现",
       "fees": "费用与设置",
       "bookings": "订票",

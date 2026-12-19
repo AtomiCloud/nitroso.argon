@@ -260,3 +260,14 @@ export function auditHref(f: Partial<AuditFilters>): string {
   const qs = filtersToSearch({ ...EMPTY_FILTERS, ...f });
   return qs ? `/audit?${qs}` : '/audit';
 }
+
+// ---------------------------------------------------------------- validation
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What would make zinc answer 400 for these filters, caught before asking: a non-GUID id, or From after To. */
+export function filterProblem(f: AuditFilters): 'badId' | 'badRange' | null {
+  if ((f.withdrawalId && !GUID.test(f.withdrawalId)) || (f.walletId && !GUID.test(f.walletId))) return 'badId';
+  if (f.from && f.to && f.from > f.to) return 'badRange'; // yyyy-MM-dd compares as text
+  return null;
+}

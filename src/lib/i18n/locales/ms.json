@@ -2967,10 +2967,12 @@
       "withdrawalId": "ID pengeluaran",
       "walletId": "ID dompet",
       "clear": "Kosongkan penapis",
-      "sgtHint": "Tarikh ialah hari mengikut waktu Singapura."
+      "sgtHint": "Tarikh ialah hari mengikut waktu Singapura.",
+      "badId": "ID pengeluaran dan dompet berbentuk seperti 00000000-0000-0000-0000-000000000000.",
+      "badRange": "Tarikh Dari tidak boleh selepas tarikh Hingga."
     },
     "group": {
-      "wallet": "Kredit dompet",
+      "wallet": "Perubahan dompet",
       "withdrawals": "Pengeluaran",
       "fees": "Yuran & tetapan",
       "bookings": "Tempahan",
