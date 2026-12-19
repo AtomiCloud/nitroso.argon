@@ -185,6 +185,11 @@
         if (owner) loadWithdrawals();
     }
 
+    // Money (revenue, KTMB cost, fees, net, boost fee, P&L tabs) is OWNER-only (!A174): zinc
+    // returns null for those fields to a plain admin and 403s profit/terminal. Nothing money
+    // is rendered or fetched for a non-owner, and a null is never shown as 0.
+    // `owner` (PR #406 roles helper) is declared with the owner-only tabs below; money === owner
+
     // ---- Withdrawals tab: reuses the terminal endpoint /pnl uses so the
     // withdrawal breakdown stays consistent across both pages. Race-guarded
     // like loadProfit / loadBoosts so rapid range changes can't clobber a
@@ -194,6 +199,7 @@
     // cells show their em-dash instead.
     const owner = isOwner($page.data.session);
     const OWNER_TABS = ["profit", "withdrawals"];
+    const money = owner;
 
     let withdrawalRaw: TerminalPnlRow[] | null = null;
     let withdrawalsLoading = false;
@@ -390,7 +396,7 @@
 
     // component ranking: biggest earner at the top, biggest loser at the
     // bottom — the "what makes/loses money" reading order
-    $: rankedComponents = [...components].sort((a, b) => b.totalDelta - a.totalDelta);
+    $: rankedComponents = [...components].sort((a, b) => (b.totalDelta ?? 0) - (a.totalDelta ?? 0));
 
     const KIND_CLASS: Record<string, string> = {
         policy: "text-green-600 dark:text-green-400",
@@ -727,6 +733,7 @@
                                 <span class="text-2xl font-semibold">{formatNumber(summary.totalTickets, $lang)}</span>
                             </Card.Content>
                         </Card.Root>
+                        {#if money}
                         <Card.Root>
                             <Card.Content class="p-4 flex flex-col gap-1">
                                 <span class="text-sm text-muted-foreground">{$_('analysis.summary.totalGross', { locale: $lang })}</span>
@@ -805,12 +812,16 @@
                         </Card.Root>
                         {/if}
                     </div>
+                    {#if money}
                     <p class="text-xs text-muted-foreground">{$_('analysis.grossNote', { locale: $lang })}</p>
+                    {/if}
 
                     <!-- deposits (still range-wide capture evidence context) -->
                     <div class="flex flex-wrap items-baseline gap-x-2 text-sm">
                         <span class="text-muted-foreground">{$_('analysis.summary.deposits', { locale: $lang })}:</span>
-                        <span class="font-semibold tabular-nums">{formatMoney(summary.deposits.captured, $lang)}</span>
+                        {#if money}
+                            <span class="font-semibold tabular-nums">{formatMoney(summary.deposits.captured, $lang)}</span>
+                        {/if}
                         <span class="text-xs text-muted-foreground">{$_('analysis.summary.depositsCount', { locale: $lang, values: { count: formatNumber(summary.deposits.count, $lang) } })}</span>
                     </div>
 
@@ -826,8 +837,10 @@
                                             <Table.Row>
                                                 <Table.Head class="h-8 px-2"></Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDirection.colTickets', { locale: $lang })}</Table.Head>
+                                                {#if money}
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDirection.colGross', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDirection.colKtmb', { locale: $lang })}</Table.Head>
+                                                {/if}
                                             </Table.Row>
                                         </Table.Header>
                                         <Table.Body>
@@ -840,8 +853,10 @@
                                                         </span>
                                                     </Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatNumber(d.tickets, $lang)}</Table.Cell>
+                                                    {#if money}
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(d.gross, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(d.ktmbCost, $lang)}</Table.Cell>
+                                                    {/if}
                                                 </Table.Row>
                                             {/each}
                                         </Table.Body>
@@ -868,7 +883,9 @@
                                             <Table.Row>
                                                 <Table.Head class="h-8 px-2">{$_('analysis.components.colName', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.components.colTimes', { locale: $lang })}</Table.Head>
+                                                {#if money}
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.components.colDelta', { locale: $lang })}</Table.Head>
+                                                {/if}
                                             </Table.Row>
                                         </Table.Header>
                                         <Table.Body>
@@ -881,7 +898,9 @@
                                                         </span>
                                                     </Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatNumber(c.timesApplied, $lang)}</Table.Cell>
-                                                    <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-medium {deltaClass(c.totalDelta)}">{signedMoney(c.totalDelta)}</Table.Cell>
+                                                    {#if money}
+                                                    <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-medium {c.totalDelta == null ? '' : deltaClass(c.totalDelta)}">{c.totalDelta == null ? "—" : signedMoney(c.totalDelta)}</Table.Cell>
+                                                    {/if}
                                                 </Table.Row>
                                             {/each}
                                         </Table.Body>
@@ -909,6 +928,7 @@
                                     <Card.Title>{$_('analysis.monthly.title', { locale: $lang })}</Card.Title>
                                     <Card.Description>{$_('analysis.monthly.description', { locale: $lang })}</Card.Description>
                                 </div>
+                                {#if money}
                                 <Button variant="outline" size="sm" disabled={syncing} on:click={syncGatewayFees}>
                                     {#if syncing}
                                         <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
@@ -917,11 +937,43 @@
                                     {/if}
                                     {$_('analysis.monthly.sync', { locale: $lang })}
                                 </Button>
+                                {/if}
                             </div>
                         </Card.Header>
                         <Card.Content class="px-2 sm:px-6">
                             {#if monthly.length === 0}
                                 <p class="text-sm text-muted-foreground px-2">{$_('analysis.monthly.empty', { locale: $lang })}</p>
+                            {:else if !money}
+                                <!-- non-owner: volume only (tickets per month and direction); every money column is hidden -->
+                                <div class="overflow-x-auto">
+                                    <Table.Root>
+                                        <Table.Header>
+                                            <Table.Row>
+                                                <Table.Head class="h-8 px-2">{$_('analysis.monthly.colMonth', { locale: $lang })}</Table.Head>
+                                                <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDirection.colTickets', { locale: $lang })}</Table.Head>
+                                            </Table.Row>
+                                        </Table.Header>
+                                        <Table.Body>
+                                            {#each monthly as m (m.month)}
+                                                <Table.Row>
+                                                    <Table.Cell class="px-2 py-1.5 font-medium whitespace-nowrap">{monthLabel(m.month)}</Table.Cell>
+                                                    <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatNumber(monthDirections(m).reduce((s, d) => s + d.tickets, 0), $lang)}</Table.Cell>
+                                                </Table.Row>
+                                                {#each monthDirections(m) as d (`${m.month}|${d.direction}`)}
+                                                    <Table.Row class="{DIR_TINT[d.direction] ?? ''} text-xs">
+                                                        <Table.Cell class="px-2 py-1 pl-6 whitespace-nowrap">
+                                                            <span class="flex items-center gap-2 text-muted-foreground">
+                                                                <span class="inline-block h-2 w-2 rounded-full {DIR_DOT[d.direction] ?? 'bg-muted-foreground'}"></span>
+                                                                {$_(d.direction === "WToJ" ? 'stats.dir.wtoj' : 'stats.dir.jtow', { locale: $lang })}
+                                                            </span>
+                                                        </Table.Cell>
+                                                        <Table.Cell class="px-2 py-1 text-right tabular-nums text-muted-foreground">{formatNumber(d.tickets, $lang)}</Table.Cell>
+                                                    </Table.Row>
+                                                {/each}
+                                            {/each}
+                                        </Table.Body>
+                                    </Table.Root>
+                                </div>
                             {:else}
                                 <div class="overflow-x-auto">
                                     <Table.Root>
@@ -1012,7 +1064,9 @@
                                     </Table.Root>
                                 </div>
                             {/if}
+                            {#if money}
                             <p class="text-xs text-muted-foreground mt-3 px-2">{$_('analysis.grossNote', { locale: $lang })}</p>
+                            {/if}
                         </Card.Content>
                     </Card.Root>
                 </Tabs.Content>
@@ -1040,9 +1094,11 @@
                                             <Table.Row>
                                                 <Table.Head class="h-8 px-2">{$_('analysis.byDay.colTime', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDay.colTickets', { locale: $lang })}</Table.Head>
+                                                {#if money}
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDay.colGross', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDay.colKtmb', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2 text-right">{$_('analysis.byDay.colNet', { locale: $lang })}</Table.Head>
+                                                {/if}
                                             </Table.Row>
                                         </Table.Header>
                                         <Table.Body>
@@ -1055,18 +1111,22 @@
                                                         </span>
                                                     </Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatNumber(s.tickets, $lang)}</Table.Cell>
+                                                    {#if money && s.gross != null && s.ktmbCost != null}
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(s.gross, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums">{formatMoney(s.ktmbCost, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-medium {deltaClass(s.gross - s.ktmbCost)}">{formatMoney(s.gross - s.ktmbCost, $lang)}</Table.Cell>
+                                                    {/if}
                                                 </Table.Row>
                                             {/each}
                                             <!-- day totals -->
                                             <Table.Row class="border-t-2">
                                                 <Table.Cell class="px-2 py-1.5 font-semibold"></Table.Cell>
                                                 <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-semibold">{formatNumber(dayGroup.tickets, $lang)}</Table.Cell>
+                                                {#if money && dayGroup.gross != null && dayGroup.ktmbCost != null}
                                                 <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-semibold">{formatMoney(dayGroup.gross, $lang)}</Table.Cell>
                                                 <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-semibold">{formatMoney(dayGroup.ktmbCost, $lang)}</Table.Cell>
                                                 <Table.Cell class="px-2 py-1.5 text-right tabular-nums font-bold {deltaClass(dayGroup.gross - dayGroup.ktmbCost)}">{formatMoney(dayGroup.gross - dayGroup.ktmbCost, $lang)}</Table.Cell>
+                                                {/if}
                                             </Table.Row>
                                         </Table.Body>
                                     </Table.Root>
@@ -1192,12 +1252,12 @@
                                                 <Table.Head class="h-8 px-2">{$_('analysis.boosts.colWhen', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2">{$_('analysis.boosts.colUser', { locale: $lang })}</Table.Head>
                                                 <Table.Head class="h-8 px-2">{$_('analysis.boosts.colSlot', { locale: $lang })}</Table.Head>
-                                                <Table.Head class="h-8 px-2 text-right">{$_('analysis.boosts.colFee', { locale: $lang })}</Table.Head>
+                                                <Table.Head class="h-8 px-2 text-right">{$_(money ? 'analysis.boosts.colFee' : 'analysis.boosts.colStatus', { locale: $lang })}</Table.Head>
                                             </Table.Row>
                                         </Table.Header>
                                         <Table.Body>
                                             {#each visibleBoosts as b (`${b.bookingId}|${b.boostedAt}`)}
-                                                {@const v = boostView(b)}
+                                                {@const v = boostView(b, money)}
                                                 <Table.Row>
                                                     <Table.Cell class="px-2 py-1.5 whitespace-nowrap text-sm">{formatDateTime(b.boostedAt, $lang)}</Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-sm">
@@ -1224,7 +1284,11 @@
                                                                     {$_(v.targeted ? 'analysis.boosts.freeTargeted' : 'analysis.boosts.free', { locale: $lang })}
                                                                 </Badge>
                                                             {:else}
-                                                                <span class="tabular-nums font-medium">{formatMoney(b.fee ?? 0, $lang)}</span>
+                                                                {#if money && b.fee != null}
+                                                                    <span class="tabular-nums font-medium">{formatMoney(b.fee, $lang)}</span>
+                                                                {:else}
+                                                                    <Badge variant="outline">{$_('analysis.boosts.paid', { locale: $lang })}</Badge>
+                                                                {/if}
                                                             {/if}
                                                         </span>
                                                     </Table.Cell>

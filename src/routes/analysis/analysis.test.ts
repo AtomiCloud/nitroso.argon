@@ -574,3 +574,78 @@ describe('joinMonthlyWithdrawalCost', () => {
     expect(joinMonthlyWithdrawalCost([]).size).toBe(0);
   });
 });
+
+describe('owner-only money (!A174): null is hidden, never 0', () => {
+  const hiddenRow: BookingAnalysisRowRes = {
+    date: '01-07-2026',
+    direction: 'JToW',
+    time: '08:00:00',
+    ticketsCompleted: 3,
+    grossRevenue: null,
+    ktmbCost: null,
+  };
+
+  it('groupByDay keeps hidden gross/cost null and still counts tickets', () => {
+    const days = groupByDay([hiddenRow, { ...hiddenRow, time: '09:00:00', ticketsCompleted: 2 }]);
+    expect(days).toHaveLength(1);
+    expect(days[0].tickets).toBe(5);
+    expect(days[0].gross).toBeNull();
+    expect(days[0].ktmbCost).toBeNull();
+    expect(days[0].slots.every(s => s.gross === null && s.ktmbCost === null)).toBe(true);
+  });
+
+  it('groupByDay merges duplicate hidden slots without turning them into 0', () => {
+    const [day] = groupByDay([hiddenRow, hiddenRow]);
+    expect(day.slots).toHaveLength(1);
+    expect(day.slots[0].tickets).toBe(6);
+    expect(day.slots[0].gross).toBeNull();
+  });
+
+  it('owner rows are unchanged, old zinc without ktmbCost still counts as 0', () => {
+    const [day] = groupByDay([{ ...hiddenRow, grossRevenue: 10, ktmbCost: undefined }]);
+    expect(day.gross).toBe(10);
+    expect(day.ktmbCost).toBe(0);
+  });
+
+  it('netOf / monthNet / rangeNet are null when any money input is hidden', () => {
+    const month = {
+      month: '07-2026',
+      gross: null,
+      ktmbCost: null,
+      gatewayPaymentFees: null,
+      gatewayPayoutFees: null,
+      internalFees: null,
+      net: null,
+      byDirection: [],
+    } as MonthlyAnalysisRes;
+    expect(netOf(month)).toBeNull();
+    expect(monthNet(month)).toBeNull();
+    const summary = {
+      totalTickets: 3,
+      totalGross: null,
+      totalKtmbCost: null,
+      deposits: { count: 1, captured: null },
+      internalFees: { deposit: null, withdrawal: null, priority: null, termination: null },
+      gatewayFees: { payments: null, payouts: null, coverage: { paymentsWithFee: 0, paymentsTotal: 0 } },
+    } as BookingAnalysisSummaryRes;
+    expect(rangeNet(summary)).toBeNull();
+  });
+
+  it('a hidden gateway fee alone also hides the range net', () => {
+    const summary = {
+      totalTickets: 1,
+      totalGross: 10,
+      totalKtmbCost: 2,
+      deposits: { count: 1, captured: 10 },
+      internalFees: { deposit: 0, withdrawal: 0, priority: 0, termination: 0 },
+      gatewayFees: { payments: null, payouts: 0, coverage: { paymentsWithFee: 0, paymentsTotal: 0 } },
+    } as BookingAnalysisSummaryRes;
+    expect(rangeNet(summary)).toBeNull();
+  });
+
+  it('boostView: an admin (fee hidden) goes by the free flag, not a null fee', () => {
+    expect(boostView({ free: false, fee: null, grantedBy: null }, false).free).toBe(false);
+    expect(boostView({ free: true, fee: null, grantedBy: null }, false).free).toBe(true);
+  });
+
+});
