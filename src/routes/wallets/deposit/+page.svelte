@@ -1,4 +1,5 @@
 <script lang="ts">
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     //@ts-ignore
     import Icon from 'svelte-icons-pack/Icon.svelte';
     import {page} from "$app/stores";
@@ -145,7 +146,7 @@
                 .match({
                     err: e => {
                         console.error(e);
-                        toast.error(e.detail ?? e.type);
+                        toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('wallets.deposit.initError', { locale: $lang })));
                     },
                     ok: o => {
                         Airwallex.redirectToCheckout({

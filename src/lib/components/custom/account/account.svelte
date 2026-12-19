@@ -93,6 +93,11 @@
                     {$_('account.wallets', { locale: $lang })}
                 </DropdownMenu.Item>
             </a>
+            <a href="/funding-losses">
+                <DropdownMenu.Item>
+                    {$_('account.fundingLosses', { locale: $lang })}
+                </DropdownMenu.Item>
+            </a>
             <a href="/payments/repair">
                 <DropdownMenu.Item>
                     {$_('account.repairPayments', { locale: $lang })}

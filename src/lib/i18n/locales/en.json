@@ -28,7 +28,8 @@
     "partners": "Partners",
     "invoices": "Invoices",
     "pnl": "P&L",
-    "repairPayments": "Repair payments"
+    "repairPayments": "Repair payments",
+    "fundingLosses": "Funding losses"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -1874,7 +1875,9 @@
       "feeLine": "Withdrawal fee ({desc}): −{fee}",
       "youReceive": "You'll receive: {net}",
       "feeTooltip": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
-      "feeLoadFailed": "Failed to load withdrawal fee rate"
+      "feeLoadFailed": "Failed to load withdrawal fee rate",
+      "minimumHint": "Minimum {minimum}, or withdraw your whole remaining balance.",
+      "amountBelowMinimum": "The minimum is S$1.00, or withdraw your whole remaining balance"
     },
     "completeManual": {
       "trigger": "Complete manually (receipt upload)",
@@ -1939,7 +1942,8 @@
       "postSettlement": "Airwallex reported this transfer as paid and then failed it (late bank rejection). The ledger was already collected, so it cannot be retried, marked paid, force completed or rejected from here. Manual finance reconciliation is required.",
       "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first.",
       "customerTitle": "Withdrawal update",
-      "customerStatus": "We are processing your withdrawal."
+      "customerStatus": "We are processing your withdrawal.",
+      "rejectBlockedCard": "Reject is not offered: a card refund of this withdrawal has already paid or may still be paying. Use \"Mark paid (manual)\" instead."
     },
     "export": {
       "trigger": "Export CSV",
@@ -1990,13 +1994,17 @@
         "no_refund_room": "the card has already been refunded as much as it can be",
         "card_refund_failed": "an earlier refund to this card did not go through",
         "card_refund_disabled": "card refunds are switched off right now",
-        "unknown": "paid out by PayNow"
+        "unknown": "paid out by PayNow",
+        "funding_unverified": "we could not verify the card payment behind it",
+        "funding_reversed": "the card payment behind it was refunded or reversed",
+        "funding_frozen": "withdrawals are on hold while a refund or dispute is reviewed"
       },
       "amountError": {
         "required": "Enter an amount",
         "invalid": "Enter a valid amount, for example 12.50",
         "tooManyDecimals": "Use at most 2 decimal places",
-        "notPositive": "The amount must be more than zero"
+        "notPositive": "The amount must be more than zero",
+        "belowMinimum": "The minimum is {minimum}, or withdraw your whole remaining {available}."
       },
       "quote": {
         "title": "Your withdrawal",
@@ -2043,7 +2051,7 @@
         "withdrawal_flow_upgraded": "Withdrawals have been upgraded. Please reload the page and try again.",
         "sync_unverified": "A payment could not be verified yet. Re-sync and try again.",
         "leg_not_failed": "That part of the withdrawal has not definitively failed.",
-        "leg_rail_changed": "A card refund is no longer possible for one part. Switch it to PayNow first.",
+        "leg_rail_changed": "How this money can be paid out changed (a card refund is no longer possible, or became possible again). Re-sync and review the withdrawal again before paying.",
         "pieces_unavailable": "Withdrawals are paused for your wallet while we check it. Please contact support.",
         "legs_changed": "The withdrawal changed while you were reviewing it. Nothing was paid. Please review it again.",
         "amount_below_fee": "That amount is too small: the fee would take all of it.",
@@ -2052,7 +2060,35 @@
         "wallet_busy": "Busy, please try again in a moment. Nothing was changed.",
         "source_not_found": "That option is no longer available. Please choose again.",
         "use_sources": "Withdrawals have been updated. Please close this window and start again.",
-        "not_supported_for_single_source": "This action is not available for a withdrawal from a single source."
+        "not_supported_for_single_source": "This action is not available for a withdrawal from a single source.",
+        "amount_below_minimum": "The minimum withdrawal is S$1.00, or you can withdraw your whole remaining balance.",
+        "rate_limited": "Too many requests. Please wait a moment and try again.",
+        "rate_limited_wait": "Too many requests. Please wait {seconds} seconds and try again.",
+        "too_many_outstanding_payments": "You already have several unpaid top-ups open. Finish them, or wait for them to expire (about an hour), before starting another.",
+        "funding_frozen": "Withdrawals from this wallet are on hold while we review a refund or dispute on a card payment. Please contact support.",
+        "withdrawals_frozen": "Withdrawals for this wallet are on hold while finance reviews a card refund that settled after it was returned. Please contact support.",
+        "funding_unverified": "We could not verify the card payment behind this money yet. Please try again shortly.",
+        "funding_reversed": "A card payment behind this money was refunded or reversed outside our system, so it cannot be withdrawn. Please contact support.",
+        "unknown_source": "We cannot tell how this money was paid yet, so it cannot be withdrawn.",
+        "card_rail_available": "This money can now be refunded to the card instead. Please review and start the withdrawal again.",
+        "manual_claim_required": "Claim this leg for manual payment first, then mark it paid.",
+        "manual_claim_held": "This leg is claimed by another admin. Only that admin can release it or mark it paid.",
+        "manual_claim_not_held": "This leg is not claimed for manual payment.",
+        "manual_claim_not_applicable": "Only a failed card refund of a single-source withdrawal can be claimed.",
+        "manual_claim_note_required": "Add a short reason (up to 500 characters).",
+        "leg_already_returned": "The money of this leg is already back in the customer's wallet, so there is nothing to pay by hand.",
+        "late_settlement_open": "A refund of this leg settled after it was returned. Resolve the late settlement first.",
+        "late_settlement_not_open": "This leg has no open late settlement.",
+        "late_resolution_note_required": "Add a short note (up to 500 characters).",
+        "late_unverified": "We could not verify the settled refund with the payment provider yet. Please try again.",
+        "late_probe_ambiguous": "The payment provider's answer about this refund was unclear. Check it in Airwallex, then try again.",
+        "late_check_unavailable": "We could not check the card refund history right now. Please try again shortly.",
+        "withdrawal_in_flight": "This withdrawal cannot change right now: it has ended, or a leg is held for manual payment (release the claim first).",
+        "paynow_details_locked": "The PayNow details can no longer be changed.",
+        "pieces_required": "This withdrawal cannot be processed yet because the wallet's payment records are not ready. Please contact support.",
+        "leg_required": "This action needs a withdrawal leg. Reload and try again.",
+        "paynow_requires_admin": "Only an admin can approve a PayNow withdrawal.",
+        "payee_name_required": "Enter the full name registered with your PayNow account."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2085,7 +2121,21 @@
         "railChanged": "Card refund no longer possible: {reason}",
         "arn": "Bank reference (ARN):",
         "release": "I confirm it was not done: unlock",
-        "releaseConfirm": "Only unlock if you are sure the first attempt was NOT completed (nothing was sent or paid). Otherwise you may pay twice. Unlock anyway?"
+        "releaseConfirm": "Only unlock if you are sure the first attempt was NOT completed (nothing was sent or paid). Otherwise you may pay twice. Unlock anyway?",
+        "claimManual": "Claim for manual payment",
+        "claimConfirm": "Claiming stops the automatic return of {amount} to the wallet, so you can pay it by hand. Only claim a leg you will pay.",
+        "claimNote": "Why are you paying this by hand? (required)",
+        "claimDone": "Leg claimed. You can now mark it paid.",
+        "claimRequired": "Claim this leg for manual payment first, then mark it paid.",
+        "claimedBy": "Claimed by {by} on {at}: {note}",
+        "releaseClaim": "Release claim",
+        "releaseClaimConfirm": "Give this leg back to the automatic return to the wallet? Do not do this if it was already paid by hand.",
+        "releaseClaimDone": "Claim released.",
+        "resolveLate": "Resolve late settlement",
+        "resolveLateConfirm": "The refund of {amount} settled after its money went back to the wallet, so the customer was paid twice. Resolve this only once finance has handled it. It moves no money and unfreezes the wallet.",
+        "resolveLateNote": "How was it handled? (required)",
+        "resolveLateDone": "Late settlement resolved.",
+        "lateSettlementHint": "This card refund settled after its money was returned to the wallet. Finance must recover or book it, then resolve it here."
       },
       "legStatus": {
         "Pending": "Pending",
@@ -2180,7 +2230,22 @@
       },
       "retryLost": "Try again",
       "creating": "Sending your request…",
-      "conflictNote": "This request belongs to a withdrawal that already exists. Please review it first."
+      "conflictNote": "This request belongs to a withdrawal that already exists. Please review it first.",
+      "minimumHint": "Minimum {minimum}, or withdraw this whole amount.",
+      "frozen": {
+        "title": "Withdrawals of this wallet are frozen",
+        "admin": "A card refund settled after its money went back to the wallet. New withdrawals and approvals for this wallet are refused until the late settlement is resolved on the leg below."
+      },
+      "manualReason": {
+        "late_settlement_after_return": "a card refund settled after its money went back to the wallet (finance incident)",
+        "manual_resolution_claimed": "a failed card leg is claimed for manual payment",
+        "payout_unknown": "the payout outcome is unknown",
+        "leg_failed": "a leg failed",
+        "post_settlement_failure": "the payment was sent and then failed",
+        "paynow_details_required": "PayNow details are missing",
+        "card_refund_returning": "a failed card refund is being returned to the wallet",
+        "card_refund_return_stuck": "a failed card refund could not be returned to the wallet"
+      }
     },
     "sources": {
       "intro": "Choose where your money goes back to. You can withdraw from one place at a time: a card you paid with (refunded to that card) or PayNow.",
@@ -2762,6 +2827,38 @@
       "colCashNet": "Cash net",
       "withdrawals": "{count} · {total}",
       "cashNote": "The cash view counts unspent wallet float as BunnyBooker cash because deposits include money users paid in but haven't withdrawn yet. For BunnyBooker's operational P&L use the Earned (EBITDA) view."
+    }
+  },
+  "fundingLosses": {
+    "title": "Funding losses",
+    "description": "Refunds and disputes on card deposits that we did not make ourselves. While one is open, the wallet behind it cannot withdraw. Resolving one moves no money: do that by hand first.",
+    "unresolvedOnly": "Only unresolved",
+    "loadFailed": "We could not load the funding losses. Do not assume there are none.",
+    "none": "No funding losses.",
+    "frozenCount": "{count} wallet loss(es) are freezing withdrawals right now.",
+    "freezing": "Freezing withdrawals",
+    "resolvedBadge": "Resolved",
+    "notFreezing": "Not freezing",
+    "resolve": "Resolve",
+    "resolveConfirm": "Only resolve this once the loss was handled (debited or recovered by hand, or confirmed harmless). Resolving moves no money and lets the wallet withdraw again.",
+    "noteLabel": "How was it handled? (required)",
+    "noteError": {
+      "required": "Add a note saying how it was handled",
+      "tooLong": "The note is too long (4096 characters at most)"
+    },
+    "resolved": "Funding loss resolved.",
+    "resolveFailed": "We could not resolve this funding loss.",
+    "gatewayObject": "Gateway id",
+    "intent": "Payment intent",
+    "wallet": "Wallet",
+    "walletUnknown": "Wallet: not matched yet",
+    "lastEvent": "Last event",
+    "firstSeen": "First seen",
+    "resolution": "Resolved by {by} on {at}: {note}",
+    "kind": {
+      "refund": "Refund",
+      "dispute": "Dispute",
+      "unknown": "Other"
     }
   }
 }

@@ -29,7 +29,8 @@
     import {lang, formatMoney, formatDate} from "$lib/i18n";
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
     import {checkPayNowDetails} from "./validation";
-    import {isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {describeProblem, isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {MIN_WITHDRAWAL_AMOUNT} from "../minimum";
     import {callPieces} from "./call";
     import {createLock, newClientRequestId, runCreate, syncCreateLock} from "./create-lock";
     import {classifyCreateCall} from "./create-send";
@@ -263,7 +264,7 @@
         return classifyCreateCall(r, req, totalGross, (v) => parseSourceQuote(v, {source: req.source, amount: req.amount}), failed);
     }
 
-    $: problemText = rejected ? ((k) => (k ? $_(k, {locale: $lang}) : (rejected?.detail ?? $_('withdrawals.create.failed', {locale: $lang}))))(problemI18nKey(rejected)) : null;
+    $: problemText = rejected ? describeProblem(rejected, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.create.failed', {locale: $lang})) : null;
     // only a DEFINITIVE refusal (a contract 4xx with its exact status) proves nothing was withdrawn
     $: definitivelyRefused = rejected != null && isDefinitiveRejection(rejected) && problemCode(rejected) !== 'wallet_busy';
     $: failedText = sourcesFailed ? $_(problemI18nKey(sourcesFailed) ?? 'withdrawals.pieces.loadFailed', {locale: $lang}) : null;
@@ -352,11 +353,18 @@
                                     {$_('withdrawals.pieces.upTo', {locale: $lang, values: {max: formatMoney(row.available, $lang)}})}
                                 </span>
                             </div>
-                            {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable')}
+                            {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable' || amountCheck.error === 'belowMinimum')}
                                 <p class="text-xs text-destructive" role="alert" data-testid="amount-error">
-                                    {$_(amountCheck.error === 'exceedsAvailable' ? 'withdrawals.sources.exceedsAvailable' : `withdrawals.pieces.amountError.${amountCheck.error}`, {locale: $lang})}
+                                    {#if amountCheck.error === 'belowMinimum'}
+                                        {$_('withdrawals.pieces.amountError.belowMinimum', {locale: $lang, values: {minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang), available: formatMoney(row.available, $lang)}})}
+                                    {:else}
+                                        {$_(amountCheck.error === 'exceedsAvailable' ? 'withdrawals.sources.exceedsAvailable' : `withdrawals.pieces.amountError.${amountCheck.error}`, {locale: $lang})}
+                                    {/if}
                                 </p>
                             {/if}
+                            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
+                                {$_('withdrawals.pieces.minimumHint', {locale: $lang, values: {minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang)}})}
+                            </p>
                         </div>
                     {/if}
 

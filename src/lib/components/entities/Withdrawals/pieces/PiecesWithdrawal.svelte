@@ -20,7 +20,7 @@
     import LegActions from "./LegActions.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
-    import {CARD_REFUND_RETURN_STUCK, customerCanCancelPieces, isReturningToWallet, legsOf, needsPayNowDetailsForm, withdrawalSource} from "./legs";
+    import {CARD_REFUND_RETURN_STUCK, customerCanCancelPieces, isReturningToWallet, lateSettlementOpenLegs, legsOf, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let withdrawal: WithdrawalRes;
@@ -32,6 +32,11 @@
     $: showDetailsForm = needsPayNowDetailsForm(withdrawal, admin);
     $: hasPayNowDetails = !!(p.payNowFullName && p.payNowPhone);
     $: source = withdrawalSource(withdrawal);
+    // the reason this withdrawal is parked (zinc #106: late_settlement_after_return, manual_resolution_claimed, …), in words
+    $: reasonKey = manualReasonKey(p.manualReason);
+    $: reasonText = reasonKey ? $_(reasonKey, {locale: $lang}) : (p.manualReason ?? '-');
+    // a refund settled after its money went back to the wallet: every withdrawal of this wallet is on hold until an admin resolves it
+    $: frozenByLate = lateSettlementOpenLegs(withdrawal).length > 0;
 </script>
 
 <div class="flex flex-col gap-4" data-testid="pieces-withdrawal">
@@ -81,6 +86,14 @@
         </Alert.Root>
     {/if}
 
+    {#if admin && frozenByLate}
+        <Alert.Root variant="destructive" data-testid="pieces-frozen">
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Title>{$_('withdrawals.pieces.frozen.title', {locale: $lang})}</Alert.Title>
+            <Alert.Description>{$_('withdrawals.pieces.frozen.admin', {locale: $lang})}</Alert.Description>
+        </Alert.Root>
+    {/if}
+
     {#if status === 'RequireManualIntervention'}
         <Alert.Root variant="destructive" data-testid="pieces-rmi">
             <AlertTriangle class="h-4 w-4"/>
@@ -91,7 +104,7 @@
                 {:else if admin && p.manualReason === CARD_REFUND_RETURN_STUCK}
                     <p data-testid="pieces-return-stuck">{$_('withdrawals.sources.returnStuckAdmin', {locale: $lang})}</p>
                 {:else if admin}
-                    <p>{$_('withdrawals.pieces.rmi.admin', {locale: $lang, values: {reason: p.manualReason ?? '-'}})}</p>
+                    <p>{$_('withdrawals.pieces.rmi.admin', {locale: $lang, values: {reason: reasonText}})}</p>
                 {:else}
                     <p>{$_('withdrawals.rmi.customerStatus', {locale: $lang})}</p>
                 {/if}

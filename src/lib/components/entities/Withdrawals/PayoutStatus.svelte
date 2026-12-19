@@ -2,7 +2,7 @@
     import {Button} from "$lib/components/ui/button";
     import {Badge} from "$lib/components/ui/badge";
     import {toResult} from "$lib/utility";
-    import {problemMessage} from "$lib/problem-message";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -43,7 +43,7 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(problemMessage(e, $_('withdrawals.reconcile.failed', { locale: $lang })));
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reconcile.failed', { locale: $lang })));
             }
         })
         refreshing = false;

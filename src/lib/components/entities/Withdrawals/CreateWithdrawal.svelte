@@ -32,6 +32,8 @@
         type WithdrawalMethod,
     } from "./withdrawal";
     import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
+    import {describeProblem} from "./pieces/problem";
+    import {MIN_WITHDRAWAL_AMOUNT} from "./minimum";
 
     export let userId: string;
 
@@ -204,7 +206,7 @@
                                 && normalizePayeeName(val.payeeName) === v.payeeName) {
                                 serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
                             }
-                            toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: failure.reason } }));
+                            toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), failure.reason) } }));
                         } else {
                             unconfirmed();
                         }
@@ -440,6 +442,10 @@
                                     bind:value={val.amount}
                                     on:input={onChange("amount")}/>
                             </div>
+                            <!-- zinc #107: the minimum withdrawal; the whole usable balance is always allowed -->
+                            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
+                                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang) } })}
+                            </p>
                         </div>
                     </Validation>
                     {#if showFeeBreakdown}

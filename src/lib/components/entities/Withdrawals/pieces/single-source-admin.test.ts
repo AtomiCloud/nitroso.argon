@@ -125,6 +125,7 @@ describe('a single-source card leg that definitively failed (not yet returned)',
   const failed = (
     status: 'Processing' | 'RequireManualIntervention' = 'RequireManualIntervention',
     manualReason: string | null = 'card_refund_return_stuck',
+    claimed = false,
   ) => {
     const w = WITHDRAWALS[WID.singleCard]();
     w.principal.status = { status };
@@ -133,6 +134,8 @@ describe('a single-source card leg that definitively failed (not yet returned)',
     l.status = 'Failed';
     l.definitivelyFailed = true;
     l.executable = false;
+    // zinc #106: an admin who will pay it by hand claims the leg first
+    l.manualClaimed = claimed;
     l.refund = {
       paymentIntentId: 'int_sample_1',
       amount: 20,
@@ -156,8 +159,8 @@ describe('a single-source card leg that definitively failed (not yet returned)',
     expect(document.querySelector('[data-testid="switch-trigger"]')).toBeNull();
   });
 
-  it('once parked (card_refund_return_stuck) Mark paid is allowed again; the hint says Re-sync first', () => {
-    const w = failed('RequireManualIntervention', 'card_refund_return_stuck');
+  it('once parked (card_refund_return_stuck) and CLAIMED, Mark paid is allowed; the hint says Re-sync first', () => {
+    const w = failed('RequireManualIntervention', 'card_refund_return_stuck', true);
     expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({ allowed: true, reason: null });
     mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
     const t = document.body.textContent ?? '';
@@ -168,9 +171,46 @@ describe('a single-source card leg that definitively failed (not yet returned)',
     expect(document.querySelector('[data-testid="switch-trigger"]')).toBeNull();
   });
 
-  it('any other reason is not blocked by the returning rule', () => {
-    const w = failed('RequireManualIntervention', 'payout_unknown');
+  it('any other reason is not blocked by the returning rule (once claimed)', () => {
+    const w = failed('RequireManualIntervention', 'payout_unknown', true);
     expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready').allowed).toBe(true);
+  });
+
+  it('zinc #106: without a claim Mark paid is refused (manual_claim_required) and Claim is offered', () => {
+    const w = failed('RequireManualIntervention', 'card_refund_return_stuck');
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({
+      allowed: false,
+      reason: 'claimRequired',
+    });
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'claimManual', 'ready')).toEqual({ allowed: true, reason: null });
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'releaseManual', 'ready')).toEqual({
+      allowed: false,
+      reason: 'notClaimed',
+    });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="claim-trigger"]')!.disabled).toBe(false);
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="markpaid-trigger"]')!.disabled).toBe(true);
+    expect(document.querySelector('[data-testid="claim-required"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="release-claim"]')).toBeNull();
+  });
+
+  it('zinc #106: a claimed leg offers Release (not Claim) and says who claimed it', () => {
+    const w = failed('RequireManualIntervention', 'manual_resolution_claimed', true);
+    w.legs![0].manualClaimedBy = 'admin-1';
+    w.legs![0].manualClaimNote = 'paying by bank transfer';
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'claimManual', 'ready')).toEqual({
+      allowed: false,
+      reason: 'notClaimable',
+    });
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'releaseManual', 'ready')).toEqual({
+      allowed: true,
+      reason: null,
+    });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    expect(document.querySelector('[data-testid="claim-trigger"]')).toBeNull();
+    expect(document.querySelector('[data-testid="release-claim"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="claimed-by"]')!.textContent).toContain('admin-1');
+    expect(document.querySelector('[data-testid="claimed-by"]')!.textContent).toContain('paying by bank transfer');
   });
 
   it('detail page: an info note while returning (admin wording / plain customer wording)', () => {

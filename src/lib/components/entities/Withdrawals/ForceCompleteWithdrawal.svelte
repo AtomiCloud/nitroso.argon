@@ -4,7 +4,7 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
-    import {problemMessage} from "$lib/problem-message";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -40,7 +40,7 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(problemMessage(e, $_('withdrawals.rmi.forceComplete.failed', { locale: $lang })));
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.rmi.forceComplete.failed', { locale: $lang })));
             }
         })
         submitting = false;

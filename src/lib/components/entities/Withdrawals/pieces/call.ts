@@ -1,4 +1,5 @@
 import type { ProblemLike } from './problem';
+import { retryAfterOf } from '$lib/utility';
 
 /** Outcome of one API call, with the REAL http status (never the problem body's own `status`). */
 export type PiecesCall<T> = { kind: 'ok'; data: T; status: number } | { kind: 'problem'; problem: ProblemLike };
@@ -31,6 +32,7 @@ export async function callPieces<T>(
             typeof body.detail === 'string' ? body.detail : typeof body.title === 'string' ? body.title : localDetail,
           data: body.data,
           status: e.status,
+          retryAfter: retryAfterOf(e as { headers?: { get?: (name: string) => string | null } }),
         },
       };
     }

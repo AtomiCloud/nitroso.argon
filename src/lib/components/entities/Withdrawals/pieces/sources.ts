@@ -6,6 +6,7 @@ import type {
 } from '$lib/api/core/data-contracts';
 import { cardLabel } from './badges';
 import { parseQuote } from './problem';
+import { belowMinimum } from '../minimum';
 import { parseAmountInput, toCents, type AmountError } from './validation';
 
 /**
@@ -98,7 +99,8 @@ export function sourceRows(res: Pick<WithdrawalSourcesRes, 'sources'>): SourceRo
 /** The first row that has money, so the screen opens on something withdrawable. */
 export const defaultSource = (rows: readonly SourceRow[]): string | null => rows.find(r => !r.disabled)?.key ?? null;
 
-export type SourceAmountError = AmountError | 'exceedsAvailable';
+/** `belowMinimum` (zinc #107): under the minimum withdrawal and not the source's whole remaining balance */
+export type SourceAmountError = AmountError | 'exceedsAvailable' | 'belowMinimum';
 
 export interface SourceAmountCheck {
   error: SourceAmountError | null;
@@ -116,6 +118,9 @@ export function checkSourceAmount(
   // source amounts are floored to cents by the server, so the displayed amount is always withdrawable
   if (parsed.cents > row.availableCents)
     return { error: 'exceedsAvailable', amount: parsed.amount, cents: parsed.cents };
+  // the minimum applies to the amount asked, but the WHOLE remaining balance of the source always goes (zinc #107)
+  if (belowMinimum(parsed.amount, row.availableCents / 100))
+    return { error: 'belowMinimum', amount: parsed.amount, cents: parsed.cents };
   return { error: null, amount: parsed.amount, cents: parsed.cents };
 }
 
