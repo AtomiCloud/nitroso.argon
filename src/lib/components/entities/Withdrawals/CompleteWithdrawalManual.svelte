@@ -13,6 +13,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {completeManualI18nPrefix, isCardRefund, isParkedCardRefund, withdrawalNet} from "./withdrawal";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -67,6 +68,7 @@
     // transfers via PayNow themselves and uploads the receipt screenshot.
     async function completeWithdrawal(file: File) {
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalCompleteCreate(withdrawal.id, "1.0", {file}
         ), $_('withdrawals.completeManual.failed', { locale: $lang })).match({
             ok: () => {
@@ -80,6 +82,7 @@
             }
         })
         submitting = false;
+        noteAction();
     }
 </script>
 <Dialog.Root bind:open={dialogOpen}>
@@ -132,7 +135,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}
-                        {$_(`${copy}.complete`, { locale: $lang })}
+                        {$_(submitting ? 'actions.completing' : `${copy}.complete`, { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

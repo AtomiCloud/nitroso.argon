@@ -147,7 +147,9 @@ describe('legacy parked CARD withdrawal: Reject only when it is provably safe (z
 });
 
 describe('legacy card Refresh status (reconcile) is offered while Processing only', () => {
-  const refresh = () => [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Reconcile now'));
+  // a small "Refresh now" link-style fallback (the page also updates by itself while Processing)
+  const refresh = () =>
+    [...document.querySelectorAll('button')].find(b => b.getAttribute('data-testid') === 'reconcile-now');
   it.each(['Processing'])('%s', status => {
     mount(Withdrawal as never, {
       withdrawal: legacyCard(status, [{ status: 'Created', airwallexRefundId: 'r1' }]),

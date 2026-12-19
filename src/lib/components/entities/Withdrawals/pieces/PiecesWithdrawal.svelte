@@ -22,6 +22,7 @@
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
     import {CARD_REFUND_RETURN_STUCK, canCancelPieces, isReturningToWallet, lateSettlementOpenLegs, legsOf, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
+    import {withdrawalInFlight} from "../live-status";
 
     export let withdrawal: WithdrawalRes;
     export let admin: boolean;
@@ -30,6 +31,8 @@
 
     $: p = withdrawal.principal;
     $: status = p.status.status ?? '';
+    // the page re-reads this withdrawal by itself while money is moving (see Withdrawal.svelte)
+    $: live = withdrawalInFlight(withdrawal);
     $: showCancel = canCancelPieces(withdrawal, currentUserId);
     $: showDetailsForm = needsPayNowDetailsForm(withdrawal, admin);
     $: hasPayNowDetails = !!(p.payNowFullName && p.payNowPhone);
@@ -55,6 +58,11 @@
                 </div>
             </div>
         </Card.Header>
+        {#if live}
+            <Card.Content class="text-sm text-muted-foreground" data-testid="live-hint">
+                {$_('withdrawals.approve.sendingToBank', {locale: $lang})}
+            </Card.Content>
+        {/if}
         {#if source}
             <Card.Content class="text-sm" data-testid="withdrawal-source">
                 {#if source.kind === 'card'}
