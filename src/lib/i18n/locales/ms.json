@@ -1984,6 +1984,12 @@
       "refreshQuote": "Muat semula jumlah",
       "confirm": "Sahkan pengeluaran",
       "confirmChanged": "Sahkan jumlah baharu",
+      "confirmChangedWith": "Sahkan jumlah baharu: {action}",
+      "confirmPayNow": "Keluarkan {amount} melalui PayNow",
+      "confirmCard": "Pulangkan {amount} ke {card}",
+      "withdrawAll": "Keluarkan semua ({amount})",
+      "wholeBalance": "Ini mengeluarkan keseluruhan baki anda daripada sumber ini.",
+      "amountPlaceholder": "0.00",
       "created": "Pengeluaran diminta. Anda akan menerima {amount}.",
       "ambiguous": "Anda tidak boleh memulakan pengeluaran lain sehingga yang ini selesai.",
       "reason": {

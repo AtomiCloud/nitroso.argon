@@ -1984,6 +1984,12 @@
       "refreshQuote": "Refresh amounts",
       "confirm": "Confirm withdrawal",
       "confirmChanged": "Confirm new amounts",
+      "confirmChangedWith": "Confirm new amount: {action}",
+      "confirmPayNow": "Withdraw {amount} by PayNow",
+      "confirmCard": "Refund {amount} to {card}",
+      "withdrawAll": "Withdraw all ({amount})",
+      "wholeBalance": "This withdraws your whole balance from this source.",
+      "amountPlaceholder": "0.00",
       "created": "Withdrawal requested. You will receive {amount}.",
       "ambiguous": "You cannot start a different withdrawal until this one is settled.",
       "reason": {
