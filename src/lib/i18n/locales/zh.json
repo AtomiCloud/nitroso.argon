@@ -2736,6 +2736,8 @@
       "colUser": "用户",
       "colSlot": "班次",
       "colFee": "费用",
+      "colStatus": "加速",
+      "paid": "付费",
       "free": "免费",
       "freeTargeted": "免费（定向）",
       "adminBadge": "管理员",

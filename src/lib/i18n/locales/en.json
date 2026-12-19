@@ -2736,6 +2736,8 @@
       "colUser": "User",
       "colSlot": "Slot",
       "colFee": "Fee",
+      "colStatus": "Boost",
+      "paid": "Paid",
       "free": "Free",
       "freeTargeted": "Free (targeted)",
       "adminBadge": "Admin",

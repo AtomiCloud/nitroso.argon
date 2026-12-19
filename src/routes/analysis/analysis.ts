@@ -13,20 +13,31 @@ import type {
 } from '$lib/api/core/data-contracts';
 import { withdrawalLossAmount, type TerminalPnlRow } from '$lib/pnl/terminal';
 
+/** null-propagating money sum: a hidden (null) figure makes the total hidden, never a partial number */
+export function addMoney(a: number | null, b: number | null): number | null {
+  return a == null || b == null ? null : a + b;
+}
+
+/** KTMB cost: undefined = old zinc without the field (counts as 0), null = hidden from a non-owner */
+function costOf(v: number | null | undefined): number | null {
+  return v === null ? null : (v ?? 0);
+}
+
 export type SlotRow = {
   direction: string;
   time: string;
   tickets: number;
-  gross: number;
-  ktmbCost: number;
+  /** null = hidden from a non-owner (never 0) */
+  gross: number | null;
+  ktmbCost: number | null;
 };
 
 export type DayGroup = {
   /** zinc wire format, dd-MM-yyyy */
   date: string;
   tickets: number;
-  gross: number;
-  ktmbCost: number;
+  gross: number | null;
+  ktmbCost: number | null;
   slots: SlotRow[];
 };
 
@@ -48,6 +59,8 @@ export function monthSortKey(month: string): string {
  * by departure time then direction; duplicate (direction, time) rows are
  * merged defensively even though zinc pre-groups them. A missing ktmbCost
  * (old zinc) counts as 0 — the same "never configured" semantics zinc uses.
+ * A null money field (zinc hides money from non-owners, !A174) stays null
+ * through every sum — it is never counted as 0.
  */
 export function groupByDay(rows: BookingAnalysisRowRes[]): DayGroup[] {
   const days = new Map<string, Map<string, SlotRow>>();
@@ -64,13 +77,13 @@ export function groupByDay(rows: BookingAnalysisRowRes[]): DayGroup[] {
         direction: r.direction,
         time: r.time,
         tickets: r.ticketsCompleted,
-        gross: r.grossRevenue,
-        ktmbCost: r.ktmbCost ?? 0,
+        gross: r.grossRevenue ?? null,
+        ktmbCost: costOf(r.ktmbCost),
       });
     } else {
       existing.tickets += r.ticketsCompleted;
-      existing.gross += r.grossRevenue;
-      existing.ktmbCost += r.ktmbCost ?? 0;
+      existing.gross = addMoney(existing.gross, r.grossRevenue ?? null);
+      existing.ktmbCost = addMoney(existing.ktmbCost, costOf(r.ktmbCost));
     }
   }
 
@@ -83,8 +96,8 @@ export function groupByDay(rows: BookingAnalysisRowRes[]): DayGroup[] {
       return {
         date,
         tickets: list.reduce((s, x) => s + x.tickets, 0),
-        gross: list.reduce((s, x) => s + x.gross, 0),
-        ktmbCost: list.reduce((s, x) => s + x.ktmbCost, 0),
+        gross: list.reduce<number | null>((s, x) => addMoney(s, x.gross), 0),
+        ktmbCost: list.reduce<number | null>((s, x) => addMoney(s, x.ktmbCost), 0),
         slots: list,
       };
     });
@@ -100,14 +113,16 @@ export function daysPresent(rows: BookingAnalysisRowRes[]): string[] {
  * Internal fees are BunnyBooker's own revenue — context, never subtracted.
  * Zinc sends a precomputed net; prefer it (it is the authoritative decimal
  * arithmetic) and fall back to the same formula for defensive rendering.
+ * null = hidden from a non-owner (owner decision !A174).
  */
 export function netOf(
   m: Pick<MonthlyAnalysisRes, 'gross' | 'ktmbCost' | 'gatewayPaymentFees' | 'gatewayPayoutFees'>,
-): number {
+): number | null {
+  if (m.gross == null || m.ktmbCost == null || m.gatewayPaymentFees == null || m.gatewayPayoutFees == null) return null;
   return m.gross - m.ktmbCost - m.gatewayPaymentFees - m.gatewayPayoutFees;
 }
 
-export function monthNet(m: MonthlyAnalysisRes): number {
+export function monthNet(m: MonthlyAnalysisRes): number | null {
   return m.net ?? netOf(m);
 }
 
@@ -117,7 +132,15 @@ export function monthNet(m: MonthlyAnalysisRes): number {
  * count as 0 (the figure degrades to plain gross, matching what that zinc
  * can attribute).
  */
-export function rangeNet(s: BookingAnalysisSummaryRes): number {
+export function rangeNet(s: BookingAnalysisSummaryRes): number | null {
+  // money is hidden from non-owners (null, !A174): the net is then hidden too, never a partial number
+  if (
+    s.totalGross == null ||
+    s.totalKtmbCost === null ||
+    s.gatewayFees?.payments === null ||
+    s.gatewayFees?.payouts === null
+  )
+    return null;
   return s.totalGross - (s.totalKtmbCost ?? 0) - (s.gatewayFees?.payments ?? 0) - (s.gatewayFees?.payouts ?? 0);
 }
 
@@ -276,8 +299,10 @@ export type BoostView = {
   targeted: boolean;
 };
 
-export function boostView(b: Pick<BookingBoostRes, 'free' | 'fee' | 'grantedBy'>): BoostView {
-  const free = b.free || b.fee == null;
+export function boostView(b: Pick<BookingBoostRes, 'free' | 'fee' | 'grantedBy'>, feeVisible = true): BoostView {
+  // a null fee only means "free" when the fee is visible: zinc hides it from a plain admin (!A174),
+  // who must go by the free flag alone
+  const free = b.free || (feeVisible && b.fee == null);
   const admin = b.grantedBy != null && b.grantedBy !== '';
   return { free, admin, targeted: free && !admin };
 }

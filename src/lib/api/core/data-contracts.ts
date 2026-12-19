@@ -355,6 +355,9 @@ export interface SetPrioritySettingsReq {
 
 /**
  * HAND-ADDED (zinc PR #37). One sales-analysis row: completed bookings
+ * OWNER-ONLY MONEY (!A174): every money figure on the analysis response (and BookingBoostRes.fee)
+ * is null for a plain admin — hidden, never zero. Render nothing, not 0.
+ *
  * bucketed by the SGT calendar date of completion (dd-MM-yyyy), direction
  * and departure time; grossRevenue = the booking cost collected at
  * completion.
@@ -366,14 +369,14 @@ export interface BookingAnalysisRowRes {
   /** @format int32 */
   ticketsCompleted: number;
   /** @format double */
-  grossRevenue: number;
+  grossRevenue: number | null;
   /**
    * HAND-ADDED (zinc PR #39): admin-configured effective-dated KTMB ticket
    * cost attributed to the row (0 when never configured). Optional only
    * during the old-Zinc rollout window — treat a missing value as 0.
    * @format double
    */
-  ktmbCost?: number;
+  ktmbCost?: number | null;
 }
 
 /** HAND-ADDED (zinc PR #37). Deposits captured in the range. */
@@ -381,7 +384,7 @@ export interface DepositSummaryRes {
   /** @format int32 */
   count: number;
   /** @format double */
-  captured: number;
+  captured: number | null;
 }
 
 /**
@@ -391,13 +394,13 @@ export interface DepositSummaryRes {
  */
 export interface InternalFeesRes {
   /** @format double */
-  deposit: number;
+  deposit: number | null;
   /** @format double */
-  withdrawal: number;
+  withdrawal: number | null;
   /** @format double */
-  priority: number;
+  priority: number | null;
   /** @format double */
-  termination: number;
+  termination: number | null;
 }
 
 /**
@@ -419,9 +422,9 @@ export interface GatewayFeeCoverageRes {
  */
 export interface GatewayFeesRes {
   /** @format double */
-  payments: number;
+  payments: number | null;
   /** @format double */
-  payouts: number;
+  payouts: number | null;
   coverage: GatewayFeeCoverageRes;
 }
 
@@ -431,9 +434,9 @@ export interface DirectionBreakdownRes {
   /** @format int32 */
   tickets: number;
   /** @format double */
-  gross: number;
+  gross: number | null;
   /** @format double */
-  ktmbCost: number;
+  ktmbCost: number | null;
 }
 
 /**
@@ -445,17 +448,17 @@ export interface DirectionBreakdownRes {
 export interface MonthlyAnalysisRes {
   month: string;
   /** @format double */
-  gross: number;
+  gross: number | null;
   /** @format double */
-  ktmbCost: number;
+  ktmbCost: number | null;
   /** @format double */
-  gatewayPaymentFees: number;
+  gatewayPaymentFees: number | null;
   /** @format double */
-  gatewayPayoutFees: number;
+  gatewayPayoutFees: number | null;
   /** @format double */
-  internalFees: number;
+  internalFees: number | null;
   /** @format double */
-  net: number;
+  net: number | null;
   byDirection: DirectionBreakdownRes[];
 }
 
@@ -470,7 +473,7 @@ export interface PriceComponentRes {
   /** @format int32 */
   timesApplied: number;
   /** @format double */
-  totalDelta: number;
+  totalDelta: number | null;
 }
 
 /**
@@ -508,9 +511,9 @@ export interface BookingAnalysisSummaryRes {
   /** @format int32 */
   totalTickets: number;
   /** @format double */
-  totalGross: number;
+  totalGross: number | null;
   /** @format double */
-  totalKtmbCost?: number;
+  totalKtmbCost?: number | null;
   deposits: DepositSummaryRes;
   internalFees: InternalFeesRes;
   gatewayFees?: GatewayFeesRes;
@@ -866,7 +869,7 @@ export interface GatewayFeeSyncRes {
 export interface CapturedPaymentRes {
   paymentIntentId: string;
   /** @format double */
-  capturedAmount: number;
+  capturedAmount: number | null;
   currency: string;
   /** @format date-time */
   createdAt: string;
