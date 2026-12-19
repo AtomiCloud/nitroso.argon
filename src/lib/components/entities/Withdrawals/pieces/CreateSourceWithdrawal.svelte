@@ -13,7 +13,7 @@
      * nothing was withdrawn and can try again, which re-sends the SAME request (same
      * clientRequestId), so the server answers with the original withdrawal or makes it once.
      */
-    import {onDestroy} from "svelte";
+    import {onDestroy, tick} from "svelte";
     import {Button, buttonVariants} from "$lib/components/ui/button";
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
@@ -37,7 +37,7 @@
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {
         PAYNOW_SOURCE, STALE_SOURCE_CODES, buildSourceCreateReq, checkSourceAmount, defaultSource, parseSourceQuote,
-        parseSources, sourceRequestKey, sourceRows, type SourceRequest,
+        parseSources, quoteMatchesRequest, confirmAction, sourceRequestKey, sourceRows, type SourceRequest,
     } from "./sources";
     import UnresolvedCreate from "./UnresolvedCreate.svelte";
     import QuotePanel from "./QuotePanel.svelte";
@@ -71,11 +71,26 @@
         if (!r || r.disabled || !editable) return;
         if (selected === key) return;
         selected = key;
-        // the whole row by default; the customer can lower it
-        amountText = (r.availableCents / 100).toFixed(2);
+        // NEVER prefill the balance: the amount starts empty and nothing is quoted until the customer types
+        // (or clicks "Withdraw all"), so what is sent is always something they entered
+        amountText = "";
         amountTouched = false;
         rejected = null;
+        void focusAmount();
     }
+
+    async function focusAmount() {
+        await tick();
+        document.getElementById("src-amount")?.focus();
+    }
+    /** the one explicit way to fill the whole balance of the chosen row */
+    function withdrawAll() {
+        if (!row || !editable) return;
+        amountText = (row.availableCents / 100).toFixed(2);
+        amountTouched = true;
+        rejected = null;
+    }
+    $: isWholeBalance = row != null && amountCheck != null && amountCheck.error == null && amountCheck.cents === row.availableCents;
 
     // quote ----------------------------------------------------------------
     const ctl = createQuoteController<SourceRequest>({
@@ -103,6 +118,15 @@
         ctl.update(k === "" ? null : req);
     }
     $: quote = $quoteState.status === "ready" && $quoteState.picksKey === requestKey ? $quoteState.quote : null;
+    // the button states the QUOTE's rail and gross (what will be sent), only while it prices what is typed
+    $: confirmText = quote && quoteMatchesRequest(quote, request) ? confirmLabel(confirmAction(quote), $lang) : null;
+    function confirmLabel(a: ReturnType<typeof confirmAction>, locale: typeof $lang): string {
+        const amount = formatMoney(a.gross, locale);
+        const net = formatMoney(a.net, locale);
+        return a.rail === 'paynow'
+            ? $_('withdrawals.pieces.confirmPayNow', {locale, values: {amount, net}})
+            : $_('withdrawals.pieces.confirmCard', {locale, values: {amount, net, card: a.card || $_(CARD_UNKNOWN_KEY, {locale})}});
+    }
 
     // PayNow details: always asked on the PayNow row ---------------------------
     let payName = "";
@@ -132,6 +156,7 @@
     function computeBlocker(
         ready: boolean, key: string, amountError: boolean, qs: typeof $quoteState, detailsNeeded: boolean,
         detailsOk: boolean, busy: boolean, isLocked: boolean, awaiting: boolean, acked: boolean, at: Date,
+        requestNow: SourceRequest | null,
     ) {
         const b = confirmBlocker({
             listingReady: ready, picksKey: key, hasPickErrors: amountError, quote: qs,
@@ -139,9 +164,12 @@
             awaitingReconfirm: awaiting, reconfirmed: acked, now: at,
         });
         // PayNow always needs the beneficiary, whatever the quote says
-        return b ?? (detailsNeeded && !detailsOk ? 'detailsInvalid' : null);
+        if (b == null && detailsNeeded && !detailsOk) return 'detailsInvalid' as const;
+        // what Confirm says and sends must be what was typed: the quote's gross has to equal the parsed amount
+        if (b == null && !quoteMatchesRequest(qs.status === 'ready' ? qs.quote : null, requestNow)) return 'quoteStale' as const;
+        return b;
     }
-    $: blocker = computeBlocker(listingReady, requestKey, hasAmountError, $quoteState, needsDetails, details.ok, submitting, locked, awaitingReconfirm, reconfirmed, now);
+    $: blocker = computeBlocker(listingReady, requestKey, hasAmountError, $quoteState, needsDetails, details.ok, submitting, locked, awaitingReconfirm, reconfirmed, now, request);
 
     async function loadSources(opts: {keep?: boolean} = {}) {
         const generation = ++loadGeneration;
@@ -170,14 +198,11 @@
             awaitingReconfirm = adoptedKey != null;
             ackedHash = null;
         } else {
+            // a fresh start (or the row went away): the amount is EMPTY, never the full balance
             selected = null;
             amountText = "";
             amountTouched = false;
-            const first = defaultSource(fresh);
-            if (first && !opts.keep) {
-                selected = first;
-                amountText = ((fresh.find(x => x.key === first)?.availableCents ?? 0) / 100).toFixed(2);
-            }
+            selected = defaultSource(fresh);
         }
         listingReady = true;
     }
@@ -199,7 +224,7 @@
 
     async function confirm() {
         const at = new Date();
-        const b = computeBlocker(listingReady, requestKey, hasAmountError, $quoteState, needsDetails, details.ok, submitting, locked, awaitingReconfirm, reconfirmed, at);
+        const b = computeBlocker(listingReady, requestKey, hasAmountError, $quoteState, needsDetails, details.ok, submitting, locked, awaitingReconfirm, reconfirmed, at, request);
         if (b === "quoteExpired") { ctl.refresh(); return; }
         if (b != null || $quoteState.status !== "ready" || !request) return;
         const q: WithdrawalQuoteRes = $quoteState.quote;
@@ -346,6 +371,7 @@
                             <div class="flex items-center gap-2">
                                 <span class="text-lg">S$</span>
                                 <Input id="src-amount" inputmode="decimal" autocomplete="off" class="max-w-40"
+                                       placeholder={$_('withdrawals.pieces.amountPlaceholder', {locale: $lang})}
                                        aria-invalid={hasAmountError} disabled={!editable}
                                        value={amountText}
                                        on:input={(e) => { amountText = e.currentTarget.value; amountTouched = true; }}/>
@@ -353,6 +379,12 @@
                                     {$_('withdrawals.pieces.upTo', {locale: $lang, values: {max: formatMoney(row.available, $lang)}})}
                                 </span>
                             </div>
+                            <Button variant="outline" size="sm" class="self-start" disabled={!editable} data-testid="withdraw-all" on:click={withdrawAll}>
+                                {$_('withdrawals.pieces.withdrawAll', {locale: $lang, values: {amount: formatMoney(row.available, $lang)}})}
+                            </Button>
+                            {#if isWholeBalance}
+                                <p class="text-xs text-foreground" data-testid="whole-balance-note">{$_('withdrawals.pieces.wholeBalance', {locale: $lang})}</p>
+                            {/if}
                             {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable' || amountCheck.error === 'belowMinimum')}
                                 <p class="text-xs text-destructive" role="alert" data-testid="amount-error">
                                     {#if amountCheck.error === 'belowMinimum'}
@@ -426,8 +458,12 @@
                         {/if}
                         {#if blocker === 'quoteExpired'}
                             {$_('withdrawals.pieces.refreshQuote', {locale: $lang})}
+                        {:else if confirmText && awaitingReconfirm}
+                            {$_('withdrawals.pieces.confirmChangedWith', {locale: $lang, values: {action: confirmText}})}
                         {:else if awaitingReconfirm}
                             {$_('withdrawals.pieces.confirmChanged', {locale: $lang})}
+                        {:else if confirmText}
+                            {confirmText}
                         {:else}
                             {$_('withdrawals.pieces.confirm', {locale: $lang})}
                         {/if}

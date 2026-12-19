@@ -1985,6 +1985,12 @@
       "refreshQuote": "刷新金额",
       "confirm": "确认提现",
       "confirmChanged": "确认新金额",
+      "confirmChangedWith": "确认新金额：{action}",
+      "confirmPayNow": "通过 PayNow 提现 {amount}（实收 {net}）",
+      "confirmCard": "提现 {amount} 到 {card}（实收 {net}）",
+      "withdrawAll": "全部提现（{amount}）",
+      "wholeBalance": "这将提走此来源的全部余额。",
+      "amountPlaceholder": "0.00",
       "created": "已提交提现。您将收到 {amount}。",
       "ambiguous": "在此请求处理完成之前，您无法发起其他提现。",
       "reason": {

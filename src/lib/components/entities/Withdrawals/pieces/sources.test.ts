@@ -11,6 +11,8 @@ import {
   defaultSource,
   parseSourceQuote,
   parseSources,
+  quoteMatchesRequest,
+  confirmAction,
   sourceRequestKey,
   sourceRows,
 } from './sources';
@@ -394,5 +396,23 @@ describe('v2 create, classified like the screen does it', () => {
       classifyCreateCall({ kind: 'problem', problem: { status: 400, type: p.type as string } }, req, 20, check, 'x')
         .kind,
     ).toBe('rejected');
+  });
+});
+
+describe('quoteMatchesRequest / confirmAction: what Confirm says is what is sent', () => {
+  it('matches only the same source and the same gross, to the cent', () => {
+    const q = quoteFor(VISA, 20);
+    expect(quoteMatchesRequest(q, { source: VISA, amount: 20 })).toBe(true);
+    expect(quoteMatchesRequest(q, { source: VISA, amount: 1 })).toBe(false);
+    expect(quoteMatchesRequest(q, { source: VISA, amount: 19.99 })).toBe(false);
+    expect(quoteMatchesRequest(q, { source: PAYNOW_SOURCE, amount: 20 })).toBe(false);
+    expect(quoteMatchesRequest(q, null)).toBe(false);
+    expect(quoteMatchesRequest(null, { source: VISA, amount: 20 })).toBe(false);
+  });
+  it('states the quote’s rail, gross and net (and the card for a card source)', () => {
+    const c = quoteFor(VISA, 20);
+    expect(confirmAction(c)).toMatchObject({ rail: 'card', gross: 20, net: c.totalNet });
+    const p = quoteFor(PAYNOW_SOURCE, 20);
+    expect(confirmAction(p)).toEqual({ rail: 'paynow', gross: 20, net: p.totalNet });
   });
 });
