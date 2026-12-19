@@ -1814,6 +1814,7 @@
       "title": "Reject withdrawal",
       "confirm": "You are rejecting this withdrawal of {amount} to PayNow {payNowNumber}.",
       "confirmCard": "You are rejecting this card-refund withdrawal of {amount}.",
+      "confirmPieces": "You are rejecting this withdrawal of {amount}. The money goes back to the same payments in the customer's wallet.",
       "noteRequired": "Please enter a note.",
       "noteTooLong": "Note cannot be longer than 4096 characters.",
       "success": "Successfully rejected the withdrawal of {amount}.",

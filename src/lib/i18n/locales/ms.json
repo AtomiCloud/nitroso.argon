@@ -1814,6 +1814,7 @@
       "title": "Tolak pengeluaran",
       "confirm": "Anda menolak pengeluaran {amount} ke PayNow {payNowNumber} ini.",
       "confirmCard": "Anda menolak pengeluaran bayaran balik kad {amount} ini.",
+      "confirmPieces": "Anda menolak pengeluaran {amount} ini. Wang dikembalikan ke bayaran yang sama dalam dompet pelanggan.",
       "noteRequired": "Sila masukkan nota.",
       "noteTooLong": "Nota tidak boleh melebihi 4096 aksara.",
       "success": "Berjaya menolak pengeluaran {amount}.",
