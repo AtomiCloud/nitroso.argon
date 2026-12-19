@@ -192,7 +192,7 @@
 
     // a null money value (hidden by zinc, or a mismatch with it) renders as an em-dash, never as 0
     function fm(amount: number | null | undefined, locale: Parameters<typeof formatMoney>[1], options?: Parameters<typeof formatMoney>[2]): string {
-        return amount == null ? "—" : fm(amount, locale, options);
+        return amount == null ? "—" : formatMoney(amount, locale, options);
     }
 
     // ---- Withdrawals tab: reuses the terminal endpoint /pnl uses so the
@@ -800,7 +800,6 @@
                                 <span class="text-xs text-muted-foreground">{$_('analysis.summary.netHint', { locale: $lang })}</span>
                             </Card.Content>
                         </Card.Root>
-                        {#if owner}
                         <!-- withdrawal net cost: range total of the terminal-event
                              loss, same fetch as the Withdrawals tab. Em-dash when
                              the terminal fetch failed so the card never lies -->

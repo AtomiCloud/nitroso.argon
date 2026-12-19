@@ -647,5 +647,4 @@ describe('owner-only money (!A174): null is hidden, never 0', () => {
     expect(boostView({ free: false, fee: null, grantedBy: null }, false).free).toBe(false);
     expect(boostView({ free: true, fee: null, grantedBy: null }, false).free).toBe(true);
   });
-
 });
