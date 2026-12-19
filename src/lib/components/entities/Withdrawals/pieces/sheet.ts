@@ -28,7 +28,7 @@ const dateOrNull = (v: unknown): string | null =>
  */
 export function sourceBoxes(rows: readonly SourceRow[], data: Pick<WithdrawalSourcesRes, 'sources'>): SourceBox[] {
   return rows.map(r => {
-    const s = data.sources.find(x => x.key === r.key) as (WithdrawalSourceRes & Record<string, unknown>) | undefined;
+    const s: WithdrawalSourceRes | undefined = data.sources.find(x => x.key === r.key);
     const card = (s?.card ?? null) as PieceCardRes | null;
     const first = r.kind === 'card' ? dateOrNull(s?.firstTopUpAt) : null;
     const last = r.kind === 'card' ? dateOrNull(s?.lastTopUpAt) : null;

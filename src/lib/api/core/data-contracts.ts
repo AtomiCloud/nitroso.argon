@@ -1982,6 +1982,10 @@ export interface WithdrawalSourceRes {
   availableUntil?: string | null;
   /** PayNow source: which kinds of money are in it */
   reasons?: PayNowReason[] | null;
+  /** @format date-time — card sources: earliest top-up still in this source (zinc #122); null for PayNow / older zinc */
+  firstTopUpAt?: string | null;
+  /** @format date-time — card sources: latest top-up still in this source (zinc #122); null for PayNow / older zinc */
+  lastTopUpAt?: string | null;
 }
 
 export interface WithdrawalSourcesRes {
