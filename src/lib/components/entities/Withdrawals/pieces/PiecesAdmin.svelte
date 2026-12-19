@@ -99,13 +99,14 @@
         </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-3">
+        {#if stalled}
+            <!-- said whenever the page's live updates gave up, whichever Refresh link is on screen below -->
+            <p class="order-first text-center text-xs text-muted-foreground" data-testid="live-stalled">{$_('withdrawals.approve.liveStalled', {locale: $lang})}</p>
+        {/if}
         <!-- plan.primary decides what leads: Approve while it may be pressed, else the in-flight note above it -->
         {#if plan.showLiveNotice && onRefreshLive}
             <!-- the notice and live polling of #416, drawn by the same ApprovalNotice that locks Approve -->
             <div data-testid="live-hint" data-lead={plan.primary === 'sending'} class={plan.primary === 'approve' ? 'order-2' : 'order-1'}>
-                {#if stalled}
-                    <p class="pb-1 text-center text-xs text-muted-foreground" data-testid="live-stalled">{$_('withdrawals.approve.liveStalled', {locale: $lang})}</p>
-                {/if}
                 <ApprovalNotice notice={SENDING_NOTICE} refreshing={refreshingLive} on:refresh={() => onRefreshLive?.()}/>
             </div>
         {/if}

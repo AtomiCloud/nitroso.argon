@@ -52,7 +52,8 @@
     // the audit trail is owner-only (the Audit page and zinc's API are): anyone else never gets the Activity card
     $: owner = isOwner($page.data.session);
     // the activity is read again whenever the withdrawal moves
-    $: version = `${status}|${legsSignature(withdrawal)}|${legList.map(l => l.status).join(',')}`;
+    // (a manual claim / a late settlement do not change a leg's status but do write audit events)
+    $: version = `${status}|${legsSignature(withdrawal)}|${legList.map(l => `${l.status}:${l.manualClaimed === true}:${l.lateSettlementOpen === true}`).join(',')}`;
 
     const PILL: Record<Tone, string> = {
         ok: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',

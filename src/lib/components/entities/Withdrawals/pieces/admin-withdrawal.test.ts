@@ -273,6 +273,32 @@ describe('review fixes', () => {
     expect(text()).toContain('Live updates paused');
   });
 
+  it('the "paused" line also shows while the Approve lock waits for a read (its own notice carries the one Refresh link)', async () => {
+    const w = sending();
+    w.principal.id = `${w.principal.id}-stalled-lock`;
+    sessionStorage.setItem(`withdrawal-approval-unresolved:${w.principal.id}`, '1');
+    mount({ withdrawal: w, currentUserId: null, onRefreshLive: vi.fn(), stalled: true });
+    await flush();
+    expect(document.querySelectorAll('[data-testid="live-stalled"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-testid="approval-notice"]')).toHaveLength(1);
+    expect([...document.querySelectorAll('button')].filter(b => b.textContent?.includes('Refresh now'))).toHaveLength(
+      1,
+    );
+  });
+
+  it('is read again after a manual claim, which changes no leg status', async () => {
+    m.roles = ['owner'];
+    const w = mixed();
+    const c = mount({ withdrawal: w, currentUserId: null }) as unknown as { $set(p: unknown): void };
+    await flush();
+    await flush();
+    expect(m.audit).toHaveBeenCalledTimes(1);
+    c.$set({ withdrawal: { ...w, legs: w.legs!.map((l, i) => (i === 0 ? { ...l, manualClaimed: true } : l)) } });
+    await flush();
+    await flush();
+    expect(m.audit).toHaveBeenCalledTimes(2);
+  });
+
   it('shows BOTH gateway lines of a leg that has a transfer and a card refund', async () => {
     const w = mixed();
     w.legs![1] = {
