@@ -342,14 +342,14 @@
     $: amountError = taints.amount === true ? errors.find(e => e.path.join(".") === "amount")?.message ?? null : null;
     $: typedCents = textToCents(amountText);
     // the one button states the exact action once the form is valid
-    // Both methods name the amount typed (the gross leaving the wallet), like the pieces sheet; the fee line under
-    // the keypad says what arrives ("You receive S$Y after the 4% fee"). While the fee is unknown the card label
-    // states the gross as a withdrawal, never as a refund.
+    // Both methods name the amount typed (the gross leaving the wallet); the fee line under the keypad says what
+    // arrives ("You receive S$Y after the 4% fee"). "Refund S$X to your card" only when no fee is taken (X lands on
+    // the card); with a fee, or while the fee is unknown, the card label says "Withdraw S$X to your card".
     $: submitLabel = !(isValid && methodAvailable && typedCents != null && typedCents > 0)
         ? $_('withdrawals.sheet.title', {locale: $lang})
         : method === "PayNow"
             ? $_('withdrawals.sheet.confirmPayNow', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
-            : feeInfo != null
+            : feeInfo != null && isZeroFee(feeInfo)
                 ? $_('withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
                 : $_('withdrawals.sheet.legacyWithdrawCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}});
 </script>

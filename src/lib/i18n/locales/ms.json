@@ -2104,7 +2104,7 @@
         "source_not_found": "Pilihan itu tidak lagi tersedia. Sila pilih semula.",
         "use_sources": "Pengeluaran telah dikemas kini. Sila tutup tetingkap ini dan mulakan semula.",
         "not_supported_for_single_source": "Tindakan ini tidak tersedia untuk pengeluaran dari satu sumber.",
-        "amount_below_minimum": "Pengeluaran minimum ialah S$1.00, atau anda boleh mengeluarkan seluruh baki anda.",
+        "amount_below_minimum": "Jumlah itu di bawah pengeluaran minimum. Anda boleh mengeluarkan seluruh baki anda sebaliknya.",
         "rate_limited": "Terlalu banyak permintaan. Sila tunggu sebentar dan cuba lagi.",
         "rate_limited_wait": "Terlalu banyak permintaan. Sila tunggu {seconds} saat dan cuba lagi.",
         "too_many_outstanding_payments": "Anda sudah mempunyai beberapa tambah nilai yang belum dibayar. Selesaikannya, atau tunggu ia tamat tempoh (kira-kira sejam), sebelum memulakan yang lain.",

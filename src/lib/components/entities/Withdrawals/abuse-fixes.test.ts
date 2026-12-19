@@ -94,7 +94,7 @@ describe('problem-code mapping (zinc abuse fixes)', () => {
 describe('describeProblem', () => {
   it('amount_below_minimum says the minimum and offers the whole balance', () => {
     const text = describeProblem({ type: T('amount_below_minimum'), status: 400 }, tEn, 'fb');
-    expect(text).toContain('S$1.00');
+    expect(text).toContain('below the minimum withdrawal');
     expect(text).toContain('whole remaining balance');
   });
 

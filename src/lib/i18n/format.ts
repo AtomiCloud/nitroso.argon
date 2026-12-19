@@ -41,7 +41,7 @@ function toDate(value: Date | string | number): Date {
  *
  * `Intl` renders SGD as a bare "$" for en/zh ("$12.30") and as "SGD 12.30" for
  * ms, which is ambiguous in an app that also shows MYR (KTMB costs). Every SGD
- * amount in the app uses this one shape. `whole` drops the decimals for round
+ * amount in the app uses this one shape. `formatMoney` ignores extra Intl options for SGD (always 2 dp). `whole` drops the decimals for round
  * chip amounts ("S$20").
  */
 export function formatSgd(amount: number, locale: SupportedLocale, opts: { whole?: boolean } = {}): string {
