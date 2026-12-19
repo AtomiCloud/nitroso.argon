@@ -2343,6 +2343,7 @@
       },
       "line": {
         "live": "Updating automatically…",
+        "stalled": "We're checking on it",
         "done": "Done · no action needed",
         "choice": "Needs your choice",
         "waiting": "We check every withdrawal before it is sent",
@@ -2389,6 +2390,7 @@
         "refundTo": "to {card}",
         "statement": "On your statement as AIRWALLEX",
         "cardDays": "5–10 working days · on your statement as AIRWALLEX",
+        "cardDaysDone": "It can take 5–10 working days to show · on your statement as AIRWALLEX",
         "refundSending": "Sending the refund to your card",
         "cardRefused": "Your bank didn't accept the refund",
         "returning": "Your money is on its way back to your wallet",

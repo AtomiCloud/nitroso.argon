@@ -14,7 +14,8 @@
     import {lang, formatDateTime} from "$lib/i18n";
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {buildStatusView, type Msg, type StepState, type Tone} from "./status-view";
-    import {formatSgd, sgdNumber} from "./status-money";
+    import {formatSgd} from "../Wallets/keypad/amount";
+    import {sgdNumber} from "./status-money";
     import PayoutReceiptLink from "./PayoutReceiptLink.svelte";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
     import PayNowDetailsForm from "./pieces/PayNowDetailsForm.svelte";
@@ -24,6 +25,8 @@
     export let withdrawal: WithdrawalRes;
     /** the signed-in user: Cancel is the owner's own action */
     export let currentUserId: string | null = null;
+    /** the live poller gave up: the page is no longer updating by itself, so it must not say it is */
+    export let stalled = false;
 
     $: view = buildStatusView(withdrawal);
     $: p = withdrawal.principal;
@@ -108,7 +111,9 @@
         <h2 class="mt-1 text-lg font-semibold text-foreground" data-testid="status-title">{tr(view.title)}</h2>
         <p class="min-h-6 text-sm font-medium {LINE_TEXT[view.line]}" role="status" aria-live="polite" data-testid="status-line"
            data-line={view.line}>
-            {#if view.line === 'live'}
+            {#if view.line === 'live' && stalled}
+                <span data-testid="live-stalled-hint">{$_('withdrawals.timeline.line.stalled', {locale: $lang})}</span>
+            {:else if view.line === 'live'}
                 <span class="inline-flex items-center gap-2" data-testid="live-hint">
                     <span class="h-2 w-2 animate-pulse rounded-full bg-blue-600 motion-reduce:animate-none dark:bg-blue-300" aria-hidden="true"></span>
                     {$_('withdrawals.timeline.line.live', {locale: $lang})}

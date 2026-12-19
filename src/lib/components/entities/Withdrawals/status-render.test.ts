@@ -13,8 +13,8 @@ import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 import CustomerWithdrawalStatus from './CustomerWithdrawalStatus.svelte';
 
 type Renderable = { render(props: Record<string, unknown>): { html: string } };
-const render = (w: WithdrawalRes, currentUserId: string | null = null) =>
-  (CustomerWithdrawalStatus as unknown as Renderable).render({ withdrawal: w, currentUserId }).html;
+const render = (w: WithdrawalRes, currentUserId: string | null = null, stalled = false) =>
+  (CustomerWithdrawalStatus as unknown as Renderable).render({ withdrawal: w, currentUserId, stalled }).html;
 
 beforeAll(async () => {
   await waitLocale('en');
@@ -58,6 +58,17 @@ describe('customer status page', () => {
     expect(html).toContain('AIRWALLEX');
     expect(html).not.toContain('data-testid="receipt-link"');
     expect(html).not.toContain('data-testid="withdraw-by-paynow"');
+  });
+
+  it('a stalled poller: no "Updating automatically", it says it is checking', () => {
+    const w = WITHDRAWALS[WID.singleCard]();
+    w.principal.status = { status: 'Processing' } as never;
+    w.legs![0].status = 'Processing';
+    const html = render(w, null, true);
+    expect(html).not.toContain('data-testid="live-hint"');
+    expect(html).not.toContain('Updating automatically');
+    expect(html).toContain('data-testid="live-stalled-hint"');
+    expect(html).toMatch(/re checking on it/);
   });
 
   it('PayNow in flight shows the beneficiary, the fee rows and a disabled receipt placeholder', () => {

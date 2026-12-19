@@ -300,6 +300,12 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(q('live-stalled')).not.toBeNull();
     expect(text()).toContain('Live updates paused');
+    // a stalled page is not updating by itself: it must not claim it is
+    expect(q('live-hint')).toBeNull();
+    expect(text()).not.toContain('Updating automatically');
+    expect(q('live-stalled-hint')?.textContent).toContain("We're checking on it");
+    // the customer's "Refresh now" is a comfortable tap target
+    expect((q('live-refresh') as HTMLButtonElement).className).toContain('min-h-11');
     await vi.advanceTimersByTimeAsync(120_000);
     expect(m.detail).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);

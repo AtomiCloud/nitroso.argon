@@ -315,7 +315,7 @@ describe('card refund (Pieces, single source)', () => {
     );
     expect(v.outcome).toBe('refunded');
     expect(states(v)).toEqual(['done', 'done', 'done']);
-    expect(v.steps[2].detail?.key).toBe('withdrawals.timeline.detail.statement');
+    expect(v.steps[2].detail?.key).toBe('withdrawals.timeline.detail.cardDaysDone');
     expect(v.steps[2].at).toBe('2026-12-19T00:31:00Z');
     expect(v.receipts).toEqual([]);
     expect(v.receiptPending).toBe(false);
@@ -323,7 +323,8 @@ describe('card refund (Pieces, single source)', () => {
   });
 
   it('card refused, money back in the wallet: fee refunded, Withdraw by PayNow with the full amount', () => {
-    const v = buildStatusView(card('Completed', 'ReturnedToWallet', returnedLeg()));
+    // zinc rolls "every leg went back to the wallet" up as Rejected (FeeRetained = 0), not Completed
+    const v = buildStatusView(card('Rejected', 'ReturnedToWallet', returnedLeg()));
     expect(v.outcome).toBe('refused');
     expect(v.tone).toBe('bad');
     expect(ids(v)).toEqual(['requested', 'sent', 'refused', 'wallet']);
@@ -339,7 +340,7 @@ describe('card refund (Pieces, single source)', () => {
   });
 
   it('a refused card whose fee was kept (fair-share) does not claim "fee refunded"', () => {
-    const v = buildStatusView(card('Completed', 'ReturnedToWallet', returnedLeg({ feeRetained: 1 })));
+    const v = buildStatusView(card('Rejected', 'ReturnedToWallet', returnedLeg({ feeRetained: 1 })));
     expect(v.steps[3].title.key).toBe('withdrawals.timeline.step.backInWallet');
     expect(v.steps[3].detail?.money).toEqual({ amount: 29 });
     expect(v.withdrawByPayNow).toBe(29);
@@ -363,7 +364,7 @@ describe('card refund (Pieces, single source)', () => {
     expect(v.line).toBe('live');
   });
 
-  it('a stuck return (parked) is still described as the money going back, not as a failure of the customer', () => {
+  it('a stuck return (parked for a person, who may mark it paid instead) promises nothing: review', () => {
     const v = buildStatusView(
       card(
         'RequireManualIntervention',
@@ -372,9 +373,10 @@ describe('card refund (Pieces, single source)', () => {
         { manualReason: 'card_refund_return_stuck' },
       ),
     );
-    expect(v.outcome).toBe('returning');
+    expect(v.outcome).toBe('review');
     expect(v.live).toBe(false);
     expect(v.line).toBe('checking');
+    expect(ids(v)).not.toContain('wallet');
     expect(v.withdrawByPayNow).toBeNull();
   });
 
@@ -667,5 +669,96 @@ describe('review fixes: a refusal is only promised when zinc says the money goes
     const v = buildStatusView(w);
     expect(v.outcome).toBe('needsDetails');
     expect(v.line).toBe('details');
+  });
+});
+
+describe('review fixes: what zinc really sends', () => {
+  it('Rejected with every leg returned is the refused card; a plain admin rejection stays rejected', () => {
+    expect(buildStatusView(card('Rejected', 'ReturnedToWallet', returnedLeg())).outcome).toBe('refused');
+    expect(buildStatusView(card('Rejected', 'Cancelled')).outcome).toBe('rejected');
+    // not every leg went back: an admin rejection
+    const mixed = WITHDRAWALS[WID.singleReturned]();
+    mixed.principal.status = { status: 'Rejected' } as never;
+    expect(buildStatusView(mixed).outcome).toBe('rejected');
+  });
+
+  it('Rejected + returned whose amounts do not add up promises nothing', () => {
+    const w = card('Rejected', 'ReturnedToWallet', returnedLeg());
+    w.principal.record.amount = 0;
+    const v = buildStatusView(w);
+    expect(v.outcome).toBe('review');
+    expect(v.withdrawByPayNow).toBeNull();
+  });
+
+  it('only Processing + card_refund_returning is "returning"; the same reason on another status is not', () => {
+    const failed = { definitivelyFailed: true, refund: { ...createdRefund, status: 'Failed' } };
+    const processing = card('Processing', 'Failed', failed, { manualReason: 'card_refund_returning' });
+    expect(buildStatusView(processing).outcome).toBe('returning');
+    const parked = card('RequireManualIntervention', 'Failed', failed, { manualReason: 'card_refund_returning' });
+    expect(buildStatusView(parked).outcome).toBe('review');
+  });
+
+  it('the card "Back on your card" done step keeps the 5-10 working days caveat', () => {
+    const v = buildStatusView(
+      card(
+        'Completed',
+        'Completed',
+        { refund: settledRefund, completedAt: '2026-12-19T00:30:00Z' },
+        { complete: { completedAt: '2026-12-19T00:31:00Z', note: null, receipt: null } },
+      ),
+    );
+    expect(v.steps[2].state).toBe('done');
+    expect(v.steps[2].detail?.key).toBe('withdrawals.timeline.detail.cardDaysDone');
+  });
+});
+
+describe('review fixes: a SwitchedToPayNow leg keeps its fee', () => {
+  /** a card leg (30, fee 1.20) that failed and moved to PayNow: its 28.80 net is now a PayNow leg */
+  function switched(status: string, over: Partial<WithdrawalLegRes> = {}): WithdrawalRes {
+    return sampleWithdrawal(
+      samplePrincipal(WID.singlePayNow, { status: { status } }, { gross: 30, phone: '+65-91234567' }),
+      [
+        sampleCardLeg({
+          status: 'SwitchedToPayNow',
+          gross: 30,
+          fee: 1.2,
+          net: 28.8,
+          executable: false,
+          slices: [{ lotId: 'l2', amount: 1.2, source: 'Card', pieceCreatedAt: '2026-10-01T09:30:00Z' }],
+          ...over,
+        }),
+        samplePayNowLeg({
+          status: status === 'Completed' ? 'Completed' : 'Processing',
+          gross: 28.8,
+          fee: 0,
+          net: 28.8,
+          slices: [{ lotId: 'l2', amount: 28.8, source: 'PayNow', pieceCreatedAt: '2026-10-01T09:30:00Z' }],
+        }),
+      ],
+    );
+  }
+
+  it('the totals add up (gross = switched fee + PayNow net): consistent rows, net as the big number', () => {
+    const v = buildStatusView(switched('Completed'));
+    expect(v.rows.map(r => [r.label.split('.').pop(), r.money])).toEqual([
+      ['withdrawn', 30],
+      ['fee', 1.2],
+      ['youReceive', 28.8],
+    ]);
+    expect(v.hero).toBe(28.8);
+    expect(v.outcome).not.toBe('review');
+  });
+
+  it('still moving: the hero is the net, not the gross', () => {
+    const v = buildStatusView(switched('Processing'));
+    expect(v.hero).toBe(28.8);
+  });
+
+  it('when the legs do not add up the gross is never shown as received', () => {
+    // the switched leg lost its fee: 30 != 28.8 + 0
+    const v = buildStatusView(switched('Completed', { fee: 0 }));
+    expect(v.outcome).toBe('review');
+    expect(v.rows.map(r => r.label.split('.').pop())).toEqual(['withdrawn']);
+    expect(v.rows.some(r => r.label.endsWith('youReceive'))).toBe(false);
   });
 });
