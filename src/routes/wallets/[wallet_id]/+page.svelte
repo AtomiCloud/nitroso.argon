@@ -14,6 +14,8 @@
     import type {PageData} from "./$types";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
+    import {isOwner} from "$lib/roles/roles";
+    import {auditHref} from "../../audit/audit";
 
     export let data: PageData;
 
@@ -37,6 +39,11 @@
         <h2 class="py-10 text-3xl lg:text-4xl text-foreground max-w-[1200px] w-11/12 mx-auto">
             {$_('wallets.detail.title', { locale: $lang })}
         </h2>
+        {#if isOwner($page.data.session)}
+            <div class="max-w-[1200px] w-11/12 mx-auto pb-4 -mt-6 text-sm">
+                <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ walletId: $page.params.wallet_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
+            </div>
+        {/if}
     </div>
     <div class="w-full min-h-[80vh] bg-muted dark:bg-background">
         <div class="flex flex-col w-11/12 max-w-[1200px] mx-auto py-8">
