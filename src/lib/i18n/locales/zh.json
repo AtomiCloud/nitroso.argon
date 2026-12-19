@@ -1943,7 +1943,7 @@
       "outcomeUnknown": "付款结果未知，原转账可能仍在处理中。请勿再次付款、重新排队、标记已付款或拒绝。请先刷新状态并核对原转账。",
       "customerTitle": "提现进度",
       "customerStatus": "我们正在处理您的提现。",
-      "rejectBlockedCard": "不提供“拒绝”：该提现的银行卡退款已经支付，或可能仍在支付中。请改用“标记为已支付（手动）”，或先刷新状态。"
+      "rejectBlockedCard": "不提供“拒绝”：该提现的银行卡退款已经支付，或可能仍在支付中。请改用“标记为已支付（手动）”。"
     },
     "export": {
       "trigger": "导出 CSV",
@@ -2061,7 +2061,7 @@
         "source_not_found": "该选项已不可用。请重新选择。",
         "use_sources": "提现功能已更新。请关闭此窗口并重新开始。",
         "not_supported_for_single_source": "此操作不适用于单一来源的提现。",
-        "amount_below_minimum": "最低提现金额为 {minimum}，或者您可以提取全部剩余余额。",
+        "amount_below_minimum": "最低提现金额为 S$1.00，或者您可以提取全部剩余余额。",
         "rate_limited": "请求过多，请稍候再试。",
         "rate_limited_wait": "请求过多，请等待 {seconds} 秒后再试。",
         "too_many_outstanding_payments": "您已有多笔未支付的充值。请先完成，或等它们过期（约一小时）后再发起新的充值。",
@@ -2072,7 +2072,7 @@
         "unknown_source": "我们暂时无法确定这笔资金的支付方式，因此无法提取。",
         "card_rail_available": "这笔资金现在可以退回银行卡。请重新检查并再次发起提现。",
         "manual_claim_required": "请先认领该分段以手动支付，然后再标记为已支付。",
-        "manual_claim_held": "该分段已被另一位管理员认领。",
+        "manual_claim_held": "该分段已被另一位管理员认领。只有该管理员才能取消认领或标记为已支付。",
         "manual_claim_not_held": "该分段尚未被认领为手动支付。",
         "manual_claim_not_applicable": "只有单一来源提现中失败的银行卡退款才能被认领。",
         "manual_claim_note_required": "请填写简短原因（最多 500 个字符）。",

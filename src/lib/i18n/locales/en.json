@@ -1943,7 +1943,7 @@
       "outcomeUnknown": "The payout outcome is unknown and the transfer may still be live. Do not pay again, requeue, mark paid or reject. Refresh status and reconcile the original transfer first.",
       "customerTitle": "Withdrawal update",
       "customerStatus": "We are processing your withdrawal.",
-      "rejectBlockedCard": "Reject is not offered: a card refund of this withdrawal has already paid or may still be paying. Use \"Mark paid (manual)\" instead, or refresh the status first."
+      "rejectBlockedCard": "Reject is not offered: a card refund of this withdrawal has already paid or may still be paying. Use \"Mark paid (manual)\" instead."
     },
     "export": {
       "trigger": "Export CSV",
@@ -2061,7 +2061,7 @@
         "source_not_found": "That option is no longer available. Please choose again.",
         "use_sources": "Withdrawals have been updated. Please close this window and start again.",
         "not_supported_for_single_source": "This action is not available for a withdrawal from a single source.",
-        "amount_below_minimum": "The minimum withdrawal is {minimum}, or you can withdraw your whole remaining balance.",
+        "amount_below_minimum": "The minimum withdrawal is S$1.00, or you can withdraw your whole remaining balance.",
         "rate_limited": "Too many requests. Please wait a moment and try again.",
         "rate_limited_wait": "Too many requests. Please wait {seconds} seconds and try again.",
         "too_many_outstanding_payments": "You already have several unpaid top-ups open. Finish them, or wait for them to expire (about an hour), before starting another.",
@@ -2072,7 +2072,7 @@
         "unknown_source": "We cannot tell how this money was paid yet, so it cannot be withdrawn.",
         "card_rail_available": "This money can now be refunded to the card instead. Please review and start the withdrawal again.",
         "manual_claim_required": "Claim this leg for manual payment first, then mark it paid.",
-        "manual_claim_held": "This leg is already claimed by another admin.",
+        "manual_claim_held": "This leg is claimed by another admin. Only that admin can release it or mark it paid.",
         "manual_claim_not_held": "This leg is not claimed for manual payment.",
         "manual_claim_not_applicable": "Only a failed card refund of a single-source withdrawal can be claimed.",
         "manual_claim_note_required": "Add a short reason (up to 500 characters).",

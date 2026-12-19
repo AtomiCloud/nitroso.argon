@@ -146,16 +146,16 @@ describe('legacy parked CARD withdrawal: Reject only when it is provably safe (z
   });
 });
 
-describe('legacy card Refresh status (reconcile) is offered while Processing or parked', () => {
+describe('legacy card Refresh status (reconcile) is offered while Processing only', () => {
   const refresh = () => [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Reconcile now'));
-  it.each(['Processing', 'RequireManualIntervention'])('%s', status => {
+  it.each(['Processing'])('%s', status => {
     mount(Withdrawal as never, {
       withdrawal: legacyCard(status, [{ status: 'Created', airwallexRefundId: 'r1' }]),
       admin: true,
     });
     expect(refresh()).toBeTruthy();
   });
-  it.each(['Pending', 'Completed', 'Rejected'])('not %s', status => {
+  it.each(['Pending', 'RequireManualIntervention', 'Completed', 'Rejected'])('not %s', status => {
     mount(Withdrawal as never, { withdrawal: legacyCard(status, []), admin: true });
     expect(refresh()).toBeUndefined();
   });
@@ -250,7 +250,9 @@ describe('pieces: a failed single-source card leg is claimed before it is paid b
     await settle();
     (q('claim-submit') as HTMLButtonElement).click();
     await settle();
-    expect(m.toastError).toHaveBeenCalledWith('This leg is already claimed by another admin.');
+    expect(m.toastError).toHaveBeenCalledWith(
+      'This leg is claimed by another admin. Only that admin can release it or mark it paid.',
+    );
     expect(m.detail).not.toHaveBeenCalled();
   });
 

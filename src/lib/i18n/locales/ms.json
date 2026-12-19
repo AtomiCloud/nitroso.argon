@@ -1943,7 +1943,7 @@
       "outcomeUnknown": "Keputusan pembayaran tidak diketahui dan pindahan mungkin masih aktif. Jangan bayar lagi, bariskan semula, tandakan dibayar atau tolak. Muat semula status dan semak pindahan asal dahulu.",
       "customerTitle": "Kemas kini pengeluaran",
       "customerStatus": "Kami sedang memproses pengeluaran anda.",
-      "rejectBlockedCard": "Tolak tidak ditawarkan: bayaran balik kad bagi pengeluaran ini sudah dibayar atau mungkin masih dibayar. Gunakan \"Tandakan dibayar (manual)\" atau segarkan status dahulu."
+      "rejectBlockedCard": "Tolak tidak ditawarkan: bayaran balik kad bagi pengeluaran ini sudah dibayar atau mungkin masih dibayar. Gunakan \"Tandakan dibayar (manual)\" sebaliknya."
     },
     "export": {
       "trigger": "Eksport CSV",
@@ -2061,7 +2061,7 @@
         "source_not_found": "Pilihan itu tidak lagi tersedia. Sila pilih semula.",
         "use_sources": "Pengeluaran telah dikemas kini. Sila tutup tetingkap ini dan mulakan semula.",
         "not_supported_for_single_source": "Tindakan ini tidak tersedia untuk pengeluaran dari satu sumber.",
-        "amount_below_minimum": "Pengeluaran minimum ialah {minimum}, atau anda boleh mengeluarkan seluruh baki anda.",
+        "amount_below_minimum": "Pengeluaran minimum ialah S$1.00, atau anda boleh mengeluarkan seluruh baki anda.",
         "rate_limited": "Terlalu banyak permintaan. Sila tunggu sebentar dan cuba lagi.",
         "rate_limited_wait": "Terlalu banyak permintaan. Sila tunggu {seconds} saat dan cuba lagi.",
         "too_many_outstanding_payments": "Anda sudah mempunyai beberapa tambah nilai yang belum dibayar. Selesaikannya, atau tunggu ia tamat tempoh (kira-kira sejam), sebelum memulakan yang lain.",
@@ -2072,7 +2072,7 @@
         "unknown_source": "Kami belum dapat mengetahui cara wang ini dibayar, jadi ia tidak boleh dikeluarkan.",
         "card_rail_available": "Wang ini kini boleh dibayar balik ke kad. Sila semak dan mulakan pengeluaran semula.",
         "manual_claim_required": "Tuntut bahagian ini untuk pembayaran manual dahulu, kemudian tandakan dibayar.",
-        "manual_claim_held": "Bahagian ini sudah dituntut oleh admin lain.",
+        "manual_claim_held": "Bahagian ini dituntut oleh admin lain. Hanya admin itu boleh melepaskan atau menandakannya dibayar.",
         "manual_claim_not_held": "Bahagian ini tidak dituntut untuk pembayaran manual.",
         "manual_claim_not_applicable": "Hanya bayaran balik kad yang gagal bagi pengeluaran satu sumber boleh dituntut.",
         "manual_claim_note_required": "Tambah sebab ringkas (sehingga 500 aksara).",

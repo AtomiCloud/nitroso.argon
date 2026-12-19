@@ -278,12 +278,11 @@ describe('Refresh status (reconcile) gate (zinc #110)', () => {
     record: { method } as never,
     payout: null as never,
   });
-  it('legacy card refunds can be refreshed while Processing or parked', () => {
+  it('legacy card refunds can be refreshed while Processing', () => {
     expect(canRefreshPayout(w('Processing', 'CardRefund'))).toBe(true);
-    expect(canRefreshPayout(w('RequireManualIntervention', 'CardRefund'))).toBe(true);
   });
-  it('not once they are Pending or ended', () => {
-    for (const s of ['Pending', 'Completed', 'Rejected', 'Cancel'])
+  it('not once they are Pending, parked (zinc refuses reconcile of a parked card withdrawal) or ended', () => {
+    for (const s of ['Pending', 'RequireManualIntervention', 'Completed', 'Rejected', 'Cancel'])
       expect(canRefreshPayout(w(s, 'CardRefund')), s).toBe(false);
   });
   it('PayNow keeps its own rule', () => {

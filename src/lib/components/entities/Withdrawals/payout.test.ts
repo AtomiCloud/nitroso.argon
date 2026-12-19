@@ -101,9 +101,9 @@ describe('canRefreshPayout', () => {
     expect(canRefreshPayout(w('Processing', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Completed', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Pending'))).toBe(false);
-    // zinc #110: legacy CARD refunds can be reconciled too, while Processing or parked
+    // zinc #110: legacy CARD refunds can be reconciled too, but only while Processing (zinc refuses a parked one)
     expect(canRefreshPayout(w('Processing', null, 'CardRefund'))).toBe(true);
-    expect(canRefreshPayout(w('RequireManualIntervention', null, 'CardRefund'))).toBe(true);
+    expect(canRefreshPayout(w('RequireManualIntervention', null, 'CardRefund'))).toBe(false);
     expect(canRefreshPayout(w('Pending', null, 'CardRefund'))).toBe(false);
     expect(canRefreshPayout(w('Completed', null, 'CardRefund'))).toBe(false);
     expect(canRefreshPayout(w('Rejected', null, 'CardRefund'))).toBe(false);

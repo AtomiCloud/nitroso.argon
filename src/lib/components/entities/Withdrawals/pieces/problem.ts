@@ -1,5 +1,4 @@
 import type { WithdrawalPiecesRes, WithdrawalQuoteRes } from '$lib/api/core/data-contracts';
-import { MIN_WITHDRAWAL_AMOUNT } from '../minimum';
 
 /**
  * Problem codes of the withdrawal-pieces API contract (zinc PR #88, v1.4), each
@@ -411,8 +410,6 @@ export function describeProblem(e: ProblemLike | null | undefined, t: Translate,
       ? t('withdrawals.pieces.problem.rate_limited_wait', { seconds })
       : t('withdrawals.pieces.problem.rate_limited');
   }
-  if (code === 'amount_below_minimum')
-    return t('withdrawals.pieces.problem.amount_below_minimum', { minimum: `S$${MIN_WITHDRAWAL_AMOUNT.toFixed(2)}` });
   if (code) return t(`withdrawals.pieces.problem.${code}`);
   const detail = typeof e?.detail === 'string' ? e.detail.trim() : '';
   return detail !== '' ? detail : fallback;
