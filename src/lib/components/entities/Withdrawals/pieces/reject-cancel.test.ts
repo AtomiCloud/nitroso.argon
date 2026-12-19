@@ -24,6 +24,7 @@ vi.mock('../../../../../store', async () => {
 
 const { canCancelPieces, canRejectPieces } = await import('./legs');
 const { default: PiecesWithdrawal } = await import('./PiecesWithdrawal.svelte');
+const { default: AdminWithdrawal } = await import('./AdminWithdrawal.svelte');
 
 const OTHER = 'ffffffff-0000-4000-8000-0000000000ff';
 const w = (id: string): WithdrawalRes => WITHDRAWALS[id]();
@@ -113,9 +114,11 @@ describe('canCancelPieces is the owner only', () => {
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
 async function show(x: WithdrawalRes, admin: boolean, currentUserId: string | null) {
-  const c = new (PiecesWithdrawal as unknown as new (o: { target: Element; props: Record<string, unknown> }) => Comp)({
+  // an admin gets the admin panel, the customer gets the customer view (what Withdrawal.svelte picks)
+  const View = admin ? AdminWithdrawal : PiecesWithdrawal;
+  const c = new (View as unknown as new (o: { target: Element; props: Record<string, unknown> }) => Comp)({
     target: document.body,
-    props: { withdrawal: x, admin, currentUserId },
+    props: { withdrawal: x, currentUserId },
   });
   mounted.push(c);
   await tick();

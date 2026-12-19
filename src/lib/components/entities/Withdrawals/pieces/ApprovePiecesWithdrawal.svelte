@@ -311,13 +311,16 @@
         </p>
     {/if}
     {#if needsStatusRefresh && notice && !dialogOpen}
-        <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
-            {#if attemptOpen}
-                <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
-                    {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
-                    {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
-                </Button>
-            {/if}
-        </ApprovalNotice>
+        <!-- in the admin panel the note leads the Action card, above the (locked) button -->
+        <div class={wide ? 'order-first' : ''}>
+            <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
+                {#if attemptOpen}
+                    <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
+                        {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                        {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
+                    </Button>
+                {/if}
+            </ApprovalNotice>
+        </div>
     {/if}
 </div>

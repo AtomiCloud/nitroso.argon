@@ -131,7 +131,7 @@
 </script>
 
 
-{#if stalled}
+{#if stalled && !(isPiecesFlow(withdrawal.principal) && admin)}
     <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
         {$_('withdrawals.approve.liveStalled', { locale: $lang })}
         <Button variant="link" size="sm" class="h-auto p-0" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
@@ -142,10 +142,10 @@
 {/if}
 {#if isPiecesFlow(withdrawal.principal) && admin}
     <!-- the admin panel of a Pieces withdrawal: one lead action, legs, owner-only activity -->
-    <AdminWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null} onRefreshLive={refreshLive} {refreshingLive}/>
+    <AdminWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null} onRefreshLive={refreshLive} {refreshingLive} {stalled}/>
 {:else if isPiecesFlow(withdrawal.principal)}
     <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
-    <PiecesWithdrawal bind:withdrawal {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
+    <PiecesWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">

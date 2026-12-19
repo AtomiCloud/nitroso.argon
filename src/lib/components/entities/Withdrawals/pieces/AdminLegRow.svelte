@@ -24,8 +24,8 @@
     $: tone = legTone(leg.status);
     // the dashed box only when there is more to say than the gateway status already shown under the title
     $: hasDiagnostics = v.diagnostics != null && !!(v.diagnostics.transferId || v.diagnostics.acquirerReferenceNumber || v.diagnostics.lastError || v.diagnostics.refundLastError);
-    // what the gateway says right now (a PayNow transfer, or the card refund)
-    $: gateway = v.diagnostics?.gatewayStatus ?? v.diagnostics?.refundGatewayStatus ?? null;
+    // what the gateway says right now: the PayNow transfer AND the card refund (a card leg switched to PayNow has both)
+    $: gateways = [v.diagnostics?.gatewayStatus, v.diagnostics?.refundGatewayStatus].filter((g): g is string => !!g);
     const REFUND_STAGE = {
         requested: 'withdrawals.refunds.progress.stepRequested',
         accepted: 'withdrawals.refunds.progress.stepAccepted',
@@ -56,7 +56,9 @@
                             {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})}{#if beneficiary}{' · '}{maskPayNow(beneficiary.phone)}{/if}
                         {/if}
                     </div>
-                    {#if v.rail === 'PayNow' && beneficiary}
+                    {#if v.rail === 'Card'}
+                        <div class="text-sm text-muted-foreground">{$_('withdrawals.pieces.leg.cardNote', {locale: $lang})}</div>
+                    {:else if beneficiary}
                         <div class="break-words text-sm text-muted-foreground">{beneficiary.fullName}</div>
                     {/if}
                 </div>
@@ -65,9 +67,9 @@
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {CHIP[tone]}" data-testid="leg-chip" data-tone={tone}>{$_(v.statusKey, {locale: $lang})}</span>
                 </div>
             </div>
-            {#if gateway}
-                <div class="mt-1 text-xs text-muted-foreground">{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{gateway}</span></div>
-            {/if}
+            {#each gateways as g}
+                <div class="mt-1 text-xs text-muted-foreground">{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{g}</span></div>
+            {/each}
         </div>
     </div>
 

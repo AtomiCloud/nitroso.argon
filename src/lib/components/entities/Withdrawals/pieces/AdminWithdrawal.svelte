@@ -24,6 +24,7 @@
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {initials, statusTone, withdrawalTotals, type Tone} from "./admin-panel";
     import {withdrawalInFlight} from "../live-status";
+    import {shortId} from "../../../../../routes/audit/audit";
     import * as Card from "$lib/components/ui/card";
 
     export let withdrawal: WithdrawalRes;
@@ -32,6 +33,8 @@
     /** the page's live re-read of this withdrawal (the poller in Withdrawal.svelte) */
     export let onRefreshLive: (() => void) | null = null;
     export let refreshingLive = false;
+    /** the page's live updates gave up: PiecesAdmin says so next to its Refresh link */
+    export let stalled = false;
 
     $: p = withdrawal.principal;
     $: status = p.status.status ?? '';
@@ -78,7 +81,7 @@
                     <div class="flex items-center gap-3">
                         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground" aria-hidden="true">{initials(withdrawal.user?.username)}</span>
                         <div class="min-w-0">
-                            <a href="/users/{withdrawal.user.id}" class="flex min-h-[44px] items-center truncate font-semibold hover:underline" data-testid="admin-user">@{withdrawal.user.username}</a>
+                            <a href="/users/{withdrawal.user.id}" class="flex min-h-[44px] items-center truncate font-semibold hover:underline" data-testid="admin-user">{withdrawal.user.username ? `@${withdrawal.user.username}` : shortId(withdrawal.user.id)}</a>
                             <div class="truncate text-sm text-muted-foreground">{withdrawal.user.email ?? ''}</div>
                         </div>
                     </div>
@@ -169,7 +172,7 @@
             </div>
 
             <div class="order-3 min-w-0">
-                <PiecesAdmin {withdrawal} {currentUserId} {onRefreshLive} {refreshingLive} on:updated={(e) => (withdrawal = e.detail)}/>
+                <PiecesAdmin {withdrawal} {currentUserId} {onRefreshLive} {refreshingLive} {stalled} on:updated={(e) => (withdrawal = e.detail)}/>
             </div>
 
             {#if owner}

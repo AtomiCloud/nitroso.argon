@@ -56,6 +56,7 @@ vi.mock('../../../../store', async () => {
 const { default: Withdrawal } = await import('./Withdrawal.svelte');
 const { default: LegActions } = await import('./pieces/LegActions.svelte');
 const { default: PiecesWithdrawal } = await import('./pieces/PiecesWithdrawal.svelte');
+const { default: AdminWithdrawal } = await import('./pieces/AdminWithdrawal.svelte');
 const { default: FundingLosses } = await import('../FundingLosses/FundingLosses.svelte');
 const legs = await import('./pieces/legs');
 type Comp = { $destroy(): void };
@@ -293,13 +294,13 @@ describe('pieces: a refund that settled after its leg was returned (zinc #106 #1
       'withdrawals.pieces.manualReason.late_settlement_after_return',
     );
     expect(legs.manualReasonKey('something_new')).toBeNull();
-    mount(PiecesWithdrawal as never, { withdrawal: w, admin: true });
+    mount(AdminWithdrawal as never, { withdrawal: w });
     expect(q('pieces-frozen')!.textContent).toContain('frozen');
     expect(q('pieces-rmi')!.textContent).toContain('settled after its money went back to the wallet');
   });
 
   it('the customer sees no finance incident', () => {
-    mount(PiecesWithdrawal as never, { withdrawal: lateSettled(), admin: false });
+    mount(PiecesWithdrawal as never, { withdrawal: lateSettled() });
     expect(q('pieces-frozen')).toBeNull();
     expect(text()).not.toContain('late settlement');
   });

@@ -128,7 +128,7 @@
                         <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                     </span>
                     <div class="min-w-0">
-                        <div class="break-words font-medium leading-snug">{$_('withdrawals.admin.requestedBy', {locale: $lang, values: {name: requester?.username ? `@${requester.username}` : ''}})}</div>
+                        <div class="break-words font-medium leading-snug">{$_('withdrawals.admin.requestedBy', {locale: $lang, values: {name: requester ? (requester.username ? `@${requester.username}` : shortId(requester.id)) : ''}})}</div>
                         <div class="text-sm text-muted-foreground">{formatDateTime(requestedAt, $lang)}</div>
                     </div>
                 </li>

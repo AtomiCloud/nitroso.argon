@@ -243,3 +243,66 @@ describe('Activity (owner only, from the existing audit API)', () => {
     expect(m.audit).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('review fixes', () => {
+  it('plan.primary drives the order: Approve leads while it may be pressed, the in-flight note leads when it may not', async () => {
+    // a Processing withdrawal that still has a Pending leg to pay: Approve ("Pay remaining") is open AND money is moving
+    const w = mixed();
+    w.principal.status = { status: 'Processing' } as never;
+    w.legs![0] = { ...w.legs![0], status: 'Processing' };
+    mount({ withdrawal: w, currentUserId: null, onRefreshLive: vi.fn() });
+    await flush();
+    const approve = q('approve-pieces')!.parentElement!;
+    const note = q('live-hint')!;
+    expect(approve.className).toContain('order-1');
+    expect(note.className).toContain('order-2');
+    expect(approve.getAttribute('data-lead')).toBe('true');
+    document.body.innerHTML = '';
+    mount({ withdrawal: sending(), currentUserId: null, onRefreshLive: vi.fn() });
+    await flush();
+    expect(q('live-hint')!.className).toContain('order-1');
+    expect(q('approve-pieces')!.parentElement!.className).toContain('order-2');
+  });
+
+  it('when the live updates gave up there is ONE Refresh now link and one "paused" line', async () => {
+    mount({ withdrawal: sending(), currentUserId: null, onRefreshLive: vi.fn(), stalled: true });
+    await flush();
+    expect(document.querySelectorAll('[data-testid="live-stalled"]')).toHaveLength(1);
+    const links = [...document.querySelectorAll('button')].filter(b => b.textContent?.includes('Refresh now'));
+    expect(links).toHaveLength(1);
+    expect(text()).toContain('Live updates paused');
+  });
+
+  it('shows BOTH gateway lines of a leg that has a transfer and a card refund', async () => {
+    const w = mixed();
+    w.legs![1] = {
+      ...w.legs![1],
+      payout: { gatewayStatus: 'FAILED' } as never,
+      refund: { gatewayStatus: 'SETTLED', amount: 1, status: 'Settled', createdAt: '2026-12-18T03:20:00Z' } as never,
+    };
+    mount({ withdrawal: w, currentUserId: null });
+    await flush();
+    const row = q(`leg-${w.legs![1].id}`)!;
+    expect(row.textContent).toContain('FAILED');
+    expect(row.textContent).toContain('SETTLED');
+  });
+
+  it('keeps the card statement note on a card leg', async () => {
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    expect(q(`leg-${mixed().legs![0].id}`)!.textContent).toContain('Shows on your statement as AIRWALLEX');
+  });
+
+  it('a user without a username falls back to a short id (header and "Requested by")', async () => {
+    m.roles = ['owner'];
+    const w = mixed();
+    w.user = { ...w.user, username: null } as never;
+    mount({ withdrawal: w, currentUserId: null });
+    await flush();
+    await flush();
+    const short = w.user.id.slice(0, 8);
+    expect(q('admin-user')!.textContent).toContain(short);
+    expect(q('admin-user')!.textContent).not.toContain('@');
+    expect(q('activity-requested')!.textContent).toContain(`Requested by ${short}`);
+  });
+});
