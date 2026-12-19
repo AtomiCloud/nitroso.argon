@@ -27,10 +27,13 @@
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, isExecutableLeg, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {describeProblem, type ProblemLike} from "./problem";
+    import {approvePayAmount} from "./admin-panel";
     import {approvalNotice, noteAction, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
     import ApprovalNotice from "../ApprovalNotice.svelte";
 
     export let withdrawal: WithdrawalRes;
+    /** admin panel: the trigger is the full-width lead button of the Action card (same dialog, same rules) */
+    export let wide = false;
 
     const dispatch = createEventDispatcher<{updated: WithdrawalRes}>();
     const id = withdrawal.principal.id;
@@ -66,6 +69,8 @@
         accepted: acceptedReading,
     });
     $: remaining = withdrawal.principal.status.status !== 'Pending';
+    // the admin panel names what this press pays (the same legs the dialog lists)
+    $: payAmount = approvePayAmount(withdrawal);
     // v2.0: where this withdrawal goes, and the PayNow beneficiary as the customer entered it (read-only here:
     // corrections go through the PayNow details editor on the withdrawal while it is Pending)
     $: source = withdrawalSource(withdrawal);
@@ -219,10 +224,10 @@
     }
 </script>
 
-<div class="flex flex-col gap-2 w-full lg:max-w-56" data-testid="approve-pieces">
+<div class="flex flex-col gap-2 w-full {wide ? '' : 'lg:max-w-56'}" data-testid="approve-pieces">
     <Dialog.Root bind:open={dialogOpen} {onOpenChange}>
-        <Dialog.Trigger disabled={!availability.allowed} class="w-full {buttonVariants({ variant: 'default' })}">
-            {$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.trigger', {locale: $lang})}
+        <Dialog.Trigger disabled={!availability.allowed} class="w-full {wide ? 'min-h-[48px] text-base' : ''} {buttonVariants({ variant: 'default' })}" data-testid="approve-trigger">
+            {#if wide && !remaining && payAmount != null}{$_('withdrawals.pieces.approve.triggerPay', {locale: $lang, values: {amount: formatMoney(payAmount, $lang)}})}{:else}{$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.trigger', {locale: $lang})}{/if}
         </Dialog.Trigger>
         <Dialog.Content class="max-h-full overflow-y-auto">
             {#if needsStatusRefresh && notice}
@@ -306,13 +311,16 @@
         </p>
     {/if}
     {#if needsStatusRefresh && notice && !dialogOpen}
-        <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
-            {#if attemptOpen}
-                <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
-                    {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
-                    {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
-                </Button>
-            {/if}
-        </ApprovalNotice>
+        <!-- in the admin panel the note leads the Action card, above the (locked) button -->
+        <div class={wide ? 'order-first' : ''}>
+            <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
+                {#if attemptOpen}
+                    <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
+                        {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                        {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
+                    </Button>
+                {/if}
+            </ApprovalNotice>
+        </div>
     {/if}
 </div>

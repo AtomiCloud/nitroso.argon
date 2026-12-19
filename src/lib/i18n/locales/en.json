@@ -1832,7 +1832,8 @@
       "sendingToBank": "Sending to the bank… updates automatically",
       "refreshed": "Status refreshed.",
       "refreshFailed": "Could not refresh the status. Try again.",
-      "liveStalled": "Live updates paused."
+      "liveStalled": "Live updates paused.",
+      "notMoving": "Not moving?"
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -2201,7 +2202,8 @@
         "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now.",
         "release": "I confirm it was not sent: unlock",
         "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed: no refund was requested and no new PayNow transfer attempt was created (a retried payout counts too). Otherwise a payment may be repeated. Unlock anyway?",
-        "released": "Attempt released. The status was re-read."
+        "released": "Attempt released. The status was re-read.",
+        "triggerPay": "Approve & pay {amount}"
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",
@@ -2446,6 +2448,17 @@
       "legacyConfirmCard": "Refund {amount} to your card",
       "blocked": "A withdrawal you started is still being checked. Please settle it on this page first.",
       "legacyWithdrawCard": "Withdraw {amount} to your card"
+    },
+    "admin": {
+      "action": "Action",
+      "legs": "Legs · {count}",
+      "requested": "Requested",
+      "userReceives": "User receives",
+      "activity": "Activity",
+      "activityLoading": "Loading activity…",
+      "activityEmpty": "No activity recorded yet.",
+      "activityMore": "See the full audit trail",
+      "requestedBy": "Requested by {name}"
     }
   },
   "status": {
