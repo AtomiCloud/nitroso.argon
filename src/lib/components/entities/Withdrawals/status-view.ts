@@ -3,7 +3,7 @@ import { isPiecesFlow } from './approval';
 import { withdrawalInFlight } from './live-status';
 import { payoutReceiptUrl } from './payout';
 import { cardLabel } from './pieces/badges';
-import { isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
+import { CARD_REFUND_RETURN_STUCK, isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
 import { isCardRefund, withdrawalNet } from './withdrawal';
 
 /**
@@ -236,13 +236,19 @@ function outcomeOf(w: WithdrawalRes, rail: Rail, t: Totals): Outcome {
   const pieces = isPiecesFlow(p);
   const legs = legsOf(w);
   const returned = legs.some(l => l.status === 'ReturnedToWallet');
-  // a refusal whose money has not come back yet
+  // a refusal whose money is on its way back to the wallet: only a SINGLE-source card withdrawal, and only when zinc
+  // says so (a failed leg of an older mixed withdrawal is resolved by an admin, it never goes back by itself)
   const refusing =
     pieces &&
-    rail !== 'paynow' &&
-    (isReturningToWallet(w) || legs.some(l => l.rail === 'Card' && l.status === 'Failed' && !l.absorbedByFee));
+    rail === 'card' &&
+    withdrawalSource(w)?.kind === 'card' &&
+    (isReturningToWallet(w) || p.manualReason === CARD_REFUND_RETURN_STUCK);
   if (status === 'Completed') {
-    if (returned) return t.net != null && t.net > 0 ? 'partial' : 'refused';
+    if (returned) {
+      // the amounts must add up before anything is promised about the wallet
+      if (!t.consistent) return 'review';
+      return t.net != null && t.net > 0 ? 'partial' : 'refused';
+    }
     return rail === 'card' ? 'refunded' : rail === 'paynow' ? 'paid' : 'completed';
   }
   if (refusing) return 'returning';
@@ -289,6 +295,8 @@ function titleOf(outcome: Outcome, rail: Rail): Msg {
 }
 
 function lineOf(outcome: Outcome, live: boolean, canWithdraw: boolean): StatusLine {
+  // asking for the customer's details matters more than "updating"
+  if (outcome === 'needsDetails') return 'details';
   if (live) return 'live';
   switch (outcome) {
     case 'pending':
@@ -306,8 +314,6 @@ function lineOf(outcome: Outcome, live: boolean, canWithdraw: boolean): StatusLi
     case 'rejected':
     case 'cancelled':
       return 'wallet';
-    case 'needsDetails':
-      return 'details';
     case 'inFlight':
       return 'checking';
   }
@@ -524,14 +530,24 @@ function rowsOf(outcome: Outcome, t: Totals, gross: number): AmountRow[] {
       row('withdrawals.timeline.rows.backInWallet', gross, { total: true }),
     ];
   }
-  if (outcome === 'refused' || outcome === 'returning') {
+  if (outcome === 'returning') {
+    // nothing is back in the wallet yet: no total, no fee claim
+    return [
+      withdrawn,
+      row('withdrawals.timeline.rows.backInWallet', null, {
+        textKey: 'withdrawals.timeline.rows.onItsWay',
+        total: true,
+      }),
+    ];
+  }
+  if (outcome === 'refused') {
     const kept = t.retained > 0;
     return [
       withdrawn,
       kept
         ? row('withdrawals.timeline.rows.fee', t.retained, { negative: true })
         : row('withdrawals.timeline.rows.fee', null, { textKey: 'withdrawals.timeline.rows.refunded' }),
-      row('withdrawals.timeline.rows.backInWallet', t.consistent ? t.back : gross, { total: true }),
+      row('withdrawals.timeline.rows.backInWallet', t.back, { total: true }),
     ];
   }
   if (!t.consistent || t.fee == null || t.net == null) return [withdrawn];
@@ -543,7 +559,8 @@ function rowsOf(outcome: Outcome, t: Totals, gross: number): AmountRow[] {
 
 function heroOf(outcome: Outcome, t: Totals, gross: number): number {
   if (outcome === 'rejected' || outcome === 'cancelled') return gross;
-  if (outcome === 'refused' || outcome === 'returning') return t.consistent && t.back > 0 ? t.back : gross;
+  if (outcome === 'refused') return t.back;
+  if (outcome === 'returning') return gross;
   return t.consistent && t.net != null ? t.net : gross;
 }
 
@@ -578,7 +595,7 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
   const receiptPending =
     rail === 'paynow' && receipts.length === 0 && (outcome === 'pending' || outcome === 'inFlight');
 
-  const canWithdraw = (outcome === 'refused' || outcome === 'partial') && t.back > 0;
+  const canWithdraw = (outcome === 'refused' || outcome === 'partial') && t.consistent && t.back > 0;
   return {
     rail,
     outcome,

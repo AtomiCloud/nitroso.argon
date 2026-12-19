@@ -2311,7 +2311,7 @@
       "withdrawByPayNow": "Keluarkan {amount} melalui PayNow",
       "title": {
         "inFlight": {
-          "paynow": "Dihantar ke bank anda",
+          "paynow": "Sedang dihantar ke bank anda",
           "card": "Bayaran balik dalam perjalanan",
           "mixed": "Wang anda dalam perjalanan"
         },
@@ -2339,7 +2339,7 @@
       "step": {
         "requested": "Dimohon",
         "approved": "Diluluskan",
-        "sendingPayNow": "Dihantar melalui PayNow",
+        "sendingPayNow": "Sedang dihantar melalui PayNow",
         "sentPayNow": "Telah dihantar melalui PayNow",
         "paid": "Dibayar",
         "paidDone": "Dibayar",
@@ -2353,7 +2353,7 @@
         "backOnCard": "Kembali ke kad anda",
         "backOnCardDone": "Telah kembali ke kad anda",
         "backOnCardPart": "Kembali ke kad anda",
-        "cardRefused": "Kad menolak",
+        "cardRefused": "Kad menolak bayaran balik",
         "returning": "Memulangkan wang ke dompet anda",
         "feeRefundedBack": "Yuran dipulangkan, wang kembali ke dompet",
         "partRefused": "Satu bayaran balik ditolak",
@@ -2391,7 +2391,8 @@
         "youReceive": "Anda terima",
         "backInWallet": "Kembali ke dompet anda",
         "notCharged": "tidak dicaj",
-        "refunded": "dipulangkan"
+        "refunded": "dipulangkan",
+        "onItsWay": "dalam perjalanan"
       },
       "state": {
         "done": "Selesai",

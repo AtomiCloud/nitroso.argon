@@ -63,6 +63,9 @@
                     </a>
                     <h1 class="text-lg font-semibold text-foreground">{$_('withdrawals.timeline.pageTitle', { locale: $lang })}</h1>
                 </div>
+                {#if isOwner($page.data.session)}
+                    <a class="mb-3 self-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
+                {/if}
                 {#if !loaded}
                     <Loader/>
                 {:else if withdrawal}

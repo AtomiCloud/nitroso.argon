@@ -2391,7 +2391,8 @@
         "youReceive": "You receive",
         "backInWallet": "Back in your wallet",
         "notCharged": "not charged",
-        "refunded": "refunded"
+        "refunded": "refunded",
+        "onItsWay": "on its way"
       },
       "state": {
         "done": "Done",

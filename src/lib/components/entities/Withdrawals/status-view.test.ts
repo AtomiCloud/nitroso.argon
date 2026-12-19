@@ -601,3 +601,71 @@ describe('formatPhone', () => {
     expect(formatPhone('  ')).toBe('');
   });
 });
+
+describe('review fixes: a refusal is only promised when zinc says the money goes back', () => {
+  it('returning: no "Back in your wallet S$0.00" and no fee claim; the amount is the withdrawn one', () => {
+    const v = buildStatusView(
+      card(
+        'Processing',
+        'Failed',
+        { definitivelyFailed: true, refund: { ...createdRefund, status: 'Failed' } },
+        { manualReason: 'card_refund_returning' },
+      ),
+    );
+    expect(v.outcome).toBe('returning');
+    expect(v.hero).toBe(30);
+    expect(v.rows.map(r => [r.label.split('.').pop(), r.money, r.textKey?.split('.').pop() ?? null])).toEqual([
+      ['withdrawn', 30, null],
+      ['backInWallet', null, 'onItsWay'],
+    ]);
+    expect(v.withdrawByPayNow).toBeNull();
+  });
+
+  it('an older mixed withdrawal with a failed card leg is parked for a person, never "returning to the wallet"', () => {
+    const v = buildStatusView(WITHDRAWALS[WID.cardFailed]());
+    expect(v.rail).toBe('mixed');
+    expect(v.outcome).toBe('review');
+    expect(JSON.stringify(v)).not.toContain('Card refused');
+    const w = WITHDRAWALS[WID.cardFailed]();
+    w.principal.status = { status: 'Processing' } as never;
+    expect(buildStatusView(w).outcome).not.toBe('returning');
+  });
+
+  it('a single-source failed leg that is not confirmed as returning is "review" or in flight, not a refusal', () => {
+    const failedLeg = {
+      status: 'Failed' as const,
+      definitivelyFailed: false,
+      refund: { ...createdRefund, status: 'Created' },
+    };
+    expect(
+      buildStatusView(card('RequireManualIntervention', 'Failed', failedLeg, { manualReason: 'payout_unknown' }))
+        .outcome,
+    ).toBe('review');
+    expect(
+      buildStatusView(
+        card('RequireManualIntervention', 'Failed', failedLeg, { manualReason: 'manual_resolution_claimed' }),
+      ).outcome,
+    ).toBe('review');
+    expect(buildStatusView(card('Processing', 'Failed', failedLeg)).outcome).toBe('inFlight');
+  });
+
+  it('returned money whose amounts do not add up promises nothing: no button, no wallet total', () => {
+    const w = card('Completed', 'ReturnedToWallet', returnedLeg(), {});
+    w.principal.record.amount = 0;
+    const v = buildStatusView(w);
+    expect(v.outcome).toBe('review');
+    expect(v.withdrawByPayNow).toBeNull();
+    const partial = WITHDRAWALS[WID.singleReturned]();
+    partial.principal.record.amount = 20;
+    const p = buildStatusView(partial);
+    expect(p.withdrawByPayNow).toBeNull();
+    expect(p.outcome).toBe('review');
+  });
+
+  it('asking for PayNow details wins over "Updating automatically"', () => {
+    const w = payNow('RequireManualIntervention', 'Processing', {}, { manualReason: 'paynow_details_required' });
+    const v = buildStatusView(w);
+    expect(v.outcome).toBe('needsDetails');
+    expect(v.line).toBe('details');
+  });
+});

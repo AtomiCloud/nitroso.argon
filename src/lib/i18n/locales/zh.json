@@ -2308,7 +2308,7 @@
       "ref": "编号 {ref}",
       "receiptNumbered": "下载收据 {n}（PDF）",
       "receiptPending": "付款后即可下载收据",
-      "withdrawByPayNow": "用 PayNow 提取 {amount}",
+      "withdrawByPayNow": "通过 PayNow 提款 {amount}",
       "title": {
         "inFlight": {
           "paynow": "正在转入您的银行账户",
@@ -2391,7 +2391,8 @@
         "youReceive": "您将收到",
         "backInWallet": "退回钱包",
         "notCharged": "不收取",
-        "refunded": "已退还"
+        "refunded": "已退还",
+        "onItsWay": "退回中"
       },
       "state": {
         "done": "已完成",

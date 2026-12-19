@@ -100,8 +100,8 @@
                 <AlertTriangle class="h-7 w-7"/>
             {/if}
         </div>
-        <p class="mt-2 flex items-start font-bold leading-none tracking-tight tabular-nums text-foreground" data-testid="status-amount"
-           aria-label={formatSgd(view.hero, $lang)}>
+        <p class="mt-2 flex items-start font-bold leading-none tracking-tight tabular-nums text-foreground" data-testid="status-amount">
+            <span class="sr-only">{formatSgd(view.hero, $lang)}</span>
             <span class="mr-1 mt-1 text-xl font-semibold text-muted-foreground" aria-hidden="true">S$</span>
             <span class="text-5xl sm:text-6xl" aria-hidden="true">{sgdNumber(view.hero, $lang)}</span>
         </p>
@@ -158,6 +158,16 @@
         </dl>
         <p class="text-xs text-muted-foreground" data-testid="status-ref">{$_('withdrawals.timeline.ref', {locale: $lang, values: {ref: p.id.slice(0, 8).toUpperCase()}})}</p>
     </div>
+
+    {#if !pieces && (p.complete?.note || p.complete?.receipt)}
+        <!-- a legacy withdrawal completed by hand: the proof the team uploaded, as before the redesign -->
+        <div class="flex flex-col gap-3" data-testid="status-manual-proof">
+            {#if p.complete.note}<p class="break-words text-sm text-muted-foreground">{p.complete.note}</p>{/if}
+            {#if p.complete.receipt}
+                <img src={p.complete.receipt} alt={$_('withdrawals.card.receiptAlt', {locale: $lang})} class="w-full rounded-lg border border-border">
+            {/if}
+        </div>
+    {/if}
 
     {#if showDetailsForm}
         <div class="rounded-2xl border border-border p-4 [&_button]:h-11" data-testid="pending-details">

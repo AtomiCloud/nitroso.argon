@@ -139,3 +139,35 @@ describe('customer status page', () => {
     expect(render(WITHDRAWALS[WID.completed]())).not.toContain('data-testid="pending-details"');
   });
 });
+
+describe('legacy withdrawals completed by hand', () => {
+  it('still show the uploaded receipt and the note to the customer', () => {
+    const w = WITHDRAWALS[WID.legacy]();
+    w.principal.status = { status: 'Completed' } as never;
+    w.principal.complete = {
+      completedAt: '2026-12-02T03:00:00Z',
+      note: 'Paid by hand',
+      receipt: 'https://example.com/manual.png',
+    } as never;
+    const html = render(w);
+    expect(html).toContain('data-testid="status-manual-proof"');
+    expect(html).toContain('Paid by hand');
+    expect(html).toContain('https://example.com/manual.png');
+    expect(render(WITHDRAWALS[WID.legacy]())).not.toContain('status-manual-proof');
+  });
+});
+
+describe('a refused card that is still returning', () => {
+  it('does not show a wallet total of S$0.00', () => {
+    const w = WITHDRAWALS[WID.singleCard]();
+    w.principal.status = { status: 'Processing' } as never;
+    w.principal.manualReason = 'card_refund_returning';
+    w.legs![0].status = 'Failed';
+    w.legs![0].definitivelyFailed = true;
+    const html = render(w);
+    expect(html).toContain('Putting your money back in your wallet');
+    expect(html).toContain('on its way');
+    expect(html).not.toContain('S$0.00');
+    expect(html).not.toContain('data-testid="withdraw-by-paynow"');
+  });
+});
