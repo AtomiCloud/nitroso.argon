@@ -2434,7 +2434,7 @@
       "change": "更改",
       "changeLabel": "正在从 {source} 提款。更改收款方式",
       "max": "全部",
-      "exceeds": "超出可提金额，最多 {max}。",
+      "exceeds": "这里最多可提 {max}。",
       "quoteLine": "手续费 {fee} · 您将收到 {net}",
       "payNowHint": "款项将转入与此 PayNow 手机号绑定的银行账户，姓名必须与该账户一致。",
       "confirmPayNow": "通过 PayNow 提款 {amount}",
@@ -2442,7 +2442,8 @@
       "cardStatement": "银行卡账单上显示为 AIRWALLEX",
       "breakdown": "查看明细",
       "legacyConfirmCard": "退款 {amount} 到您的银行卡",
-      "blocked": "您之前发起的一笔提款仍在核实中，请先在本页处理完毕。"
+      "blocked": "您之前发起的一笔提款仍在核实中，请先在本页处理完毕。",
+      "legacyWithdrawCard": "提款 {amount} 到您的银行卡"
     }
   },
   "status": {

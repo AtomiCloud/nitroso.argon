@@ -96,6 +96,7 @@
         const r = rows.find(x => x.key === key);
         if (!r || r.disabled || !editable) return;
         picking = false;
+        void focusSummary();
         if (selected === key) return;
         selected = key;
         // NEVER prefill the balance: the amount starts empty and nothing is quoted until the customer types
@@ -103,19 +104,17 @@
         amountText = "";
         amountTouched = false;
         rejected = null;
-        void focusAmount();
     }
 
-    async function focusAmount() {
+    // the focused button goes away when the view switches: move focus to its counterpart so Tab stays in the sheet
+    async function focusSummary() {
         await tick();
-        document.getElementById("src-amount")?.focus();
+        document.querySelector<HTMLElement>('[data-testid="source-summary"]')?.focus();
     }
-    /** the one explicit way to fill the whole balance of the chosen row */
-    function withdrawAll() {
-        if (!row || !editable) return;
-        amountText = (row.availableCents / 100).toFixed(2);
-        amountTouched = true;
-        rejected = null;
+    async function openPicker() {
+        picking = true;
+        await tick();
+        document.querySelector<HTMLElement>(`[data-testid="source-${selected ?? ''}"]`)?.focus();
     }
     $: isWholeBalance = row != null && amountCheck != null && amountCheck.error == null && amountCheck.cents === row.availableCents;
 
@@ -385,6 +384,17 @@
         </div>
     {/if}
 
+    {#if problemText}
+        <div class="flex flex-col gap-1" role="alert">
+            {#if definitivelyRefused}
+                <p class="text-sm font-medium text-destructive" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
+            {/if}
+            <p class="text-sm text-destructive" data-testid="create-problem">{problemText}</p>
+        </div>
+    {/if}
+    <!-- shown on both views (boxes and amount): a lost or refused create must always be explained in the sheet -->
+    <UnresolvedCreate {owner} on:created={() => setOpen(false)} on:refused={() => loadSources()}/>
+
     {#if !listingReady}
         <!-- nothing can be picked until a fresh, valid listing is in -->
     {:else if picking || !row}
@@ -441,7 +451,7 @@
                 data-testid="source-summary"
                 disabled={!editable || rows.length < 2}
                 aria-label={$_('withdrawals.sheet.changeLabel', {locale: $lang, values: {source: box ? boxName(box, $lang) : ''}})}
-                on:click={() => (picking = true)}>
+                on:click={openPicker}>
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {row.kind === 'card' ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200'}" aria-hidden="true">
                 {#if row.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
             </span>
@@ -539,16 +549,6 @@
                 </Alert.Description>
             </Alert.Root>
         {/if}
-
-        {#if problemText}
-            <div class="flex flex-col gap-1" role="alert">
-                {#if definitivelyRefused}
-                    <p class="text-sm font-medium text-destructive" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
-                {/if}
-                <p class="text-sm text-destructive" data-testid="create-problem">{problemText}</p>
-            </div>
-        {/if}
-        <UnresolvedCreate {owner} on:created={() => setOpen(false)} on:refused={() => loadSources()}/>
 
         <Button class="h-14 w-full rounded-2xl text-base font-semibold [@media(max-height:640px)]:h-12" on:click={confirm} disabled={blocker != null && blocker !== 'quoteExpired'} data-testid="confirm">
             {#if submitting}

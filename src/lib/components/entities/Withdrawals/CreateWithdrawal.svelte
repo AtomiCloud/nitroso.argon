@@ -339,9 +339,15 @@
     $: amountError = taints.amount === true ? errors.find(e => e.path.join(".") === "amount")?.message ?? null : null;
     $: typedCents = textToCents(amountText);
     // the one button states the exact action once the form is valid
-    $: submitLabel = isValid && methodAvailable && typedCents != null && typedCents > 0
-        ? $_(method === "PayNow" ? 'withdrawals.sheet.confirmPayNow' : 'withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
-        : $_('withdrawals.sheet.title', {locale: $lang});
+    // PayNow: the gross leaving the wallet. Card: what lands on the card (net of the same fee the fee line shows);
+    // while the fee is unknown the card label states the gross as a withdrawal, never as the refund amount.
+    $: submitLabel = !(isValid && methodAvailable && typedCents != null && typedCents > 0)
+        ? $_('withdrawals.sheet.title', {locale: $lang})
+        : method === "PayNow"
+            ? $_('withdrawals.sheet.confirmPayNow', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
+            : feeInfo != null
+                ? $_('withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(isZeroFee(feeInfo) ? typedCents / 100 : netAmount, $lang)}})
+                : $_('withdrawals.sheet.legacyWithdrawCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}});
 </script>
 
 {#if showTrigger}

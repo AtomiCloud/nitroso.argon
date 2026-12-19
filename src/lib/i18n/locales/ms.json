@@ -2434,7 +2434,7 @@
       "change": "Tukar",
       "changeLabel": "Mengeluarkan daripada {source}. Tukar ke mana wang dihantar",
       "max": "Maks",
-      "exceeds": "Itu melebihi baki di sini. Sehingga {max}.",
+      "exceeds": "Anda boleh keluarkan sehingga {max} dari sini.",
       "quoteLine": "Caj {fee} · Anda terima {net}",
       "payNowHint": "Kami menghantar wang ke akaun bank yang dipautkan kepada nombor mudah alih PayNow ini. Nama mesti sepadan dengan akaun itu.",
       "confirmPayNow": "Keluarkan {amount} melalui PayNow",
@@ -2442,7 +2442,8 @@
       "cardStatement": "Dipaparkan pada penyata kad anda sebagai AIRWALLEX",
       "breakdown": "Lihat pecahan",
       "legacyConfirmCard": "Bayar balik {amount} ke kad anda",
-      "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu."
+      "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu.",
+      "legacyWithdrawCard": "Keluarkan {amount} ke kad anda"
     }
   },
   "status": {

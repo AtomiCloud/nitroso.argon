@@ -282,7 +282,7 @@ describe('choosing a source and an amount', () => {
     await type(amountInput(), '30.01');
     await settleQuote();
     expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(
-      `more than this has. Up to ${sgd(30)}`,
+      `You can withdraw up to ${sgd(30)} from here.`,
     );
     expect(mocks.quote.mock.calls.length).toBe(before);
     expect(confirmButton().disabled).toBe(true);
@@ -705,5 +705,49 @@ describe('wallet redesign B: the withdraw sheet', () => {
   it('a card withdrawal notes how it shows on the statement', async () => {
     await openFilled('10');
     expect(document.querySelector('[data-testid="card-statement-note"]')!.textContent).toContain('AIRWALLEX');
+  });
+});
+
+describe('wallet redesign B: a lost or refused create is always explained in the sheet', () => {
+  const reopen = async () => {
+    document.querySelector<HTMLButtonElement>('[data-testid="withdraw-sheet"] button[aria-label="Close"]')!.click();
+    await settle();
+    expect(document.querySelector('[data-testid="withdraw-sheet"]')).toBeNull();
+    [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Make a Withdrawal'))!.click();
+    await settle();
+  };
+
+  it('5xx create, close, reopen: the sheet opens on the boxes AND shows the "not sure / try again" panel', async () => {
+    mocks.create = fn(() => fail(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 }));
+    await openFilled();
+    confirmButton().click();
+    await settle();
+    await reopen();
+    const sheet = document.querySelector('[data-testid="withdraw-sheet"]')!;
+    expect(sheet.querySelector('[data-testid="sources"]')).not.toBeNull();
+    expect(sheet.querySelector('[data-testid="retry-lost"]')).not.toBeNull();
+    expect(sheet.textContent).toContain('We are not sure yet whether your withdrawal went through');
+  });
+
+  it('a definitive refusal that sends the sheet back to the boxes still says nothing was withdrawn', async () => {
+    mocks.create = fn(() => fail(400, problemBody('source_not_found')));
+    await openFilled();
+    // the chosen source is gone from the fresh listing: the sheet goes back to the boxes
+    mocks.sources = fn(() => ok({ ...LISTING, sources: LISTING.sources.filter(s => s.key !== VISA) }));
+    confirmButton().click();
+    await settle();
+    const sheet = document.querySelector('[data-testid="withdraw-sheet"]')!;
+    expect(sheet.querySelector('[data-testid="create-problem"]')).not.toBeNull();
+    expect(sheet.querySelector('[data-testid="create-failed-safe"]')!.textContent).toContain('Nothing was withdrawn');
+  });
+
+  it('switching views keeps focus inside the sheet', async () => {
+    await open();
+    document.querySelector<HTMLButtonElement>('[data-testid="source-continue"]')!.click();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('source-summary');
+    document.querySelector<HTMLButtonElement>('[data-testid="source-summary"]')!.click();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(`source-${VISA}`);
   });
 });

@@ -2434,7 +2434,7 @@
       "change": "Change",
       "changeLabel": "Withdrawing from {source}. Change where the money goes",
       "max": "Max",
-      "exceeds": "That is more than this has. Up to {max}.",
+      "exceeds": "You can withdraw up to {max} from here.",
       "quoteLine": "Fee {fee} · You receive {net}",
       "payNowHint": "We send the money to the bank account linked to this PayNow mobile. The name must match that account.",
       "confirmPayNow": "Withdraw {amount} by PayNow",
@@ -2442,7 +2442,8 @@
       "cardStatement": "Shows on your card statement as AIRWALLEX",
       "breakdown": "See the breakdown",
       "legacyConfirmCard": "Refund {amount} to your card",
-      "blocked": "A withdrawal you started is still being checked. Please settle it on this page first."
+      "blocked": "A withdrawal you started is still being checked. Please settle it on this page first.",
+      "legacyWithdrawCard": "Withdraw {amount} to your card"
     }
   },
   "status": {
