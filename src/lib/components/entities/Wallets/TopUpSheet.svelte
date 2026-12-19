@@ -67,6 +67,8 @@
     $: depDesc = depositFee != null && !isZeroFee(depositFee) ? describeFee(depositFee, $_, $lang) : null;
     $: wdDesc = withdrawFee != null && !isZeroFee(withdrawFee) ? describeFee(withdrawFee, $_, $lang) : null;
     $: showWithdrawLine = !isZeroFee(withdrawFee);
+    // "No fee" is a promise: only once the deposit fee is KNOWN to be zero (not while loading, not if it failed)
+    $: depositFeeIsZero = depositFee != null && isZeroFee(depositFee);
 
     $: cents = textToCents(value);
     $: check = checkAmount(cents, {min: TOPUP_MIN, max: TOPUP_MAX});
@@ -96,6 +98,7 @@
         }), $_('wallets.deposit.initError', { locale: $lang }))
             .match({
                 err: e => {
+                    submitting = false;
                     console.error(e);
                     toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('wallets.deposit.initError', { locale: $lang })));
                 },
@@ -109,9 +112,9 @@
                         failUrl: `${config.baseUrl}/wallets/deposit/failed`,
                         cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
                     })
+                    // stay "submitting" while the browser leaves for the hosted page: a second tap must not make a second payment intent
                 }
             });
-        submitting = false;
     }
 
     function onKeydown(e: KeyboardEvent) {
@@ -135,7 +138,7 @@
                 {$_('wallets.topup.max', { locale: $lang, values: { amount: formatSgd(TOPUP_MAX, $lang) } })}
             {:else if depDesc != null}
                 {$_('wallets.deposit.feeNoticeDeposit', { locale: $lang, values: { desc: depDesc } })}
-            {:else if check === 'ok'}
+            {:else if check === 'ok' && depositFeeIsZero}
                 {$_('wallets.topup.noFee', { locale: $lang, values: { amount: amountText } })}
             {:else}
                 {$_('wallets.topup.minHint', { locale: $lang, values: { amount: formatSgd(TOPUP_MIN, $lang) } })}

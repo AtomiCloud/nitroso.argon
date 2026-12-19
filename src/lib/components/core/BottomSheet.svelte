@@ -4,7 +4,7 @@
      * dialog from `sm` up. Closes on the X, the backdrop and Escape; keeps Tab
      * inside while open and gives focus back to whatever opened it.
      */
-    import {createEventDispatcher, tick} from "svelte";
+    import {createEventDispatcher, onDestroy, tick} from "svelte";
     import {X} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
@@ -19,6 +19,8 @@
 
     let panel: HTMLDivElement | null = null;
     let opener: Element | null = null;
+    // the page's own overflow before we locked it, restored on close (and if we are destroyed while open)
+    let savedOverflow: string | null = null;
     let wasOpen = false;
 
     $: if (open !== wasOpen) {
@@ -30,14 +32,24 @@
     async function onOpen() {
         if (typeof document === "undefined") return;
         opener = document.activeElement;
+        savedOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
         await tick();
         panel?.focus();
     }
 
+    function unlockScroll() {
+        if (typeof document === "undefined" || savedOverflow === null) return;
+        document.body.style.overflow = savedOverflow;
+        savedOverflow = null;
+    }
+
+    // e.g. browser Back while the sheet is up: the next page must still scroll
+    onDestroy(unlockScroll);
+
     function onClosed() {
         if (typeof document === "undefined") return;
-        document.body.style.overflow = "";
+        unlockScroll();
         if (opener instanceof HTMLElement) opener.focus();
         opener = null;
     }

@@ -27,7 +27,7 @@ describe('wallet header', () => {
     expect(t).toContain('Wallet balance');
     expect(t).toContain('S$ 182.50');
     expect(t).toContain('Usable S$170.00');
-    expect(t).toContain('Held S$12.50');
+    expect(t).toContain('Held (Money held for a withdrawal) S$12.50');
     expect(t).not.toContain('In bookings');
   });
 

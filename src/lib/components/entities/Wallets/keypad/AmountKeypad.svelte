@@ -58,8 +58,9 @@
     <div class="flex flex-col items-center gap-1 pt-1">
         <output class="flex items-start justify-center font-semibold tabular-nums leading-none"
                 aria-live="polite"
-                aria-label={`${label}: S$${shown}`}
-                data-testid="amount-display">
+                data-testid="amount-display"
+                data-value={value}>
+            <span class="sr-only">{label}: S${shown}</span>
             <span class="mr-1 mt-1.5 text-2xl text-muted-foreground" aria-hidden="true">S$</span>
             <span class="text-[clamp(2.75rem,14vw,3.75rem)] [@media(max-height:640px)]:text-[2.5rem] tracking-tight {empty ? 'text-muted-foreground/50' : ''}" aria-hidden="true">{shown}</span>
             <span class="caret ml-1 mt-1 w-[3px] self-stretch rounded-full bg-[#f5b324]" aria-hidden="true"></span>

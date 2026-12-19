@@ -42,7 +42,7 @@
                 <dd class="font-semibold tabular-nums" data-testid="wallet-usable">{formatSgd(t.usable, $lang)}</dd>
             </div>
             <div class="flex gap-1.5" title={$_('wallets.home.heldHint', { locale: $lang })}>
-                <dt class="text-white/70">{$_('wallets.home.held', { locale: $lang })}</dt>
+                <dt class="text-white/70">{$_('wallets.home.held', { locale: $lang })}<span class="sr-only"> ({$_('wallets.home.heldHint', { locale: $lang })})</span></dt>
                 <dd class="font-semibold tabular-nums" data-testid="wallet-held">{formatSgd(t.held, $lang)}</dd>
             </div>
             {#if t.inBookings > 0}

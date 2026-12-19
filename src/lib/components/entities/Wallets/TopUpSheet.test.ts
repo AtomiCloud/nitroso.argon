@@ -21,9 +21,10 @@ vi.mock('../../../../store', async () => {
   const { writable } = await import('svelte/store');
   return { api: writable({ vPaymentCreate, vFeeDetail: getFee }), problem: writable(null) };
 });
+const fees = vi.hoisted(() => ({ deposit: null as unknown }));
 vi.mock('$lib/api/fee', async () => {
   const real = await vi.importActual<typeof import('$lib/api/fee')>('$lib/api/fee');
-  return { ...real, loadFee: vi.fn(async () => null) };
+  return { ...real, loadFee: vi.fn(async (_api: unknown, type: string) => (type === 'Deposit' ? fees.deposit : null)) };
 });
 vi.mock('airwallex-payment-elements', () => ({
   default: { loadAirwallex: vi.fn(), redirectToCheckout: (...a: unknown[]) => redirectToCheckout(...a) },
@@ -44,6 +45,8 @@ afterEach(() => {
   mounted = null;
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  fees.deposit = null;
+  document.body.style.overflow = '';
 });
 
 async function open() {
@@ -57,7 +60,7 @@ async function open() {
 const q = (sel: string) => document.querySelector(sel) as HTMLElement;
 const key = (k: string) => q(`[data-key="${k}"]`);
 const submit = () => q('[data-testid="topup-submit"]') as HTMLButtonElement;
-const display = () => q('[data-testid="amount-display"]').getAttribute('aria-label');
+const display = () => q('[data-testid="amount-display"] .sr-only').textContent;
 async function tap(...keys: string[]) {
   for (const k of keys) {
     key(k).click();
@@ -156,5 +159,56 @@ describe('Top up sheet', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await tick();
     expect(vPaymentCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('Top up sheet: review fixes', () => {
+  it('says "No fee" only once the deposit fee is known to be zero', async () => {
+    await open();
+    await tap('2', '0');
+    // fee unknown (failed / loading): no promise about fees
+    expect(q('[data-testid="topup-hint"]').textContent).not.toContain('No fee');
+    mounted?.$destroy();
+    document.body.innerHTML = '';
+    fees.deposit = { percentage: 0, flatAmount: 0, cap: null };
+    await open();
+    await vi.waitFor(async () => {
+      await tap('backspace', 'backspace', '2', '0');
+      expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('No fee · S$20.00 lands in your wallet');
+    });
+  });
+
+  it('a double tap makes ONE payment intent, and the button stays busy while leaving for checkout', async () => {
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await tap('2', '0');
+    submit().click();
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    await tick();
+    expect(vPaymentCreate).toHaveBeenCalledTimes(1);
+    expect(submit().disabled).toBe(true);
+  });
+
+  it('a failed payment intent gives the button back', async () => {
+    vPaymentCreate.mockRejectedValue(new TypeError('Failed to fetch'));
+    await open();
+    await tap('2', '0');
+    submit().click();
+    await vi.waitFor(() => expect(submit().disabled).toBe(false));
+    expect(redirectToCheckout).not.toHaveBeenCalled();
+  });
+
+  it('Escape closes; the page scroll lock is undone, also if the sheet is destroyed while open', async () => {
+    document.body.style.overflow = 'auto';
+    await open();
+    expect(document.body.style.overflow).toBe('hidden');
+    const closed = vi.fn();
+    (mounted as unknown as { $on(e: string, f: () => void): void }).$on('close', closed);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(closed).toHaveBeenCalled();
+    mounted?.$destroy();
+    mounted = null;
+    expect(document.body.style.overflow).toBe('auto');
   });
 });

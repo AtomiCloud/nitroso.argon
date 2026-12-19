@@ -1404,7 +1404,7 @@
     "home": {
       "balance": "钱包余额",
       "usable": "可用",
-      "held": "冻结",
+      "held": "提款中",
       "heldHint": "为提款冻结的金额",
       "inBookings": "预订中",
       "topUp": "充值",
