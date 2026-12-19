@@ -329,7 +329,7 @@ describe('create', () => {
     await settle();
     expect(document.querySelector('[data-testid="quote-changed"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="quote-fee"]')!.textContent).toContain(money(fresh.totalFee));
-    expect(confirmButton().textContent).toContain('Confirm new amount: Refund');
+    expect(confirmButton().textContent).toContain('Confirm new amounts: Withdraw');
     expect(confirmButton().disabled).toBe(true);
     // nothing was sent again on the customer's behalf
     expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -517,7 +517,9 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     await settleQuote();
     expect(mocks.quote).toHaveBeenCalledTimes(1);
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 1 });
-    expect(confirmButton().textContent).toContain(`Withdraw ${money(1)} by PayNow`);
+    expect(confirmButton().textContent).toContain(
+      `Withdraw ${money(1)} by PayNow (you receive ${money(quoteOf('paynow', 1).totalNet)})`,
+    );
     expect(document.querySelector('[data-testid="whole-balance-note"]')).toBeNull();
     await fillPayNow();
     confirmButton().click();
@@ -528,7 +530,9 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
 
   it('a card Confirm names the card and the quoted amount', async () => {
     await openFilled('28.8');
-    expect(confirmButton().textContent).toContain(`Refund ${money(28.8)} to Visa •••• 4242`);
+    expect(confirmButton().textContent).toContain(
+      `Withdraw ${money(28.8)} to Visa •••• 4242 (you receive ${money(quoteOf(VISA, 28.8).totalNet)})`,
+    );
   });
 
   it('"Withdraw all" fills the whole available, quotes it, and says it is the whole balance', async () => {
@@ -600,7 +604,7 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     });
     await type(amountInput(), '5');
     await settleQuote();
-    expect(confirmButton().textContent).toContain(`Refund ${money(5)} to`);
+    expect(confirmButton().textContent).toContain(`Withdraw ${money(5)} to`);
     await type(amountInput(), '6');
     expect(confirmButton().disabled).toBe(true);
     expect(confirmButton().textContent).not.toContain('S$5.00');

@@ -122,9 +122,10 @@
     $: confirmText = quote && quoteMatchesRequest(quote, request) ? confirmLabel(confirmAction(quote), $lang) : null;
     function confirmLabel(a: ReturnType<typeof confirmAction>, locale: typeof $lang): string {
         const amount = formatMoney(a.gross, locale);
+        const net = formatMoney(a.net, locale);
         return a.rail === 'paynow'
-            ? $_('withdrawals.pieces.confirmPayNow', {locale, values: {amount}})
-            : $_('withdrawals.pieces.confirmCard', {locale, values: {amount, card: a.card || $_(CARD_UNKNOWN_KEY, {locale})}});
+            ? $_('withdrawals.pieces.confirmPayNow', {locale, values: {amount, net}})
+            : $_('withdrawals.pieces.confirmCard', {locale, values: {amount, net, card: a.card || $_(CARD_UNKNOWN_KEY, {locale})}});
     }
 
     // PayNow details: always asked on the PayNow row ---------------------------

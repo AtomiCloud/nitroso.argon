@@ -201,10 +201,10 @@ export function quoteMatchesRequest(
 
 /** What the Confirm button states, taken from the QUOTE (never from the typed text): rail, gross and card. */
 export function confirmAction(
-  quote: Pick<WithdrawalQuoteRes, 'totalGross' | 'source'>,
-): { rail: 'paynow'; gross: number } | { rail: 'card'; gross: number; card: string } {
+  quote: Pick<WithdrawalQuoteRes, 'totalGross' | 'totalNet' | 'source'>,
+): { rail: 'paynow'; gross: number; net: number } | { rail: 'card'; gross: number; net: number; card: string } {
   const src: unknown = quote.source;
   const card = isObject(src) && isObject(src.card) ? (src.card as unknown as PieceCardRes) : null;
-  if (isObject(src) && src.kind === 'paynow') return { rail: 'paynow', gross: quote.totalGross };
-  return { rail: 'card', gross: quote.totalGross, card: cardLabel(card) };
+  if (isObject(src) && src.kind === 'paynow') return { rail: 'paynow', gross: quote.totalGross, net: quote.totalNet };
+  return { rail: 'card', gross: quote.totalGross, net: quote.totalNet, card: cardLabel(card) };
 }
