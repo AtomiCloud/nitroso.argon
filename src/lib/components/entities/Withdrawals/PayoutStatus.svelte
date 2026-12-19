@@ -56,11 +56,12 @@
             <span>{$_('withdrawals.payout.label', {locale: $lang})}</span>
             <Badge class={PAYOUT_STAGE_BADGE[stage]}>{$_(PAYOUT_STAGE_I18N[stage], {locale: $lang})}</Badge>
             {#if showRefresh}
-                <Button variant="outline" size="sm" on:click={refresh} disabled={refreshing}>
+                <!-- a fallback: the server re-checks by itself and the page updates on its own -->
+                <Button variant="link" size="sm" class="h-auto p-0" on:click={refresh} disabled={refreshing} data-testid="payout-refresh">
                     {#if refreshing}
-                        <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+                        <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                     {/if}
-                    {$_('withdrawals.payout.refresh', {locale: $lang})}
+                    {$_(refreshing ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
                 </Button>
             {/if}
         </div>

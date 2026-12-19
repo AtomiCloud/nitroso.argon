@@ -3,7 +3,10 @@
     import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
     import {Res} from "$lib/core/result";
-    import {problem} from "../../store";
+    import {api, problem} from "../../store";
+    import {onMount} from "svelte";
+    import {createLivePollGroup} from "$lib/components/entities/Withdrawals/live-poll";
+    import {principalInFlight, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
@@ -65,24 +68,60 @@
         return format(t, "dd-MM-yyyy");
     }
 
-    $: withdrawals = (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(data.result)
-        .match({
-            ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] => {
-                problem.set(null)
-                return a;
-            },
-            err: (e) => {
-                console.error(e);
-                problem.set(e);
-                return null as never;
-            }
-        }) satisfies Promise<WithdrawalPrincipalRes[]>)
+    // The first load shows the loader; later loads (an action's invalidateAll) and live updates swap the rows in
+    // place, so the list never flashes back to the loader and open dialogs / scroll position survive.
+    let rows: WithdrawalPrincipalRes[] = [];
+    let loaded = false;
+    let loadSeq = 0;
+    $: void adoptRows(data.result);
+    async function adoptRows(result: PageData['result']) {
+        const seq = ++loadSeq;
+        const a = await (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(result)
+            .match({
+                ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] | null => {
+                    problem.set(null)
+                    return a;
+                },
+                err: (e): WithdrawalPrincipalRes[] | null => {
+                    console.error(e);
+                    problem.set(e);
+                    return null;
+                }
+            }) satisfies Promise<WithdrawalPrincipalRes[] | null>);
+        if (seq !== loadSeq) return;
+        if (a) rows = a;
+        loaded = true;
+    }
 
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        withdrawals = withdrawals.then(rows => rows.map(row => row.id === fresh.id ? fresh : row));
+        rows = rows.map(row => row.id === fresh.id ? fresh : row);
     }
+
+    // Live status: the rows on THIS page that are still moving money (Processing) are re-read every few seconds
+    // and swapped in place. Read-only: it never touches the Approve lock. A read that an action overtook is dropped.
+    const rowById = (id: string) => rows.find(r => r.id === id) ?? null;
+    const pollGroup = createLivePollGroup<{before: WithdrawalPrincipalRes | null; data: unknown}, WithdrawalPrincipalRes | null>({
+        fetch: async (id) => {
+            const before = rowById(id);
+            const own = $page.data.user?.principal?.id ?? '';
+            const res = await $api.vWithdrawalDetail2(id, "1.0", {userId: ($page.data.session as any)?.roles?.includes("admin") ? undefined : own}, {cache: 'no-store'});
+            if (!res.ok) throw new Error('Withdrawal reload failed');
+            return {before, data: res.data?.principal};
+        },
+        apply: (id, {before, data}) => {
+            const fresh = validFreshPrincipal(data, id);
+            if (fresh && before && rowById(id) === before) updateWithdrawal(fresh);
+            return rowById(id);
+        },
+        isInFlight: principalInFlight,
+    });
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+        return () => pollGroup.stop();
+    });
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -263,6 +302,11 @@
     // export covers the server-side filtered set.
     $: exportFilters = withdrawalFiltersFromUrl($page.url);
 
+    // the rows on the page being looked at (same filter + slice as the list below)
+    $: filteredRows = rows.filter(w => withdrawalMatchesSearch(w, searchTerm));
+    $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
+    $: if (mounted) pollGroup.sync(visibleRows.filter(w => principalInFlight(w)).map(w => ({id: w.id, value: w})));
+
 </script>
 
 <div class="flex flex-col">
@@ -338,9 +382,10 @@
             {/if}
         </div>
 
-        {#await withdrawals}
+        {#if !loaded}
             <Loader/>
-        {:then ws}
+        {:else}
+            {@const ws = rows}
             <!-- Apply client-side search, then slice the visible page.
                  Pagination is 20/page — matches the bookings list convention. -->
             {@const filtered = ws.filter(w => withdrawalMatchesSearch(w, searchTerm))}
@@ -437,6 +482,6 @@
                     </div>
                 </div>
             {/if}
-        {/await}
+        {/if}
     </div>
 </div>

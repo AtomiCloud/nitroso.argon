@@ -89,9 +89,10 @@
                     <ApprovePiecesWithdrawal {withdrawal} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
                 {/key}
             {/if}
-            <Button variant="outline" on:click={resync} disabled={!canResync} data-testid="resync">
-                {#if syncing}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                {$_('withdrawals.pieces.admin.resync', {locale: $lang})}
+            <!-- a fallback: the server re-checks by itself and the page updates on its own -->
+            <Button variant="link" class="px-0" on:click={resync} disabled={!canResync} data-testid="resync">
+                {#if syncing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                {$_(syncing ? 'actions.resyncing' : 'withdrawals.pieces.admin.resync', {locale: $lang})}
             </Button>
             <Button variant="ghost" href="/wallets/{withdrawal.wallet.id}/pieces" data-testid="pieces-link">
                 {$_('withdrawals.pieces.admin.viewPieces', {locale: $lang})}

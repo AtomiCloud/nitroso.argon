@@ -62,7 +62,21 @@
     "yes": "是",
     "no": "否",
     "loading": "加载中...",
-    "processing": "处理中..."
+    "processing": "处理中...",
+    "approving": "正在批准…",
+    "rejecting": "正在拒绝…",
+    "cancelling": "正在取消…",
+    "requeueing": "正在重新排队…",
+    "completing": "正在完成…",
+    "resyncing": "正在重新同步…",
+    "refreshing": "正在刷新…",
+    "switching": "正在切换…",
+    "markingPaid": "正在标记为已付款…",
+    "claiming": "正在认领…",
+    "releasing": "正在释放…",
+    "resolving": "正在处理…",
+    "saving": "正在保存…",
+    "refreshNow": "立即刷新"
   },
   "fields": {
     "email": "电子邮件",
@@ -1800,7 +1814,10 @@
       "sendsNow": "这将立即向 PayNow {payNowNumber} 发送 {net}。",
       "payeeInvalid": "收款人姓名被拒绝，请检查后重试。",
       "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。",
-      "statusUnknown": "状态未知 — 请先刷新，再重新批准。"
+      "statusUnknown": "状态未知 — 请先刷新，再重新批准。",
+      "sendingToBank": "正在汇款至银行… 将自动更新",
+      "refreshed": "状态已刷新。",
+      "refreshFailed": "无法刷新状态，请重试。"
     },
     "cancel": {
       "title": "取消提款",

@@ -24,6 +24,7 @@
     // twice — hence the explicit confirmation dialog with a double-pay
     // warning. Only for cases verified in Airwallex as "no money left".
     async function requeueWithdrawal() {
+        if (submitting) return;
         submitting = true;
         await toResult(() => $api.vWithdrawalRequeueCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.rmi.requeue.failed', { locale: $lang })).match({
@@ -56,7 +57,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}
-                        {$_('withdrawals.rmi.requeue.confirm', { locale: $lang })}
+                        {$_(submitting ? 'actions.requeueing' : 'withdrawals.rmi.requeue.confirm', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

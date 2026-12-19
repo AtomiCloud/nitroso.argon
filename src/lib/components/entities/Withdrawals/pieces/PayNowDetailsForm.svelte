@@ -116,6 +116,6 @@
     {/if}
     <Button type="submit" class="self-start" disabled={submitting || (touched && !check.ok)}>
         {#if submitting}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-        {$_(unresolved ? 'withdrawals.pieces.details.retrySame' : 'withdrawals.pieces.details.submit', {locale: $lang})}
+        {$_(submitting ? 'actions.saving' : unresolved ? 'withdrawals.pieces.details.retrySame' : 'withdrawals.pieces.details.submit', {locale: $lang})}
     </Button>
 </form>

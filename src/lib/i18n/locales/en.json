@@ -62,7 +62,21 @@
     "yes": "Yes",
     "no": "No",
     "loading": "Loading...",
-    "processing": "Processing..."
+    "processing": "Processing...",
+    "approving": "Approving…",
+    "rejecting": "Rejecting…",
+    "cancelling": "Cancelling…",
+    "requeueing": "Re-queuing…",
+    "completing": "Completing…",
+    "resyncing": "Re-syncing…",
+    "refreshing": "Refreshing…",
+    "switching": "Switching…",
+    "markingPaid": "Marking paid…",
+    "claiming": "Claiming…",
+    "releasing": "Releasing…",
+    "resolving": "Resolving…",
+    "saving": "Saving…",
+    "refreshNow": "Refresh now"
   },
   "fields": {
     "email": "Email",
@@ -1800,7 +1814,10 @@
       "sendsNow": "This sends {net} to PayNow {payNowNumber} now.",
       "payeeInvalid": "The payee name was rejected. Check it and try again.",
       "netNotPositive": "The net payout must be above zero. Check the withdrawal fee before approving.",
-      "statusUnknown": "Status unknown — refresh before approving again."
+      "statusUnknown": "Status unknown — refresh before approving again.",
+      "sendingToBank": "Sending to the bank… updates automatically",
+      "refreshed": "Status refreshed.",
+      "refreshFailed": "Could not refresh the status. Try again."
     },
     "cancel": {
       "title": "Cancel withdrawal",

@@ -132,7 +132,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}
-                        {$_(`${copy}.complete`, { locale: $lang })}
+                        {$_(submitting ? 'actions.completing' : `${copy}.complete`, { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

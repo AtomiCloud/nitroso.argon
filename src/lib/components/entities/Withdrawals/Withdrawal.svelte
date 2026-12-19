@@ -33,11 +33,40 @@
     import {AlertTriangle, LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatDate, formatTime, formatDateTime} from "$lib/i18n";
+    import {onMount} from "svelte";
+    import {createLivePoller} from "$lib/components/entities/Withdrawals/live-poll";
+    import {validFreshWithdrawal, withdrawalInFlight} from "$lib/components/entities/Withdrawals/live-status";
 
     export let withdrawal: WithdrawalRes;
     export let admin: boolean;
 
     let reconciling = false;
+
+    // Live status: while money is moving (see withdrawalInFlight) the page re-reads this withdrawal by itself and
+    // updates in place. It only READS: the Approve lock is not touched, and a read that was overtaken by an action
+    // (or by a newer page load) is thrown away.
+    const poller = createLivePoller<{before: WithdrawalRes; data: unknown}, WithdrawalRes>({
+        fetch: async () => {
+            const before = withdrawal;
+            const userId = admin ? undefined : ($page.data.user?.principal?.id ?? '');
+            const res = await $api.vWithdrawalDetail2(before.principal.id, "1.0", {userId}, {cache: 'no-store'});
+            if (!res.ok) throw new Error('Withdrawal reload failed');
+            return {before, data: res.data};
+        },
+        apply: ({before, data}) => {
+            const fresh = validFreshWithdrawal(data, withdrawal.principal.id);
+            if (fresh && withdrawal === before) withdrawal = fresh;
+            return withdrawal;
+        },
+        isInFlight: withdrawalInFlight,
+    });
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+        return () => poller.stop();
+    });
+    $: if (mounted) poller.sync(withdrawal);
+    $: live = withdrawalInFlight(withdrawal);
 
     // card-refund slices Airwallex refused to create, surfaced in the RMI alert
     $: rejectedSlices = sliceErrors(withdrawal);
@@ -59,6 +88,7 @@
     // payout against Airwallex right now instead of waiting for the next
     // scheduled reconcile pass.
     async function reconcile() {
+        if (reconciling) return;
         reconciling = true;
         await toResult(() => $api.vWithdrawalReconcileCreate(withdrawal.principal.id, "1.0"
         ), $_('withdrawals.reconcile.failed', { locale: $lang })).match({
@@ -79,7 +109,7 @@
 
 {#if isPiecesFlow(withdrawal.principal)}
     <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
-    <PiecesWithdrawal {withdrawal} {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
+    <PiecesWithdrawal bind:withdrawal {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">
@@ -112,6 +142,9 @@
                     <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                 </div>
             {/if}
+            {#if live}
+                <p class="pb-4 text-sm text-muted-foreground" data-testid="live-hint">{$_('withdrawals.approve.sendingToBank', { locale: $lang })}</p>
+            {/if}
             {#if !isCardRefund(withdrawal.principal.record)}
                 <div class="pb-4 flex flex-col gap-3">
                     <PayoutStatus withdrawal={withdrawal.principal} {admin}/>
@@ -122,11 +155,12 @@
             {/if}
             {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
                 <div class="pb-4">
-                    <Button variant="outline" size="sm" on:click={reconcile} disabled={reconciling}>
+                    <!-- a fallback: the server re-checks by itself and this page updates on its own -->
+                    <Button variant="link" size="sm" class="h-auto p-0" on:click={reconcile} disabled={reconciling} data-testid="reconcile-now">
                         {#if reconciling}
-                            <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+                            <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                         {/if}
-                        {$_('withdrawals.reconcile.trigger', { locale: $lang })}
+                        {$_(reconciling ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
                     </Button>
                 </div>
             {/if}

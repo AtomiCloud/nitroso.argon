@@ -43,7 +43,10 @@
     const NOTE_MAX = 500;
     let files: FileList | null = null;
     let busy = false;
+    // which action is running, so only ITS button shows the optimistic label
+    let busyAction: LegAction | null = null;
     let unclear = false;
+    let resolving = false;
 
     $: state = approvalStateFor(wid, $approvalStates);
     // ONE lock per leg: Switch and Mark paid exclude each other
@@ -112,6 +115,7 @@
             return;
         }
         busy = true;
+        busyAction = action;
         unclear = false;
         let shown: ProblemLike | null = null;
         const result = await guard.run(
@@ -127,6 +131,7 @@
             reached,
         );
         busy = false;
+        busyAction = null;
         if (result === 'done') {
             toast.info($_(DONE_KEY[action], {locale: $lang}));
             switchOpen = markOpen = claimOpen = lateOpen = false;
@@ -176,8 +181,13 @@
 
     async function resolveUnclear() {
         // only an UNRESOLVED lock can be resolved from here, never one still running, and only if the leg visibly moved
+        if (resolving) return;
+        resolving = true;
         const ok = await guard.resolve(legLockKey(wid, leg.id), reload, reached);
         unclear = !ok;
+        resolving = false;
+        if (ok) toast.info($_('withdrawals.approve.refreshed', {locale: $lang}));
+        else toast.error($_('withdrawals.approve.refreshFailed', {locale: $lang}));
     }
 
     // the admin confirms the first attempt did not go through (or was not made): the only way to lift an unchanged lock
@@ -209,7 +219,7 @@
                                     <p class="text-justify py-2">{$_('withdrawals.pieces.leg.switchConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
                                     <Button on:click={doSwitch} disabled={!switchGate.allowed || busy}>
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                                        {$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
+                                        {$_(busyAction === 'switchToPayNow' ? 'actions.switching' : 'withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
                                     </Button>
                                 </div>
                             </Dialog.Description>
@@ -232,7 +242,7 @@
                                     <Textarea placeholder={$_('withdrawals.pieces.leg.claimNote', {locale: $lang})} maxlength={NOTE_MAX} bind:value={claimNote} data-testid="claim-note"/>
                                     <Button on:click={doClaim} disabled={!claimGate.allowed || busy || !claimNoteOk} data-testid="claim-submit">
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                                        {$_('withdrawals.pieces.leg.claimManual', {locale: $lang})}
+                                        {$_(busyAction === 'claimManual' ? 'actions.claiming' : 'withdrawals.pieces.leg.claimManual', {locale: $lang})}
                                     </Button>
                                 </div>
                             </Dialog.Description>
@@ -241,7 +251,10 @@
                 </Dialog.Root>
             {/if}
             {#if releaseGate.allowed}
-                <Button variant="outline" on:click={doRelease} disabled={busy} data-testid="release-claim">{$_('withdrawals.pieces.leg.releaseClaim', {locale: $lang})}</Button>
+                <Button variant="outline" on:click={doRelease} disabled={busy} data-testid="release-claim">
+                    {#if busyAction === 'releaseManual'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                    {$_(busyAction === 'releaseManual' ? 'actions.releasing' : 'withdrawals.pieces.leg.releaseClaim', {locale: $lang})}
+                </Button>
             {/if}
             <Dialog.Root bind:open={markOpen}>
                 <Dialog.Trigger disabled={!markGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger"
@@ -257,7 +270,7 @@
                                 <input type="file" accept="image/*,application/pdf" bind:files class="text-sm"/>
                                 <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file}>
                                     {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                                    {$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}
+                                    {$_(busyAction === 'markPaid' ? 'actions.markingPaid' : 'withdrawals.pieces.leg.markPaid', {locale: $lang})}
                                 </Button>
                             </div>
                         </Dialog.Description>
@@ -279,7 +292,7 @@
                                     <Textarea placeholder={$_('withdrawals.pieces.leg.resolveLateNote', {locale: $lang})} maxlength={NOTE_MAX} bind:value={lateNote} data-testid="resolve-late-note"/>
                                     <Button on:click={doResolveLate} disabled={!lateGate.allowed || busy || !lateNoteOk} data-testid="resolve-late-submit">
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                                        {$_('withdrawals.pieces.leg.resolveLate', {locale: $lang})}
+                                        {$_(busyAction === 'resolveLate' ? 'actions.resolving' : 'withdrawals.pieces.leg.resolveLate', {locale: $lang})}
                                     </Button>
                                 </div>
                             </Dialog.Description>
@@ -300,7 +313,10 @@
         {#if locked}
             <div class="flex flex-col gap-2 text-sm">
                 <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
-                <Button variant="outline" size="sm" class="self-start" on:click={resolveUnclear}>{$_('withdrawals.payout.refresh', {locale: $lang})}</Button>
+                <Button variant="link" size="sm" class="h-auto self-start p-0" on:click={resolveUnclear} disabled={resolving} data-testid="leg-refresh">
+                    {#if resolving}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                    {$_(resolving ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
+                </Button>
                 <Button variant="outline" size="sm" class="self-start" on:click={releaseManually} data-testid="release-leg-lock">{$_('withdrawals.pieces.leg.release', {locale: $lang})}</Button>
             </div>
         {:else if unclear}

@@ -27,6 +27,8 @@
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {describeProblem, type ProblemLike} from "./problem";
+    import {approvalNotice, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
+    import ApprovalNotice from "../ApprovalNotice.svelte";
 
     export let withdrawal: WithdrawalRes;
 
@@ -41,6 +43,18 @@
     $: availability = piecesApproveAvailability(withdrawal, approvalState);
     // 'blocked' is a normal, explained state (the gate shows why); only an unread outcome needs a refresh
     $: needsStatusRefresh = approvalState === 'unknown' || approvalState === 'refreshing';
+    // our own approve call failed / timed out and has not been read back: red until it is
+    let localFailure = false;
+    // zinc ACCEPTED the call and we are reading the result back: calm, the lock stays until the read is done
+    let acceptedReading = false;
+    // only the WORDS depend on this; the lock itself is still ApprovalSafety's
+    $: notice = approvalNotice({
+        state: approvalState,
+        inFlight: withdrawalInFlight(withdrawal),
+        ambiguous: withdrawalAmbiguous(withdrawal),
+        localFailure,
+        accepted: acceptedReading,
+    });
     $: remaining = withdrawal.principal.status.status !== 'Pending';
     // v2.0: where this withdrawal goes, and the PayNow beneficiary as the customer entered it (read-only here:
     // corrections go through the PayNow details editor on the withdrawal while it is Pending)
@@ -110,11 +124,20 @@
     async function refreshStatus(): Promise<WithdrawalRes | null> {
         const fresh = await safety.refresh(load);
         if (fresh) {
+            localFailure = false;
+            acceptedReading = false;
             withdrawal = fresh;
             dispatch('updated', fresh);
             void invalidateAll().catch(() => {});
         }
         return fresh;
+    }
+
+    // the manual fallback: re-reads the withdrawal and tells the admin how it went
+    async function refreshNow() {
+        const fresh = await refreshStatus();
+        if (fresh) toast.info($_('withdrawals.approve.refreshed', {locale: $lang}));
+        else toast.error($_('withdrawals.approve.refreshFailed', {locale: $lang}));
     }
 
     // the operator confirms the previous attempt did not go through: the only way to re-open Approve on an unchanged snapshot
@@ -147,7 +170,11 @@
         if (problem) console.error(problem);
         // Lock first whatever the answer was: it may not describe what happened.
         safety.fail();
+        acceptedReading = accepted;
+        localFailure = !accepted;
         const fresh = await refreshStatus();
+        // a read-back that failed leaves us without evidence: no calm "sending" note then
+        if (!fresh) acceptedReading = false;
         submitting = false;
         if (accepted) {
             // trust only the fresh GET, and only for the reviewed legs (re-sent ones aside): each must show a start (status moved on, or a refund / payout now exists)
@@ -174,14 +201,12 @@
             {$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.trigger', {locale: $lang})}
         </Dialog.Trigger>
         <Dialog.Content class="max-h-full overflow-y-auto">
-            {#if needsStatusRefresh}
-                <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', {locale: $lang})}</p>
-                <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
-                    {$_('withdrawals.payout.refresh', {locale: $lang})}
-                </Button>
-                {#if attemptOpen}
-                    <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
-                {/if}
+            {#if needsStatusRefresh && notice}
+                <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
+                    {#if attemptOpen}
+                        <Button variant="outline" size="sm" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+                    {/if}
+                </ApprovalNotice>
             {/if}
             <Dialog.Header>
                 <Dialog.Title>{$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.title', {locale: $lang})}</Dialog.Title>
@@ -241,7 +266,7 @@
                         {/if}
                         <Button on:click={approve} disabled={!canSubmit} data-testid="approve-confirm">
                             {#if submitting}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                            {$_('actions.approve', {locale: $lang})}
+                            {$_(submitting ? 'actions.approving' : 'actions.approve', {locale: $lang})}
                         </Button>
                     </div>
                 </Dialog.Description>
@@ -253,15 +278,11 @@
             {$_(`withdrawals.pieces.approveBlocked.${availability.reason}`, {locale: $lang})}
         </p>
     {/if}
-    {#if needsStatusRefresh && !dialogOpen}
-        <div class="flex flex-col gap-2 text-sm">
-            <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', {locale: $lang})}</p>
-            <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
-                {$_('withdrawals.payout.refresh', {locale: $lang})}
-            </Button>
+    {#if needsStatusRefresh && notice && !dialogOpen}
+        <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
             {#if attemptOpen}
-                <Button variant="outline" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+                <Button variant="outline" size="sm" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
             {/if}
-        </div>
+        </ApprovalNotice>
     {/if}
 </div>

@@ -113,7 +113,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
                         {/if}
-                        {$_('actions.reject', { locale: $lang })}
+                        {$_(submitting ? 'actions.rejecting' : 'actions.reject', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

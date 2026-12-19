@@ -30,6 +30,7 @@
     // already went through but the automated reconciliation could not
     // confirm it.
     async function forceComplete() {
+        if (submitting) return;
         submitting = true;
         await toResult(() => $api.vWithdrawalCompletePayoutCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.rmi.forceComplete.failed', { locale: $lang })).match({
@@ -63,7 +64,7 @@
                             {#if submitting}
                                 <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                             {/if}
-                            {$_('withdrawals.rmi.forceComplete.trigger', { locale: $lang })}
+                            {$_(submitting ? 'actions.completing' : 'withdrawals.rmi.forceComplete.trigger', { locale: $lang })}
                         </Button>
                     </div>
                 </Dialog.Description>

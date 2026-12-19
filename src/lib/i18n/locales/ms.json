@@ -62,7 +62,21 @@
     "yes": "Ya",
     "no": "Tidak",
     "loading": "Memuatkan...",
-    "processing": "Memproses..."
+    "processing": "Memproses...",
+    "approving": "Sedang meluluskan…",
+    "rejecting": "Sedang menolak…",
+    "cancelling": "Sedang membatalkan…",
+    "requeueing": "Sedang disusun semula…",
+    "completing": "Sedang melengkapkan…",
+    "resyncing": "Sedang disegerakkan semula…",
+    "refreshing": "Sedang dimuat semula…",
+    "switching": "Sedang menukar…",
+    "markingPaid": "Sedang ditanda dibayar…",
+    "claiming": "Sedang menuntut…",
+    "releasing": "Sedang dilepaskan…",
+    "resolving": "Sedang diselesaikan…",
+    "saving": "Sedang disimpan…",
+    "refreshNow": "Muat semula sekarang"
   },
   "fields": {
     "email": "E-mel",
@@ -1800,7 +1814,10 @@
       "sendsNow": "Ini akan menghantar {net} ke PayNow {payNowNumber} sekarang.",
       "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi.",
       "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan.",
-      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi."
+      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi.",
+      "sendingToBank": "Sedang dihantar ke bank… dikemas kini secara automatik",
+      "refreshed": "Status telah dimuat semula.",
+      "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
