@@ -15,6 +15,13 @@
     import {isOwner} from "$lib/roles/roles";
     import {ArrowLeft} from "lucide-svelte";
     import {auditHref} from "../../audit/audit";
+    import {
+        canSwitchToCustomerView,
+        CUSTOMER_VIEW_PARAM,
+        CUSTOMER_VIEW_VALUE,
+        isOwnWithdrawal,
+        withdrawalViewMode,
+    } from "./customer-view";
 
     export let data: PageData;
 
@@ -49,10 +56,16 @@
     }
     const session: any = $page.data.session;
     const isAdmin: boolean = session?.roles?.includes("admin") ?? false;
+    // an admin on their OWN withdrawal can flip to the customer page with ?view=customer (linkable)
+    $: own = isOwnWithdrawal(withdrawal?.user?.id, $page.data.user?.principal?.id);
+    $: viewMode = withdrawalViewMode({isAdmin, own, viewParam: $page.url.searchParams.get(CUSTOMER_VIEW_PARAM)});
+    $: canSwitch = canSwitchToCustomerView(isAdmin, own);
+    $: customerHref = `${$page.url.pathname}?${CUSTOMER_VIEW_PARAM}=${CUSTOMER_VIEW_VALUE}`;
+    $: adminHref = $page.url.pathname;
 </script>
 
 <Page notFoundMessage={$_('withdrawals.detail.notFound', { locale: $lang })}>
-    {#if !isAdmin}
+    {#if viewMode === 'customer'}
         <!-- the customer: one full page per withdrawal (title bar, amount, timeline), no admin header -->
         <div class="w-full min-h-[80vh] bg-background">
             <div class="mx-auto flex w-full max-w-md flex-col px-5 pb-10" data-testid="customer-withdrawal-page">
@@ -63,6 +76,9 @@
                     </a>
                     <h1 class="text-lg font-semibold text-foreground">{$_('withdrawals.timeline.pageTitle', { locale: $lang })}</h1>
                 </div>
+                {#if canSwitch}
+                    <a class="mb-3 self-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground" href={adminHref} data-testid="back-to-admin-view">← {$_('withdrawals.detail.backToAdminView', { locale: $lang })}</a>
+                {/if}
                 {#if isOwner($page.data.session)}
                     <a class="mb-3 self-center text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
                 {/if}
@@ -78,9 +94,14 @@
             <h2 class="py-10 text-3xl lg:text-4xl text-foreground max-w-[1200px] w-11/12 mx-auto">
                 {$_('withdrawals.detail.title', { locale: $lang })}
             </h2>
-            {#if isOwner($page.data.session)}
-                <div class="max-w-[1200px] w-11/12 mx-auto pb-4 -mt-6 text-sm">
-                    <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
+            {#if isOwner($page.data.session) || canSwitch}
+                <div class="max-w-[1200px] w-11/12 mx-auto pb-4 -mt-6 text-sm flex flex-wrap gap-x-6 gap-y-1">
+                    {#if isOwner($page.data.session)}
+                        <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
+                    {/if}
+                    {#if canSwitch}
+                        <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={customerHref} data-testid="see-customer-view">{$_('withdrawals.detail.seeCustomerView', { locale: $lang })} →</a>
+                    {/if}
                 </div>
             {/if}
         </div>

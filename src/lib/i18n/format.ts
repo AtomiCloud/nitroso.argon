@@ -37,8 +37,24 @@ function toDate(value: Date | string | number): Date {
 }
 
 /**
+ * Format an SGD amount as "S$12.30" in every locale (negative: "-S$1.15").
+ *
+ * `Intl` renders SGD as a bare "$" for en/zh ("$12.30") and as "SGD 12.30" for
+ * ms, which is ambiguous in an app that also shows MYR (KTMB costs). Every SGD
+ * amount in the app uses this one shape. `formatMoney` ignores extra Intl options for SGD (always 2 dp). `whole` drops the decimals for round
+ * chip amounts ("S$20").
+ */
+export function formatSgd(amount: number, locale: SupportedLocale, opts: { whole?: boolean } = {}): string {
+  const digits = opts.whole ? 0 : 2;
+  const n = formatNumber(Math.abs(amount), locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${amount < 0 ? '-' : ''}S$${n}`;
+}
+
+/**
  * Format a monetary amount in locale-appropriate form (FR12).
- * Defaults to SGD, the app's settlement currency.
+ * Defaults to SGD, the app's settlement currency, which always renders as
+ * "S$12.30" (see `formatSgd`). Any other currency (e.g. the MYR KTMB costs)
+ * keeps its own `Intl` rendering ("RM"/"MYR") and is never shown as S$.
  */
 export function formatMoney(
   amount: number,
@@ -46,6 +62,7 @@ export function formatMoney(
   options: { currency?: string } & Intl.NumberFormatOptions = {},
 ): string {
   const { currency = 'SGD', ...rest } = options;
+  if (currency.toUpperCase() === 'SGD') return formatSgd(amount, locale);
   return new Intl.NumberFormat(tag(locale), { style: 'currency', currency, ...rest }).format(amount);
 }
 

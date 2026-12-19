@@ -494,7 +494,7 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain(
-      `The minimum withdrawal is S$1.00, or you can withdraw your whole remaining balance.`,
+      `That amount is below the minimum withdrawal. You can withdraw your whole remaining balance instead.`,
     );
     expect(document.querySelector('[data-testid="create-failed-safe"]')).not.toBeNull();
   });

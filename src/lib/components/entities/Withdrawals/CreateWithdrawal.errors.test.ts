@@ -373,7 +373,7 @@ describe('CreateWithdrawal — success is unchanged', () => {
     m.post = () => json(200, created);
     await requestWithdrawal();
 
-    expect(m.toastInfo).toHaveBeenCalledWith('Successfully requested withdrawal of $20.00 from your USABLE balance.');
+    expect(m.toastInfo).toHaveBeenCalledWith('Successfully requested withdrawal of S$20.00 from your USABLE balance.');
     expect(m.toastError).not.toHaveBeenCalled();
     expect(m.invalidateAll).toHaveBeenCalledTimes(1);
     expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog closed').toBe('false');

@@ -1,8 +1,8 @@
 /**
  * The minimum withdrawal (zinc #107): `Withdrawal:MinWithdrawalAmount`, default 1.00, enforced on every create
  * path (legacy PayNow + CardRefund, single-source quote/create, picks total). zinc does NOT expose it through
- * the API (not on the settings, sources or quote responses), so argon mirrors zinc's default here. It is only
- * ever a hint and an instant check: zinc re-checks and its answer (`amount_below_minimum`) is authoritative, so
+ * the API on older versions, so argon falls back to zinc's default here; since zinc #115 the settings and sources
+ * responses carry `minWithdrawalAmount` and `resolveMinimum` prefers it. It is only ever a hint and an instant check: zinc re-checks and its answer (`amount_below_minimum`) is authoritative, so
  * a changed server setting costs a clean server rejection, never a wrong payout.
  *
  * Owner decision (zinc #107): an amount equal to the WHOLE remaining balance is allowed even below the
@@ -11,6 +11,11 @@
  * refundable pool (legacy card refund).
  */
 export const MIN_WITHDRAWAL_AMOUNT = 1;
+
+/** The server's minimum when it sent a sane one (finite, > 0), else the 1.00 default. */
+export function resolveMinimum(fromApi: number | null | undefined): number {
+  return typeof fromApi === 'number' && Number.isFinite(fromApi) && fromApi > 0 ? fromApi : MIN_WITHDRAWAL_AMOUNT;
+}
 
 const cents = (n: number): number => Math.round(n * 100);
 

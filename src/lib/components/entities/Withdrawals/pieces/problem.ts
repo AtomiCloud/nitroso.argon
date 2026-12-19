@@ -42,7 +42,7 @@ export const PIECES_PROBLEM_CODES = Object.keys(PIECES_PROBLEM_STATUS) as Pieces
  * gives it. Same rule as above: the code is the LAST PATH SEGMENT of the problem `type`. They reach the
  * legacy create/approve/reject paths, the pieces/source paths, the deposit page and the admin leg actions.
  *
- * - amount_below_minimum / amount_invalid: #107 (minimum S$1.00, whole cents, > 0, at most 99,999,999.99)
+ * - amount_below_minimum / amount_invalid: #107 (minimum from Withdrawal:MinWithdrawalAmount, whole cents, > 0, at most 99,999,999.99)
  * - rate_limited / too_many_outstanding_payments: #107 (429; `Retry-After` on rate_limited)
  * - funding_frozen / withdrawals_frozen: #109 / #106 (a funding loss or a late settlement freezes the wallet)
  * - funding_unverified / funding_reversed / unknown_source / card_rail_available: #109 (why card money is

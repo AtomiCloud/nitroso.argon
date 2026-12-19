@@ -15,6 +15,7 @@ import type { RefundablePoolRes, WithdrawalSettingsRes } from '$lib/api/core/dat
 const mocks = vi.hoisted(() => ({
   settings: null as unknown,
   pool: null as unknown,
+  fee: { percentage: 0, flatAmount: 0, cap: null } as unknown,
   create: null as unknown as Mock<unknown[], Promise<unknown>>,
   toastInfo: null as unknown as Mock<unknown[], void>,
 }));
@@ -39,7 +40,7 @@ vi.mock('../../../../store', async () => {
   const { readable } = await import('svelte/store');
   return {
     api: readable({
-      vFeeDetail: () => ok({ percentage: 0, flatAmount: 0, cap: null }),
+      vFeeDetail: () => ok(mocks.fee),
       vWithdrawalSettingsCurrentDetail: () => ok(mocks.settings),
       vWithdrawalRefundableDetail: () => ok(mocks.pool),
       vWithdrawalCreate: (...a: unknown[]) => mocks.create(...a),
@@ -116,6 +117,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  mocks.fee = { percentage: 0, flatAmount: 0, cap: null };
   mocks.create = vi.fn((..._a: unknown[]) => ok({}));
   mocks.toastInfo = vi.fn((..._a: unknown[]) => undefined);
 });
@@ -303,6 +305,16 @@ describe('wallet redesign B: legacy withdraw sheet (zinc pieces off)', () => {
     await type(amountInput(), '20');
     expect(requestButton().disabled).toBe(false);
     expect(requestButton().textContent?.trim()).toBe('Refund S$20.00 to your card');
+  });
+
+  it('with a 4% fee the button names the typed amount as a withdrawal and the line says what arrives', async () => {
+    mocks.fee = { percentage: 4, flatAmount: 0, cap: null };
+    await openDialog({ pool: 50, windowDays: 90 });
+    await type(amountInput(), '20');
+    expect(requestButton().textContent?.trim()).toBe('Withdraw S$20.00 to your card');
+    expect(document.querySelector('[data-testid="legacy-fee-line"]')!.textContent).toContain(
+      'You receive S$19.20 after the 4% fee',
+    );
   });
 
   it('Max fills what the card refund can take (within the pool)', async () => {

@@ -1565,6 +1565,8 @@ export interface WithdrawalSettingsRes {
   /** "Enabled" | "Disabled" | "FallbackOnly" */
   payNowMode: string;
   sweepEnabled: boolean;
+  /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
+  minWithdrawalAmount?: number | null;
 }
 
 /**
@@ -1993,6 +1995,8 @@ export interface WithdrawalSourcesRes {
   syncedAt: string;
   verified: boolean;
   feeSpec: WithdrawalFeeSpecRes;
+  /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
+  minWithdrawalAmount?: number | null;
   /** card sources ordered by their oldest piece, then the PayNow row (always present) */
   sources: WithdrawalSourceRes[];
 }

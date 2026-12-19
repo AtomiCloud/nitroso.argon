@@ -1799,7 +1799,9 @@
     },
     "detail": {
       "title": "提款",
-      "notFound": "找不到该提款记录"
+      "notFound": "找不到该提款记录",
+      "seeCustomerView": "查看客户所见的页面",
+      "backToAdminView": "返回管理视图"
     },
     "approve": {
       "trigger": "自动批准（Airwallex）",
@@ -1908,12 +1910,11 @@
       "failed": "申请提款失败",
       "rejected": "{reason} 未提取任何款项。",
       "unconfirmed": "我们无法确认您的提款。请先查看您的提款列表，再决定是否重试。",
-      "feeLine": "提款手续费（{desc}）：−{fee}",
-      "youReceive": "您将收到：{net}",
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
       "feeLoadFailed": "无法加载提款手续费率",
       "minimumHint": "最低金额 {minimum}，或提取全部剩余余额。",
-      "amountBelowMinimum": "最低金额为 S$1.00，或提取全部剩余余额"
+      "amountBelowMinimum": "最低金额为 {minimum}，或提取全部剩余余额",
+      "youReceiveAfterFee": "扣除 {desc} 手续费后，您将收到 {net}"
     },
     "completeManual": {
       "trigger": "手动完成（上传收据）",
@@ -2103,7 +2104,7 @@
         "source_not_found": "该选项已不可用。请重新选择。",
         "use_sources": "提现功能已更新。请关闭此窗口并重新开始。",
         "not_supported_for_single_source": "此操作不适用于单一来源的提现。",
-        "amount_below_minimum": "最低提现金额为 S$1.00，或者您可以提取全部剩余余额。",
+        "amount_below_minimum": "该金额低于最低提现金额。您可以改为提取全部剩余余额。",
         "rate_limited": "请求过多，请稍候再试。",
         "rate_limited_wait": "请求过多，请等待 {seconds} 秒后再试。",
         "too_many_outstanding_payments": "您已有多笔未支付的充值。请先完成，或等它们过期（约一小时）后再发起新的充值。",
