@@ -29,7 +29,8 @@
     "invoices": "Invois",
     "pnl": "Untung Rugi",
     "repairPayments": "Baiki pembayaran",
-    "fundingLosses": "Kerugian pembiayaan"
+    "fundingLosses": "Kerugian pembiayaan",
+    "roles": "Pentadbir & pemilik"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -2866,6 +2867,45 @@
       "refund": "Bayaran balik",
       "dispute": "Pertikaian",
       "unknown": "Lain-lain"
+    }
+  },
+  "roles": {
+    "title": "Pentadbir & pemilik",
+    "loadError": "Tidak dapat memuatkan pentadbir dan pemilik.",
+    "reload": "Muat semula",
+    "empty": "Belum ada pentadbir atau pemilik.",
+    "explainTitle": "Siapa boleh buat apa",
+    "explain": {
+      "admin": "Pentadbir: operasi harian — pengguna, tempahan, dompet, pengeluaran, yuran, harga, tetapan dan analisis jumlah tempahan.",
+      "owner": "Pemilik: semua yang pentadbir boleh buat, serta untung rugi dan keuntungan, invois, untung rugi rakan kongsi, eksport pengeluaran, jejak audit, dan menambah atau membuang pentadbir dan pemilik.",
+      "descope": "Peranan daripada sistem log masuk (Descope) dipaparkan tetapi hanya boleh dibuang dalam Descope.",
+      "delay": "Perubahan mungkin mengambil masa sehingga 30 saat untuk berkuat kuasa di semua tempat."
+    },
+    "grantLine": "{role} — diberi oleh {by} pada {at}",
+    "descopeLine": "{role} — daripada token log masuk, terakhir dilihat {at}",
+    "descopeOnly": "Buang dalam Descope",
+    "reason": "Sebab (pilihan)",
+    "cancel": "Batal",
+    "grant": {
+      "open": "Tambah pentadbir atau pemilik",
+      "title": "Tambah pentadbir atau pemilik",
+      "description": "Orang itu mesti pernah log masuk sekurang-kurangnya sekali.",
+      "username": "Nama pengguna",
+      "role": "Peranan",
+      "ownerWarning": "Pemilik boleh melihat semua data kewangan dan menambah atau membuang pemilik lain.",
+      "confirm": "Beri {role}",
+      "success": "{role} telah diberi kepada @{username}.",
+      "error": "Tidak dapat memberi peranan.",
+      "userNotFound": "Tiada pengguna bernama @{username}."
+    },
+    "revoke": {
+      "open": "Buang",
+      "title": "Buang peranan?",
+      "description": "Buang {role} daripada {name}? Mereka akan hilang akses dalam 30 saat.",
+      "confirm": "Buang peranan",
+      "success": "{role} telah dibuang daripada {name}.",
+      "error": "Tidak dapat membuang peranan.",
+      "lastOwner": "Ini pemilik terakhir. Tambah pemilik lain dahulu, kemudian cuba lagi."
     }
   }
 }

@@ -29,7 +29,8 @@
     "invoices": "账单",
     "pnl": "损益",
     "repairPayments": "修复付款",
-    "fundingLosses": "资金损失"
+    "fundingLosses": "资金损失",
+    "roles": "管理员与所有者"
   },
   "theme": {
     "toggle": "切换主题"
@@ -2866,6 +2867,45 @@
       "refund": "退款",
       "dispute": "争议",
       "unknown": "其他"
+    }
+  },
+  "roles": {
+    "title": "管理员与所有者",
+    "loadError": "无法加载管理员和所有者。",
+    "reload": "重新加载",
+    "empty": "暂无管理员或所有者。",
+    "explainTitle": "权限说明",
+    "explain": {
+      "admin": "管理员：日常运营——用户、预订、钱包、提现、费用、价格、设置和预订量分析。",
+      "owner": "所有者：拥有管理员的全部权限，另加损益与利润、账单、合作伙伴损益、提现导出、审计记录，以及添加或移除管理员和所有者。",
+      "descope": "来自登录系统（Descope）的角色会显示，但只能在 Descope 中移除。",
+      "delay": "更改最多需要 30 秒才会全部生效。"
+    },
+    "grantLine": "{role} —— 由 {by} 于 {at} 授予",
+    "descopeLine": "{role} —— 来自登录令牌，最后出现于 {at}",
+    "descopeOnly": "请在 Descope 中移除",
+    "reason": "原因（可选）",
+    "cancel": "取消",
+    "grant": {
+      "open": "添加管理员或所有者",
+      "title": "添加管理员或所有者",
+      "description": "此人必须至少登录过一次。",
+      "username": "用户名",
+      "role": "角色",
+      "ownerWarning": "所有者可以查看全部财务数据，并可添加或移除其他所有者。",
+      "confirm": "授予 {role}",
+      "success": "已授予 @{username} {role} 角色。",
+      "error": "无法授予该角色。",
+      "userNotFound": "找不到用户 @{username}。"
+    },
+    "revoke": {
+      "open": "移除",
+      "title": "移除角色？",
+      "description": "确定移除 {name} 的 {role} 角色吗？对方将在 30 秒内失去权限。",
+      "confirm": "移除角色",
+      "success": "已移除 {name} 的 {role} 角色。",
+      "error": "无法移除该角色。",
+      "lastOwner": "这是最后一位所有者。请先添加另一位所有者，然后再试。"
     }
   }
 }

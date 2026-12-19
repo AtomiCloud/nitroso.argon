@@ -34,6 +34,7 @@
         MonthlyAnalysisRes,
     } from "$lib/api/core/data-contracts";
     import {toResult} from "$lib/utility";
+    import {isOwner} from "$lib/roles/roles";
     import Loader from "$lib/components/complex/loader.svelte";
     import InfoTip from "$lib/components/core/InfoTip.svelte";
     import HistoryGateNote from "$lib/components/complex/HistoryGateNote.svelte";
@@ -178,16 +179,22 @@
         // the profit-by-travel-day grid fetches independently — it groups
         // by travel date (NOT completion date), so it tolerates its own
         // failure without blanking the page above
-        loadProfit();
+        if (owner) loadProfit();
         // the withdrawals tab fetches the same terminal endpoint /pnl uses
         // and tolerates its own failure — admin can still see the other tabs
-        loadWithdrawals();
+        if (owner) loadWithdrawals();
     }
 
     // ---- Withdrawals tab: reuses the terminal endpoint /pnl uses so the
     // withdrawal breakdown stays consistent across both pages. Race-guarded
     // like loadProfit / loadBoosts so rapid range changes can't clobber a
     // newer response. ----
+    // Profit (analysis/profit) and Withdrawals (pnl/terminal) are OWNER only in zinc (!A174):
+    // admins never fetch them, never see their tabs, and the Monthly / Overview withdrawal-cost
+    // cells show their em-dash instead.
+    const owner = isOwner($page.data.session);
+    const OWNER_TABS = ["profit", "withdrawals"];
+
     let withdrawalRaw: TerminalPnlRow[] | null = null;
     let withdrawalsLoading = false;
     let withdrawalsFailed = false;
@@ -499,6 +506,8 @@
 
     function applyUrl(q: URLSearchParams) {
         tab = pickParam(q.get("tab"), ANALYSIS_TABS) || "overview";
+        // owner-only tabs fall back to overview for an admin (a shared link)
+        if (!owner && OWNER_TABS.includes(tab)) tab = "overview";
         lastTab = tab;
         after = urlDate(q.get("from")) ?? fromApiDate(defAfterStr) ?? undefined;
         before = urlDate(q.get("to")) ?? fromApiDate(defBeforeStr) ?? undefined;
@@ -696,10 +705,14 @@
                         <Tabs.Trigger value="overview" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.overview', { locale: $lang })}</Tabs.Trigger>
                         <Tabs.Trigger value="monthly" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.monthly', { locale: $lang })}</Tabs.Trigger>
                         <Tabs.Trigger value="byday" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.byDay', { locale: $lang })}</Tabs.Trigger>
-                        <Tabs.Trigger value="profit" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.profit', { locale: $lang })}</Tabs.Trigger>
+                        {#if owner}
+                            <Tabs.Trigger value="profit" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.profit', { locale: $lang })}</Tabs.Trigger>
+                        {/if}
                         <Tabs.Trigger value="boosts" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.boosts', { locale: $lang })}</Tabs.Trigger>
                         <Tabs.Trigger value="payments" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.payments', { locale: $lang })}</Tabs.Trigger>
-                        <Tabs.Trigger value="withdrawals" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.withdrawals', { locale: $lang })}</Tabs.Trigger>
+                        {#if owner}
+                            <Tabs.Trigger value="withdrawals" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.withdrawals', { locale: $lang })}</Tabs.Trigger>
+                        {/if}
                         <Tabs.Trigger value="costs" class="text-xs sm:text-sm px-2.5">{$_('analysis.tabs.costs', { locale: $lang })}</Tabs.Trigger>
                     </Tabs.List>
                 </div>
@@ -1063,6 +1076,7 @@
                      directions merged. Each cell shows tickets, revenue,
                      cost, profit (= revenue − cost) in SGD. Cells where
                      actual-cost coverage is partial get a marker. -->
+                {#if owner}
                 <Tabs.Content value="profit" class="flex flex-col gap-4">
                     <Card.Root>
                         <Card.Header class="p-4 sm:p-6">
@@ -1140,6 +1154,7 @@
                         </Card.Content>
                     </Card.Root>
                 </Tabs.Content>
+                {/if}
 
                 <!-- 5. Boosts: the paginated boost ledger. Admin-granted
                      boosts carry an accent "Admin" badge (full admin id in
@@ -1283,7 +1298,7 @@
                      materializes the deposit fee (gwRate × gross) and adds
                      payout fees, while the 4% withdrawal fee offsets only
                      part of it. -->
-                {#if tab === "withdrawals"}
+                {#if owner && tab === "withdrawals"}
                     {@const wdRows = withdrawalRaw ?? []}
                     {@const wdTotal = withdrawalTotals(wdRows)}
                     <Card.Root>

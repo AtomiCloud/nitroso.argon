@@ -2016,3 +2016,52 @@ export interface WithdrawalSourceRefRes {
   kind: WithdrawalSourceKind;
   card?: PieceCardRes | null;
 }
+
+// HAND-ADDED (zinc staff roles, owner decision !A174) pending swagger regeneration.
+export interface MyRolesRes {
+  userId: string;
+  /** effective staff roles: Descope JWT roles ∪ zinc grants (owner ⇒ admin), lowercase */
+  roles: string[];
+  admin: boolean;
+  owner: boolean;
+}
+
+export interface RoleGrantRes {
+  /** @format uuid */
+  id: string;
+  userId: string;
+  /** admin | owner */
+  role: string;
+  grantedBy: string;
+  /** @format date-time */
+  grantedAt: string;
+  reason?: string | null;
+  revokedBy?: string | null;
+  /** @format date-time */
+  revokedAt?: string | null;
+  revokeReason?: string | null;
+  active: boolean;
+}
+
+export interface RoleSightingRes {
+  role: string;
+  /** @format date-time */
+  lastSeenAt: string;
+}
+
+export interface RoleMemberRes {
+  userId: string;
+  username?: string | null;
+  email?: string | null;
+  /** zinc grants — revocable from Argon */
+  grants: RoleGrantRes[];
+  /** roles seen on the user's Descope sign-in token (last 30 days) — only removable in Descope */
+  jwtRoles: RoleSightingRes[];
+  effectiveRoles: string[];
+}
+
+export interface GrantRoleReq {
+  userId: string;
+  role: string;
+  reason?: string | null;
+}

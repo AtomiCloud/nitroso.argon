@@ -107,6 +107,10 @@ import type {
   WithdrawalSourcesRes,
   WithdrawalSourceQuoteReq,
   CreateSourceWithdrawalReq,
+  MyRolesRes,
+  RoleGrantRes,
+  RoleMemberRes,
+  GrantRoleReq,
 } from './data-contracts';
 import { ContentType, HttpClient, type RequestParams } from './http-client';
 
@@ -3083,6 +3087,100 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       body: data,
       secure: true,
       type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) pending swagger regeneration — the
+   * caller's EFFECTIVE staff roles (Descope JWT roles ∪ zinc grants, owner ⇒
+   * admin). Any signed-in user.
+   *
+   * @tags Role
+   * @name VRolesMeList
+   * @request GET:/api/v{version}/roles/me
+   * @secure
+   */
+  vRolesMeList = (version: string, params: RequestParams = {}) =>
+    this.request<MyRolesRes, any>({
+      path: `/api/v${version}/roles/me`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — every admin / owner zinc knows of:
+   * zinc grants plus staff roles seen on Descope tokens. Owner only.
+   *
+   * @tags Role
+   * @name VRolesList
+   * @request GET:/api/v{version}/roles
+   * @secure
+   */
+  vRolesList = (version: string, params: RequestParams = {}) =>
+    this.request<RoleMemberRes[], any>({
+      path: `/api/v${version}/roles`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — zinc grant history. Owner only.
+   *
+   * @tags Role
+   * @name VRolesGrantsList
+   * @request GET:/api/v{version}/roles/grants
+   * @secure
+   */
+  vRolesGrantsList = (version: string, query?: { includeRevoked?: boolean }, params: RequestParams = {}) =>
+    this.request<RoleGrantRes[], any>({
+      path: `/api/v${version}/roles/grants`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — grant admin or owner. Owner only.
+   *
+   * @tags Role
+   * @name VRolesGrantsCreate
+   * @request POST:/api/v{version}/roles/grants
+   * @secure
+   */
+  vRolesGrantsCreate = (version: string, data: GrantRoleReq, params: RequestParams = {}) =>
+    this.request<RoleGrantRes, any>({
+      path: `/api/v${version}/roles/grants`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — revoke a zinc grant. Owner only.
+   * 409 role_last_owner when no owner would remain.
+   *
+   * @tags Role
+   * @name VRolesGrantsDelete
+   * @request DELETE:/api/v{version}/roles/grants/{userId}/{role}
+   * @secure
+   */
+  vRolesGrantsDelete = (
+    userId: string,
+    role: string,
+    version: string,
+    query?: { reason?: string },
+    params: RequestParams = {},
+  ) =>
+    this.request<RoleGrantRes, any>({
+      path: `/api/v${version}/roles/grants/${encodeURIComponent(userId)}/${encodeURIComponent(role)}`,
+      method: 'DELETE',
+      query: query,
+      secure: true,
       format: 'json',
       ...params,
     });
