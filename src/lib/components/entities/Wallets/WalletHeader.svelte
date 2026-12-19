@@ -23,7 +23,7 @@
     $: big = formatNumber(t.total, $lang, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 </script>
 
-<section class="relative overflow-hidden rounded-3xl bg-[#0f172a] p-5 text-white shadow-sm dark:border dark:border-white/10"
+<section class="relative overflow-hidden rounded-3xl bg-[#0f172a] p-5 text-white max-[359px]:p-4 shadow-sm dark:border dark:border-white/10"
          aria-labelledby="wallet-balance-label"
          data-testid="wallet-header">
     <div class="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#f5b324] sm:h-44 sm:w-44" aria-hidden="true"></div>
@@ -55,25 +55,25 @@
 
         <div class="mt-4 grid grid-cols-2 gap-2.5">
             <button type="button"
-                    class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-3 text-[15px] font-semibold text-[#0f172a] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
+                    class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-[#0f172a] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
                     data-testid="wallet-topup"
                     on:click={() => dispatch('topup')}>
-                <Plus class="h-5 w-5 shrink-0" aria-hidden="true"/>
+                <Plus class="h-5 w-5 shrink-0 max-[359px]:hidden" aria-hidden="true"/>
                 <span>{$_('wallets.home.topUp', { locale: $lang })}</span>
             </button>
             {#if withdrawHref}
                 <a href={withdrawHref}
-                   class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/15 px-3 text-[15px] font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
+                   class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white/15 px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
                    data-testid="wallet-withdraw">
-                    <ArrowUpToLine class="h-5 w-5 shrink-0" aria-hidden="true"/>
+                    <ArrowUpToLine class="h-5 w-5 shrink-0 max-[359px]:hidden" aria-hidden="true"/>
                     <span>{$_('wallets.home.withdraw', { locale: $lang })}</span>
                 </a>
             {:else}
                 <button type="button"
-                        class="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white/15 px-3 text-[15px] font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
+                        class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white/15 px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
                         data-testid="wallet-withdraw"
                         on:click={() => dispatch('withdraw')}>
-                    <ArrowUpToLine class="h-5 w-5 shrink-0" aria-hidden="true"/>
+                    <ArrowUpToLine class="h-5 w-5 shrink-0 max-[359px]:hidden" aria-hidden="true"/>
                     <span>{$_('wallets.home.withdraw', { locale: $lang })}</span>
                 </button>
             {/if}

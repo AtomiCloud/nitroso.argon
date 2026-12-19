@@ -61,7 +61,7 @@
                 aria-label={`${label}: S$${shown}`}
                 data-testid="amount-display">
             <span class="mr-1 mt-1.5 text-2xl text-muted-foreground" aria-hidden="true">S$</span>
-            <span class="text-[clamp(2.75rem,14vw,3.75rem)] tracking-tight {empty ? 'text-muted-foreground/50' : ''}" aria-hidden="true">{shown}</span>
+            <span class="text-[clamp(2.75rem,14vw,3.75rem)] [@media(max-height:640px)]:text-[2.5rem] tracking-tight {empty ? 'text-muted-foreground/50' : ''}" aria-hidden="true">{shown}</span>
             <span class="caret ml-1 mt-1 w-[3px] self-stretch rounded-full bg-[#f5b324]" aria-hidden="true"></span>
         </output>
         <slot name="hint"/>
@@ -85,10 +85,10 @@
         </div>
     {/if}
 
-    <div class="grid select-none grid-cols-3 gap-2" role="group" aria-label={$_('wallets.keypad.label', { locale: $lang })}>
+    <div class="grid select-none grid-cols-3 gap-2 [@media(max-height:640px)]:gap-1.5" role="group" aria-label={$_('wallets.keypad.label', { locale: $lang })}>
         {#each KEYPAD_LAYOUT as k}
             <button type="button"
-                    class="flex h-12 items-center justify-center rounded-xl bg-muted text-2xl font-medium text-foreground transition-colors hover:bg-muted-foreground/15 active:bg-muted-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    class="flex h-12 items-center justify-center rounded-xl bg-muted text-2xl [@media(max-height:640px)]:h-11 [@media(max-height:640px)]:text-xl font-medium text-foreground transition-colors hover:bg-muted-foreground/15 active:bg-muted-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                     aria-label={keyLabel(k)}
                     {disabled}
                     data-key={k}

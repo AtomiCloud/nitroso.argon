@@ -143,7 +143,7 @@
         </p>
     </AmountKeypad>
 
-    <Button class="h-14 w-full rounded-2xl text-base font-semibold"
+    <Button class="h-14 w-full rounded-2xl text-base font-semibold [@media(max-height:640px)]:h-12"
             disabled={check !== 'ok' || submitting}
             data-testid="topup-submit"
             on:click={submit}>
