@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { formatStandalone, type SupportedLocale } from '$lib/i18n';
+import { formatSgd, formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';
 import { isServerRejection } from '$lib/problem-message';
-import { belowMinimum } from './minimum';
+import { belowMinimum, resolveMinimum } from './minimum';
 import { isDefinitiveRejection, type ProblemLike } from './pieces/problem';
 import type { ProblemDetails } from '../../../../errors/problem_details';
 import type {
@@ -188,14 +188,16 @@ export function validateLegalName(name: string | null | undefined): LegalNameErr
  */
 export function makeCreateWithdrawalSchema(
   locale: SupportedLocale,
-  opts: { usable: number; method: WithdrawalMethod; pool: number | null },
+  opts: { usable: number; method: WithdrawalMethod; pool: number | null; minimum?: number | null },
 ): z.ZodType<{ amount: number; payNowNumber?: string; payeeName?: string }, z.ZodTypeDef, unknown> {
   // NOTE on the casts below: with this repo's `strictNullChecks: false`, zod
   // infers every object field as optional at the TYPE level even though the
   // schemas genuinely require them at runtime (z.coerce.number() rejects
   // undefined; the PayNow regex rejects a missing string). The explicit
   // return type restores the honest output shape for callers.
-  const t = (key: string) => formatStandalone(`withdrawals.create.${key}`, { locale });
+  const t = (key: string, values?: Record<string, string | number>) =>
+    formatStandalone(`withdrawals.create.${key}`, { locale, values });
+  const minimum = resolveMinimum(opts.minimum);
 
   const amount = z.coerce
     .number()
@@ -203,7 +205,9 @@ export function makeCreateWithdrawalSchema(
     .max(opts.usable, t('amountExceedsBalance'))
     .finite(t('amountFinite'))
     // zinc #107: at least the minimum, unless it is the wallet's WHOLE usable balance (a leftover is never stranded)
-    .refine(v => !belowMinimum(v, opts.usable), { message: t('amountBelowMinimum') });
+    .refine(v => !belowMinimum(v, opts.usable, minimum), {
+      message: t('amountBelowMinimum', { minimum: formatSgd(minimum, locale) }),
+    });
 
   if (opts.method === 'CardRefund') {
     const pool = opts.pool;

@@ -1799,7 +1799,9 @@
     },
     "detail": {
       "title": "Withdrawal",
-      "notFound": "Withdrawal cannot be found"
+      "notFound": "Withdrawal cannot be found",
+      "seeCustomerView": "See what the customer sees",
+      "backToAdminView": "Back to admin view"
     },
     "approve": {
       "trigger": "Auto approve (Airwallex)",
@@ -1908,12 +1910,11 @@
       "failed": "Failed to make withdrawal",
       "rejected": "{reason} Nothing was withdrawn.",
       "unconfirmed": "We could not confirm your withdrawal. Please check your withdrawals list before trying again.",
-      "feeLine": "Withdrawal fee ({desc}): −{fee}",
-      "youReceive": "You'll receive: {net}",
       "feeTooltip": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
       "feeLoadFailed": "Failed to load withdrawal fee rate",
       "minimumHint": "Minimum {minimum}, or withdraw your whole remaining balance.",
-      "amountBelowMinimum": "The minimum is S$1.00, or withdraw your whole remaining balance"
+      "amountBelowMinimum": "The minimum is {minimum}, or withdraw your whole remaining balance",
+      "youReceiveAfterFee": "You receive {net} after the {desc} fee"
     },
     "completeManual": {
       "trigger": "Complete manually (receipt upload)",
@@ -2103,7 +2104,7 @@
         "source_not_found": "That option is no longer available. Please choose again.",
         "use_sources": "Withdrawals have been updated. Please close this window and start again.",
         "not_supported_for_single_source": "This action is not available for a withdrawal from a single source.",
-        "amount_below_minimum": "The minimum withdrawal is S$1.00, or you can withdraw your whole remaining balance.",
+        "amount_below_minimum": "That amount is below the minimum withdrawal. You can withdraw your whole remaining balance instead.",
         "rate_limited": "Too many requests. Please wait a moment and try again.",
         "rate_limited_wait": "Too many requests. Please wait {seconds} seconds and try again.",
         "too_many_outstanding_payments": "You already have several unpaid top-ups open. Finish them, or wait for them to expire (about an hour), before starting another.",

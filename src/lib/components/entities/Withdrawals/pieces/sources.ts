@@ -7,7 +7,7 @@ import type {
 } from '$lib/api/core/data-contracts';
 import { cardLabel } from './badges';
 import { parseQuote } from './problem';
-import { belowMinimum } from '../minimum';
+import { belowMinimum, MIN_WITHDRAWAL_AMOUNT } from '../minimum';
 import { parseAmountInput, toCents, type AmountError } from './validation';
 
 /**
@@ -113,6 +113,7 @@ export interface SourceAmountCheck {
 export function checkSourceAmount(
   text: string | null | undefined,
   row: Pick<SourceRow, 'availableCents'>,
+  minimum: number = MIN_WITHDRAWAL_AMOUNT,
 ): SourceAmountCheck {
   const parsed = parseAmountInput(text);
   if (parsed.error != null) return { error: parsed.error, amount: 0, cents: 0 };
@@ -120,7 +121,7 @@ export function checkSourceAmount(
   if (parsed.cents > row.availableCents)
     return { error: 'exceedsAvailable', amount: parsed.amount, cents: parsed.cents };
   // the minimum applies to the amount asked, but the WHOLE remaining balance of the source always goes (zinc #107)
-  if (belowMinimum(parsed.amount, row.availableCents / 100))
+  if (belowMinimum(parsed.amount, row.availableCents / 100, minimum))
     return { error: 'belowMinimum', amount: parsed.amount, cents: parsed.cents };
   return { error: null, amount: parsed.amount, cents: parsed.cents };
 }

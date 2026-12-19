@@ -117,6 +117,7 @@ export async function loadError(
 export { SUPPORTED_LOCALES, DEFAULT_LOCALE, type SupportedLocale };
 export {
   formatMoney,
+  formatSgd,
   formatNumber,
   formatDate,
   formatDateTime,
