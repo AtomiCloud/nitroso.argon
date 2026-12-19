@@ -1,4 +1,5 @@
 import type {
+  PieceCardRes,
   CreateSourceWithdrawalReq,
   WithdrawalQuoteRes,
   WithdrawalSourceRes,
@@ -183,4 +184,27 @@ export const STALE_SOURCE_CODES: readonly string[] = ['amount_exceeds_available'
 /** `data.available` of an amount_exceeds_available problem, when the server sent one. */
 export function availableFromProblem(data: unknown): number | null {
   return isObject(data) && isCents(data.available) ? data.available : null;
+}
+
+/**
+ * True only when the quote prices exactly what is on screen: same source, and a gross equal (to the cent) to
+ * the parsed amount. The Confirm button is gated on this so what the button says is what is sent.
+ */
+export function quoteMatchesRequest(
+  quote: Pick<WithdrawalQuoteRes, 'totalGross' | 'source'> | null | undefined,
+  req: SourceRequest | null | undefined,
+): boolean {
+  if (!quote || !req) return false;
+  const src: unknown = quote.source;
+  return isObject(src) && src.key === req.source && toCents(quote.totalGross) === toCents(req.amount);
+}
+
+/** What the Confirm button states, taken from the QUOTE (never from the typed text): rail, gross and card. */
+export function confirmAction(
+  quote: Pick<WithdrawalQuoteRes, 'totalGross' | 'totalNet' | 'source'>,
+): { rail: 'paynow'; gross: number; net: number } | { rail: 'card'; gross: number; net: number; card: string } {
+  const src: unknown = quote.source;
+  const card = isObject(src) && isObject(src.card) ? (src.card as unknown as PieceCardRes) : null;
+  if (isObject(src) && src.kind === 'paynow') return { rail: 'paynow', gross: quote.totalGross, net: quote.totalNet };
+  return { rail: 'card', gross: quote.totalGross, net: quote.totalNet, card: cardLabel(card) };
 }

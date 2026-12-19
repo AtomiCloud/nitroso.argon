@@ -144,6 +144,13 @@ async function open(listing: WithdrawalSourcesRes = LISTING) {
   await settle();
 }
 
+/** open, then type an amount (the box starts empty; nothing is quoted until the customer types) */
+async function openFilled(amount = '30', listing: WithdrawalSourcesRes = LISTING) {
+  await open(listing);
+  await type(document.querySelector<HTMLInputElement>('#src-amount'), amount);
+  await settleQuote();
+}
+
 const row = (key: string) => document.querySelector<HTMLButtonElement>(`[data-testid="source-${key}"]`);
 const confirmButton = () => document.querySelector<HTMLButtonElement>('[data-testid="confirm"]')!;
 const amountInput = () => document.querySelector<HTMLInputElement>('#src-amount');
@@ -219,13 +226,11 @@ describe('source rows', () => {
 
 describe('choosing a source and an amount', () => {
   it('quotes the chosen source and amount, shows fee and net, and re-quotes when the amount changes', async () => {
-    await open();
-    // the first row with money opens pre-selected with its full amount
-    await settleQuote();
+    await openFilled();
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: VISA, amount: 30 });
     await choose('paynow');
-    expect(amountInput()!.value).toBe('26.00');
-    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 26 });
+    // choosing a row empties the amount: it is never prefilled with the balance
+    expect(amountInput()!.value).toBe('');
     await type(amountInput(), '10');
     await settleQuote();
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 10 });
@@ -236,8 +241,7 @@ describe('choosing a source and an amount', () => {
   });
 
   it('an amount above the row is refused on screen and never quoted', async () => {
-    await open();
-    await settleQuote();
+    await openFilled();
     const before = mocks.quote.mock.calls.length;
     await type(amountInput(), '30.01');
     await settleQuote();
@@ -251,12 +255,13 @@ describe('choosing a source and an amount', () => {
 
 describe('PayNow details', () => {
   it('PayNow needs the legal name AND a valid SG mobile before Confirm enables; a card never asks', async () => {
-    await open();
-    await settleQuote();
+    await openFilled();
     expect(document.querySelector('[data-testid="paynow-details"]')).toBeNull();
     expect(confirmButton().disabled).toBe(false);
 
     await choose('paynow');
+    await type(amountInput(), '26');
+    await settleQuote();
     expect(document.querySelector('[data-testid="paynow-details"]')).not.toBeNull();
     expect(text()).toContain('Full legal name (as registered with PayNow)');
     expect(confirmButton().disabled).toBe(true);
@@ -276,8 +281,7 @@ describe('create', () => {
     mocks.create = fn((_v: unknown, body: unknown) =>
       ok(createdFor(body as Record<string, unknown>, quoteOf(VISA, 30)), 201),
     );
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -295,6 +299,8 @@ describe('create', () => {
     );
     await open();
     await choose('paynow');
+    await type(amountInput(), '26');
+    await settleQuote();
     await fillPayNow('  Tan   Ah Kow ', '9123 4567');
     confirmButton().click();
     await settle();
@@ -318,13 +324,12 @@ describe('create', () => {
         ? fail(409, problemBody('quote_changed', { quote: fresh }))
         : ok(createdFor(body as Record<string, unknown>, fresh), 201),
     );
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="quote-changed"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="quote-fee"]')!.textContent).toContain(money(fresh.totalFee));
-    expect(confirmButton().textContent).toContain('Confirm new amounts');
+    expect(confirmButton().textContent).toContain('Confirm new amounts: Withdraw');
     expect(confirmButton().disabled).toBe(true);
     // nothing was sent again on the customer's behalf
     expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -354,8 +359,7 @@ describe('create', () => {
       process.on('unhandledRejection', onError);
       try {
         mocks.create = fn(answer);
-        await open();
-        await settleQuote();
+        await openFilled();
         confirmButton().click();
         await settle();
         // the answer was lost: a withdrawal MAY exist, so never claim nothing was withdrawn
@@ -384,8 +388,7 @@ describe('create', () => {
 
   it('wallet_busy: says so, and Try again re-sends the same request', async () => {
     mocks.create = fn(() => fail(409, problemBody('wallet_busy')));
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')).not.toBeNull();
@@ -394,8 +397,7 @@ describe('create', () => {
 
   it('amount_exceeds_available: says so and reloads the rows (nothing was created)', async () => {
     mocks.create = fn(() => fail(400, problemBody('amount_exceeds_available', { available: 12 })));
-    await open();
-    await settleQuote();
+    await openFilled();
     const loads = mocks.sources.mock.calls.length;
     confirmButton().click();
     await settle();
@@ -419,16 +421,14 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
   });
 
   it('shows the minimum next to the amount', async () => {
-    await open();
-    await settleQuote();
+    await openFilled();
     const hint = document.querySelector('[data-testid="minimum-hint"]')!;
     expect(hint.textContent).toContain(money(1));
     expect(hint.textContent).toContain('whole amount');
   });
 
   it('an amount under S$1 is refused on screen (not quoted, Confirm off) unless it is the whole row', async () => {
-    await open();
-    await settleQuote();
+    await openFilled();
     const before = mocks.quote.mock.calls.length;
     await type(amountInput(), '0.50');
     await settleQuote();
@@ -439,11 +439,10 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
   });
 
   it('a leftover under S$1 can still be withdrawn when it is the whole balance of the source', async () => {
-    await open({
+    await openFilled('0.40', {
       ...LISTING,
       sources: LISTING.sources.map(s => (s.key === VISA ? { ...s, available: 0.4 } : s)),
     });
-    await settleQuote();
     expect(amountInput()!.value).toBe('0.40');
     expect(document.querySelector('[data-testid="amount-error"]')).toBeNull();
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: VISA, amount: 0.4 });
@@ -455,8 +454,7 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
 
   it('amount_below_minimum from zinc is explained and says nothing was withdrawn', async () => {
     mocks.create = fn(() => fail(400, body('amount_below_minimum', 400)));
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain(
@@ -474,8 +472,7 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
         headers: new Headers({ 'retry-after': '20' }),
       }),
     );
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain('wait 20 seconds');
@@ -488,10 +485,128 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
     ['too_many_outstanding_payments', 429, 'unpaid top-ups'],
   ])('%s is explained in plain words', async (code, status, words) => {
     mocks.create = fn(() => fail(status as number, body(code, status as number)));
-    await open();
-    await settleQuote();
+    await openFilled();
     confirmButton().click();
     await settle();
     expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain(words);
+  });
+});
+
+describe('the amount is never prefilled with the balance (S$990 incident)', () => {
+  const quoteCalls = () => mocks.quote.mock.calls.length;
+  const withdrawAll = () => document.querySelector<HTMLButtonElement>('[data-testid="withdraw-all"]')!;
+
+  it('opens with an EMPTY amount and sends no quote until the customer types', async () => {
+    await open();
+    await settleQuote();
+    expect(row(VISA)!.getAttribute('aria-checked')).toBe('true');
+    expect(amountInput()!.value).toBe('');
+    expect(mocks.quote).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="quote-panel"]')).toBeNull();
+    expect(confirmButton().disabled).toBe(true);
+    expect(confirmButton().textContent).not.toContain('S$');
+  });
+
+  it('typing 1 quotes exactly S$1, Confirm says S$1.00, and create sends amount 1', async () => {
+    mocks.create = fn((_v: unknown, body: unknown) =>
+      ok(createdFor(body as Record<string, unknown>, quoteOf('paynow', 1)), 201),
+    );
+    await open();
+    await choose('paynow');
+    await type(amountInput(), '1');
+    await settleQuote();
+    expect(mocks.quote).toHaveBeenCalledTimes(1);
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 1 });
+    expect(confirmButton().textContent).toContain(
+      `Withdraw ${money(1)} by PayNow (you receive ${money(quoteOf('paynow', 1).totalNet)})`,
+    );
+    expect(document.querySelector('[data-testid="whole-balance-note"]')).toBeNull();
+    await fillPayNow();
+    confirmButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0][1]).toMatchObject({ source: 'paynow', amount: 1 });
+  });
+
+  it('a card Confirm names the card and the quoted amount', async () => {
+    await openFilled('28.8');
+    expect(confirmButton().textContent).toContain(
+      `Withdraw ${money(28.8)} to Visa •••• 4242 (you receive ${money(quoteOf(VISA, 28.8).totalNet)})`,
+    );
+  });
+
+  it('"Withdraw all" fills the whole available, quotes it, and says it is the whole balance', async () => {
+    await open();
+    await choose('paynow');
+    expect(mocks.quote).not.toHaveBeenCalled();
+    expect(withdrawAll().textContent).toContain(money(26));
+    withdrawAll().click();
+    await settleQuote();
+    expect(amountInput()!.value).toBe('26.00');
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 26 });
+    expect(confirmButton().textContent).toContain(`Withdraw ${money(26)} by PayNow`);
+    expect(document.querySelector('[data-testid="whole-balance-note"]')).not.toBeNull();
+  });
+
+  it('switching rows empties the amount again (no carry-over, no balance)', async () => {
+    await openFilled('5');
+    await choose('paynow');
+    expect(amountInput()!.value).toBe('');
+    expect(confirmButton().disabled).toBe(true);
+    const n = quoteCalls();
+    await settleQuote();
+    expect(quoteCalls()).toBe(n);
+  });
+
+  it('a stale-listing reload KEEPS the typed amount (and asks again)', async () => {
+    mocks.create = fn(() => fail(400, problemBody('amount_exceeds_available', { available: 12 })));
+    await openFilled('7');
+    confirmButton().click();
+    await settle();
+    await settleQuote();
+    expect(amountInput()!.value).toBe('7');
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: VISA, amount: 7 });
+  });
+
+  it('a reload WITHOUT keep (Retry after a failed create) resets to EMPTY, never to the balance', async () => {
+    mocks.create = fn(() => fail(400, problemBody('amount_exceeds_available', { available: 12 })));
+    await openFilled('7');
+    // a plain reload: the listing failure Retry path
+    mocks.sources = fn(() => fail(500, null));
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="sources-failed"]')).not.toBeNull();
+    mocks.sources = fn(() => ok(LISTING));
+    document.querySelector<HTMLButtonElement>('[data-testid="sources-failed"] button')!.click();
+    await settleQuote();
+    expect(amountInput()!.value).toBe('');
+    const n = quoteCalls();
+    await settleQuote();
+    expect(quoteCalls()).toBe(n);
+    expect(confirmButton().disabled).toBe(true);
+  });
+
+  it('Confirm is off unless the quote prices exactly the typed amount', async () => {
+    // a server that answers with a DIFFERENT gross is refused outright, so there is never a button for it
+    mocks.quote = fn((_v: unknown, body: unknown) => {
+      const b = body as { source: string; amount: number };
+      return ok(quoteOf(b.source, b.amount === 1 ? 30 : b.amount));
+    });
+    await open();
+    await type(amountInput(), '1');
+    await settleQuote();
+    expect(confirmButton().disabled).toBe(true);
+    expect(confirmButton().textContent).not.toContain('S$30');
+    // and while a newly typed amount is still being priced, Confirm is off and says no amount
+    mocks.quote = fn((_v: unknown, body: unknown) => {
+      const b = body as { source: string; amount: number };
+      return ok(quoteOf(b.source, b.amount));
+    });
+    await type(amountInput(), '5');
+    await settleQuote();
+    expect(confirmButton().textContent).toContain(`Withdraw ${money(5)} to`);
+    await type(amountInput(), '6');
+    expect(confirmButton().disabled).toBe(true);
+    expect(confirmButton().textContent).not.toContain('S$5.00');
   });
 });
