@@ -28,7 +28,8 @@
     "partners": "Rakan kongsi",
     "invoices": "Invois",
     "pnl": "Untung Rugi",
-    "repairPayments": "Baiki pembayaran"
+    "repairPayments": "Baiki pembayaran",
+    "fundingLosses": "Kerugian pembiayaan"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -1874,7 +1875,9 @@
       "feeLine": "Yuran pengeluaran ({desc}): −{fee}",
       "youReceive": "Anda akan menerima: {net}",
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
-      "feeLoadFailed": "Gagal memuatkan kadar yuran pengeluaran"
+      "feeLoadFailed": "Gagal memuatkan kadar yuran pengeluaran",
+      "minimumHint": "Minimum {minimum}, atau keluarkan seluruh baki anda.",
+      "amountBelowMinimum": "Minimum ialah S$1.00, atau keluarkan seluruh baki anda"
     },
     "completeManual": {
       "trigger": "Selesaikan secara manual (muat naik resit)",
@@ -1939,7 +1942,8 @@
       "postSettlement": "Airwallex melaporkan pemindahan ini sebagai dibayar dan kemudian gagal (penolakan bank lewat). Lejar telah pun dikutip, jadi ia tidak boleh dicuba semula, ditandakan dibayar, dilengkapkan paksa atau ditolak dari sini. Penyesuaian kewangan secara manual diperlukan.",
       "outcomeUnknown": "Keputusan pembayaran tidak diketahui dan pindahan mungkin masih aktif. Jangan bayar lagi, bariskan semula, tandakan dibayar atau tolak. Muat semula status dan semak pindahan asal dahulu.",
       "customerTitle": "Kemas kini pengeluaran",
-      "customerStatus": "Kami sedang memproses pengeluaran anda."
+      "customerStatus": "Kami sedang memproses pengeluaran anda.",
+      "rejectBlockedCard": "Tolak tidak ditawarkan: bayaran balik kad bagi pengeluaran ini sudah dibayar atau mungkin masih dibayar. Gunakan \"Tandakan dibayar (manual)\" atau segarkan status dahulu."
     },
     "export": {
       "trigger": "Eksport CSV",
@@ -1990,13 +1994,17 @@
         "no_refund_room": "kad ini sudah dikembalikan sebanyak yang boleh",
         "card_refund_failed": "bayaran balik terdahulu ke kad ini tidak berjaya",
         "card_refund_disabled": "bayaran balik kad dimatikan buat masa ini",
-        "unknown": "dibayar melalui PayNow"
+        "unknown": "dibayar melalui PayNow",
+        "funding_unverified": "kami tidak dapat mengesahkan pembayaran kad di sebaliknya",
+        "funding_reversed": "pembayaran kad di sebaliknya telah dibayar balik atau diterbalikkan",
+        "funding_frozen": "pengeluaran ditangguhkan semasa bayaran balik atau pertikaian disemak"
       },
       "amountError": {
         "required": "Masukkan jumlah",
         "invalid": "Masukkan jumlah yang sah, contohnya 12.50",
         "tooManyDecimals": "Gunakan paling banyak 2 tempat perpuluhan",
-        "notPositive": "Jumlah mesti lebih daripada sifar"
+        "notPositive": "Jumlah mesti lebih daripada sifar",
+        "belowMinimum": "Minimum ialah {minimum}, atau keluarkan seluruh baki {available}."
       },
       "quote": {
         "title": "Pengeluaran anda",
@@ -2043,7 +2051,7 @@
         "withdrawal_flow_upgraded": "Pengeluaran telah dinaik taraf. Sila muat semula halaman dan cuba lagi.",
         "sync_unverified": "Satu bayaran belum dapat disahkan. Segerak semula dan cuba lagi.",
         "leg_not_failed": "Bahagian pengeluaran itu belum gagal secara muktamad.",
-        "leg_rail_changed": "Bayaran balik kad tidak lagi dapat dilakukan untuk satu bahagian. Tukar ke PayNow dahulu.",
+        "leg_rail_changed": "Cara wang ini boleh dibayar telah berubah (bayaran balik kad tidak lagi boleh dibuat, atau boleh dibuat semula). Segerakkan semula dan semak pengeluaran sebelum membayar.",
         "pieces_unavailable": "Pengeluaran dihentikan buat sementara untuk dompet anda semasa kami menyemaknya. Sila hubungi sokongan.",
         "legs_changed": "Pengeluaran berubah semasa anda menyemaknya. Tiada bayaran dibuat. Sila semak semula.",
         "amount_below_fee": "Jumlah itu terlalu kecil: yuran akan mengambil kesemuanya.",
@@ -2052,7 +2060,35 @@
         "wallet_busy": "Sibuk, sila cuba lagi sebentar lagi. Tiada apa diubah.",
         "source_not_found": "Pilihan itu tidak lagi tersedia. Sila pilih semula.",
         "use_sources": "Pengeluaran telah dikemas kini. Sila tutup tetingkap ini dan mulakan semula.",
-        "not_supported_for_single_source": "Tindakan ini tidak tersedia untuk pengeluaran dari satu sumber."
+        "not_supported_for_single_source": "Tindakan ini tidak tersedia untuk pengeluaran dari satu sumber.",
+        "amount_below_minimum": "Pengeluaran minimum ialah {minimum}, atau anda boleh mengeluarkan seluruh baki anda.",
+        "rate_limited": "Terlalu banyak permintaan. Sila tunggu sebentar dan cuba lagi.",
+        "rate_limited_wait": "Terlalu banyak permintaan. Sila tunggu {seconds} saat dan cuba lagi.",
+        "too_many_outstanding_payments": "Anda sudah mempunyai beberapa tambah nilai yang belum dibayar. Selesaikannya, atau tunggu ia tamat tempoh (kira-kira sejam), sebelum memulakan yang lain.",
+        "funding_frozen": "Pengeluaran dari dompet ini ditangguhkan semasa kami menyemak bayaran balik atau pertikaian ke atas pembayaran kad. Sila hubungi sokongan.",
+        "withdrawals_frozen": "Pengeluaran untuk dompet ini ditangguhkan semasa kewangan menyemak bayaran balik kad yang diselesaikan selepas dikembalikan. Sila hubungi sokongan.",
+        "funding_unverified": "Kami belum dapat mengesahkan pembayaran kad di sebalik wang ini. Sila cuba lagi sebentar lagi.",
+        "funding_reversed": "Pembayaran kad di sebalik wang ini telah dibayar balik atau diterbalikkan di luar sistem kami, jadi ia tidak boleh dikeluarkan. Sila hubungi sokongan.",
+        "unknown_source": "Kami belum dapat mengetahui cara wang ini dibayar, jadi ia tidak boleh dikeluarkan.",
+        "card_rail_available": "Wang ini kini boleh dibayar balik ke kad. Sila semak dan mulakan pengeluaran semula.",
+        "manual_claim_required": "Tuntut bahagian ini untuk pembayaran manual dahulu, kemudian tandakan dibayar.",
+        "manual_claim_held": "Bahagian ini sudah dituntut oleh admin lain.",
+        "manual_claim_not_held": "Bahagian ini tidak dituntut untuk pembayaran manual.",
+        "manual_claim_not_applicable": "Hanya bayaran balik kad yang gagal bagi pengeluaran satu sumber boleh dituntut.",
+        "manual_claim_note_required": "Tambah sebab ringkas (sehingga 500 aksara).",
+        "leg_already_returned": "Wang bahagian ini sudah kembali dalam dompet pelanggan, jadi tiada apa untuk dibayar secara manual.",
+        "late_settlement_open": "Bayaran balik bahagian ini diselesaikan selepas dikembalikan. Selesaikan penyelesaian lewat dahulu.",
+        "late_settlement_not_open": "Bahagian ini tiada penyelesaian lewat yang terbuka.",
+        "late_resolution_note_required": "Tambah nota ringkas (sehingga 500 aksara).",
+        "late_unverified": "Kami belum dapat mengesahkan bayaran balik yang diselesaikan dengan penyedia pembayaran. Sila cuba lagi.",
+        "late_probe_ambiguous": "Jawapan penyedia pembayaran tentang bayaran balik ini tidak jelas. Semak dalam Airwallex, kemudian cuba lagi.",
+        "late_check_unavailable": "Kami tidak dapat menyemak sejarah bayaran balik kad sekarang. Sila cuba lagi sebentar lagi.",
+        "withdrawal_in_flight": "Pengeluaran ini tidak boleh diubah sekarang: ia sudah tamat, atau satu bahagian ditahan untuk pembayaran manual (lepaskan tuntutan dahulu).",
+        "paynow_details_locked": "Butiran PayNow tidak lagi boleh diubah.",
+        "pieces_required": "Pengeluaran ini belum dapat diproses kerana rekod pembayaran dompet belum sedia. Sila hubungi sokongan.",
+        "leg_required": "Tindakan ini memerlukan satu bahagian pengeluaran. Muat semula dan cuba lagi.",
+        "paynow_requires_admin": "Hanya admin boleh meluluskan pengeluaran PayNow.",
+        "payee_name_required": "Masukkan nama penuh yang didaftarkan pada akaun PayNow anda."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2085,7 +2121,21 @@
         "railChanged": "Bayaran balik kad tidak lagi dapat dilakukan: {reason}",
         "arn": "Rujukan bank (ARN):",
         "release": "Saya sahkan ia tidak dilakukan: buka kunci",
-        "releaseConfirm": "Buka kunci hanya jika anda pasti percubaan pertama TIDAK siap (tiada apa dihantar atau dibayar). Jika tidak, anda mungkin membayar dua kali. Buka kunci juga?"
+        "releaseConfirm": "Buka kunci hanya jika anda pasti percubaan pertama TIDAK siap (tiada apa dihantar atau dibayar). Jika tidak, anda mungkin membayar dua kali. Buka kunci juga?",
+        "claimManual": "Tuntut untuk bayaran manual",
+        "claimConfirm": "Menuntut menghentikan pemulangan automatik {amount} ke dompet supaya anda boleh membayarnya secara manual. Tuntut hanya bahagian yang akan anda bayar.",
+        "claimNote": "Mengapa anda membayar ini secara manual? (wajib)",
+        "claimDone": "Bahagian dituntut. Anda kini boleh menandakannya dibayar.",
+        "claimRequired": "Tuntut bahagian ini untuk pembayaran manual dahulu, kemudian tandakan dibayar.",
+        "claimedBy": "Dituntut oleh {by} pada {at}: {note}",
+        "releaseClaim": "Lepaskan tuntutan",
+        "releaseClaimConfirm": "Serahkan bahagian ini kembali kepada pemulangan automatik ke dompet? Jangan lakukan jika ia sudah dibayar secara manual.",
+        "releaseClaimDone": "Tuntutan dilepaskan.",
+        "resolveLate": "Selesaikan penyelesaian lewat",
+        "resolveLateConfirm": "Bayaran balik {amount} diselesaikan selepas wangnya dikembalikan ke dompet, jadi pelanggan dibayar dua kali. Selesaikan hanya selepas kewangan menguruskannya. Ia tidak memindahkan wang dan menyahbeku dompet.",
+        "resolveLateNote": "Bagaimana ia diuruskan? (wajib)",
+        "resolveLateDone": "Penyelesaian lewat diselesaikan.",
+        "lateSettlementHint": "Bayaran balik kad ini diselesaikan selepas wangnya dikembalikan ke dompet. Kewangan mesti menuntut semula atau merekodkannya, kemudian selesaikan di sini."
       },
       "legStatus": {
         "Pending": "Menunggu",
@@ -2180,7 +2230,22 @@
       },
       "retryLost": "Cuba lagi",
       "creating": "Menghantar permintaan anda…",
-      "conflictNote": "Permintaan ini milik pengeluaran yang sudah wujud. Sila semaknya dahulu."
+      "conflictNote": "Permintaan ini milik pengeluaran yang sudah wujud. Sila semaknya dahulu.",
+      "minimumHint": "Minimum {minimum}, atau keluarkan keseluruhan jumlah ini.",
+      "frozen": {
+        "title": "Pengeluaran dompet ini dibekukan",
+        "admin": "Bayaran balik kad diselesaikan selepas wangnya dikembalikan ke dompet. Pengeluaran dan kelulusan baharu untuk dompet ini ditolak sehingga penyelesaian lewat diselesaikan pada bahagian di bawah."
+      },
+      "manualReason": {
+        "late_settlement_after_return": "bayaran balik kad diselesaikan selepas wangnya dikembalikan ke dompet (insiden kewangan)",
+        "manual_resolution_claimed": "bahagian kad yang gagal telah dituntut untuk pembayaran manual",
+        "payout_unknown": "hasil pembayaran tidak diketahui",
+        "leg_failed": "satu bahagian gagal",
+        "post_settlement_failure": "pembayaran dihantar dan kemudian gagal",
+        "paynow_details_required": "butiran PayNow tiada",
+        "card_refund_returning": "bayaran balik kad yang gagal sedang dikembalikan ke dompet",
+        "card_refund_return_stuck": "bayaran balik kad yang gagal tidak dapat dikembalikan ke dompet"
+      }
     },
     "sources": {
       "intro": "Pilih ke mana wang anda dikembalikan. Anda boleh mengeluarkan dari satu tempat pada satu masa: kad yang anda gunakan untuk membayar (dibayar balik ke kad itu) atau PayNow.",
@@ -2762,6 +2827,38 @@
       "colCashNet": "Bersih tunai",
       "withdrawals": "{count} · {total}",
       "cashNote": "Pandangan tunai mengira lebihan dompet yang belum dibelanjakan sebagai tunai BunnyBooker kerana deposit termasuk wang yang dibayar pengguna tetapi belum dikeluarkan. Untuk P&L operasi BunnyBooker gunakan pandangan Diperoleh (EBITDA)."
+    }
+  },
+  "fundingLosses": {
+    "title": "Kerugian pembiayaan",
+    "description": "Bayaran balik dan pertikaian ke atas deposit kad yang bukan kami buat sendiri. Selagi satu masih terbuka, dompet berkaitan tidak boleh membuat pengeluaran. Menyelesaikannya tidak memindahkan wang: uruskan secara manual dahulu.",
+    "unresolvedOnly": "Belum selesai sahaja",
+    "loadFailed": "Kami tidak dapat memuatkan kerugian pembiayaan. Jangan anggap tiada.",
+    "none": "Tiada kerugian pembiayaan.",
+    "frozenCount": "{count} kerugian sedang membekukan pengeluaran sekarang.",
+    "freezing": "Membekukan pengeluaran",
+    "resolvedBadge": "Selesai",
+    "notFreezing": "Tidak membekukan",
+    "resolve": "Selesaikan",
+    "resolveConfirm": "Selesaikan hanya selepas kerugian diuruskan (didebit atau dituntut semula secara manual, atau disahkan tidak berbahaya). Ia tidak memindahkan wang dan membenarkan dompet membuat pengeluaran semula.",
+    "noteLabel": "Bagaimana ia diuruskan? (wajib)",
+    "noteError": {
+      "required": "Tambah nota tentang cara ia diuruskan",
+      "tooLong": "Nota terlalu panjang (maksimum 4096 aksara)"
+    },
+    "resolved": "Kerugian pembiayaan diselesaikan.",
+    "resolveFailed": "Kami tidak dapat menyelesaikan kerugian pembiayaan ini.",
+    "gatewayObject": "ID get laluan",
+    "intent": "Niat pembayaran",
+    "wallet": "Dompet",
+    "walletUnknown": "Dompet: belum dipadankan",
+    "lastEvent": "Peristiwa terakhir",
+    "firstSeen": "Mula-mula dilihat",
+    "resolution": "Diselesaikan oleh {by} pada {at}: {note}",
+    "kind": {
+      "refund": "Bayaran balik",
+      "dispute": "Pertikaian",
+      "unknown": "Lain-lain"
     }
   }
 }

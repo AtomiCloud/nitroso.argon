@@ -28,6 +28,9 @@ import type {
   BookingTerminalPnlRowRes,
   TravelAnalysisBucketRes,
   CancelWithdrawalReq,
+  FundingLossRes,
+  LegNoteReq,
+  ResolveFundingLossReq,
   CapturedPaymentRes,
   CostPolicyPrincipalRes,
   CostPolicyReq,
@@ -2868,6 +2871,116 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       body: data,
       secure: true,
       type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #13) — admin: durably claim a definitively failed single-source card leg
+   * for manual resolution BEFORE paying it by hand. Suppresses the automatic return to the wallet.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegClaimManualCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/claim-manual
+   * @secure
+   */
+  vWithdrawalLegClaimManualCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: LegNoteReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/claim-manual`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #13) — admin: give a claimed leg back to the automatic return to the wallet.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegReleaseManualCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/release-manual
+   * @secure
+   */
+  vWithdrawalLegReleaseManualCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/release-manual`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #14) — admin: close the finance incident of a refund that settled after its leg
+   * was returned to the wallet (note required). Moves no money; unfreezes the wallet's withdrawals.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegResolveLateSettlementCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/resolve-late-settlement
+   * @secure
+   */
+  vWithdrawalLegResolveLateSettlementCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: LegNoteReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/resolve-late-settlement`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #109) — admin: refunds and disputes on deposits zinc did not make.
+   *
+   * @tags FundingLoss
+   * @name VAdminFundingLossesList
+   * @request GET:/api/v{version}/admin/funding-losses
+   * @secure
+   */
+  vAdminFundingLossesList = (
+    version: string,
+    query?: { unresolvedOnly?: boolean; limit?: number },
+    params: RequestParams = {},
+  ) =>
+    this.request<FundingLossRes[], any>({
+      path: `/api/v${version}/admin/funding-losses`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #109) — admin: mark a funding loss as handled (note required). Moves no money.
+   *
+   * @tags FundingLoss
+   * @name VAdminFundingLossesResolveCreate
+   * @request POST:/api/v{version}/admin/funding-losses/{id}/resolve
+   * @secure
+   */
+  vAdminFundingLossesResolveCreate = (
+    id: string,
+    version: string,
+    data: ResolveFundingLossReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<FundingLossRes, any>({
+      path: `/api/v${version}/admin/funding-losses/${id}/resolve`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });

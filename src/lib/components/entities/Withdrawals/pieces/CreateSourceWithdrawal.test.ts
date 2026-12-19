@@ -409,3 +409,89 @@ describe('create', () => {
     expect(sessionStorage.length).toBe(0);
   });
 });
+
+describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
+  const body = (code: string, status: number, detail = 'server words') => ({
+    type: `https://api.zinc.test/docs/nitroso/zinc/api/v1/${code}`,
+    title: code,
+    status,
+    detail,
+  });
+
+  it('shows the minimum next to the amount', async () => {
+    await open();
+    await settleQuote();
+    const hint = document.querySelector('[data-testid="minimum-hint"]')!;
+    expect(hint.textContent).toContain(money(1));
+    expect(hint.textContent).toContain('whole amount');
+  });
+
+  it('an amount under S$1 is refused on screen (not quoted, Confirm off) unless it is the whole row', async () => {
+    await open();
+    await settleQuote();
+    const before = mocks.quote.mock.calls.length;
+    await type(amountInput(), '0.50');
+    await settleQuote();
+    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(`The minimum is ${money(1)}`);
+    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(money(30));
+    expect(mocks.quote.mock.calls.length).toBe(before);
+    expect(confirmButton().disabled).toBe(true);
+  });
+
+  it('a leftover under S$1 can still be withdrawn when it is the whole balance of the source', async () => {
+    await open({
+      ...LISTING,
+      sources: LISTING.sources.map(s => (s.key === VISA ? { ...s, available: 0.4 } : s)),
+    });
+    await settleQuote();
+    expect(amountInput()!.value).toBe('0.40');
+    expect(document.querySelector('[data-testid="amount-error"]')).toBeNull();
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: VISA, amount: 0.4 });
+    // ...but not part of it
+    await type(amountInput(), '0.30');
+    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain('whole remaining');
+    expect(confirmButton().disabled).toBe(true);
+  });
+
+  it('amount_below_minimum from zinc is explained and says nothing was withdrawn', async () => {
+    mocks.create = fn(() => fail(400, body('amount_below_minimum', 400)));
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain(
+      `The minimum withdrawal is S$1.00, or you can withdraw your whole remaining balance.`,
+    );
+    expect(document.querySelector('[data-testid="create-failed-safe"]')).not.toBeNull();
+  });
+
+  it('a 429 rate limit shows the Retry-After wait', async () => {
+    mocks.create = fn(() =>
+      Promise.reject({
+        ok: false,
+        status: 429,
+        error: body('rate_limited', 429),
+        headers: new Headers({ 'retry-after': '20' }),
+      }),
+    );
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain('wait 20 seconds');
+    expect(document.querySelector('[data-testid="create-failed-safe"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['funding_frozen', 409, 'on hold while we review a refund or dispute'],
+    ['withdrawals_frozen', 409, 'finance reviews a card refund'],
+    ['too_many_outstanding_payments', 429, 'unpaid top-ups'],
+  ])('%s is explained in plain words', async (code, status, words) => {
+    mocks.create = fn(() => fail(status as number, body(code, status as number)));
+    await open();
+    await settleQuote();
+    confirmButton().click();
+    await settle();
+    expect(document.querySelector('[data-testid="create-problem"]')!.textContent).toContain(words);
+  });
+});

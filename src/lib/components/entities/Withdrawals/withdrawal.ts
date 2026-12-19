@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';
 import { isServerRejection } from '$lib/problem-message';
+import { belowMinimum } from './minimum';
+import { isDefinitiveRejection, type ProblemLike } from './pieces/problem';
 import type { ProblemDetails } from '../../../../errors/problem_details';
 import type {
   CreateWithdrawalReq,
@@ -199,7 +201,9 @@ export function makeCreateWithdrawalSchema(
     .number()
     .gt(0, t('amountGreaterThanZero'))
     .max(opts.usable, t('amountExceedsBalance'))
-    .finite(t('amountFinite'));
+    .finite(t('amountFinite'))
+    // zinc #107: at least the minimum, unless it is the wallet's WHOLE usable balance (a leftover is never stranded)
+    .refine(v => !belowMinimum(v, opts.usable), { message: t('amountBelowMinimum') });
 
   if (opts.method === 'CardRefund') {
     const pool = opts.pool;
@@ -405,6 +409,25 @@ export function isParkedCardRefund(w: ParkableWithdrawal): boolean {
 }
 
 /**
+ * zinc #110 (GuardCardRelease): may a parked CARD withdrawal be rejected (its reserve released to the wallet)?
+ * Only when NO refund fragment is Settled and EVERY fragment is Failed, or Created without a refund id (it was
+ * never sent). Anything else — a Settled slice, a slice that is (or may be) live at the gateway — would pay the
+ * customer twice, so only manual completion is offered. A fragment status we do not know is never rejectable,
+ * and neither is a withdrawal whose refunds were not loaded. The server stays authoritative: it re-reads the
+ * gateway and refuses a Reject this gate lets through.
+ */
+export function canRejectParkedCardRefund(w: {
+  status: Pick<WithdrawalPrincipalRes['status'], 'status'>;
+  record: Pick<WithdrawalRecordRes, 'method'>;
+  refunds?: readonly Pick<WithdrawalRefundRes, 'status' | 'airwallexRefundId'>[] | null;
+}): boolean {
+  if (!isParkedCardRefund(w) || !Array.isArray(w.refunds)) return false;
+  return w.refunds.every(
+    r => r.status === 'Failed' || (r.status === 'Created' && (r.airwallexRefundId ?? '').trim() === ''),
+  );
+}
+
+/**
  * What the "Manual intervention required" alert offers. PayNow keeps its
  * original set (Force complete via the confirmation number). Card refunds
  * never carry a confirmation number, so the PayNow-specific Force complete
@@ -463,7 +486,11 @@ export type CreateWithdrawalFailure = { kind: 'rejected'; reason: string } | { k
 export function classifyCreateWithdrawalFailure(
   e: Partial<ProblemDetails> | null | undefined,
 ): CreateWithdrawalFailure {
-  return isServerRejection(e) ? { kind: 'rejected', reason: (e?.detail as string).trim() } : { kind: 'unconfirmed' };
+  if (isServerRejection(e)) return { kind: 'rejected', reason: (e?.detail as string).trim() };
+  // a code zinc refuses with BEFORE anything moves (429 rate limit, amount below the minimum, a frozen wallet…)
+  // is a definitive refusal even when its body carries no detail text
+  if (isDefinitiveRejection(e as ProblemLike | null | undefined)) return { kind: 'rejected', reason: '' };
+  return { kind: 'unconfirmed' };
 }
 
 /**

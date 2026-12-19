@@ -28,7 +28,8 @@
     "partners": "合作伙伴",
     "invoices": "账单",
     "pnl": "损益",
-    "repairPayments": "修复付款"
+    "repairPayments": "修复付款",
+    "fundingLosses": "资金损失"
   },
   "theme": {
     "toggle": "切换主题"
@@ -1874,7 +1875,9 @@
       "feeLine": "提款手续费（{desc}）：−{fee}",
       "youReceive": "您将收到：{net}",
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
-      "feeLoadFailed": "无法加载提款手续费率"
+      "feeLoadFailed": "无法加载提款手续费率",
+      "minimumHint": "最低金额 {minimum}，或提取全部剩余余额。",
+      "amountBelowMinimum": "最低金额为 S$1.00，或提取全部剩余余额"
     },
     "completeManual": {
       "trigger": "手动完成（上传收据）",
@@ -1939,7 +1942,8 @@
       "postSettlement": "Airwallex 先报告该转账已付款，随后又判定失败（银行延迟退回）。账目已入账，因此无法在此重试、标记已付款、强制完成或拒绝。需要财务人员手动对账。",
       "outcomeUnknown": "付款结果未知，原转账可能仍在处理中。请勿再次付款、重新排队、标记已付款或拒绝。请先刷新状态并核对原转账。",
       "customerTitle": "提现进度",
-      "customerStatus": "我们正在处理您的提现。"
+      "customerStatus": "我们正在处理您的提现。",
+      "rejectBlockedCard": "不提供“拒绝”：该提现的银行卡退款已经支付，或可能仍在支付中。请改用“标记为已支付（手动）”，或先刷新状态。"
     },
     "export": {
       "trigger": "导出 CSV",
@@ -1990,13 +1994,17 @@
         "no_refund_room": "此卡可退的金额已全部退完",
         "card_refund_failed": "之前退回此卡的款项未成功",
         "card_refund_disabled": "银行卡退款目前已关闭",
-        "unknown": "通过 PayNow 支付"
+        "unknown": "通过 PayNow 支付",
+        "funding_unverified": "我们无法核实其背后的银行卡付款",
+        "funding_reversed": "其背后的银行卡付款已被退款或撤销",
+        "funding_frozen": "因正在审核退款或争议，提现已暂停"
       },
       "amountError": {
         "required": "请输入金额",
         "invalid": "请输入有效金额，例如 12.50",
         "tooManyDecimals": "最多 2 位小数",
-        "notPositive": "金额必须大于零"
+        "notPositive": "金额必须大于零",
+        "belowMinimum": "最低金额为 {minimum}，或提取全部剩余的 {available}。"
       },
       "quote": {
         "title": "您的提现",
@@ -2043,7 +2051,7 @@
         "withdrawal_flow_upgraded": "提现流程已升级。请刷新页面后重试。",
         "sync_unverified": "有一笔付款尚未核实。请重新同步后再试。",
         "leg_not_failed": "该部分尚未被确认失败。",
-        "leg_rail_changed": "其中一部分已无法退回银行卡。请先改用 PayNow。",
+        "leg_rail_changed": "这笔资金的付款方式已改变（银行卡退款不再可行，或重新可行）。请重新同步并检查提现后再付款。",
         "pieces_unavailable": "我们正在检查您的钱包，期间暂停提现。请联系客服。",
         "legs_changed": "您查看期间提现发生了变化。未支付任何款项。请重新查看。",
         "amount_below_fee": "金额太小：手续费会将其全部扣完。",
@@ -2052,7 +2060,35 @@
         "wallet_busy": "系统繁忙，请稍后再试。未做任何更改。",
         "source_not_found": "该选项已不可用。请重新选择。",
         "use_sources": "提现功能已更新。请关闭此窗口并重新开始。",
-        "not_supported_for_single_source": "此操作不适用于单一来源的提现。"
+        "not_supported_for_single_source": "此操作不适用于单一来源的提现。",
+        "amount_below_minimum": "最低提现金额为 {minimum}，或者您可以提取全部剩余余额。",
+        "rate_limited": "请求过多，请稍候再试。",
+        "rate_limited_wait": "请求过多，请等待 {seconds} 秒后再试。",
+        "too_many_outstanding_payments": "您已有多笔未支付的充值。请先完成，或等它们过期（约一小时）后再发起新的充值。",
+        "funding_frozen": "我们正在审核一笔银行卡付款的退款或争议，该钱包的提现已暂停。请联系客服。",
+        "withdrawals_frozen": "财务正在审核一笔在退回钱包之后才结算的银行卡退款，该钱包的提现已暂停。请联系客服。",
+        "funding_unverified": "我们暂时无法核实这笔资金背后的银行卡付款。请稍后再试。",
+        "funding_reversed": "这笔资金背后的银行卡付款已在我们系统之外被退款或撤销，因此无法提取。请联系客服。",
+        "unknown_source": "我们暂时无法确定这笔资金的支付方式，因此无法提取。",
+        "card_rail_available": "这笔资金现在可以退回银行卡。请重新检查并再次发起提现。",
+        "manual_claim_required": "请先认领该分段以手动支付，然后再标记为已支付。",
+        "manual_claim_held": "该分段已被另一位管理员认领。",
+        "manual_claim_not_held": "该分段尚未被认领为手动支付。",
+        "manual_claim_not_applicable": "只有单一来源提现中失败的银行卡退款才能被认领。",
+        "manual_claim_note_required": "请填写简短原因（最多 500 个字符）。",
+        "leg_already_returned": "该分段的资金已退回客户钱包，无需手动支付。",
+        "late_settlement_open": "该分段的一笔退款在退回之后才结算。请先解决迟到结算。",
+        "late_settlement_not_open": "该分段没有未解决的迟到结算。",
+        "late_resolution_note_required": "请填写简短备注（最多 500 个字符）。",
+        "late_unverified": "我们暂时无法向支付服务商核实已结算的退款。请重试。",
+        "late_probe_ambiguous": "支付服务商对这笔退款的回复不明确。请在 Airwallex 中查看，然后重试。",
+        "late_check_unavailable": "我们暂时无法检查银行卡退款记录。请稍后再试。",
+        "withdrawal_in_flight": "该提现目前无法更改：它已结束，或有分段被认领为手动支付（请先取消认领）。",
+        "paynow_details_locked": "PayNow 资料已无法再更改。",
+        "pieces_required": "该钱包的付款记录尚未就绪，暂时无法处理此提现。请联系客服。",
+        "leg_required": "此操作需要提现分段。请重新加载后再试。",
+        "paynow_requires_admin": "只有管理员才能批准 PayNow 提现。",
+        "payee_name_required": "请输入您的 PayNow 账户登记的全名。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2085,7 +2121,21 @@
         "railChanged": "已无法退回银行卡：{reason}",
         "arn": "银行参考号 (ARN)：",
         "release": "我确认未完成：解锁",
-        "releaseConfirm": "仅当您确定第一次尝试没有完成（未发送或支付任何款项）时才解锁，否则可能重复支付。仍要解锁吗？"
+        "releaseConfirm": "仅当您确定第一次尝试没有完成（未发送或支付任何款项）时才解锁，否则可能重复支付。仍要解锁吗？",
+        "claimManual": "认领以手动支付",
+        "claimConfirm": "认领后将停止把 {amount} 自动退回钱包，您可以手动支付。只认领您会支付的分段。",
+        "claimNote": "为什么要手动支付？（必填）",
+        "claimDone": "分段已认领。现在可以标记为已支付。",
+        "claimRequired": "请先认领该分段以手动支付，然后再标记为已支付。",
+        "claimedBy": "由 {by} 于 {at} 认领：{note}",
+        "releaseClaim": "取消认领",
+        "releaseClaimConfirm": "把该分段交还给自动退回钱包流程？如果已经手动支付，请不要这样做。",
+        "releaseClaimDone": "已取消认领。",
+        "resolveLate": "解决迟到结算",
+        "resolveLateConfirm": "{amount} 的退款在资金退回钱包之后才结算，客户被支付了两次。只有在财务处理后才能解决。此操作不会移动资金，并会解冻该钱包。",
+        "resolveLateNote": "处理方式？（必填）",
+        "resolveLateDone": "迟到结算已解决。",
+        "lateSettlementHint": "这笔银行卡退款在资金退回钱包之后才结算。财务必须追回或入账，然后在此处解决。"
       },
       "legStatus": {
         "Pending": "待处理",
@@ -2180,7 +2230,22 @@
       },
       "retryLost": "重试",
       "creating": "正在发送您的请求…",
-      "conflictNote": "此请求属于一笔已存在的提现。请先查看它。"
+      "conflictNote": "此请求属于一笔已存在的提现。请先查看它。",
+      "minimumHint": "最低金额 {minimum}，或提取此项的全部金额。",
+      "frozen": {
+        "title": "该钱包的提现已被冻结",
+        "admin": "一笔银行卡退款在资金退回钱包之后才结算。在下方的分段中解决该迟到结算之前，该钱包的新提现和审批都会被拒绝。"
+      },
+      "manualReason": {
+        "late_settlement_after_return": "一笔银行卡退款在资金退回钱包之后才结算（财务事件）",
+        "manual_resolution_claimed": "一个失败的银行卡分段已被认领为手动支付",
+        "payout_unknown": "付款结果未知",
+        "leg_failed": "一个分段失败",
+        "post_settlement_failure": "付款已发出，之后失败",
+        "paynow_details_required": "缺少 PayNow 资料",
+        "card_refund_returning": "失败的银行卡退款正在退回钱包",
+        "card_refund_return_stuck": "失败的银行卡退款无法退回钱包"
+      }
     },
     "sources": {
       "intro": "选择您的钱退回到哪里。每次只能从一个地方提取：您付款时使用的银行卡（退回到该卡）或 PayNow。",
@@ -2762,6 +2827,38 @@
       "colCashNet": "现金净",
       "withdrawals": "{count} · {total}",
       "cashNote": "现金视图将未花钱包余额计为 BunnyBooker 的现金，因为充值中包含用户已付款但尚未提现的资金。要查看 BunnyBooker 的运营损益请使用已赚取（EBITDA）视图。"
+    }
+  },
+  "fundingLosses": {
+    "title": "资金损失",
+    "description": "并非由我们发起的银行卡充值退款和争议。未解决期间，对应钱包无法提现。标记为已解决不会移动任何资金：请先手动处理。",
+    "unresolvedOnly": "仅显示未解决",
+    "loadFailed": "无法加载资金损失，请不要假设没有。",
+    "none": "没有资金损失。",
+    "frozenCount": "目前有 {count} 笔损失正在冻结提现。",
+    "freezing": "正在冻结提现",
+    "resolvedBadge": "已解决",
+    "notFreezing": "未冻结",
+    "resolve": "标记为已解决",
+    "resolveConfirm": "只有在损失已处理（已手动扣回或追回，或确认无害）后才能标记为已解决。此操作不会移动资金，并会让该钱包恢复提现。",
+    "noteLabel": "处理方式？（必填）",
+    "noteError": {
+      "required": "请填写处理方式",
+      "tooLong": "备注太长（最多 4096 个字符）"
+    },
+    "resolved": "资金损失已标记为已解决。",
+    "resolveFailed": "无法标记该资金损失为已解决。",
+    "gatewayObject": "网关编号",
+    "intent": "支付意图",
+    "wallet": "钱包",
+    "walletUnknown": "钱包：尚未匹配",
+    "lastEvent": "最近事件",
+    "firstSeen": "首次出现",
+    "resolution": "由 {by} 于 {at} 处理：{note}",
+    "kind": {
+      "refund": "退款",
+      "dispute": "争议",
+      "unknown": "其他"
     }
   }
 }

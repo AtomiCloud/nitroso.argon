@@ -280,7 +280,10 @@ describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
 
     expect(fieldAlert()?.textContent?.trim()).toBe('Enter your full legal name before requesting a PayNow withdrawal.');
     expect(payeeInput()!.getAttribute('aria-invalid')).toBe('true');
-    expect(m.toastError).toHaveBeenCalledWith(`${detail} Nothing was withdrawn.`);
+    // the known code is explained in the user's own language (zinc's English detail is only the fallback)
+    expect(m.toastError).toHaveBeenCalledWith(
+      'Enter the full name registered with your PayNow account. Nothing was withdrawn.',
+    );
     expect(m.invalidateAll).not.toHaveBeenCalled();
     expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog still open').toBe('true');
     expect(payeeInput()!.value).toBe('Tan Ah Kow');
@@ -300,7 +303,7 @@ describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
     expect(fieldAlert()?.textContent?.trim()).toBe(
       "This name was not accepted. Use the exact name on your bank account (letters, spaces and . , ' - only).",
     );
-    expect(m.toastError).toHaveBeenCalledWith(`${detail} Nothing was withdrawn.`);
+    expect(m.toastError).toHaveBeenCalledWith('That name is not valid for PayNow. Nothing was withdrawn.');
     expect(dialogTrigger().getAttribute('aria-expanded'), 'dialog still open').toBe('true');
   });
 
@@ -347,7 +350,7 @@ describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
     reject();
     await settle();
 
-    expect(m.toastError).toHaveBeenCalledWith('Payee name must be valid. Nothing was withdrawn.');
+    expect(m.toastError).toHaveBeenCalledWith('That name is not valid for PayNow. Nothing was withdrawn.');
     expect(fieldAlert()).toBeNull();
     expect(payeeInput()!.getAttribute('aria-invalid')).toBe('false');
   });

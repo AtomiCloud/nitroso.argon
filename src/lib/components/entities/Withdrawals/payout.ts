@@ -85,8 +85,14 @@ export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = 
   unknown: 'bg-amber-500',
 };
 
-/** In-flight and parked PayNow attempts can be reconciled without another payment. */
+/**
+ * In-flight and parked payout attempts can be reconciled without another payment. Legacy CARD refunds too
+ * (zinc #110: reconcile re-checks every fragment at the gateway and recovers a lost refund id), while they
+ * are Processing or parked.
+ */
 export function canRefreshPayout(w: StageInput): boolean {
+  if (isCardRefund(w.record))
+    return w.status.status === 'Processing' || w.status.status === 'RequireManualIntervention';
   const stage = payoutStage(w);
   // any Processing PayNow withdrawal can be re-checked (even one whose gateway
   // state reads failed without a transfer id, after an ambiguous re-drive)
