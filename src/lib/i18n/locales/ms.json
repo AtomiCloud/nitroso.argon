@@ -2345,6 +2345,7 @@
       },
       "line": {
         "live": "Dikemas kini secara automatik…",
+        "stalled": "Kami sedang menyemak",
         "done": "Selesai · tiada tindakan diperlukan",
         "choice": "Perlukan pilihan anda",
         "waiting": "Kami menyemak setiap pengeluaran sebelum dihantar",
@@ -2391,6 +2392,7 @@
         "refundTo": "ke {card}",
         "statement": "Pada penyata anda sebagai AIRWALLEX",
         "cardDays": "5–10 hari bekerja · pada penyata anda sebagai AIRWALLEX",
+        "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
         "refundSending": "Menghantar bayaran balik ke kad anda",
         "cardRefused": "Bank anda tidak menerima bayaran balik",
         "returning": "Wang anda sedang dipulangkan ke dompet anda",
@@ -2420,6 +2422,32 @@
         "warn": "Perlu disemak"
       },
       "stepsLabel": "Langkah pengeluaran ini"
+    },
+    "sheet": {
+      "title": "Keluarkan",
+      "pickTitle": "Keluarkan daripada",
+      "explainer": "Wang daripada kad dikembalikan ke kad asalnya. Selebihnya dihantar melalui PayNow.",
+      "cardName": "{brand} berakhir {last4}",
+      "payNow": "PayNow",
+      "upTo": "sehingga {amount}",
+      "toBank": "ke akaun bank anda",
+      "toCard": "bayaran balik ke kad ini",
+      "topUpsOn": "daripada tambah nilai pada {date}",
+      "topUpsBetween": "daripada tambah nilai {from} – {to}",
+      "continue": "Teruskan",
+      "change": "Tukar",
+      "changeLabel": "Mengeluarkan daripada {source}. Tukar ke mana wang dihantar",
+      "max": "Maks",
+      "exceeds": "Anda boleh keluarkan sehingga {max} dari sini.",
+      "quoteLine": "Caj {fee} · Anda terima {net}",
+      "payNowHint": "Kami menghantar wang ke akaun bank yang dipautkan kepada nombor mudah alih PayNow ini. Nama mesti sepadan dengan akaun itu.",
+      "confirmPayNow": "Keluarkan {amount} melalui PayNow",
+      "confirmCard": "Bayar balik {amount} ke {card}",
+      "cardStatement": "Dipaparkan pada penyata kad anda sebagai AIRWALLEX",
+      "breakdown": "Lihat pecahan",
+      "legacyConfirmCard": "Bayar balik {amount} ke kad anda",
+      "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu.",
+      "legacyWithdrawCard": "Keluarkan {amount} ke kad anda"
     },
     "admin": {
       "action": "Tindakan",

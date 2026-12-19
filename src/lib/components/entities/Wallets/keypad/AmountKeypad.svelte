@@ -12,7 +12,7 @@
 
     export let value = "";
     /** quick amounts; each SETS the amount (never adds) */
-    export let chips: { label: string; cents: number; testid?: string }[] = [];
+    export let chips: { label: string; cents: number; testid?: string; disabled?: boolean }[] = [];
     /** listen to the physical keyboard (true while the sheet is open) */
     export let active = true;
     export let disabled = false;
@@ -77,7 +77,7 @@
                             ? 'border-[#f5b324] bg-[#f5b324]/15 text-foreground'
                             : 'border-border bg-background text-foreground hover:bg-muted'}"
                         aria-pressed={on}
-                        {disabled}
+                        disabled={disabled || chip.disabled}
                         data-testid={chip.testid}
                         on:click={() => setChip(chip.cents)}>
                     {chip.label}

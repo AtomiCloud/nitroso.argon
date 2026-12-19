@@ -2345,6 +2345,7 @@
       },
       "line": {
         "live": "Updating automatically…",
+        "stalled": "We're checking on it",
         "done": "Done · no action needed",
         "choice": "Needs your choice",
         "waiting": "We check every withdrawal before it is sent",
@@ -2391,6 +2392,7 @@
         "refundTo": "to {card}",
         "statement": "On your statement as AIRWALLEX",
         "cardDays": "5–10 working days · on your statement as AIRWALLEX",
+        "cardDaysDone": "It can take 5–10 working days to show · on your statement as AIRWALLEX",
         "refundSending": "Sending the refund to your card",
         "cardRefused": "Your bank didn't accept the refund",
         "returning": "Your money is on its way back to your wallet",
@@ -2420,6 +2422,32 @@
         "warn": "Needs a look"
       },
       "stepsLabel": "Steps of this withdrawal"
+    },
+    "sheet": {
+      "title": "Withdraw",
+      "pickTitle": "Withdraw from",
+      "explainer": "Card money goes back to the card it came from. The rest goes out by PayNow.",
+      "cardName": "{brand} ending {last4}",
+      "payNow": "PayNow",
+      "upTo": "up to {amount}",
+      "toBank": "to your bank",
+      "toCard": "refund to this card",
+      "topUpsOn": "from top-ups on {date}",
+      "topUpsBetween": "from top-ups {from} – {to}",
+      "continue": "Continue",
+      "change": "Change",
+      "changeLabel": "Withdrawing from {source}. Change where the money goes",
+      "max": "Max",
+      "exceeds": "You can withdraw up to {max} from here.",
+      "quoteLine": "Fee {fee} · You receive {net}",
+      "payNowHint": "We send the money to the bank account linked to this PayNow mobile. The name must match that account.",
+      "confirmPayNow": "Withdraw {amount} by PayNow",
+      "confirmCard": "Refund {amount} to {card}",
+      "cardStatement": "Shows on your card statement as AIRWALLEX",
+      "breakdown": "See the breakdown",
+      "legacyConfirmCard": "Refund {amount} to your card",
+      "blocked": "A withdrawal you started is still being checked. Please settle it on this page first.",
+      "legacyWithdrawCard": "Withdraw {amount} to your card"
     },
     "admin": {
       "action": "Action",

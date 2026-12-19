@@ -1,8 +1,10 @@
 <script lang="ts">
-    import {Button, buttonVariants} from "$lib/components/ui/button";
-
-    //@ts-ignore
-    import * as Dialog from "$lib/components/ui/dialog";
+    import {Button} from "$lib/components/ui/button";
+    import BottomSheet from "$lib/components/core/BottomSheet.svelte";
+    import AmountKeypad from "../Wallets/keypad/AmountKeypad.svelte";
+    import {formatSgd, textToCents} from "../Wallets/keypad/amount";
+    import {WITHDRAW_CHIPS} from "./pieces/sheet";
+    import {toCents} from "./pieces/validation";
     //@ts-ignore
     import * as Alert from "$lib/components/ui/alert";
     import InfoTip from "$lib/components/core/InfoTip.svelte";
@@ -13,7 +15,7 @@
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import type {FeeRes, RefundablePoolRes, WalletPrincipalRes, WithdrawalSettingsRes} from "$lib/api/core/data-contracts";
-    import {AlertTriangle, CreditCard, LucideLoader, Smartphone} from "lucide-svelte";
+    import {AlertTriangle, CreditCard, Landmark, LucideLoader} from "lucide-svelte";
     import {tick} from "svelte";
     import Validation from "$lib/components/core/Validation.svelte";
     import {Input} from "$lib/components/ui/input";
@@ -39,8 +41,14 @@
 
     export let wallet: WalletPrincipalRes;
 
+    /** the sheet is open; bindable so the wallet header can open it */
+    export let open = false;
+    /** show the "Make a Withdrawal" button (the withdrawals page); the wallet home opens the sheet itself */
+    export let showTrigger = true;
+
     // states
     let dialogOpen = false;
+    $: dialogOpen = open;
     let submitting = false;
     let errors: ZodIssue[] = [];
     let taints: Record<string, boolean> = {}
@@ -190,7 +198,7 @@
                         // 2xx without the withdrawal in the body: can't confirm it
                         if (!isCreatedWithdrawal(created)) return unconfirmed();
                         toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
-                        dialogOpen = false;
+                        open = false;
                         refresh();
                     },
                     err: (e) => {
@@ -226,7 +234,7 @@
     // must not stay one click away). The typed values stay in the form.
     function unconfirmed() {
         toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
-        dialogOpen = false;
+        open = false;
         refresh();
     }
 
@@ -309,198 +317,211 @@
     $: feeAmount = feeInfo != null && Number.isFinite(amountNum) ? calcFee(feeInfo, amountNum) : 0;
     $: netAmount = roundToEvenCents(amountNum - feeAmount);
     $: feeDesc = feeInfo != null ? describeFee(feeInfo, $_, $lang) : "";
+
+    // ---- wallet redesign B: keypad + sheet (display only; the form logic above is unchanged) ----
+    // the keypad writes the typed text into the same `val.amount` the old input was bound to, through the
+    // same onChange("amount") taint + zod path
+    let amountText = "";
+    let syncedAmount = "";
+    $: if (amountText !== syncedAmount) {
+        syncedAmount = amountText;
+        val.amount = amountText as unknown as number;
+        onChange("amount")();
+    }
+    // Max = everything this method can take right now (card: within the refundable pool)
+    $: maxCents = method === "CardRefund" && refundable != null
+        ? Math.min(toCents(wallet.usable), toCents(Math.max(0, refundable.pool)))
+        : toCents(wallet.usable);
+    $: chips = [
+        ...WITHDRAW_CHIPS.map(d => ({label: formatSgd(d, $lang, {whole: true}), cents: d * 100, disabled: d * 100 > maxCents, testid: `withdraw-chip-${d}`})),
+        {label: $_('withdrawals.sheet.max', {locale: $lang}), cents: maxCents, disabled: maxCents <= 0, testid: 'withdraw-all'},
+    ];
+    $: amountError = taints.amount === true ? errors.find(e => e.path.join(".") === "amount")?.message ?? null : null;
+    $: typedCents = textToCents(amountText);
+    // the one button states the exact action once the form is valid
+    // PayNow: the gross leaving the wallet. Card: what lands on the card (net of the same fee the fee line shows);
+    // while the fee is unknown the card label states the gross as a withdrawal, never as the refund amount.
+    $: submitLabel = !(isValid && methodAvailable && typedCents != null && typedCents > 0)
+        ? $_('withdrawals.sheet.title', {locale: $lang})
+        : method === "PayNow"
+            ? $_('withdrawals.sheet.confirmPayNow', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
+            : feeInfo != null
+                ? $_('withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(isZeroFee(feeInfo) ? typedCents / 100 : netAmount, $lang)}})
+                : $_('withdrawals.sheet.legacyWithdrawCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}});
 </script>
 
-<Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class="w-full max-w-80  {buttonVariants({ variant: 'default' })}">
+{#if showTrigger}
+    <Button class="w-full max-w-80" aria-haspopup="dialog" aria-expanded={dialogOpen} on:click={() => (open = true)}>
         {$_('withdrawals.create.trigger', { locale: $lang })}
-    </Dialog.Trigger>
-    <Dialog.Content class="max-h-full overflow-scroll">
-        <Dialog.Header>
-            <Dialog.Title>{$_('withdrawals.create.title', { locale: $lang })}</Dialog.Title>
-            <Dialog.Description>
-                <div class="flex flex-col gap-4">
-                    <p class="text-justify py-2">
-                        {$_('withdrawals.create.intro', { locale: $lang })}
-                    </p>
+    </Button>
+{/if}
 
-                    {#if availability.unavailable}
-                        <!-- no rail is open (card off + PayNow hidden): explain and block -->
-                        <Alert.Root>
-                            <AlertTriangle class="h-4 w-4"/>
-                            <Alert.Title>{$_('withdrawals.create.unavailableTitle', { locale: $lang })}</Alert.Title>
-                            <Alert.Description>{$_('withdrawals.create.unavailable', { locale: $lang })}</Alert.Description>
-                        </Alert.Root>
+<BottomSheet open={dialogOpen} title={$_('withdrawals.sheet.title', { locale: $lang })} testid="withdraw-sheet" on:close={() => (open = false)}>
+    {#if availability.unavailable}
+        <!-- no rail is open (card off + PayNow hidden): explain and block -->
+        <Alert.Root>
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Title>{$_('withdrawals.create.unavailableTitle', { locale: $lang })}</Alert.Title>
+            <Alert.Description>{$_('withdrawals.create.unavailable', { locale: $lang })}</Alert.Description>
+        </Alert.Root>
+    {:else}
+        <!-- method boxes, driven by server policy (same rules as before) -->
+        <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label={$_('withdrawals.create.methodLabel', { locale: $lang })}>
+            <button type="button" role="radio" aria-checked={method === "CardRefund"}
+                    disabled={availability.card !== "selectable"}
+                    class="flex min-h-14 flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
+                           {method === 'CardRefund' ? 'border-primary ring-1 ring-primary' : 'border-border'}
+                           {availability.card === 'selectable' ? 'hover:bg-muted/60' : 'cursor-not-allowed border-dashed bg-muted/40 opacity-70'}"
+                    on:click={() => selectMethod("CardRefund")}>
+                <span class="flex items-center gap-2 font-semibold text-foreground">
+                    <CreditCard class="h-4 w-4 shrink-0" aria-hidden="true"/>
+                    {$_('withdrawals.create.methodCardRefund', { locale: $lang })}
+                </span>
+                <span class="text-xs text-muted-foreground">
+                    {#if availability.card === "selectable"}
+                        {$_('withdrawals.create.methodCardRefundDesc', { locale: $lang })}
+                    {:else if availability.card === "empty"}
+                        {$_('withdrawals.create.methodCardRefundEmpty', { locale: $lang, values: { windowDays: refundable?.windowDays } })}
                     {:else}
-                    <!-- method selector: large option cards, driven by server policy -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={$_('withdrawals.create.methodLabel', { locale: $lang })}>
-                        <button
-                                type="button"
-                                role="radio"
-                                aria-checked={method === "CardRefund"}
-                                disabled={availability.card !== "selectable"}
-                                class="flex flex-col items-start gap-1 rounded-lg border p-4 text-left transition-colors
-                                       {method === 'CardRefund' ? 'border-primary ring-1 ring-primary bg-primary/5' : ''}
-                                       {availability.card === 'selectable' ? 'hover:bg-muted' : 'opacity-50 cursor-not-allowed'}"
-                                on:click={() => selectMethod("CardRefund")}>
-                            <span class="flex items-center gap-2 font-semibold text-foreground">
-                                <CreditCard class="h-4 w-4"/>
-                                {$_('withdrawals.create.methodCardRefund', { locale: $lang })}
-                            </span>
-                            <span class="text-xs text-muted-foreground">
-                                {#if availability.card === "selectable"}
-                                    {$_('withdrawals.create.methodCardRefundDesc', { locale: $lang })}
-                                {:else if availability.card === "empty"}
-                                    {$_('withdrawals.create.methodCardRefundEmpty', { locale: $lang, values: { windowDays: refundable?.windowDays } })}
-                                {:else}
-                                    {$_('withdrawals.create.methodCardRefundDisabled', { locale: $lang })}
-                                {/if}
-                            </span>
-                        </button>
-                        {#if availability.payNow !== "hidden"}
-                            <button
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={method === "PayNow"}
-                                    disabled={availability.payNow !== "selectable"}
-                                    class="flex flex-col items-start gap-1 rounded-lg border p-4 text-left transition-colors
-                                           {method === 'PayNow' ? 'border-primary ring-1 ring-primary bg-primary/5' : ''}
-                                           {availability.payNow === 'selectable' ? 'hover:bg-muted' : 'opacity-50 cursor-not-allowed'}"
-                                    on:click={() => selectMethod("PayNow")}>
-                                <span class="flex items-center gap-2 font-semibold text-foreground">
-                                    <Smartphone class="h-4 w-4"/>
-                                    {$_('withdrawals.create.methodPayNow', { locale: $lang })}
-                                </span>
-                                <span class="text-xs text-muted-foreground">
-                                    {#if availability.payNow === "selectable"}
-                                        {$_('withdrawals.create.methodPayNowDesc', { locale: $lang })}
-                                    {:else}
-                                        {$_('withdrawals.create.methodPayNowFallback', { locale: $lang })}
-                                    {/if}
-                                </span>
-                            </button>
-                        {/if}
-                    </div>
+                        {$_('withdrawals.create.methodCardRefundDisabled', { locale: $lang })}
                     {/if}
+                </span>
+            </button>
+            {#if availability.payNow !== "hidden"}
+                <button type="button" role="radio" aria-checked={method === "PayNow"}
+                        disabled={availability.payNow !== "selectable"}
+                        class="flex min-h-14 flex-col items-start gap-1 rounded-2xl border-[1.5px] p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
+                               {method === 'PayNow' ? 'border-primary ring-1 ring-primary' : 'border-border'}
+                               {availability.payNow === 'selectable' ? 'hover:bg-muted/60' : 'cursor-not-allowed border-dashed bg-muted/40 opacity-70'}"
+                        on:click={() => selectMethod("PayNow")}>
+                    <span class="flex items-center gap-2 font-semibold text-foreground">
+                        <Landmark class="h-4 w-4 shrink-0" aria-hidden="true"/>
+                        {$_('withdrawals.create.methodPayNow', { locale: $lang })}
+                    </span>
+                    <span class="text-xs text-muted-foreground">
+                        {#if availability.payNow === "selectable"}
+                            {$_('withdrawals.create.methodPayNowDesc', { locale: $lang })}
+                        {:else}
+                            {$_('withdrawals.create.methodPayNowFallback', { locale: $lang })}
+                        {/if}
+                    </span>
+                </button>
+            {/if}
+        </div>
+        <p class="text-xs text-muted-foreground">{$_('withdrawals.sheet.explainer', { locale: $lang })}</p>
+    {/if}
 
-                    {#if method === "CardRefund" && availability.card === "selectable"}
-                        <!-- refundable pool: how much can go back onto the cards -->
-                        {#if refundable == null && !poolFailed}
-                            <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                                <LucideLoader class="h-4 w-4 animate-spin"/>
-                                {$_('withdrawals.create.poolLoading', { locale: $lang })}
-                            </div>
-                        {:else if poolFailed}
-                            <Alert.Root>
-                                <AlertTriangle class="h-4 w-4"/>
-                                <Alert.Title>{$_('withdrawals.create.poolUnavailableTitle', { locale: $lang })}</Alert.Title>
-                                <Alert.Description>{$_('withdrawals.create.poolUnavailable', { locale: $lang })}</Alert.Description>
-                            </Alert.Root>
-                        {:else if refundable != null && refundable.pool <= 0}
-                            <Alert.Root>
-                                <AlertTriangle class="h-4 w-4"/>
-                                <Alert.Title>{$_('withdrawals.create.poolEmptyTitle', { locale: $lang })}</Alert.Title>
-                                <Alert.Description>{$_('withdrawals.create.poolEmpty', { locale: $lang, values: { windowDays: refundable.windowDays } })}</Alert.Description>
-                            </Alert.Root>
-                        {:else if refundable != null}
-                            <p class="text-sm">
-                                {$_('withdrawals.create.poolLine', { locale: $lang, values: { pool: formatMoney(refundable.pool, $lang), windowDays: refundable.windowDays } })}
-                            </p>
-                        {/if}
-                    {:else if method === "PayNow"}
-                        <Alert.Root>
-                            <AlertTriangle class="h-4 w-4"/>
-                            <Alert.Title>{$_('withdrawals.create.importantTitle', { locale: $lang })}</Alert.Title>
-                            <Alert.Description
-                            >{$_('withdrawals.create.payNowWarningPrefix', { locale: $lang })}
-                                <span class="underline"> {$_('withdrawals.create.payNowWarningEmphasis', { locale: $lang })} </span>
-                                {$_('withdrawals.create.payNowWarningSuffix', { locale: $lang })}
-                            </Alert.Description
-                            >
-                        </Alert.Root>
-                    {/if}
-                    <Alert.Root>
-                        <AlertTriangle class="h-4 w-4"/>
-                        <Alert.Title>{$_('withdrawals.create.durationTitle', { locale: $lang })}</Alert.Title>
-                        <Alert.Description
-                        >{$_('withdrawals.create.durationPrefix', { locale: $lang })}
-                            <span class="underline"> {$_('withdrawals.create.durationEmphasis', { locale: $lang })} </span>
-                            {$_('withdrawals.create.durationSuffix', { locale: $lang })}
-                        </Alert.Description
-                        >
-                    </Alert.Root>
-                    <Validation {errors} {taints} path="amount">
-                        <div class="flex flex-col gap-2 mt-4">
-                            <div>
-                                {$_('withdrawals.create.balanceLabel', { locale: $lang, values: { amount: formatMoney(wallet.usable, $lang) } })}
-                            </div>
-                            <div class="flex gap-2 justify-between items-center">
-                                <div class="text-lg">S$</div>
-                                 <Input
-                                    placeholder={$_('fields.amount', { locale: $lang })}
-                                    inputmode="numeric"
-                                    bind:value={val.amount}
-                                    on:input={onChange("amount")}/>
-                            </div>
-                            <!-- zinc #107: the minimum withdrawal; the whole usable balance is always allowed -->
-                            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
-                                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang) } })}
-                            </p>
-                        </div>
-                    </Validation>
-                    {#if showFeeBreakdown}
-                        <div class="flex flex-col gap-1 text-sm">
-                            <div class="flex items-center gap-1 text-muted-foreground">
-                                <span>{$_('withdrawals.create.feeLine', { locale: $lang, values: { desc: feeDesc, fee: formatMoney(feeAmount, $lang) } })}</span>
-                                <InfoTip label={$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}>
-                                    {$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}
-                                </InfoTip>
-                            </div>
-                            <div class="font-semibold">{$_('withdrawals.create.youReceive', { locale: $lang, values: { net: formatMoney(netAmount, $lang) } })}</div>
-                        </div>
-                    {/if}
-                    {#if method === "PayNow"}
-                        <Validation {errors} {taints} path="payNowNumber">
-                            <Input
-                                    placeholder={$_('withdrawals.create.payNowPlaceholder', { locale: $lang })}
-                                    bind:value={val.payNowNumber}
-                                    on:input={onChange("payNowNumber")}
-                            />
-                        </Validation>
-                        <!-- the PayNow account holder's legal name: Airwallex matches it
-                             against the bank account, so a wrong one can fail the payout -->
-                        <Validation {errors} {taints} path="payeeName" errorId="withdraw-payee-error-{userId}">
-                            <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
-                                {$_('withdrawals.create.payeeLabel', { locale: $lang })}
-                            </label>
-                            <Input
-                                    id="withdraw-payee-name-{userId}"
-                                    type="text"
-                                    autocomplete="name"
-                                    maxlength={200}
-                                    aria-describedby={payeeDescribedBy}
-                                    aria-invalid={serverPayeeError != null || payeeClientError}
-                                    bind:value={val.payeeName}
-                                    on:input={onPayeeInput}
-                            />
-                            <p id="withdraw-payee-hint-{userId}" class="text-xs text-muted-foreground">
-                                {$_('withdrawals.create.payeeHint', { locale: $lang })}
-                            </p>
-                            {#if serverPayeeError}
-                                <p id="withdraw-payee-server-error-{userId}" class="text-xs text-destructive" role="alert">
-                                    {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
-                                </p>
-                            {/if}
-                        </Validation>
-                    {/if}
-                    <Button class="my-2" on:click={submit} disabled={submitting || !isValid || !methodAvailable}>
-                        {#if submitting}
-                            <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
-                        {/if}
-                        {$_('withdrawals.create.submit', { locale: $lang })}
-                    </Button>
-                </div>
-            </Dialog.Description>
-        </Dialog.Header>
-    </Dialog.Content>
-</Dialog.Root>
+    {#if method === "CardRefund" && availability.card === "selectable"}
+        <!-- refundable pool: how much can go back onto the cards -->
+        {#if refundable == null && !poolFailed}
+            <div class="flex items-center gap-2 text-sm text-muted-foreground">
+                <LucideLoader class="h-4 w-4 animate-spin" aria-hidden="true"/>
+                {$_('withdrawals.create.poolLoading', { locale: $lang })}
+            </div>
+        {:else if poolFailed}
+            <Alert.Root>
+                <AlertTriangle class="h-4 w-4"/>
+                <Alert.Title>{$_('withdrawals.create.poolUnavailableTitle', { locale: $lang })}</Alert.Title>
+                <Alert.Description>{$_('withdrawals.create.poolUnavailable', { locale: $lang })}</Alert.Description>
+            </Alert.Root>
+        {:else if refundable != null && refundable.pool <= 0}
+            <Alert.Root>
+                <AlertTriangle class="h-4 w-4"/>
+                <Alert.Title>{$_('withdrawals.create.poolEmptyTitle', { locale: $lang })}</Alert.Title>
+                <Alert.Description>{$_('withdrawals.create.poolEmpty', { locale: $lang, values: { windowDays: refundable.windowDays } })}</Alert.Description>
+            </Alert.Root>
+        {:else if refundable != null}
+            <p class="text-sm">
+                {$_('withdrawals.create.poolLine', { locale: $lang, values: { pool: formatSgd(refundable.pool, $lang), windowDays: refundable.windowDays } })}
+            </p>
+        {/if}
+    {:else if method === "PayNow"}
+        <Alert.Root>
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Title>{$_('withdrawals.create.importantTitle', { locale: $lang })}</Alert.Title>
+            <Alert.Description
+            >{$_('withdrawals.create.payNowWarningPrefix', { locale: $lang })}
+                <span class="underline"> {$_('withdrawals.create.payNowWarningEmphasis', { locale: $lang })} </span>
+                {$_('withdrawals.create.payNowWarningSuffix', { locale: $lang })}
+            </Alert.Description
+            >
+        </Alert.Root>
+    {/if}
+
+    <p class="text-center text-sm text-muted-foreground">
+        {$_('withdrawals.create.balanceLabel', { locale: $lang, values: { amount: formatSgd(wallet.usable, $lang) } })}
+    </p>
+    <AmountKeypad bind:value={amountText} {chips} active={dialogOpen} disabled={submitting}
+                  label={$_('withdrawals.pieces.amountLabel', { locale: $lang })}>
+        <div slot="hint" class="flex min-h-5 flex-col items-center gap-1 text-center text-sm" aria-live="polite">
+            {#if amountError}
+                <p class="text-destructive" role="alert" data-testid="amount-error">{amountError}</p>
+            {:else if showFeeBreakdown}
+                <p class="flex items-center gap-1 text-muted-foreground" data-testid="legacy-fee-line">
+                    {$_('withdrawals.create.feeLine', { locale: $lang, values: { desc: feeDesc, fee: formatSgd(feeAmount, $lang) } })}
+                    · {$_('withdrawals.create.youReceive', { locale: $lang, values: { net: formatSgd(netAmount, $lang) } })}
+                    <InfoTip label={$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}>
+                        {$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}
+                    </InfoTip>
+                </p>
+            {/if}
+            <!-- zinc #107: the minimum withdrawal; the whole usable balance is always allowed -->
+            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
+                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang) } })}
+            </p>
+        </div>
+    </AmountKeypad>
+
+    {#if method === "PayNow"}
+        <div class="flex flex-col gap-1 rounded-2xl border border-border p-3">
+            <p class="text-sm font-semibold text-foreground">{$_('withdrawals.pieces.details.title', { locale: $lang })}</p>
+            <Validation {errors} {taints} path="payNowNumber">
+                <Input class="h-11"
+                       inputmode="tel"
+                       placeholder={$_('withdrawals.create.payNowPlaceholder', { locale: $lang })}
+                       bind:value={val.payNowNumber}
+                       on:input={onChange("payNowNumber")}
+                />
+            </Validation>
+            <!-- the PayNow account holder's legal name: Airwallex matches it
+                 against the bank account, so a wrong one can fail the payout -->
+            <Validation {errors} {taints} path="payeeName" errorId="withdraw-payee-error-{userId}">
+                <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
+                    {$_('withdrawals.create.payeeLabel', { locale: $lang })}
+                </label>
+                <Input
+                        id="withdraw-payee-name-{userId}"
+                        class="h-11"
+                        type="text"
+                        autocomplete="name"
+                        maxlength={200}
+                        aria-describedby={payeeDescribedBy}
+                        aria-invalid={serverPayeeError != null || payeeClientError}
+                        bind:value={val.payeeName}
+                        on:input={onPayeeInput}
+                />
+                <p id="withdraw-payee-hint-{userId}" class="text-xs text-muted-foreground">
+                    {$_('withdrawals.create.payeeHint', { locale: $lang })}
+                </p>
+                {#if serverPayeeError}
+                    <p id="withdraw-payee-server-error-{userId}" class="text-xs text-destructive" role="alert">
+                        {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
+                    </p>
+                {/if}
+            </Validation>
+        </div>
+    {/if}
+
+    <Button class="h-14 w-full rounded-2xl text-base font-semibold [@media(max-height:640px)]:h-12" data-testid="legacy-confirm"
+            on:click={submit} disabled={submitting || !isValid || !methodAvailable}>
+        {#if submitting}
+            <LucideLoader class="mr-2 h-4 w-4 animate-spin" aria-hidden="true"/>
+        {/if}
+        {submitLabel}
+    </Button>
+    <p class="text-center text-xs text-muted-foreground">
+        {$_('withdrawals.create.durationPrefix', { locale: $lang })}
+        <span class="underline">{$_('withdrawals.create.durationEmphasis', { locale: $lang })}</span>
+        {$_('withdrawals.create.durationSuffix', { locale: $lang })}
+    </p>
+</BottomSheet>

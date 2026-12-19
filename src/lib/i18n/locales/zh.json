@@ -2345,6 +2345,7 @@
       },
       "line": {
         "live": "自动更新中…",
+        "stalled": "我们正在核查",
         "done": "已完成 · 无需操作",
         "choice": "请您选择",
         "waiting": "每笔提款发出前我们都会先审核",
@@ -2391,6 +2392,7 @@
         "refundTo": "退至 {card}",
         "statement": "银行账单上显示为 AIRWALLEX",
         "cardDays": "5–10 个工作日 · 银行账单上显示为 AIRWALLEX",
+        "cardDaysDone": "可能需要 5–10 个工作日才会显示 · 银行账单上显示为 AIRWALLEX",
         "refundSending": "正在把退款发到您的银行卡",
         "cardRefused": "您的银行没有接受这笔退款",
         "returning": "款项正在退回您的钱包",
@@ -2404,7 +2406,7 @@
       "rows": {
         "withdrawn": "提款金额",
         "fee": "手续费",
-        "youReceive": "您将收到",
+        "youReceive": "实收金额",
         "backInWallet": "退回钱包",
         "notCharged": "不收取",
         "refunded": "已退还",
@@ -2420,6 +2422,32 @@
         "warn": "需要查看"
       },
       "stepsLabel": "这笔提款的步骤"
+    },
+    "sheet": {
+      "title": "提款",
+      "pickTitle": "从哪里提款",
+      "explainer": "银行卡充值的钱会退回原卡，其余的钱通过 PayNow 转出。",
+      "cardName": "{brand} 尾号 {last4}",
+      "payNow": "PayNow",
+      "upTo": "最多 {amount}",
+      "toBank": "转入您的银行账户",
+      "toCard": "退回这张卡",
+      "topUpsOn": "{date} 的充值",
+      "topUpsBetween": "{from} 至 {to} 的充值",
+      "continue": "继续",
+      "change": "更改",
+      "changeLabel": "正在从 {source} 提款。更改收款方式",
+      "max": "全部",
+      "exceeds": "这里最多可提 {max}。",
+      "quoteLine": "手续费 {fee} · 您将收到 {net}",
+      "payNowHint": "款项将转入与此 PayNow 手机号绑定的银行账户，姓名必须与该账户一致。",
+      "confirmPayNow": "通过 PayNow 提款 {amount}",
+      "confirmCard": "退款 {amount} 到 {card}",
+      "cardStatement": "银行卡账单上显示为 AIRWALLEX",
+      "breakdown": "查看明细",
+      "legacyConfirmCard": "退款 {amount} 到您的银行卡",
+      "blocked": "您之前发起的一笔提款仍在核实中，请先在本页处理完毕。",
+      "legacyWithdrawCard": "提款 {amount} 到您的银行卡"
     },
     "admin": {
       "action": "操作",
