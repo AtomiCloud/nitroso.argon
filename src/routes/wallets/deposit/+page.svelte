@@ -9,7 +9,7 @@
     import {lang} from "$lib/i18n";
     import WalletHome from "$lib/components/entities/Wallets/WalletHome.svelte";
 
-    $: wallet = $page.data.user?.wallet ?? {usable: 0, withdrawReserve: 0, bookingReserve: 0};
+    $: wallet = $page.data.user?.wallet ?? {id: '', usable: 0, withdrawReserve: 0, bookingReserve: 0};
 </script>
 
 <div class="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-8 md:py-12">

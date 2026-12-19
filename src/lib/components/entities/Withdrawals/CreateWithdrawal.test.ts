@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
-import { formatMoney } from '$lib/i18n';
+import { isKeypadInput, keypadInput, tapKeypad } from '../Wallets/keypad/keypad-test-utils';
 import type { RefundablePoolRes, WithdrawalSettingsRes } from '$lib/api/core/data-contracts';
 
 const mocks = vi.hoisted(() => ({
@@ -83,21 +83,24 @@ function radio(name: 'Refund to card' | 'PayNow'): HTMLButtonElement {
 }
 
 function requestButton(): HTMLButtonElement {
-  const b = [...document.querySelectorAll<HTMLButtonElement>('button')].find(x =>
-    x.textContent?.includes('Request Withdrawal'),
-  );
+  const b = document.querySelector<HTMLButtonElement>('[data-testid="legacy-confirm"]');
   expect(b).toBeTruthy();
   return b!;
 }
 
 async function type(input: HTMLInputElement | null, value: string) {
   expect(input).toBeTruthy();
+  if (isKeypadInput(input)) {
+    tapKeypad(value);
+    await settle();
+    return;
+  }
   input!.value = value;
   input!.dispatchEvent(new Event('input', { bubbles: true }));
   await settle();
 }
 
-const amountInput = () => document.querySelector<HTMLInputElement>('input[inputmode="numeric"]');
+const amountInput = () => keypadInput();
 const payNowInput = () => document.querySelector<HTMLInputElement>('input[placeholder="8-digit PayNow mobile number"]');
 const PAYEE_LABEL = 'Full legal name (as on your bank account)';
 const PAYEE_HINT =
@@ -278,9 +281,7 @@ describe('CreateWithdrawal — PayNow full legal name', () => {
 describe('CreateWithdrawal — minimum withdrawal (zinc #107)', () => {
   it('shows the minimum, refuses a smaller amount, but lets the whole usable balance through', async () => {
     await openDialog({ pool: 100, windowDays: 90 });
-    expect(document.querySelector('[data-testid="minimum-hint"]')!.textContent).toContain(
-      `Minimum ${formatMoney(1, 'en')}`,
-    );
+    expect(document.querySelector('[data-testid="minimum-hint"]')!.textContent).toContain('Minimum S$1.00');
     expect(document.querySelector('[data-testid="minimum-hint"]')!.textContent).toContain('whole remaining balance');
 
     await type(amountInput(), '0.50');
@@ -290,5 +291,24 @@ describe('CreateWithdrawal — minimum withdrawal (zinc #107)', () => {
     await type(amountInput(), '1');
     expect(document.body.textContent).not.toContain('The minimum is S$1.00');
     expect(requestButton().disabled).toBe(false);
+  });
+});
+
+describe('wallet redesign B: legacy withdraw sheet (zinc pieces off)', () => {
+  it('opens as the B sheet with the keypad; the one button states the exact action', async () => {
+    await openDialog({ pool: 50, windowDays: 90 });
+    expect(document.querySelector('[data-testid="withdraw-sheet"]')).not.toBeNull();
+    expect(document.querySelector('[data-key="backspace"]')).not.toBeNull();
+    expect(requestButton().textContent?.trim()).toBe('Withdraw');
+    await type(amountInput(), '20');
+    expect(requestButton().disabled).toBe(false);
+    expect(requestButton().textContent?.trim()).toBe('Refund S$20.00 to your card');
+  });
+
+  it('Max fills what the card refund can take (within the pool)', async () => {
+    await openDialog({ pool: 50, windowDays: 90 });
+    document.querySelector<HTMLButtonElement>('[data-testid="withdraw-all"]')!.click();
+    await settle();
+    expect(amountInput().value).toBe('50');
   });
 });

@@ -94,7 +94,9 @@ describe('CreateWithdrawalEntry (feature flag)', () => {
       }),
     );
     await mountAndOpen();
-    expect(document.querySelector('[data-testid="source-paynow"]')).not.toBeNull();
+    // only PayNow: the sheet goes straight to the amount, with PayNow as the chosen box
+    expect(document.querySelector('[data-testid="withdraw-sheet"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="source-summary"]')!.textContent).toContain('PayNow');
   });
 
   it('a 5xx is an error with Retry, never the legacy form', async () => {

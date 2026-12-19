@@ -2418,6 +2418,31 @@
         "warn": "Perlu disemak"
       },
       "stepsLabel": "Langkah pengeluaran ini"
+    },
+    "sheet": {
+      "title": "Keluarkan",
+      "pickTitle": "Keluarkan daripada",
+      "explainer": "Wang daripada kad dikembalikan ke kad asalnya. Selebihnya dihantar melalui PayNow.",
+      "cardName": "{brand} berakhir {last4}",
+      "payNow": "PayNow",
+      "upTo": "sehingga {amount}",
+      "toBank": "ke akaun bank anda",
+      "toCard": "bayaran balik ke kad ini",
+      "topUpsOn": "daripada tambah nilai pada {date}",
+      "topUpsBetween": "daripada tambah nilai {from} – {to}",
+      "continue": "Teruskan",
+      "change": "Tukar",
+      "changeLabel": "Mengeluarkan daripada {source}. Tukar ke mana wang dihantar",
+      "max": "Maks",
+      "exceeds": "Itu melebihi baki di sini. Sehingga {max}.",
+      "quoteLine": "Caj {fee} · Anda terima {net}",
+      "payNowHint": "Kami menghantar wang ke akaun bank yang dipautkan kepada nombor mudah alih PayNow ini. Nama mesti sepadan dengan akaun itu.",
+      "confirmPayNow": "Keluarkan {amount} melalui PayNow",
+      "confirmCard": "Bayar balik {amount} ke {card}",
+      "cardStatement": "Dipaparkan pada penyata kad anda sebagai AIRWALLEX",
+      "breakdown": "Lihat pecahan",
+      "legacyConfirmCard": "Bayar balik {amount} ke kad anda",
+      "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu."
     }
   },
   "status": {

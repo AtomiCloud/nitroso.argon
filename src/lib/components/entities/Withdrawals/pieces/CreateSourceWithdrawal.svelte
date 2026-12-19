@@ -14,9 +14,10 @@
      * clientRequestId), so the server answers with the original withdrawal or makes it once.
      */
     import {onDestroy, tick} from "svelte";
-    import {Button, buttonVariants} from "$lib/components/ui/button";
-    //@ts-ignore
-    import * as Dialog from "$lib/components/ui/dialog";
+    import {Button} from "$lib/components/ui/button";
+    import BottomSheet from "$lib/components/core/BottomSheet.svelte";
+    import AmountKeypad from "../../Wallets/keypad/AmountKeypad.svelte";
+    import {formatSgd} from "../../Wallets/keypad/amount";
     //@ts-ignore
     import * as Alert from "$lib/components/ui/alert";
     import {Input} from "$lib/components/ui/input";
@@ -24,7 +25,7 @@
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import type {CreateSourceWithdrawalReq, WithdrawalQuoteRes, WithdrawalSourcesRes} from "$lib/api/core/data-contracts";
-    import {AlertTriangle, CreditCard, LucideLoader, Smartphone} from "lucide-svelte";
+    import {AlertTriangle, ChevronDown, CreditCard, Landmark, Lock, LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatDate} from "$lib/i18n";
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
@@ -41,13 +42,27 @@
     } from "./sources";
     import UnresolvedCreate from "./UnresolvedCreate.svelte";
     import QuotePanel from "./QuotePanel.svelte";
+    import {quoteCard, sameSgDay, sourceBoxes, withdrawChips, type SourceBox} from "./sheet";
+    import {quoteView} from "./quote";
 
     export let initial: WithdrawalSourcesRes;
     /** the signed-in user's id: their unresolved create is kept under it */
     export let owner: string;
     syncCreateLock(owner);
 
+    /** the sheet is open; bindable so the wallet header can open it */
+    export let open = false;
+    /** show the "Make a Withdrawal" button (the withdrawals page); the wallet home opens the sheet itself */
+    export let showTrigger = true;
     let dialogOpen = false;
+    // one opening = one fresh start (same reset as the old dialog's onOpenChange)
+    $: if (open !== dialogOpen) {
+        dialogOpen = open;
+        onOpenChange(open);
+    }
+    function setOpen(v: boolean) {
+        open = v;
+    }
     let data: WithdrawalSourcesRes = initial;
     $: rows = sourceRows(data);
     // the listing must be freshly loaded and valid before anything can be picked or sent
@@ -66,9 +81,21 @@
     $: requestKey = sourceRequestKey(request);
     $: hasAmountError = row != null && amountCheck?.error != null;
 
+    // the sheet shows either the source boxes ("Withdraw from") or the amount for the chosen box
+    let picking = false;
+    $: boxes = sourceBoxes(rows, data);
+    $: box = row ? boxes.find(b => b.key === row.key) ?? null : null;
+    // a keypad press counts as touching the amount, as typing in the old input did
+    let lastTyped = "";
+    $: if (amountText !== lastTyped) {
+        if (amountText !== "") amountTouched = true;
+        lastTyped = amountText;
+    }
+
     function choose(key: string) {
         const r = rows.find(x => x.key === key);
         if (!r || r.disabled || !editable) return;
+        picking = false;
         if (selected === key) return;
         selected = key;
         // NEVER prefill the balance: the amount starts empty and nothing is quoted until the customer types
@@ -119,14 +146,41 @@
     }
     $: quote = $quoteState.status === "ready" && $quoteState.picksKey === requestKey ? $quoteState.quote : null;
     // the button states the QUOTE's rail and gross (what will be sent), only while it prices what is typed
-    $: confirmText = quote && quoteMatchesRequest(quote, request) ? confirmLabel(confirmAction(quote), $lang) : null;
-    function confirmLabel(a: ReturnType<typeof confirmAction>, locale: typeof $lang): string {
-        const amount = formatMoney(a.gross, locale);
-        const net = formatMoney(a.net, locale);
-        return a.rail === 'paynow'
-            ? $_('withdrawals.pieces.confirmPayNow', {locale, values: {amount, net}})
-            : $_('withdrawals.pieces.confirmCard', {locale, values: {amount, net, card: a.card || $_(CARD_UNKNOWN_KEY, {locale})}});
+    $: confirmText = quote && quoteMatchesRequest(quote, request) ? confirmLabel(confirmAction(quote), quote, $lang) : null;
+    // ONE button stating the exact action: "Withdraw S$12.34 by PayNow" (the gross leaving the wallet) or
+    // "Refund S$9.60 to Visa ending 0008" (what lands on the card). Both figures come from the quote.
+    function confirmLabel(a: ReturnType<typeof confirmAction>, q: WithdrawalQuoteRes, locale: typeof $lang): string {
+        if (a.rail === 'paynow') return $_('withdrawals.sheet.confirmPayNow', {locale, values: {amount: formatSgd(a.gross, locale)}});
+        return $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: cardName(quoteCard(q), locale)}});
     }
+    function cardName(c: {brand: string; last4: string}, locale: typeof $lang): string {
+        if (!c.last4) return c.brand || $_(CARD_UNKNOWN_KEY, {locale});
+        return $_('withdrawals.sheet.cardName', {locale, values: {brand: c.brand || $_(CARD_UNKNOWN_KEY, {locale}), last4: c.last4}});
+    }
+
+    // box labels: "Visa ending 0008" / "from top-ups on 19 Dec · up to S$30.00"; "PayNow" / "up to S$120.00 · to your bank"
+    function boxName(b: SourceBox, locale: typeof $lang): string {
+        return b.kind === 'paynow' ? $_('withdrawals.sheet.payNow', {locale}) : cardName(b, locale);
+    }
+    function boxSub(b: SourceBox, locale: typeof $lang): string {
+        const upTo = $_('withdrawals.sheet.upTo', {locale, values: {amount: formatSgd(b.available, locale)}});
+        if (b.kind === 'paynow') return `${upTo} · ${$_('withdrawals.sheet.toBank', {locale})}`;
+        const day = (v: string) => formatDate(v, locale, {dateStyle: undefined, day: 'numeric', month: 'short'});
+        if (!b.firstTopUpAt || !b.lastTopUpAt) return `${upTo} · ${$_('withdrawals.sheet.toCard', {locale})}`;
+        const when = sameSgDay(b.firstTopUpAt, b.lastTopUpAt)
+            ? $_('withdrawals.sheet.topUpsOn', {locale, values: {date: day(b.lastTopUpAt)}})
+            : $_('withdrawals.sheet.topUpsBetween', {locale, values: {from: day(b.firstTopUpAt), to: day(b.lastTopUpAt)}});
+        return `${when} · ${upTo}`;
+    }
+    // S$10 / 20 / 50 (off above what the box has) and Max = the whole box
+    $: chips = row ? withdrawChips(row.availableCents).map(c => ({
+        label: c.dollars === 'max' ? $_('withdrawals.sheet.max', {locale: $lang}) : formatSgd(c.dollars, $lang, {whole: true}),
+        cents: c.cents,
+        disabled: !c.enabled,
+        testid: c.dollars === 'max' ? 'withdraw-all' : `withdraw-chip-${c.dollars}`,
+    })) : [];
+    // the short live quote under the amount: only while it prices exactly what is typed
+    $: lineView = quote && quoteMatchesRequest(quote, request) ? quoteView(quote) : null;
 
     // PayNow details: always asked on the PayNow row ---------------------------
     let payName = "";
@@ -203,6 +257,8 @@
             amountText = "";
             amountTouched = false;
             selected = defaultSource(fresh);
+            // more than one box (blocked ones included, with their reason): ask where first
+            picking = fresh.length > 1;
         }
         listingReady = true;
     }
@@ -219,6 +275,7 @@
         lastKey = "";
         selected = null;
         amountText = "";
+        picking = false;
         void loadSources();
     }
 
@@ -250,7 +307,7 @@
                 break;
             case 'created':
                 toast.info($_('withdrawals.pieces.created', {locale: $lang, values: {amount: formatMoney(q.totalNet, $lang)}}));
-                dialogOpen = false;
+                setOpen(false);
                 invalidateAll();
                 break;
             case 'quoteChanged':
@@ -296,180 +353,233 @@
     $: anyAvailable = rows.some(r => !r.disabled);
 </script>
 
-<Dialog.Root bind:open={dialogOpen} {onOpenChange}>
-    <Dialog.Trigger class="w-full max-w-80 {buttonVariants({ variant: 'default' })}">
+{#if showTrigger}
+    <Button class="w-full max-w-80" aria-haspopup="dialog" aria-expanded={dialogOpen} on:click={() => setOpen(true)}>
         {$_('withdrawals.create.trigger', {locale: $lang})}
-    </Dialog.Trigger>
-    <Dialog.Content class="max-h-full overflow-y-auto sm:max-w-2xl">
-        <Dialog.Header>
-            <Dialog.Title>{$_('withdrawals.pieces.title', {locale: $lang})}</Dialog.Title>
-            <Dialog.Description>
-                <div class="flex flex-col gap-4">
-                    <p class="text-justify py-2">{$_('withdrawals.sources.intro', {locale: $lang})}</p>
+    </Button>
+{/if}
 
-                    {#if sourcesFailed}
-                        <Alert.Root data-testid="sources-failed">
-                            <AlertTriangle class="h-4 w-4"/>
-                            <Alert.Title>{failedText}</Alert.Title>
-                            <Alert.Description>
-                                <Button variant="outline" size="sm" on:click={() => loadSources()}>{$_('actions.retry', {locale: $lang})}</Button>
-                            </Alert.Description>
-                        </Alert.Root>
-                    {/if}
-                    {#if listingReady && !data.verified}
-                        <Alert.Root data-testid="unverified-note">
-                            <AlertTriangle class="h-4 w-4"/>
-                            <Alert.Description>{$_('withdrawals.pieces.unverifiedNote', {locale: $lang})}</Alert.Description>
-                        </Alert.Root>
-                    {/if}
+<BottomSheet open={dialogOpen}
+             title={picking || !row ? $_('withdrawals.sheet.pickTitle', {locale: $lang}) : $_('withdrawals.sheet.title', {locale: $lang})}
+             testid="withdraw-sheet"
+             on:close={() => setOpen(false)}>
+    {#if sourcesFailed}
+        <Alert.Root data-testid="sources-failed">
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Title>{failedText}</Alert.Title>
+            <Alert.Description>
+                <Button variant="outline" size="sm" class="min-h-11" on:click={() => loadSources()}>{$_('actions.retry', {locale: $lang})}</Button>
+            </Alert.Description>
+        </Alert.Root>
+    {/if}
+    {#if listingReady && !data.verified}
+        <Alert.Root data-testid="unverified-note">
+            <AlertTriangle class="h-4 w-4"/>
+            <Alert.Description>{$_('withdrawals.pieces.unverifiedNote', {locale: $lang})}</Alert.Description>
+        </Alert.Root>
+    {/if}
+    {#if loadingSources}
+        <div class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+            <LucideLoader class="h-4 w-4 animate-spin" aria-hidden="true"/>
+            {$_('withdrawals.pieces.loading', {locale: $lang})}
+        </div>
+    {/if}
 
-                    {#if loadingSources}
-                        <div class="flex items-center gap-2 text-sm text-muted-foreground">
-                            <LucideLoader class="h-4 w-4 animate-spin"/>
-                            {$_('withdrawals.pieces.loading', {locale: $lang})}
-                        </div>
-                    {/if}
-
-                    {#if !listingReady}
-                        <!-- nothing can be picked until a fresh, valid listing is in -->
-                    {:else}
-                        {#if !anyAvailable}
-                            <p class="text-sm" data-testid="sources-none">{$_('withdrawals.pieces.none', {locale: $lang})}</p>
-                        {/if}
-                        <div class="flex flex-col gap-2" role="radiogroup" aria-label={$_('withdrawals.sources.pick', {locale: $lang})} data-testid="sources">
-                            {#each rows as r (r.key)}
-                                <button type="button" role="radio" aria-checked={selected === r.key} disabled={r.disabled || !editable}
-                                        data-testid="source-{r.key}"
-                                        class="rounded-lg border p-3 flex flex-col gap-1 text-left text-sm text-foreground {selected === r.key ? 'border-primary ring-1 ring-primary' : ''} {r.disabled ? 'opacity-60 cursor-not-allowed' : ''}"
-                                        on:click={() => choose(r.key)}>
-                                    <span class="flex items-center gap-2 font-medium">
-                                        {#if r.kind === 'card'}
-                                            <CreditCard class="h-4 w-4 shrink-0"/>
-                                            {$_('withdrawals.sources.cardRow', {locale: $lang, values: {card: r.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang}), amount: formatMoney(r.available, $lang)}})}
-                                        {:else}
-                                            <Smartphone class="h-4 w-4 shrink-0"/>
-                                            {$_('withdrawals.sources.payNowRow', {locale: $lang, values: {amount: formatMoney(r.available, $lang)}})}
-                                        {/if}
-                                    </span>
-                                    {#if r.disabled}
-                                        <span class="text-xs text-muted-foreground" data-testid="source-disabled-{r.key}">
-                                            {$_(r.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
-                                        </span>
-                                    {:else if r.availableUntil}
-                                        <span class="text-xs text-muted-foreground" data-testid="source-until-{r.key}">
-                                            {$_('withdrawals.sources.cardUntil', {locale: $lang, values: {date: formatDate(r.availableUntil, $lang)}})}
-                                        </span>
-                                    {/if}
-                                </button>
-                            {/each}
-                        </div>
-                    {/if}
-
-                    {#if listingReady && row}
-                        <div class="flex flex-col gap-1" data-testid="amount-field">
-                            <label for="src-amount" class="text-sm text-foreground">{$_('withdrawals.pieces.amountLabel', {locale: $lang})}</label>
-                            <div class="flex items-center gap-2">
-                                <span class="text-lg">S$</span>
-                                <Input id="src-amount" inputmode="decimal" autocomplete="off" class="max-w-40"
-                                       placeholder={$_('withdrawals.pieces.amountPlaceholder', {locale: $lang})}
-                                       aria-invalid={hasAmountError} disabled={!editable}
-                                       value={amountText}
-                                       on:input={(e) => { amountText = e.currentTarget.value; amountTouched = true; }}/>
-                                <span class="text-xs text-muted-foreground">
-                                    {$_('withdrawals.pieces.upTo', {locale: $lang, values: {max: formatMoney(row.available, $lang)}})}
-                                </span>
-                            </div>
-                            <Button variant="outline" size="sm" class="self-start" disabled={!editable} data-testid="withdraw-all" on:click={withdrawAll}>
-                                {$_('withdrawals.pieces.withdrawAll', {locale: $lang, values: {amount: formatMoney(row.available, $lang)}})}
-                            </Button>
-                            {#if isWholeBalance}
-                                <p class="text-xs text-foreground" data-testid="whole-balance-note">{$_('withdrawals.pieces.wholeBalance', {locale: $lang})}</p>
-                            {/if}
-                            {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable' || amountCheck.error === 'belowMinimum')}
-                                <p class="text-xs text-destructive" role="alert" data-testid="amount-error">
-                                    {#if amountCheck.error === 'belowMinimum'}
-                                        {$_('withdrawals.pieces.amountError.belowMinimum', {locale: $lang, values: {minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang), available: formatMoney(row.available, $lang)}})}
-                                    {:else}
-                                        {$_(amountCheck.error === 'exceedsAvailable' ? 'withdrawals.sources.exceedsAvailable' : `withdrawals.pieces.amountError.${amountCheck.error}`, {locale: $lang})}
-                                    {/if}
-                                </p>
-                            {/if}
-                            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
-                                {$_('withdrawals.pieces.minimumHint', {locale: $lang, values: {minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang)}})}
-                            </p>
-                        </div>
-                    {/if}
-
-                    {#if listingReady && needsDetails}
-                        <div class="flex flex-col gap-3" data-testid="paynow-details">
-                            <p class="text-sm font-medium text-foreground">{$_('withdrawals.pieces.details.title', {locale: $lang})}</p>
-                            <div class="flex flex-col gap-1">
-                                <label for="pn-name" class="text-sm text-foreground">{$_('withdrawals.sources.nameLabel', {locale: $lang})}</label>
-                                <Input id="pn-name" autocomplete="name" maxlength={200} bind:value={payName} disabled={!editable}
-                                       on:blur={() => (nameTouched = true)} aria-invalid={nameTouched && details.errors.name != null}/>
-                                <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.details.nameHint', {locale: $lang})}</p>
-                                {#if nameTouched && details.errors.name}
-                                    <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.approve.payeeError.${details.errors.name}`, {locale: $lang})}</p>
-                                {/if}
-                            </div>
-                            <div class="flex flex-col gap-1">
-                                <label for="pn-phone" class="text-sm text-foreground">{$_('withdrawals.pieces.details.phone', {locale: $lang})}</label>
-                                <Input id="pn-phone" inputmode="tel" autocomplete="tel" bind:value={payPhone} disabled={!editable}
-                                       on:blur={() => (phoneTouched = true)} aria-invalid={phoneTouched && details.errors.phone != null}/>
-                                {#if phoneTouched && details.errors.phone}
-                                    <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.pieces.details.phoneError.${details.errors.phone}`, {locale: $lang})}</p>
-                                {/if}
-                            </div>
-                        </div>
-                    {/if}
-
-                    {#if requestKey !== ''}
-                        <QuotePanel state={$quoteState} picksKey={requestKey} {now} compact on:retry={() => ctl.refresh()}/>
-                    {/if}
-
-                    {#if awaitingReconfirm}
-                        <Alert.Root data-testid="quote-changed">
-                            <AlertTriangle class="h-4 w-4"/>
-                            <Alert.Title>{$_('withdrawals.pieces.changed.title', {locale: $lang})}</Alert.Title>
-                            <Alert.Description>
-                                <p>{$_('withdrawals.sources.changed', {locale: $lang})}</p>
-                                <label class="flex items-center gap-2 mt-2 text-foreground">
-                                    <input type="checkbox" checked={reconfirmed} disabled={!editable || quote == null} data-testid="reconfirm"
-                                           on:change={(e) => (ackedHash = e.currentTarget.checked ? ackKey : null)}/>
-                                    {$_('withdrawals.pieces.changed.ack', {locale: $lang})}
-                                </label>
-                            </Alert.Description>
-                        </Alert.Root>
-                    {/if}
-
-                    {#if problemText}
-                        <div class="flex flex-col gap-1" role="alert">
-                            {#if definitivelyRefused}
-                                <p class="text-sm text-destructive font-medium" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
-                            {/if}
-                            <p class="text-sm text-destructive" data-testid="create-problem">{problemText}</p>
-                        </div>
-                    {/if}
-                    <UnresolvedCreate {owner} on:created={() => (dialogOpen = false)} on:refused={() => loadSources()}/>
-
-                    <Button class="my-2" on:click={confirm} disabled={blocker != null && blocker !== 'quoteExpired'} data-testid="confirm">
-                        {#if submitting}
-                            <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
-                        {/if}
-                        {#if blocker === 'quoteExpired'}
-                            {$_('withdrawals.pieces.refreshQuote', {locale: $lang})}
-                        {:else if confirmText && awaitingReconfirm}
-                            {$_('withdrawals.pieces.confirmChangedWith', {locale: $lang, values: {action: confirmText}})}
-                        {:else if awaitingReconfirm}
-                            {$_('withdrawals.pieces.confirmChanged', {locale: $lang})}
-                        {:else if confirmText}
-                            {confirmText}
+    {#if !listingReady}
+        <!-- nothing can be picked until a fresh, valid listing is in -->
+    {:else if picking || !row}
+        <!-- "Withdraw from": one box per card the customer paid with, then PayNow -->
+        <p class="text-sm text-muted-foreground" data-testid="sources-explainer">{$_('withdrawals.sheet.explainer', {locale: $lang})}</p>
+        {#if !anyAvailable}
+            <p class="text-sm" data-testid="sources-none">{$_('withdrawals.pieces.none', {locale: $lang})}</p>
+        {/if}
+        <div class="flex flex-col gap-2" role="radiogroup" aria-label={$_('withdrawals.sources.pick', {locale: $lang})} data-testid="sources">
+            {#each boxes as b (b.key)}
+                <button type="button" role="radio" aria-checked={selected === b.key} disabled={b.disabled || !editable}
+                        data-testid="source-{b.key}"
+                        class="flex min-h-16 w-full items-center gap-3 rounded-2xl border-[1.5px] p-3 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {b.disabled
+                            ? 'cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground'
+                            : selected === b.key ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted/60'}"
+                        on:click={() => choose(b.key)}>
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {b.disabled ? 'bg-muted' : b.kind === 'card' ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200'}" aria-hidden="true">
+                        {#if b.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
+                    </span>
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="font-semibold">{boxName(b, $lang)}</span>
+                        {#if b.disabled}
+                            <span class="text-xs text-amber-700 dark:text-amber-400" data-testid="source-disabled-{b.key}">
+                                {$_(b.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
+                            </span>
                         {:else}
-                            {$_('withdrawals.pieces.confirm', {locale: $lang})}
+                            <span class="text-xs text-muted-foreground" data-testid="source-sub-{b.key}">{boxSub(b, $lang)}</span>
+                            {#if b.availableUntil}
+                                <span class="text-xs text-muted-foreground" data-testid="source-until-{b.key}">
+                                    {$_('withdrawals.sources.cardUntil', {locale: $lang, values: {date: formatDate(b.availableUntil, $lang)}})}
+                                </span>
+                            {/if}
                         {/if}
-                    </Button>
+                    </span>
+                    {#if b.disabled}
+                        <Lock class="h-4 w-4 shrink-0" aria-hidden="true"/>
+                    {:else}
+                        <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 {selected === b.key ? 'border-primary' : 'border-muted-foreground/40'}" aria-hidden="true">
+                            {#if selected === b.key}<span class="h-2.5 w-2.5 rounded-full bg-primary"></span>{/if}
+                        </span>
+                    {/if}
+                </button>
+            {/each}
+        </div>
+        {#if row}
+            <Button class="h-12 w-full rounded-2xl text-base font-semibold" disabled={!editable} data-testid="source-continue" on:click={() => choose(row?.key ?? '')}>
+                {$_('withdrawals.sheet.continue', {locale: $lang})}
+            </Button>
+        {/if}
+    {:else}
+        <!-- the chosen box, with "Change" back to the boxes -->
+        <button type="button"
+                class="flex min-h-16 w-full items-center gap-3 rounded-2xl border-[1.5px] border-border p-3 text-left text-foreground hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+                data-testid="source-summary"
+                disabled={!editable || rows.length < 2}
+                aria-label={$_('withdrawals.sheet.changeLabel', {locale: $lang, values: {source: box ? boxName(box, $lang) : ''}})}
+                on:click={() => (picking = true)}>
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {row.kind === 'card' ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200'}" aria-hidden="true">
+                {#if row.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
+            </span>
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="font-semibold">{box ? boxName(box, $lang) : ''}</span>
+                <span class="text-xs text-muted-foreground">{box ? boxSub(box, $lang) : ''}</span>
+            </span>
+            {#if rows.length > 1}
+                <span class="flex shrink-0 items-center gap-1 text-sm font-semibold text-muted-foreground">
+                    {$_('withdrawals.sheet.change', {locale: $lang})}
+                    <ChevronDown class="h-4 w-4" aria-hidden="true"/>
+                </span>
+            {/if}
+        </button>
+
+        <div data-testid="amount-field">
+            <AmountKeypad bind:value={amountText}
+                          chips={chips}
+                          active={dialogOpen && !picking}
+                          disabled={!editable}
+                          label={$_('withdrawals.pieces.amountLabel', {locale: $lang})}>
+                <div slot="hint" class="flex min-h-5 flex-col items-center gap-1 text-center text-sm" aria-live="polite">
+                    {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable' || amountCheck.error === 'belowMinimum')}
+                        <p class="text-destructive" role="alert" data-testid="amount-error">
+                            {#if amountCheck.error === 'belowMinimum'}
+                                {$_('withdrawals.pieces.amountError.belowMinimum', {locale: $lang, values: {minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang), available: formatSgd(row.available, $lang)}})}
+                            {:else if amountCheck.error === 'exceedsAvailable'}
+                                {$_('withdrawals.sheet.exceeds', {locale: $lang, values: {max: formatSgd(row.available, $lang)}})}
+                            {:else}
+                                {$_(`withdrawals.pieces.amountError.${amountCheck.error}`, {locale: $lang})}
+                            {/if}
+                        </p>
+                    {:else if requestKey !== '' && $quoteState.status === 'error'}
+                        <p class="text-destructive" role="alert" data-testid="quote-line-error">
+                            {describeProblem($quoteState.problem, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.pieces.quote.failed', {locale: $lang}))}
+                        </p>
+                        <button type="button" class="min-h-11 px-2 text-sm font-semibold underline underline-offset-4" on:click={() => ctl.refresh()}>{$_('actions.retry', {locale: $lang})}</button>
+                    {:else if lineView}
+                        <p class="text-muted-foreground" data-testid="quote-line">
+                            {$_('withdrawals.sheet.quoteLine', {locale: $lang, values: {fee: formatSgd(lineView.totalFee, $lang), net: formatSgd(lineView.totalNet, $lang)}})}
+                        </p>
+                    {:else if requestKey !== ''}
+                        <p class="flex items-center gap-1.5 text-muted-foreground" data-testid="quote-line-loading">
+                            <LucideLoader class="h-3.5 w-3.5 animate-spin" aria-hidden="true"/>
+                            {$_('withdrawals.pieces.quote.loading', {locale: $lang})}
+                        </p>
+                    {/if}
+                    <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
+                        {$_('withdrawals.pieces.minimumHint', {locale: $lang, values: {minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang)}})}
+                    </p>
+                    {#if isWholeBalance}
+                        <p class="text-xs text-foreground" data-testid="whole-balance-note">{$_('withdrawals.pieces.wholeBalance', {locale: $lang})}</p>
+                    {/if}
                 </div>
-            </Dialog.Description>
-        </Dialog.Header>
-    </Dialog.Content>
-</Dialog.Root>
+            </AmountKeypad>
+        </div>
+
+        {#if needsDetails}
+            <div class="flex flex-col gap-3 rounded-2xl border border-border p-3" data-testid="paynow-details">
+                <div>
+                    <p class="text-sm font-semibold text-foreground">{$_('withdrawals.pieces.details.title', {locale: $lang})}</p>
+                    <p class="text-xs text-muted-foreground">{$_('withdrawals.sheet.payNowHint', {locale: $lang})}</p>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label for="pn-name" class="text-sm font-medium text-foreground">{$_('withdrawals.sources.nameLabel', {locale: $lang})}</label>
+                    <Input id="pn-name" class="h-11" autocomplete="name" maxlength={200} bind:value={payName} disabled={!editable}
+                           on:blur={() => (nameTouched = true)} aria-invalid={nameTouched && details.errors.name != null}/>
+                    <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.details.nameHint', {locale: $lang})}</p>
+                    {#if nameTouched && details.errors.name}
+                        <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.approve.payeeError.${details.errors.name}`, {locale: $lang})}</p>
+                    {/if}
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label for="pn-phone" class="text-sm font-medium text-foreground">{$_('withdrawals.pieces.details.phone', {locale: $lang})}</label>
+                    <Input id="pn-phone" class="h-11" inputmode="tel" autocomplete="tel" placeholder="+65 8123 4567" bind:value={payPhone} disabled={!editable}
+                           on:blur={() => (phoneTouched = true)} aria-invalid={phoneTouched && details.errors.phone != null}/>
+                    {#if phoneTouched && details.errors.phone}
+                        <p class="text-xs text-destructive" role="alert">{$_(`withdrawals.pieces.details.phoneError.${details.errors.phone}`, {locale: $lang})}</p>
+                    {/if}
+                </div>
+            </div>
+        {/if}
+
+        {#if awaitingReconfirm}
+            <Alert.Root data-testid="quote-changed">
+                <AlertTriangle class="h-4 w-4"/>
+                <Alert.Title>{$_('withdrawals.pieces.changed.title', {locale: $lang})}</Alert.Title>
+                <Alert.Description>
+                    <p>{$_('withdrawals.sources.changed', {locale: $lang})}</p>
+                    <label class="mt-2 flex min-h-11 items-center gap-2 text-foreground">
+                        <input type="checkbox" class="h-5 w-5" checked={reconfirmed} disabled={!editable || quote == null} data-testid="reconfirm"
+                               on:change={(e) => (ackedHash = e.currentTarget.checked ? ackKey : null)}/>
+                        {$_('withdrawals.pieces.changed.ack', {locale: $lang})}
+                    </label>
+                </Alert.Description>
+            </Alert.Root>
+        {/if}
+
+        {#if problemText}
+            <div class="flex flex-col gap-1" role="alert">
+                {#if definitivelyRefused}
+                    <p class="text-sm font-medium text-destructive" data-testid="create-failed-safe">{$_('withdrawals.sources.failedSafe', {locale: $lang})}</p>
+                {/if}
+                <p class="text-sm text-destructive" data-testid="create-problem">{problemText}</p>
+            </div>
+        {/if}
+        <UnresolvedCreate {owner} on:created={() => setOpen(false)} on:refused={() => loadSources()}/>
+
+        <Button class="h-14 w-full rounded-2xl text-base font-semibold [@media(max-height:640px)]:h-12" on:click={confirm} disabled={blocker != null && blocker !== 'quoteExpired'} data-testid="confirm">
+            {#if submitting}
+                <LucideLoader class="mr-2 h-4 w-4 animate-spin" aria-hidden="true"/>
+            {/if}
+            {#if blocker === 'quoteExpired'}
+                {$_('withdrawals.pieces.refreshQuote', {locale: $lang})}
+            {:else if confirmText && awaitingReconfirm}
+                {$_('withdrawals.pieces.confirmChangedWith', {locale: $lang, values: {action: confirmText}})}
+            {:else if awaitingReconfirm}
+                {$_('withdrawals.pieces.confirmChanged', {locale: $lang})}
+            {:else if confirmText}
+                {confirmText}
+            {:else}
+                {$_('withdrawals.pieces.confirm', {locale: $lang})}
+            {/if}
+        </Button>
+        {#if row.kind === 'card'}
+            <p class="text-center text-xs text-muted-foreground" data-testid="card-statement-note">{$_('withdrawals.sheet.cardStatement', {locale: $lang})}</p>
+        {/if}
+
+        {#if requestKey !== ''}
+            <details class="group rounded-2xl border border-border text-sm" data-testid="quote-details">
+                <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 font-medium text-foreground">
+                    {$_('withdrawals.sheet.breakdown', {locale: $lang})}
+                    <ChevronDown class="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true"/>
+                </summary>
+                <div class="px-2 pb-2">
+                    <QuotePanel state={$quoteState} picksKey={requestKey} {now} compact on:retry={() => ctl.refresh()}/>
+                </div>
+            </details>
+        {/if}
+    {/if}
+</BottomSheet>

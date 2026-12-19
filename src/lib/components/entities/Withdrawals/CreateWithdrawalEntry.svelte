@@ -19,6 +19,7 @@
     import CreateWithdrawal from "./CreateWithdrawal.svelte";
     import CreateSourceWithdrawal from "./pieces/CreateSourceWithdrawal.svelte";
     import UnresolvedCreate from "./pieces/UnresolvedCreate.svelte";
+    import BottomSheet from "$lib/components/core/BottomSheet.svelte";
     import {createLock, syncCreateLock} from "./pieces/create-lock";
     import {callPieces} from "./pieces/call";
     import {problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
@@ -26,6 +27,10 @@
 
     export let userId: string;
     export let wallet: WalletPrincipalRes;
+    /** the withdraw sheet is open (bindable: the wallet header opens it) */
+    export let open = false;
+    /** show the "Make a Withdrawal" button (withdrawals page); the wallet home has its own Withdraw button */
+    export let showTrigger = true;
 
     type Mode = "loading" | "legacy" | "pieces" | "error";
     let mode: Mode = "loading";
@@ -63,18 +68,38 @@
 
 <!-- recovery of a lost create is available whatever the create mode is (even if the flag was turned off meanwhile) -->
 <UnresolvedCreate owner={userId}/>
+{#if !showTrigger && open && (mode === "loading" || mode === "error" || (mode === "legacy" && $createLock !== null))}
+    <!-- opened from the wallet header before the flow is known (or while it cannot start): say why, in the sheet -->
+    <BottomSheet open title={$_('withdrawals.sheet.title', {locale: $lang})} testid="withdraw-sheet" on:close={() => (open = false)}>
+        {#if mode === "loading"}
+            <div class="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+                <LucideLoader class="h-4 w-4 animate-spin" aria-hidden="true"/>
+                {$_('withdrawals.pieces.loading', {locale: $lang})}
+            </div>
+        {:else if mode === "error"}
+            <div class="flex flex-col gap-2" role="alert">
+                <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>
+                <Button variant="outline" class="min-h-11" on:click={probe}>{$_('actions.retry', {locale: $lang})}</Button>
+            </div>
+        {:else}
+            <p class="text-sm" data-testid="legacy-blocked-sheet">{$_('withdrawals.sheet.blocked', {locale: $lang})}</p>
+        {/if}
+    </BottomSheet>
+{/if}
 {#if mode === "legacy" && $createLock !== null}
+    {#if showTrigger}
     <Button class="w-full max-w-80" disabled data-testid="legacy-blocked">{$_('withdrawals.create.trigger', {locale: $lang})}</Button>
+    {/if}
 {:else if mode === "legacy"}
-    <CreateWithdrawal {userId} {wallet}/>
+    <CreateWithdrawal {userId} {wallet} bind:open {showTrigger}/>
 {:else if mode === "pieces" && initial}
-    <CreateSourceWithdrawal {initial} owner={userId}/>
-{:else if mode === "error"}
+    <CreateSourceWithdrawal {initial} owner={userId} bind:open {showTrigger}/>
+{:else if mode === "error" && showTrigger}
     <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
         <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>
         <Button variant="outline" size="sm" on:click={probe}>{$_('actions.retry', {locale: $lang})}</Button>
     </div>
-{:else}
+{:else if showTrigger}
     <Button class="w-full max-w-80" disabled>
         <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
         {$_('withdrawals.create.trigger', {locale: $lang})}
