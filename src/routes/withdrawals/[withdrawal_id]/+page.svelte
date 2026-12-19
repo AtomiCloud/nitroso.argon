@@ -13,6 +13,7 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import {isOwner} from "$lib/roles/roles";
+    import {ArrowLeft} from "lucide-svelte";
     import {auditHref} from "../../audit/audit";
 
     export let data: PageData;
@@ -47,29 +48,51 @@
         loaded = true;
     }
     const session: any = $page.data.session;
+    const isAdmin: boolean = session?.roles?.includes("admin") ?? false;
 </script>
 
 <Page notFoundMessage={$_('withdrawals.detail.notFound', { locale: $lang })}>
-    <div class="border-b border-b-muted">
-        <h2 class="py-10 text-3xl lg:text-4xl text-foreground max-w-[1200px] w-11/12 mx-auto">
-            {$_('withdrawals.detail.title', { locale: $lang })}
-        </h2>
-        {#if isOwner($page.data.session)}
-            <div class="max-w-[1200px] w-11/12 mx-auto pb-4 -mt-6 text-sm">
-                <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
+    {#if !isAdmin}
+        <!-- the customer: one full page per withdrawal (title bar, amount, timeline), no admin header -->
+        <div class="w-full min-h-[80vh] bg-background">
+            <div class="mx-auto flex w-full max-w-md flex-col px-5 pb-10" data-testid="customer-withdrawal-page">
+                <div class="relative flex h-16 items-center justify-center">
+                    <a href="/withdrawals" class="absolute -left-3 flex h-11 w-11 items-center justify-center rounded-full text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                       aria-label={$_('withdrawals.timeline.back', { locale: $lang })} data-testid="status-back">
+                        <ArrowLeft class="h-6 w-6" aria-hidden="true"/>
+                    </a>
+                    <h1 class="text-lg font-semibold text-foreground">{$_('withdrawals.timeline.pageTitle', { locale: $lang })}</h1>
+                </div>
+                {#if !loaded}
+                    <Loader/>
+                {:else if withdrawal}
+                    <Withdrawal {withdrawal} admin={false}/>
+                {/if}
             </div>
-        {/if}
-    </div>
-    <div class="w-full min-h-[80vh] bg-muted dark:bg-background">
-        <div class="flex flex-col w-11/12 max-w-[1200px] mx-auto py-8">
-            {#if !loaded}
-                <Loader/>
-            {:else if withdrawal}
-                <div class="flex flex-col gap-4">
-                    <Withdrawal {withdrawal} admin={session?.roles?.includes("admin") ?? false}/>
+        </div>
+    {:else}
+        <div class="border-b border-b-muted">
+            <h2 class="py-10 text-3xl lg:text-4xl text-foreground max-w-[1200px] w-11/12 mx-auto">
+                {$_('withdrawals.detail.title', { locale: $lang })}
+            </h2>
+            {#if isOwner($page.data.session)}
+                <div class="max-w-[1200px] w-11/12 mx-auto pb-4 -mt-6 text-sm">
+                    <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ withdrawalId: $page.params.withdrawal_id })} data-testid="audit-link">{$_('audit.link', { locale: $lang })} →</a>
                 </div>
             {/if}
         </div>
-    </div>
+        <div class="w-full min-h-[80vh] bg-muted dark:bg-background">
+            <div class="flex flex-col w-11/12 max-w-[1200px] mx-auto py-8">
+                {#if !loaded}
+                    <Loader/>
+                {:else if withdrawal}
+                    <div class="flex flex-col gap-4">
+                        <Withdrawal {withdrawal} admin={session?.roles?.includes("admin") ?? false}/>
+                    </div>
+                {/if}
+            </div>
+        </div>
+
+    {/if}
 
 </Page>

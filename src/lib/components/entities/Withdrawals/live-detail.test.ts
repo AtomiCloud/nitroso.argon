@@ -108,7 +108,7 @@ describe('legacy withdrawal detail', () => {
     mount({ withdrawal: legacy('Processing'), admin: false });
     await flush();
     expect(q('live-hint')).not.toBeNull();
-    expect(text()).toContain('Sending to the bank');
+    expect(text()).toContain('Updating automatically');
     const card = document.body.firstElementChild;
     expect(m.detail).not.toHaveBeenCalled();
 
@@ -121,7 +121,7 @@ describe('legacy withdrawal detail', () => {
     // updated in place: same DOM root, the hint is gone, the badge says Completed
     expect(document.body.firstElementChild).toBe(card);
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(m.detail).toHaveBeenCalledTimes(1);
@@ -290,7 +290,7 @@ describe('stale reads, refused reads, and the lock', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     await flush();
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
   });
 
   it.each([401, 403, 404])('a %i stops the live updates and offers "Refresh now", which still works', async status => {
@@ -311,7 +311,7 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(q('live-stalled')).toBeNull();
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
   });
 
   it('a server error backs off instead of hammering: 3 s, then 6 s, then 12 s', async () => {

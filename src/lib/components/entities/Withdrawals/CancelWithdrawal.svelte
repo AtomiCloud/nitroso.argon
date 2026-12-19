@@ -26,6 +26,8 @@
 
     export let withdrawal: WithdrawalPrincipalRes;
     export let userId: string;
+    /** the words on the button that opens the dialog; the default is "Cancel" */
+    export let triggerLabel: string | null = null;
 
     let dialogOpen = false;
     let submitting = false;
@@ -103,7 +105,7 @@
 </script>
 <Dialog.Root bind:open={dialogOpen}>
     <Dialog.Trigger class="w-full lg:max-w-40  {buttonVariants({ variant: 'destructive' })}">
-        {$_('actions.cancel', { locale: $lang })}
+        {triggerLabel ?? $_('actions.cancel', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
         <Dialog.Header>
