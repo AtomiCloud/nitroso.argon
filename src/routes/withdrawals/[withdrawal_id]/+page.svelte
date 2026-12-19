@@ -17,17 +17,35 @@
 
     export let data: PageData;
 
-    $: withdrawal = (Res.fromSerial<WithdrawalRes, ProblemDetails>(data.result)
-        .match({
-            ok: (a: WithdrawalRes): WithdrawalRes => {
-                problem.set(null)
-                return a;
-            },
-            err: (e) => {
-                problem.set(e);
-                return null as never;
-            }
-        }) satisfies Promise<WithdrawalRes>)
+    // The first load shows the loader; every later load (an action's invalidateAll) swaps the data in place, so
+    // the page never flashes back to the loader and the open dialogs / scroll position survive.
+    let withdrawal: WithdrawalRes | null = null;
+    let loaded = false;
+    let loadSeq = 0;
+    $: void adopt(data.result);
+    async function adopt(result: PageData['result']) {
+        const seq = ++loadSeq;
+        // another withdrawal: never keep showing the previous one (and its admin actions) under the new URL
+        if (withdrawal && withdrawal.principal.id !== $page.params.withdrawal_id) {
+            withdrawal = null;
+            loaded = false;
+        }
+        const w = await (Res.fromSerial<WithdrawalRes, ProblemDetails>(result)
+            .match({
+                ok: (a: WithdrawalRes): WithdrawalRes | null => {
+                    problem.set(null)
+                    return a;
+                },
+                err: (e): WithdrawalRes | null => {
+                    problem.set(e);
+                    return null;
+                }
+            }) satisfies Promise<WithdrawalRes | null>);
+        if (seq !== loadSeq) return;
+        // a failed load clears it too
+        withdrawal = w;
+        loaded = true;
+    }
     const session: any = $page.data.session;
 </script>
 
@@ -44,13 +62,13 @@
     </div>
     <div class="w-full min-h-[80vh] bg-muted dark:bg-background">
         <div class="flex flex-col w-11/12 max-w-[1200px] mx-auto py-8">
-            {#await withdrawal}
+            {#if !loaded}
                 <Loader/>
-            {:then w}
+            {:else if withdrawal}
                 <div class="flex flex-col gap-4">
-                    <Withdrawal withdrawal={w} admin={session?.roles?.includes("admin") ?? false}/>
+                    <Withdrawal {withdrawal} admin={session?.roles?.includes("admin") ?? false}/>
                 </div>
-            {/await}
+            {/if}
         </div>
     </div>
 

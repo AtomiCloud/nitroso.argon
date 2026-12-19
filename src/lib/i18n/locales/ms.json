@@ -62,7 +62,21 @@
     "yes": "Ya",
     "no": "Tidak",
     "loading": "Memuatkan...",
-    "processing": "Memproses..."
+    "processing": "Memproses...",
+    "approving": "Sedang meluluskan…",
+    "rejecting": "Sedang menolak…",
+    "cancelling": "Sedang membatalkan…",
+    "requeueing": "Sedang disusun semula…",
+    "completing": "Sedang melengkapkan…",
+    "resyncing": "Sedang disegerakkan semula…",
+    "refreshing": "Sedang dimuat semula…",
+    "switching": "Sedang menukar…",
+    "markingPaid": "Sedang ditanda dibayar…",
+    "claiming": "Sedang menuntut…",
+    "releasing": "Sedang dilepaskan…",
+    "resolving": "Sedang diselesaikan…",
+    "saving": "Sedang disimpan…",
+    "refreshNow": "Muat semula sekarang"
   },
   "fields": {
     "email": "E-mel",
@@ -1800,7 +1814,11 @@
       "sendsNow": "Ini akan menghantar {net} ke PayNow {payNowNumber} sekarang.",
       "payeeInvalid": "Nama penerima ditolak. Semak dan cuba lagi.",
       "netNotPositive": "Jumlah bersih mesti melebihi sifar. Semak yuran pengeluaran sebelum meluluskan.",
-      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi."
+      "statusUnknown": "Status tidak diketahui — muat semula sebelum meluluskan lagi.",
+      "sendingToBank": "Sedang dihantar ke bank… dikemas kini secara automatik",
+      "refreshed": "Status telah dimuat semula.",
+      "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi.",
+      "liveStalled": "Kemas kini langsung dijeda."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2131,6 +2149,7 @@
         "arn": "Rujukan bank (ARN):",
         "release": "Saya sahkan ia tidak dilakukan: buka kunci",
         "releaseConfirm": "Buka kunci hanya jika anda pasti percubaan pertama TIDAK siap (tiada apa dihantar atau dibayar). Jika tidak, anda mungkin membayar dua kali. Buka kunci juga?",
+        "lockReleased": "Kunci dibuka.",
         "claimManual": "Tuntut untuk bayaran manual",
         "claimConfirm": "Menuntut menghentikan pemulangan automatik {amount} ke dompet supaya anda boleh membayarnya secara manual. Tuntut hanya bahagian yang akan anda bayar.",
         "claimNote": "Mengapa anda membayar ini secara manual? (wajib)",
@@ -2167,7 +2186,8 @@
         "partial": "Sebahagian bahagian bermula dan sebahagian tidak. Muat semula dan semak sebelum menekan lagi.",
         "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
         "release": "Saya sahkan ia tidak dihantar: buka kunci",
-        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?"
+        "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?",
+        "released": "Percubaan dilepaskan. Status dibaca semula."
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",

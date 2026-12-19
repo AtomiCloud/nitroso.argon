@@ -14,6 +14,7 @@
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "../live-status";
     import {lang} from "$lib/i18n";
     import {checkPayNowDetails} from "./validation";
     import {parseCreated, problemI18nKey, type ProblemLike} from "./problem";
@@ -62,10 +63,12 @@
         const value = unresolved ?? check.value;
         if (!value || (!retry && !check.ok)) return;
         submitting = true;
+        noteAction();
         writeMarker(value);
         if (readMarker() === null) {
             // cannot remember the attempt: do not send what could not be reconciled later
             submitting = false;
+            noteAction();
             problem = {detail: $_('withdrawals.pieces.details.failed', {locale: $lang}), status: 0};
             return;
         }
@@ -91,6 +94,7 @@
             invalidateAll();
         }
         submitting = false;
+        noteAction();
     }
 </script>
 
@@ -116,6 +120,6 @@
     {/if}
     <Button type="submit" class="self-start" disabled={submitting || (touched && !check.ok)}>
         {#if submitting}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-        {$_(unresolved ? 'withdrawals.pieces.details.retrySame' : 'withdrawals.pieces.details.submit', {locale: $lang})}
+        {$_(submitting ? 'actions.saving' : unresolved ? 'withdrawals.pieces.details.retrySame' : 'withdrawals.pieces.details.submit', {locale: $lang})}
     </Button>
 </form>

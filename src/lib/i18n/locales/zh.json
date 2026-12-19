@@ -62,7 +62,21 @@
     "yes": "是",
     "no": "否",
     "loading": "加载中...",
-    "processing": "处理中..."
+    "processing": "处理中...",
+    "approving": "正在批准…",
+    "rejecting": "正在拒绝…",
+    "cancelling": "正在取消…",
+    "requeueing": "正在重新排队…",
+    "completing": "正在完成…",
+    "resyncing": "正在重新同步…",
+    "refreshing": "正在刷新…",
+    "switching": "正在切换…",
+    "markingPaid": "正在标记为已付款…",
+    "claiming": "正在认领…",
+    "releasing": "正在释放…",
+    "resolving": "正在处理…",
+    "saving": "正在保存…",
+    "refreshNow": "立即刷新"
   },
   "fields": {
     "email": "电子邮件",
@@ -1800,7 +1814,11 @@
       "sendsNow": "这将立即向 PayNow {payNowNumber} 发送 {net}。",
       "payeeInvalid": "收款人姓名被拒绝，请检查后重试。",
       "netNotPositive": "净付款额必须大于零。批准前请检查提款手续费。",
-      "statusUnknown": "状态未知 — 请先刷新，再重新批准。"
+      "statusUnknown": "状态未知 — 请先刷新，再重新批准。",
+      "sendingToBank": "正在汇款至银行… 将自动更新",
+      "refreshed": "状态已刷新。",
+      "refreshFailed": "无法刷新状态，请重试。",
+      "liveStalled": "实时更新已暂停。"
     },
     "cancel": {
       "title": "取消提款",
@@ -2131,6 +2149,7 @@
         "arn": "银行参考号 (ARN)：",
         "release": "我确认未完成：解锁",
         "releaseConfirm": "仅当您确定第一次尝试没有完成（未发送或支付任何款项）时才解锁，否则可能重复支付。仍要解锁吗？",
+        "lockReleased": "已解锁。",
         "claimManual": "认领以手动支付",
         "claimConfirm": "认领后将停止把 {amount} 自动退回钱包，您可以手动支付。只认领您会支付的分段。",
         "claimNote": "为什么要手动支付？（必填）",
@@ -2167,7 +2186,8 @@
         "partial": "部分环节已开始，部分尚未开始。请刷新并检查后再点击。",
         "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。",
         "release": "我确认未发送：解锁",
-        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁：没有发起退款，也没有创建新的 PayNow 转账尝试（重试的付款同样算）。否则付款可能重复。仍要解锁吗？"
+        "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁：没有发起退款，也没有创建新的 PayNow 转账尝试（重试的付款同样算）。否则付款可能重复。仍要解锁吗？",
+        "released": "已释放该次尝试，并重新读取了状态。"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",

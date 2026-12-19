@@ -21,6 +21,7 @@
     import {callPieces} from "./pieces/call";
     import {parseCreated} from "./pieces/problem";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -64,6 +65,7 @@
 
     async function cancelWithdrawal(note: string) {
         submitting = true;
+        noteAction();
         if (isPiecesFlow(withdrawal)) {
             // a Pieces withdrawal is cancelled on its own endpoint (the slices go back to the same pieces)
             const r = await callPieces(() => $api.vWithdrawalPiecesCancelCreate(withdrawal.id, "1.0", {note}), $_('withdrawals.cancel.failed', { locale: $lang }));
@@ -78,6 +80,7 @@
                 invalidateAll();
             }
             submitting = false;
+            noteAction();
             return;
         }
         await toResult(() => $api.vWithdrawalCancelCreate(withdrawal.id, userId, "1.0", {note}
@@ -93,6 +96,7 @@
             }
         })
         submitting = false;
+        noteAction();
     }
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 
@@ -126,7 +130,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
                         {/if}
-                        {$_('actions.cancel', { locale: $lang })}
+                        {$_(submitting ? 'actions.cancelling' : 'actions.cancel', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>
