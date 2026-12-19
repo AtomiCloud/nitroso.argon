@@ -19,14 +19,14 @@
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
-    import {canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
+    import {canRefreshPayout, canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
-    import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
+    import {canRejectParkedCardRefund, cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
     import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
-    import {problemMessage} from "$lib/problem-message";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -49,6 +49,8 @@
     // Airwallex paid and then failed the transfer: no retry / mark-paid /
     // force-complete / reject is safe, only manual finance reconciliation
     $: postSettlement = isPostSettlementFailure(withdrawal.principal);
+    // zinc #110: a parked CARD withdrawal is only rejected when no refund paid and none can still be live
+    $: rejectAllowed = !isCardRefund(withdrawal.principal.record) || canRejectParkedCardRefund({...withdrawal.principal, refunds: withdrawal.refunds});
     $: canResolve = isCardRefund(withdrawal.principal.record) || canResolveFailedPayNow(withdrawal.principal);
     $: pendingActions = pendingActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
     $: pendingNonPaymentActions = pendingNonPaymentActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
@@ -66,7 +68,7 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(problemMessage(e, $_('withdrawals.reconcile.failed', { locale: $lang })));
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reconcile.failed', { locale: $lang })));
             }
         })
         reconciling = false;
@@ -118,7 +120,7 @@
                     </div>
                 </div>
             {/if}
-            {#if admin && isCardRefund(withdrawal.principal.record) && withdrawal.principal.status.status === "Processing"}
+            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
                 <div class="pb-4">
                     <Button variant="outline" size="sm" on:click={reconcile} disabled={reconciling}>
                         {#if reconciling}
@@ -242,9 +244,14 @@
                         {#if rmi.completeManual || !isCardRefund(withdrawal.principal.record)}
                             <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
                         {/if}
-                        <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
+                        {#if rejectAllowed}
+                            <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
+                        {/if}
                         <RequeueWithdrawal withdrawal={withdrawal.principal}/>
                     </div>
+                    {#if !rejectAllowed}
+                        <p class="text-justify text-sm" data-testid="reject-blocked-card">{$_('withdrawals.rmi.rejectBlockedCard', { locale: $lang })}</p>
+                    {/if}
                 {/if}
             </div>
             {:else}

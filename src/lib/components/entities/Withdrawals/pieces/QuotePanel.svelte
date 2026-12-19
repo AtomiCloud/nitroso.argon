@@ -6,7 +6,7 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatTime} from "$lib/i18n";
     import {quoteExpired, quoteView, type QuoteState} from "./quote";
-    import {problemI18nKey} from "./problem";
+    import {describeProblem} from "./problem";
     import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let state: QuoteState;
@@ -20,7 +20,6 @@
 
     $: view = state.status === "ready" && state.picksKey === picksKey ? quoteView(state.quote) : null;
     $: expired = state.status === "ready" ? quoteExpired(state.quote, now) : false;
-    $: problemKey = state.status === "error" ? problemI18nKey(state.problem) : null;
 </script>
 
 <div class="rounded-lg border p-3 flex flex-col gap-2 text-sm" data-testid="quote-panel">
@@ -32,7 +31,7 @@
         </div>
     {:else if state.status === "error"}
         <p class="text-destructive" role="alert" data-testid="quote-error">
-            {problemKey ? $_(problemKey, {locale: $lang}) : (state.problem.detail ?? $_('withdrawals.pieces.quote.failed', {locale: $lang}))}
+            {describeProblem(state.problem, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.pieces.quote.failed', {locale: $lang}))}
         </p>
         <Button variant="outline" size="sm" class="self-start" on:click={() => dispatch('retry')}>{$_('actions.retry', {locale: $lang})}</Button>
     {:else if view && compact}

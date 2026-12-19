@@ -1609,8 +1609,17 @@ export type PayNowReason =
   | 'card_refund_failed'
   | 'card_refund_disabled';
 
-/** Why part of a piece cannot be withdrawn at all. */
-export type BlockedReason = 'promo' | 'paynow_disabled';
+/**
+ * Why part of a piece cannot be withdrawn at all. funding_* / unknown_source (zinc #109): card money is never
+ * PayNow cash unless its intent is proven to still hold it.
+ */
+export type BlockedReason =
+  | 'promo'
+  | 'paynow_disabled'
+  | 'unknown_source'
+  | 'funding_unverified'
+  | 'funding_reversed'
+  | 'funding_frozen';
 
 export interface PieceCardRes {
   brand: string;
@@ -1842,6 +1851,67 @@ export interface WithdrawalLegRes {
   payNow?: { fullName: string; phone: string } | null;
   /** too_old | no_refund_room | card_refund_disabled */
   railChangedReason?: string | null;
+  /** zinc #109: money of a returned leg kept as fee because a fee-carrying leg failed (fair-share fee) */
+  feeRetained?: number;
+  /** zinc #106 (#13): an admin holds this failed card leg for manual resolution (the automatic return is suppressed) */
+  manualClaimed?: boolean;
+  /** admin-only */
+  manualClaimedBy?: string | null;
+  /** @format date-time */
+  manualClaimedAt?: string | null;
+  /** admin-only */
+  manualClaimNote?: string | null;
+  /** zinc #106 (#14): a refund settled after this leg's money went back to the wallet */
+  /** @format date-time */
+  lateSettledAt?: string | null;
+  /** open until an admin resolves it; withdrawals of the wallet are frozen meanwhile */
+  lateSettlementOpen?: boolean;
+  /** @format date-time */
+  lateResolvedAt?: string | null;
+  /** admin-only */
+  lateResolutionNote?: string | null;
+}
+
+/** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */
+export interface LegNoteReq {
+  note?: string | null;
+}
+
+/**
+ * zinc #109: a refund or dispute on a deposit that zinc did not make. While one is unresolved and `freezes`,
+ * the wallet behind it cannot withdraw. Resolving moves no money.
+ */
+export interface FundingLossRes {
+  /** @format uuid */
+  id: string;
+  /** refund | dispute */
+  kind: string;
+  gatewayObjectId: string;
+  paymentIntentId: string;
+  /** @format uuid */
+  paymentId?: string | null;
+  /** @format uuid */
+  walletId?: string | null;
+  /** @format double */
+  amount: number;
+  currency: string;
+  status: string;
+  lastEventName: string;
+  /** @format date-time */
+  firstSeenAt: string;
+  /** @format date-time */
+  lastSeenAt: string;
+  freezes: boolean;
+  active: boolean;
+  /** @format date-time */
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
+  resolutionNote?: string | null;
+}
+
+export interface ResolveFundingLossReq {
+  /** required, 1-4096 characters: how the loss was handled */
+  note: string;
 }
 
 /** Wallet-pieces admin ledger (existing zinc endpoint; shape from zinc WalletPiecesDetails). */

@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
+import { formatMoney } from '$lib/i18n';
 import type { RefundablePoolRes, WithdrawalSettingsRes } from '$lib/api/core/data-contracts';
 
 const mocks = vi.hoisted(() => ({
@@ -271,5 +272,23 @@ describe('CreateWithdrawal — PayNow full legal name', () => {
     await settle();
     expect(mocks.create).toHaveBeenCalledWith('u1', '1.0', { amount: 20, method: 'CardRefund' });
     expect('payeeName' in (mocks.create.mock.calls[0][2] as object)).toBe(false);
+  });
+});
+
+describe('CreateWithdrawal — minimum withdrawal (zinc #107)', () => {
+  it('shows the minimum, refuses a smaller amount, but lets the whole usable balance through', async () => {
+    await openDialog({ pool: 100, windowDays: 90 });
+    expect(document.querySelector('[data-testid="minimum-hint"]')!.textContent).toContain(
+      `Minimum ${formatMoney(1, 'en')}`,
+    );
+    expect(document.querySelector('[data-testid="minimum-hint"]')!.textContent).toContain('whole remaining balance');
+
+    await type(amountInput(), '0.50');
+    expect(document.body.textContent).toContain('The minimum is S$1.00, or withdraw your whole remaining balance');
+    expect(requestButton().disabled).toBe(true);
+
+    await type(amountInput(), '1');
+    expect(document.body.textContent).not.toContain('The minimum is S$1.00');
+    expect(requestButton().disabled).toBe(false);
   });
 });

@@ -70,7 +70,18 @@ async function parseErrorResponse<T>(
     }
   }
 
-  return parseErrorToDetail('Unknown client error', r.error);
+  const detail = parseErrorToDetail('Unknown client error', r.error);
+  // zinc's rate limiter (429) says how long to wait in the Retry-After header
+  const retryAfter = retryAfterOf(r);
+  return retryAfter == null ? detail : { ...detail, retryAfter };
+}
+
+/** Whole seconds of a response's Retry-After header (the delta-seconds form only), or null. */
+export function retryAfterOf(r: { headers?: { get?: (name: string) => string | null } | null }): number | null {
+  const raw = r.headers?.get?.('retry-after')?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 function parseErrorToDetail(detail: string, error: unknown): ProblemDetails {

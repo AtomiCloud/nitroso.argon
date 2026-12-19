@@ -4,7 +4,7 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
-    import {problemMessage} from "$lib/problem-message";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {calcFee, loadFee} from "$lib/api/fee";
     import {Input} from "$lib/components/ui/input";
     import {api} from "../../../../store";
@@ -167,7 +167,7 @@
                         },
                     }));
                 } else {
-                    toast.error(problemMessage(e, $_('withdrawals.approve.failed', { locale: $lang })));
+                    toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.approve.failed', { locale: $lang })));
                 }
                 await refreshStatus();
             }

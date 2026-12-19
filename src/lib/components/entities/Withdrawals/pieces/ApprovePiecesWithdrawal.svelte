@@ -26,7 +26,7 @@
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
-    import {problemI18nKey, type ProblemLike} from "./problem";
+    import {describeProblem, type ProblemLike} from "./problem";
 
     export let withdrawal: WithdrawalRes;
 
@@ -164,8 +164,7 @@
             return;
         }
         const p = problem as ProblemLike | null;
-        const key = problemI18nKey(p);
-        toast.error(key ? $_(key, {locale: $lang}) : (p?.detail ?? $_('withdrawals.approve.failed', {locale: $lang})));
+        toast.error(describeProblem(p, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.approve.failed', {locale: $lang})));
     }
 </script>
 

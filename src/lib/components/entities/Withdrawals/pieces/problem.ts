@@ -38,6 +38,60 @@ export type PiecesProblemCode = keyof typeof PIECES_PROBLEM_STATUS;
 export const PIECES_PROBLEM_CODES = Object.keys(PIECES_PROBLEM_STATUS) as PiecesProblemCode[];
 
 /**
+ * Problem codes added by the zinc abuse fixes (#106 #107 #108 #109 #110), each with the HTTP status zinc
+ * gives it. Same rule as above: the code is the LAST PATH SEGMENT of the problem `type`. They reach the
+ * legacy create/approve/reject paths, the pieces/source paths, the deposit page and the admin leg actions.
+ *
+ * - amount_below_minimum / amount_invalid: #107 (minimum S$1.00, whole cents, > 0, at most 99,999,999.99)
+ * - rate_limited / too_many_outstanding_payments: #107 (429; `Retry-After` on rate_limited)
+ * - funding_frozen / withdrawals_frozen: #109 / #106 (a funding loss or a late settlement freezes the wallet)
+ * - funding_unverified / funding_reversed / unknown_source / card_rail_available: #109 (why card money is
+ *   not PayNow cash; also the blocked reasons of a piece) — a problem code when approve refuses on one
+ * - manual_claim_* / leg_already_returned / late_* / withdrawal_in_flight: #106 (manual claim, late settlement)
+ * - paynow_requires_admin: legacy approve of a PayNow withdrawal by a non-admin; payee_name_required: legacy create
+ */
+export const ABUSE_PROBLEM_STATUS = {
+  amount_below_minimum: 400,
+  rate_limited: 429,
+  too_many_outstanding_payments: 429,
+  funding_frozen: 409,
+  withdrawals_frozen: 409,
+  funding_unverified: 409,
+  funding_reversed: 409,
+  unknown_source: 409,
+  card_rail_available: 409,
+  manual_claim_required: 409,
+  manual_claim_held: 409,
+  manual_claim_not_held: 409,
+  manual_claim_not_applicable: 409,
+  manual_claim_note_required: 400,
+  leg_already_returned: 409,
+  late_settlement_open: 409,
+  late_settlement_not_open: 409,
+  late_resolution_note_required: 400,
+  late_unverified: 409,
+  late_probe_ambiguous: 409,
+  late_check_unavailable: 409,
+  withdrawal_in_flight: 409,
+  paynow_details_locked: 409,
+  pieces_required: 409,
+  leg_required: 409,
+  paynow_requires_admin: 403,
+  payee_name_required: 400,
+} as const;
+
+export type AbuseProblemCode = keyof typeof ABUSE_PROBLEM_STATUS;
+export const ABUSE_PROBLEM_CODES = Object.keys(ABUSE_PROBLEM_STATUS) as AbuseProblemCode[];
+
+/** Every problem code argon knows how to explain, with its contract HTTP status. */
+export const PROBLEM_STATUS: Record<PiecesProblemCode | AbuseProblemCode, number> = {
+  ...PIECES_PROBLEM_STATUS,
+  ...ABUSE_PROBLEM_STATUS,
+};
+export type KnownProblemCode = PiecesProblemCode | AbuseProblemCode;
+export const KNOWN_PROBLEM_CODES = Object.keys(PROBLEM_STATUS) as KnownProblemCode[];
+
+/**
  * The loose shape of an API error. `status` must be the real HTTP status (see
  * ./call.ts): a body's own `status` field is never trusted for decisions.
  */
@@ -46,6 +100,8 @@ export interface ProblemLike {
   status?: number | null;
   detail?: string | null;
   data?: unknown;
+  /** seconds from the `Retry-After` header of a 429 (rate_limited), when the server sent one */
+  retryAfter?: number | null;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -57,13 +113,13 @@ export function typeSuffix(type: string | null | undefined): string {
 }
 
 /** The contract code of an API error, read from the type suffix. Unknown codes → null. */
-export function problemCode(e: ProblemLike | null | undefined): PiecesProblemCode | null {
+export function problemCode(e: ProblemLike | null | undefined): KnownProblemCode | null {
   if (!e) return null;
   const suffix = typeSuffix(e.type);
-  return PIECES_PROBLEM_CODES.find(c => c === suffix) ?? null;
+  return KNOWN_PROBLEM_CODES.find(c => c === suffix) ?? null;
 }
 
-export const hasProblemCode = (e: ProblemLike | null | undefined, code: PiecesProblemCode): boolean =>
+export const hasProblemCode = (e: ProblemLike | null | undefined, code: KnownProblemCode): boolean =>
   problemCode(e) === code;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -210,7 +266,7 @@ export function shouldUseLegacyForm(e: ProblemLike | null | undefined): boolean 
  */
 export function isDefinitiveRejection(e: ProblemLike | null | undefined): boolean {
   const code = problemCode(e);
-  return code !== null && e?.status === PIECES_PROBLEM_STATUS[code];
+  return code !== null && e?.status === PROBLEM_STATUS[code];
 }
 
 const SOURCES = ['Card', 'PayNow', 'AdminCredit', 'Promo', 'Unknown'];
@@ -333,3 +389,28 @@ export const problemI18nKey = (e: ProblemLike | null | undefined): string | null
   const code = problemCode(e);
   return code ? `withdrawals.pieces.problem.${code}` : null;
 };
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** Retry-After seconds as a whole, positive, sane number; anything else is "unknown". */
+export function retryAfterSeconds(e: ProblemLike | null | undefined): number | null {
+  const v = e?.retryAfter;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 3600 ? Math.ceil(v) : null;
+}
+
+/**
+ * The text to show for a failed money call: our own translated message for a code we know (so every locale
+ * reads it), with the `Retry-After` wait on a 429 rate limit; otherwise the server's own detail, else `fallback`.
+ */
+export function describeProblem(e: ProblemLike | null | undefined, t: Translate, fallback: string): string {
+  const code = problemCode(e);
+  if (code === 'rate_limited') {
+    const seconds = retryAfterSeconds(e);
+    return seconds != null
+      ? t('withdrawals.pieces.problem.rate_limited_wait', { seconds })
+      : t('withdrawals.pieces.problem.rate_limited');
+  }
+  if (code) return t(`withdrawals.pieces.problem.${code}`);
+  const detail = typeof e?.detail === 'string' ? e.detail.trim() : '';
+  return detail !== '' ? detail : fallback;
+}

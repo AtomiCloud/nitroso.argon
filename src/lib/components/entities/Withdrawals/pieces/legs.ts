@@ -103,6 +103,13 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (typeof leg.definitivelyFailed !== 'boolean' || typeof leg.railChanged !== 'boolean') return false;
   if (typeof leg.executable !== 'boolean' || typeof leg.postSettlementFailure !== 'boolean') return false;
   if (leg.redrivableUntil != null && typeof leg.redrivableUntil !== 'string') return false;
+  // zinc #106: the manual-claim / late-settlement flags are optional (older servers omit them) but never malformed
+  if (leg.manualClaimed != null && typeof leg.manualClaimed !== 'boolean') return false;
+  if (leg.lateSettlementOpen != null && typeof leg.lateSettlementOpen !== 'boolean') return false;
+  if (!nullableText(leg.manualClaimedBy) || !nullableText(leg.manualClaimNote) || !nullableText(leg.lateResolutionNote))
+    return false;
+  if (!nullableDate(leg.manualClaimedAt) || !nullableDate(leg.lateSettledAt) || !nullableDate(leg.lateResolvedAt))
+    return false;
   if (!('refund' in leg) || !('payout' in leg)) return false;
   if (!centsAmount(leg.gross) || !centsAmount(leg.fee) || !centsAmount(leg.net)) return false;
   // gross - fee = net, exactly, in cents
@@ -145,6 +152,7 @@ const c = (n: number): number => Math.round(n * 100);
 const centsAmount = (v: unknown): v is number =>
   finite(v) && v >= 0 && Number.isSafeInteger(Math.round(v * 100)) && Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 const nullableText = (v: unknown): boolean => v == null || typeof v === 'string';
+const nullableDate = (v: unknown): boolean => v == null || (typeof v === 'string' && Number.isFinite(Date.parse(v)));
 
 /**
  * Validate a full Pieces withdrawal payload (principal + legs). Anything partial
@@ -320,7 +328,7 @@ export function piecesApproveAvailability(
 // Per-leg admin actions
 // ---------------------------------------------------------------------------
 
-export type LegAction = 'switchToPayNow' | 'markPaid';
+export type LegAction = 'switchToPayNow' | 'markPaid' | 'claimManual' | 'releaseManual' | 'resolveLate';
 export type LegActionBlockReason =
   | 'invalid'
   | 'terminal'
@@ -332,7 +340,15 @@ export type LegActionBlockReason =
   /** v2.0: a single-source withdrawal never switches a card leg to PayNow */
   | 'singleSource'
   /** the failed card money is being returned to the wallet automatically: paying by hand now could pay twice */
-  | 'returning';
+  | 'returning'
+  /** zinc #106: a failed single-source card leg can only be paid by hand once an admin has CLAIMED it (manual_claim_required) */
+  | 'claimRequired'
+  /** claim: the leg is not a failed, unreturned single-source card leg, or is already claimed / has an open late settlement */
+  | 'notClaimable'
+  /** release: nothing is claimed on this leg */
+  | 'notClaimed'
+  /** resolve: no open late settlement on this leg */
+  | 'noLateSettlement';
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -370,8 +386,78 @@ export function legActionGate(
     leg.railChanged === true &&
     leg.refund == null;
   if (!railChangedPending && (leg.definitivelyFailed !== true || leg.status !== 'Failed')) return no('notFailed');
+  // zinc #106 (#13): the service refuses MarkPaid of a failed single-source card leg unless the claim is held
+  if (action === 'markPaid' && isSingleSource(w) && leg.rail === 'Card' && leg.manualClaimed !== true)
+    return no('claimRequired');
   return { allowed: true, reason: null };
 }
+
+/**
+ * zinc #106: the claim / release / resolve-late-settlement actions of a leg.
+ *
+ * - claimManual: a definitively FAILED card leg of a still-open single-source withdrawal, not claimed yet and
+ *   with no late settlement. Claiming suppresses the automatic return to the wallet so the admin can pay by hand.
+ * - releaseManual: gives a claimed leg back to the automatic return.
+ * - resolveLate: closes the finance incident of a refund that settled after its leg was returned. It works on
+ *   an ENDED withdrawal too (a Rejected/Completed one parks as late_settlement_after_return).
+ * The server stays authoritative (fresh gateway proof, who holds the claim); these are gates, not permission.
+ */
+export function manualLegActionGate(
+  w: WithdrawalRes,
+  legId: string,
+  action: 'claimManual' | 'releaseManual' | 'resolveLate',
+  state: ApprovalState,
+  legLocked = false,
+): LegActionGate {
+  const no = (reason: LegActionBlockReason): LegActionGate => ({ allowed: false, reason });
+  if (!parsePiecesWithdrawal(w)) return no('invalid');
+  const leg = legsOf(w).find(l => l.id === legId);
+  if (!leg) return no('invalid');
+  if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
+  if (action === 'resolveLate')
+    return leg.rail === 'Card' && leg.lateSettlementOpen === true
+      ? { allowed: true, reason: null }
+      : no('noLateSettlement');
+  if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
+  if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
+  if (action === 'releaseManual')
+    return leg.rail === 'Card' &&
+      leg.manualClaimed === true &&
+      leg.status === 'Failed' &&
+      leg.lateSettlementOpen !== true
+      ? { allowed: true, reason: null }
+      : no('notClaimed');
+  const claimable =
+    isSingleSource(w) &&
+    leg.rail === 'Card' &&
+    leg.status === 'Failed' &&
+    leg.definitivelyFailed === true &&
+    leg.manualClaimed !== true &&
+    leg.lateSettlementOpen !== true;
+  return claimable ? { allowed: true, reason: null } : no('notClaimable');
+}
+
+/**
+ * Admin-readable key for the reason a withdrawal is parked (`principal.manualReason`), or null for a reason we
+ * have no words for (the raw reason is then shown). zinc #106 adds manual_resolution_claimed and
+ * late_settlement_after_return.
+ */
+const MANUAL_REASONS = new Set([
+  'late_settlement_after_return',
+  'manual_resolution_claimed',
+  'payout_unknown',
+  'leg_failed',
+  'post_settlement_failure',
+  'paynow_details_required',
+  CARD_REFUND_RETURNING,
+  CARD_REFUND_RETURN_STUCK,
+]);
+export const manualReasonKey = (reason: string | null | undefined): string | null =>
+  reason && MANUAL_REASONS.has(reason) ? `withdrawals.pieces.manualReason.${reason}` : null;
+
+/** A leg with an open late settlement (money left the card AND went back to the wallet): the wallet's withdrawals are frozen. */
+export const lateSettlementOpenLegs = (w: Pick<WithdrawalRes, 'legs'>): WithdrawalLegRes[] =>
+  legsOf(w).filter(l => l.lateSettlementOpen === true);
 
 /** Re-sync is a read-and-refresh: allowed for any live Pieces withdrawal unless a request is in flight. */
 export function resyncAllowed(w: WithdrawalRes, state: ApprovalState): boolean {
