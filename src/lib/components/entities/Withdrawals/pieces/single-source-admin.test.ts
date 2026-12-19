@@ -36,7 +36,7 @@ const { default: ApprovePiecesWithdrawal } = await import('./ApprovePiecesWithdr
 const { default: LegCard } = await import('./LegCard.svelte');
 const { default: LegActions } = await import('./LegActions.svelte');
 const legs = await import('./legs');
-const { default: PiecesWithdrawal } = await import('./PiecesWithdrawal.svelte');
+const { default: AdminWithdrawal } = await import('./AdminWithdrawal.svelte');
 
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
@@ -213,23 +213,16 @@ describe('a single-source card leg that definitively failed (not yet returned)',
     expect(document.querySelector('[data-testid="claimed-by"]')!.textContent).toContain('paying by bank transfer');
   });
 
-  it('detail page: an info note while returning (admin wording / plain customer wording)', () => {
-    mount(PiecesWithdrawal as never, { withdrawal: failed('Processing', 'card_refund_returning'), admin: true });
+  it('detail page: an info note while returning (admin wording; the customer wording lives in status-render.test.ts)', () => {
+    mount(AdminWithdrawal as never, { withdrawal: failed('Processing', 'card_refund_returning') });
     expect(document.querySelector('[data-testid="pieces-returning"]')!.textContent).toContain(
       'Card refund failed; the money returns to the wallet once Airwallex confirms the failure (retried every 6 hours).',
-    );
-    while (mounted.length) mounted.pop()!.$destroy();
-    document.body.innerHTML = '';
-    mount(PiecesWithdrawal as never, { withdrawal: failed('Processing', 'card_refund_returning'), admin: false });
-    expect(document.querySelector('[data-testid="pieces-returning"]')!.textContent).toContain(
-      'Your card refund failed. The money is going back to your wallet; you can then withdraw it by PayNow.',
     );
   });
 
   it('detail page: a parked return explains card_refund_return_stuck to the admin', () => {
-    mount(PiecesWithdrawal as never, {
+    mount(AdminWithdrawal as never, {
       withdrawal: failed('RequireManualIntervention', 'card_refund_return_stuck'),
-      admin: true,
     });
     expect(document.querySelector('[data-testid="pieces-returning"]')).toBeNull();
     expect(document.querySelector('[data-testid="pieces-return-stuck"]')!.textContent).toContain(

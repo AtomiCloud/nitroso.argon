@@ -9,6 +9,7 @@ import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalQuoteRes, WithdrawalRes, WithdrawalSourcesRes } from '$lib/api/core/data-contracts';
 import { formatMoney } from '$lib/i18n';
+import { formatSgd } from '../../Wallets/keypad/amount';
 import {
   FEE_SPEC,
   SCENARIOS,
@@ -147,17 +148,45 @@ async function open(listing: WithdrawalSourcesRes = LISTING) {
 /** open, then type an amount (the box starts empty; nothing is quoted until the customer types) */
 async function openFilled(amount = '30', listing: WithdrawalSourcesRes = LISTING) {
   await open(listing);
-  await type(document.querySelector<HTMLInputElement>('#src-amount'), amount);
+  await type(amountInput(), amount);
   await settleQuote();
 }
 
 const row = (key: string) => document.querySelector<HTMLButtonElement>(`[data-testid="source-${key}"]`);
 const confirmButton = () => document.querySelector<HTMLButtonElement>('[data-testid="confirm"]')!;
-const amountInput = () => document.querySelector<HTMLInputElement>('#src-amount');
+/** the keypad amount: `.value` is the raw typed text ('' while the sheet shows the source boxes) */
+const KEYPAD = { keypad: true } as const;
+const amountInput = () =>
+  ({
+    ...KEYPAD,
+    get value() {
+      return document.querySelector<HTMLElement>('[data-testid="amount-display"]')?.dataset.value ?? '';
+    },
+  }) as unknown as HTMLInputElement;
+const sgd = (n: number) => formatSgd(n, 'en');
+
+/** the sheet opens on the source boxes: Continue (or Change) moves between boxes and the amount */
+async function toAmount() {
+  const next = document.querySelector<HTMLButtonElement>('[data-testid="source-continue"]');
+  if (next) {
+    next.click();
+    await settle();
+  }
+}
+
+/** type on the on-screen keypad: clear what is there, then tap each character */
+async function tapAmount(value: string) {
+  await toAmount();
+  for (let i = amountInput().value.length; i > 0; i--)
+    document.querySelector<HTMLButtonElement>('[data-key="backspace"]')!.click();
+  for (const ch of value) document.querySelector<HTMLButtonElement>(`[data-key="${ch}"]`)!.click();
+  await settle();
+}
 const text = () => document.body.textContent ?? '';
 
 async function type(input: HTMLInputElement | null, value: string, blur = false) {
   expect(input).toBeTruthy();
+  if ((input as unknown as { keypad?: boolean }).keypad) return tapAmount(value);
   input!.value = value;
   input!.dispatchEvent(new Event('input', { bubbles: true }));
   if (blur) input!.dispatchEvent(new Event('blur'));
@@ -165,6 +194,10 @@ async function type(input: HTMLInputElement | null, value: string, blur = false)
 }
 
 async function choose(key: string) {
+  if (!row(key)) {
+    document.querySelector<HTMLButtonElement>('[data-testid="source-summary"]')!.click();
+    await settle();
+  }
   row(key)!.click();
   await settleQuote();
 }
@@ -200,10 +233,13 @@ describe('source rows', () => {
   it('one row per card with its own amount and card-refund deadline, one PayNow row; promo is not listed', async () => {
     await open();
     const visa = row(VISA)!;
-    expect(visa.textContent).toContain(`Visa •••• 4242: up to ${money(30)} back to this card`);
+    expect(visa.textContent).toContain(`Visa ending 4242`);
+    expect(visa.textContent).toContain(`up to ${sgd(30)} · refund to this card`);
     expect(visa.textContent).toContain('Card refunds possible until');
     expect(visa.textContent).toContain('after that it moves to PayNow');
-    expect(row('paynow')!.textContent).toContain(`Up to ${money(26)} by PayNow`);
+    expect(row('paynow')!.textContent).toContain(`PayNow`);
+    expect(row('paynow')!.textContent).toContain(`up to ${sgd(26)} · to your bank`);
+    expect(text()).toContain('Card money goes back to the card it came from');
     expect(text()).not.toMatch(/promo/i);
   });
 
@@ -246,7 +282,7 @@ describe('choosing a source and an amount', () => {
     await type(amountInput(), '30.01');
     await settleQuote();
     expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(
-      'more than is available here',
+      `You can withdraw up to ${sgd(30)} from here.`,
     );
     expect(mocks.quote.mock.calls.length).toBe(before);
     expect(confirmButton().disabled).toBe(true);
@@ -329,7 +365,7 @@ describe('create', () => {
     await settle();
     expect(document.querySelector('[data-testid="quote-changed"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="quote-fee"]')!.textContent).toContain(money(fresh.totalFee));
-    expect(confirmButton().textContent).toContain('Confirm new amounts: Withdraw');
+    expect(confirmButton().textContent).toContain('Confirm new amounts: Refund');
     expect(confirmButton().disabled).toBe(true);
     // nothing was sent again on the customer's behalf
     expect(mocks.create).toHaveBeenCalledTimes(1);
@@ -432,7 +468,7 @@ describe('zinc abuse fixes: minimum withdrawal and clear refusals', () => {
     const before = mocks.quote.mock.calls.length;
     await type(amountInput(), '0.50');
     await settleQuote();
-    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(`The minimum is ${money(1)}`);
+    expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(`The minimum is ${sgd(1)}`);
     expect(document.querySelector('[data-testid="amount-error"]')!.textContent).toContain(money(30));
     expect(mocks.quote.mock.calls.length).toBe(before);
     expect(confirmButton().disabled).toBe(true);
@@ -501,6 +537,10 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     await settleQuote();
     expect(row(VISA)!.getAttribute('aria-checked')).toBe('true');
     expect(amountInput()!.value).toBe('');
+    // Continue to the amount: still empty, still nothing quoted
+    await toAmount();
+    await settleQuote();
+    expect(amountInput()!.value).toBe('');
     expect(mocks.quote).not.toHaveBeenCalled();
     expect(document.querySelector('[data-testid="quote-panel"]')).toBeNull();
     expect(confirmButton().disabled).toBe(true);
@@ -517,9 +557,7 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     await settleQuote();
     expect(mocks.quote).toHaveBeenCalledTimes(1);
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 1 });
-    expect(confirmButton().textContent).toContain(
-      `Withdraw ${money(1)} by PayNow (you receive ${money(quoteOf('paynow', 1).totalNet)})`,
-    );
+    expect(confirmButton().textContent).toContain(`Withdraw ${sgd(1)} by PayNow`);
     expect(document.querySelector('[data-testid="whole-balance-note"]')).toBeNull();
     await fillPayNow();
     confirmButton().click();
@@ -530,21 +568,19 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
 
   it('a card Confirm names the card and the quoted amount', async () => {
     await openFilled('28.8');
-    expect(confirmButton().textContent).toContain(
-      `Withdraw ${money(28.8)} to Visa •••• 4242 (you receive ${money(quoteOf(VISA, 28.8).totalNet)})`,
-    );
+    expect(confirmButton().textContent).toContain(`Refund ${sgd(quoteOf(VISA, 28.8).totalNet)} to Visa ending 4242`);
   });
 
   it('"Withdraw all" fills the whole available, quotes it, and says it is the whole balance', async () => {
     await open();
     await choose('paynow');
     expect(mocks.quote).not.toHaveBeenCalled();
-    expect(withdrawAll().textContent).toContain(money(26));
+    expect(withdrawAll().textContent).toContain('Max');
     withdrawAll().click();
     await settleQuote();
-    expect(amountInput()!.value).toBe('26.00');
+    expect(amountInput()!.value).toBe('26');
     expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 26 });
-    expect(confirmButton().textContent).toContain(`Withdraw ${money(26)} by PayNow`);
+    expect(confirmButton().textContent).toContain(`Withdraw ${sgd(26)} by PayNow`);
     expect(document.querySelector('[data-testid="whole-balance-note"]')).not.toBeNull();
   });
 
@@ -580,6 +616,8 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     document.querySelector<HTMLButtonElement>('[data-testid="sources-failed"] button')!.click();
     await settleQuote();
     expect(amountInput()!.value).toBe('');
+    await toAmount();
+    expect(amountInput()!.value).toBe('');
     const n = quoteCalls();
     await settleQuote();
     expect(quoteCalls()).toBe(n);
@@ -604,9 +642,112 @@ describe('the amount is never prefilled with the balance (S$990 incident)', () =
     });
     await type(amountInput(), '5');
     await settleQuote();
-    expect(confirmButton().textContent).toContain(`Withdraw ${money(5)} to`);
+    expect(confirmButton().textContent).toContain(`Refund ${sgd(quoteOf(VISA, 5).totalNet)} to Visa ending 4242`);
     await type(amountInput(), '6');
     expect(confirmButton().disabled).toBe(true);
     expect(confirmButton().textContent).not.toContain('S$5.00');
+  });
+});
+
+describe('wallet redesign B: the withdraw sheet', () => {
+  it('opens on "Withdraw from": the explainer, one box per card + PayNow, blocked boxes greyed with a reason', async () => {
+    await open();
+    expect(text()).toContain('Withdraw from');
+    expect(document.querySelector('[data-testid="sources-explainer"]')!.textContent).toContain(
+      'Card money goes back to the card it came from',
+    );
+    expect(row(MC)!.disabled).toBe(true);
+    expect(row(MC)!.className).toContain('border-dashed');
+    expect(document.querySelector('[data-testid="source-disabled-card:mastercard-5100"]')).not.toBeNull();
+    // the amount keypad is not on screen until a box is chosen
+    expect(document.querySelector('[data-testid="amount-display"]')).toBeNull();
+  });
+
+  it('a card box says when its money was topped up, once zinc sends the dates', async () => {
+    await open({
+      ...LISTING,
+      sources: LISTING.sources.map(s =>
+        s.key === VISA ? { ...s, firstTopUpAt: '2026-12-19T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' } : s,
+      ),
+    });
+    expect(row(VISA)!.textContent).toContain(`from top-ups on 19 Dec · up to ${sgd(30)}`);
+  });
+
+  it('choosing a box shows it with Change, the keypad and S$10/20/50/Max chips (above-the-box chips off)', async () => {
+    await open();
+    await choose('paynow');
+    expect(document.querySelector('[data-testid="source-summary"]')!.textContent).toContain('PayNow');
+    expect(document.querySelector('[data-testid="source-summary"]')!.textContent).toContain('Change');
+    const chip = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+    expect(chip('withdraw-chip-10').disabled).toBe(false);
+    expect(chip('withdraw-chip-20').disabled).toBe(false);
+    expect(chip('withdraw-chip-50').disabled).toBe(true); // PayNow has 26
+    chip('withdraw-chip-20').click();
+    await settleQuote();
+    expect(amountInput().value).toBe('20');
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'paynow', amount: 20 });
+    const q = quoteOf('paynow', 20);
+    expect(document.querySelector('[data-testid="quote-line"]')!.textContent).toContain(
+      `Fee ${sgd(q.totalFee)} · You receive ${sgd(q.totalNet)}`,
+    );
+    // Change goes back to the boxes
+    document.querySelector<HTMLButtonElement>('[data-testid="source-summary"]')!.click();
+    await settle();
+    expect(row(VISA)).not.toBeNull();
+  });
+
+  it('the keypad keeps at most 2 decimals', async () => {
+    await open();
+    await type(amountInput(), '12.345');
+    expect(amountInput().value).toBe('12.34');
+  });
+
+  it('a card withdrawal notes how it shows on the statement', async () => {
+    await openFilled('10');
+    expect(document.querySelector('[data-testid="card-statement-note"]')!.textContent).toContain('AIRWALLEX');
+  });
+});
+
+describe('wallet redesign B: a lost or refused create is always explained in the sheet', () => {
+  const reopen = async () => {
+    document.querySelector<HTMLButtonElement>('[data-testid="withdraw-sheet"] button[aria-label="Close"]')!.click();
+    await settle();
+    expect(document.querySelector('[data-testid="withdraw-sheet"]')).toBeNull();
+    [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Make a Withdrawal'))!.click();
+    await settle();
+  };
+
+  it('5xx create, close, reopen: the sheet opens on the boxes AND shows the "not sure / try again" panel', async () => {
+    mocks.create = fn(() => fail(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 }));
+    await openFilled();
+    confirmButton().click();
+    await settle();
+    await reopen();
+    const sheet = document.querySelector('[data-testid="withdraw-sheet"]')!;
+    expect(sheet.querySelector('[data-testid="sources"]')).not.toBeNull();
+    expect(sheet.querySelector('[data-testid="retry-lost"]')).not.toBeNull();
+    expect(sheet.textContent).toContain('We are not sure yet whether your withdrawal went through');
+  });
+
+  it('a definitive refusal that sends the sheet back to the boxes still says nothing was withdrawn', async () => {
+    mocks.create = fn(() => fail(400, problemBody('source_not_found')));
+    await openFilled();
+    // the chosen source is gone from the fresh listing: the sheet goes back to the boxes
+    mocks.sources = fn(() => ok({ ...LISTING, sources: LISTING.sources.filter(s => s.key !== VISA) }));
+    confirmButton().click();
+    await settle();
+    const sheet = document.querySelector('[data-testid="withdraw-sheet"]')!;
+    expect(sheet.querySelector('[data-testid="create-problem"]')).not.toBeNull();
+    expect(sheet.querySelector('[data-testid="create-failed-safe"]')!.textContent).toContain('Nothing was withdrawn');
+  });
+
+  it('switching views keeps focus inside the sheet', async () => {
+    await open();
+    document.querySelector<HTMLButtonElement>('[data-testid="source-continue"]')!.click();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('source-summary');
+    document.querySelector<HTMLButtonElement>('[data-testid="source-summary"]')!.click();
+    await settle();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe(`source-${VISA}`);
   });
 });

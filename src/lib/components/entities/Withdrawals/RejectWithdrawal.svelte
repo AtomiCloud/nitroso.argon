@@ -26,6 +26,8 @@
     // Optional trigger copy override — the RequireManualIntervention alert
     // reuses this flow but labels the action "Reject & refund".
     export let triggerLabel: string | null = null;
+    /** admin panel: a quiet full-width secondary button (red text) instead of the solid red one; same dialog */
+    export let secondary = false;
 
     let dialogOpen = false;
     let submitting = false;
@@ -88,7 +90,7 @@
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class="w-full lg:max-w-40  {buttonVariants({ variant: 'destructive' })}">
+    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] text-destructive hover:text-destructive ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="reject-trigger">
         {triggerLabel ?? $_('actions.reject', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
