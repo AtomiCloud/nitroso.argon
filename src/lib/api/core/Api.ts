@@ -110,6 +110,8 @@ import type {
   MyRolesRes,
   RoleGrantRes,
   RoleMemberRes,
+  AdminAuditEventRes,
+  AdminAuditPageRes,
   GrantRoleReq,
 } from './data-contracts';
 import { ContentType, HttpClient, type RequestParams } from './http-client';
@@ -3179,6 +3181,43 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     this.request<RoleGrantRes, any>({
       path: `/api/v${version}/roles/grants/${encodeURIComponent(userId)}/${encodeURIComponent(role)}`,
       method: 'DELETE',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc admin audit trail, !A162 / !A174) — the append-only admin
+   * money audit trail, newest first, keyset paged. OWNER only (a plain admin
+   * gets 403). `from` inclusive, `to` exclusive (UTC); `limit` 1..200.
+   * `types` = comma-separated exact event types.
+   *
+   * @tags Admin
+   * @name VAdminAuditList
+   * @request GET:/api/v{version}/admin/audit
+   * @secure
+   */
+  vAdminAuditList = (
+    version: string,
+    query?: {
+      walletId?: string;
+      withdrawalId?: string;
+      actorId?: string;
+      types?: string;
+      /** @format date-time */
+      from?: string;
+      /** @format date-time */
+      to?: string;
+      /** @format int64 */
+      cursor?: number;
+      /** @format int32 */
+      limit?: number;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<AdminAuditPageRes, any>({
+      path: `/api/v${version}/admin/audit`,
+      method: 'GET',
       query: query,
       secure: true,
       format: 'json',

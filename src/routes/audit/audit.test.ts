@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import en from '$lib/i18n/locales/en.json';
+import zh from '$lib/i18n/locales/zh.json';
+import ms from '$lib/i18n/locales/ms.json';
+import type { AdminAuditEventRes } from '$lib/api/core/data-contracts';
+import {
+  GROUPS,
+  KNOWN_TYPES,
+  actorOf,
+  appendPage,
+  auditHref,
+  buildQuery,
+  detailRows,
+  EMPTY_FILTERS,
+  filtersFromSearch,
+  filtersToSearch,
+  groupOf,
+  groupTypes,
+  moneyOf,
+  nextCursorOf,
+  sgtDayEndExclusiveIso,
+  sgtDayStartIso,
+  shortId,
+  typeLabelKey,
+} from './audit';
+
+const get = (o: unknown, path: string): unknown => path.split('.').reduce((a: any, k) => a?.[k], o);
+
+const ev = (id: string, type = 'wallet.promo', extra: Partial<AdminAuditEventRes> = {}): AdminAuditEventRes => ({
+  id,
+  seq: 1,
+  occurredAt: '2026-12-19T01:00:00Z',
+  actorId: 'a1',
+  actorKind: 'admin',
+  type,
+  outcome: 'applied',
+  direction: 'none',
+  details: {},
+  ...extra,
+});
+
+describe('type → label', () => {
+  it('every known type has a label in en, zh and ms', () => {
+    expect(KNOWN_TYPES.length).toBeGreaterThan(50);
+    for (const t of KNOWN_TYPES) {
+      const key = typeLabelKey(t)!;
+      expect(key, t).toBeTruthy();
+      for (const [name, cat] of [
+        ['en', en],
+        ['zh', zh],
+        ['ms', ms],
+      ] as const)
+        expect(typeof get(cat, key), `${name}:${key}`).toBe('string');
+    }
+  });
+  it('an unknown type has no label key (the page falls back to the raw type)', () => {
+    expect(typeLabelKey('wallet.something_new')).toBeUndefined();
+    expect(typeLabelKey('')).toBeUndefined();
+    expect(typeLabelKey('__proto__')).toBeUndefined();
+    expect(typeLabelKey('constructor')).toBeUndefined();
+  });
+  it('every known type is in exactly one group and every group has a label and types', () => {
+    for (const t of KNOWN_TYPES) expect(GROUPS).toContain(groupOf(t));
+    for (const g of GROUPS) {
+      expect(groupTypes(g).length).toBeGreaterThan(0);
+      expect(typeof get(en, `audit.group.${g}`)).toBe('string');
+    }
+    expect(groupOf('nope')).toBeUndefined();
+  });
+  it('maps the documented samples to the right groups', () => {
+    expect(groupOf('wallet.admin_inflow')).toBe('wallet');
+    expect(groupOf('withdrawal.leg.mark_paid')).toBe('withdrawals');
+    expect(groupOf('withdrawal_settings.create')).toBe('fees');
+    expect(groupOf('funding_loss.resolve')).toBe('fees');
+    expect(groupOf('booking.refund')).toBe('bookings');
+    expect(groupOf('pricing.extra_role.grant')).toBe('pricing');
+    expect(groupOf('role.revoke')).toBe('roles');
+  });
+});
+
+describe('who / money', () => {
+  it('system and tin are named, accounts keep their id', () => {
+    expect(actorOf({ actorId: 'x', actorKind: 'system' })).toEqual({ kind: 'system' });
+    expect(actorOf({ actorId: 'x', actorKind: 'tin' })).toEqual({ kind: 'tin' });
+    expect(actorOf({ actorId: 'abc', actorKind: 'admin' })).toEqual({ kind: 'person', id: 'abc', actorKind: 'admin' });
+    expect(actorOf({ actorId: 'abc', actorKind: 'weird' })).toMatchObject({ kind: 'person', actorKind: 'unknown' });
+  });
+  it('credit is +, debit is −, none unsigned; fee passes through', () => {
+    expect(moneyOf({ amount: 5, fee: 1, direction: 'credit' })).toEqual({ sign: '+', amount: 5, fee: 1 });
+    expect(moneyOf({ amount: 5, direction: 'debit' })).toEqual({ sign: '−', amount: 5, fee: null });
+    expect(moneyOf({ amount: 5, direction: 'none' }).sign).toBe('');
+    expect(moneyOf({ direction: 'credit' }).amount).toBeNull();
+  });
+  it('shortId keeps short ids whole', () => {
+    expect(shortId('0123456789')).toBe('01234567');
+    expect(shortId('abc')).toBe('abc');
+  });
+});
+
+describe('filters', () => {
+  it('SGT day → UTC instants (to is exclusive: the next SGT midnight)', () => {
+    expect(sgtDayStartIso('2026-12-19')).toBe('2026-12-18T16:00:00.000Z');
+    expect(sgtDayEndExclusiveIso('2026-12-19')).toBe('2026-12-19T16:00:00.000Z');
+    expect(sgtDayStartIso('nope')).toBeUndefined();
+    expect(sgtDayEndExclusiveIso('2026-13-45')).toBeUndefined();
+  });
+  it('buildQuery sends only what is set; a group becomes exact types', () => {
+    expect(buildQuery(EMPTY_FILTERS)).toEqual({ limit: 50 });
+    const q = buildQuery({ ...EMPTY_FILTERS, group: 'roles', withdrawalId: 'w', actorId: 'a', from: '2026-12-19' }, 41);
+    expect(q).toMatchObject({
+      limit: 50,
+      types: 'role.grant,role.revoke',
+      withdrawalId: 'w',
+      actorId: 'a',
+      cursor: 41,
+    });
+    expect(q.from).toBe('2026-12-18T16:00:00.000Z');
+    expect(q.to).toBeUndefined();
+    expect(buildQuery(EMPTY_FILTERS, 0).cursor).toBe(0);
+  });
+  it('round-trips through the query string and ignores junk', () => {
+    const f = { ...EMPTY_FILTERS, group: 'fees' as const, walletId: 'w1', from: '2026-12-01', to: '2026-12-19' };
+    expect(filtersFromSearch(new URLSearchParams(filtersToSearch(f)))).toEqual(f);
+    expect(filtersFromSearch(new URLSearchParams('group=evil&from=x&to=2026-02-31&withdrawalId=%20w%20'))).toEqual({
+      ...EMPTY_FILTERS,
+      withdrawalId: 'w',
+      to: '',
+    });
+  });
+  it('auditHref deep-links to a filter', () => {
+    expect(auditHref({ withdrawalId: 'abc' })).toBe('/audit?withdrawalId=abc');
+    expect(auditHref({})).toBe('/audit');
+  });
+});
+
+describe('paging', () => {
+  it('appends the next page below the loaded ones, once per id', () => {
+    const a = [ev('1'), ev('2')];
+    const out = appendPage(a, [ev('2'), ev('3')]);
+    expect(out.map(e => e.id)).toEqual(['1', '2', '3']);
+    expect(a).toHaveLength(2); // not mutated
+  });
+  it('keeps only the chosen group as a safety net', () => {
+    const out = appendPage([], [ev('1', 'role.grant'), ev('2', 'wallet.promo'), ev('3', 'brand.new')], 'roles');
+    expect(out.map(e => e.id)).toEqual(['1']);
+    expect(appendPage([], [ev('3', 'brand.new')], '').map(e => e.id)).toEqual(['3']); // unknown types survive "all"
+  });
+  it('nextCursor drives "load more"; none means the end', () => {
+    expect(nextCursorOf({ nextCursor: 41 })).toBe(41);
+    expect(nextCursorOf({ nextCursor: 0 })).toBe(0);
+    expect(nextCursorOf({ nextCursor: null })).toBeNull();
+    expect(nextCursorOf({})).toBeNull();
+    expect(nextCursorOf(undefined)).toBeNull();
+  });
+  it('detail rows are sorted and show a dash for null', () => {
+    expect(detailRows({ b: '1', a: null })).toEqual([
+      ['a', '—'],
+      ['b', '1'],
+    ]);
+    expect(detailRows(undefined)).toEqual([]);
+  });
+});

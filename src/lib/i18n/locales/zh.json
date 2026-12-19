@@ -30,7 +30,8 @@
     "pnl": "损益",
     "repairPayments": "修复付款",
     "fundingLosses": "资金损失",
-    "roles": "管理员与所有者"
+    "roles": "管理员与所有者",
+    "audit": "审计记录"
   },
   "theme": {
     "toggle": "切换主题"
@@ -2927,5 +2928,116 @@
       "userNotFound": "该用户尚不存在。对方必须先登录一次。",
       "invalidRole": "请选择管理员或所有者。"
     }
+  },
+  "audit": {
+    "title": "审计记录",
+    "intro": "所有涉及资金变动或标记变更的管理员与自动化操作，最新的在前。记录无法修改或删除。时间为新加坡时间。",
+    "loadError": "无法加载审计记录。",
+    "reload": "重新加载",
+    "loading": "加载中…",
+    "loadMore": "加载更多",
+    "end": "已经全部显示。",
+    "empty": "暂无审计记录。",
+    "emptyFiltered": "没有符合筛选条件的审计记录。",
+    "by": "操作人",
+    "sgt": "新加坡时间",
+    "fee": "手续费 {amount}",
+    "reason": "原因 / 备注",
+    "details": "详情",
+    "actor": {
+      "system": "系统",
+      "tin": "自动化（tin）"
+    },
+    "target": {
+      "user": "用户",
+      "withdrawal": "提现",
+      "wallet": "钱包"
+    },
+    "raw": {
+      "type": "事件类型",
+      "actor": "操作者"
+    },
+    "filter": {
+      "group": "操作",
+      "allActions": "所有操作",
+      "admin": "管理员",
+      "anyone": "任何人",
+      "from": "起始",
+      "to": "截止",
+      "withdrawalId": "提现 ID",
+      "walletId": "钱包 ID",
+      "clear": "清除筛选",
+      "sgtHint": "日期按新加坡时间的日期计算。"
+    },
+    "group": {
+      "wallet": "钱包入账",
+      "withdrawals": "提现",
+      "fees": "费用与设置",
+      "bookings": "订票",
+      "pricing": "定价",
+      "roles": "角色"
+    },
+    "outcome": {
+      "approved": "已批准",
+      "redrive": "已重新发送",
+      "granted_free": "免费授予"
+    },
+    "link": "审计记录",
+    "type": {
+      "wallet_admin_inflow": "向钱包存入资金",
+      "wallet_admin_outflow": "从钱包扣除资金",
+      "wallet_promo": "发放促销额度",
+      "wallet_pieces_backfill": "激活钱包分笔（补录）",
+      "withdrawal_create_for_user": "为客户创建提现",
+      "withdrawal_approve": "批准提现",
+      "withdrawal_reject": "拒绝提现",
+      "withdrawal_cancel": "取消提现",
+      "withdrawal_manual_complete": "手动完成提现",
+      "withdrawal_force_complete_payout": "强制完成付款",
+      "withdrawal_requeue": "重新排队提现",
+      "withdrawal_payout_proven_retired": "证明先前的付款未发出",
+      "withdrawal_paynow_details": "更改 PayNow 资料",
+      "withdrawal_leg_mark_paid": "将付款分笔标记为已付",
+      "withdrawal_leg_switch_to_paynow": "将付款分笔改为 PayNow",
+      "withdrawal_leg_claim_manual": "认领付款分笔以手动支付",
+      "withdrawal_leg_release_manual": "释放手动付款认领",
+      "withdrawal_leg_resolve_late_settlement": "处理延迟结算",
+      "withdrawal_refund_reconcile_attach": "将银行卡退款关联到提现",
+      "withdrawal_refund_rejected_by_card": "银行卡拒绝退款，款项已退回",
+      "withdrawal_card_refund_refusal": "记录银行卡拒绝退款",
+      "fee_add": "新增费用",
+      "fee_cancel": "取消费用",
+      "withdrawal_settings_create": "更改提现设置",
+      "funding_loss_resolve": "处理资金损失",
+      "payment_resync_restore": "恢复付款（重新同步）",
+      "payment_method_backfill": "补全付款方式",
+      "booking_refund": "退还订票",
+      "booking_complete": "完成订票",
+      "booking_complete_no_collect": "完成订票（未收款）",
+      "booking_revert": "还原订票",
+      "booking_duplicate": "退还重复订票",
+      "booking_recovery_expire": "结束恢复中的订票",
+      "booking_cancel": "为客户取消订票",
+      "booking_terminate": "为客户终止订票",
+      "booking_purchase": "为客户购买订票",
+      "booking_prioritize": "为订票加急",
+      "pricing_cost_create": "设定新的基础成本",
+      "pricing_cost_policy_create": "创建成本规则",
+      "pricing_cost_policy_update": "修改成本规则",
+      "pricing_cost_policy_delete": "删除成本规则",
+      "pricing_discount_create": "创建折扣",
+      "pricing_discount_update": "修改折扣",
+      "pricing_discount_delete": "删除折扣",
+      "pricing_priority_settings_set": "更改优先设置",
+      "pricing_priority_access_add": "授予用户优先权限",
+      "pricing_priority_access_remove": "移除用户的优先权限",
+      "pricing_ktmb_cost_set": "设定 KTMB 成本",
+      "pricing_ktmb_fx_set": "设定 KTMB 汇率",
+      "pricing_extra_role_grant": "授予用户额外角色",
+      "pricing_extra_role_remove": "移除用户的额外角色",
+      "role_grant": "授予员工角色",
+      "role_revoke": "撤销员工角色"
+    },
+    "linkBy": "审计记录：此用户的操作"
   }
 }
