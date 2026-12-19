@@ -21,10 +21,13 @@ vi.mock('../../../../store', async () => {
   const { writable } = await import('svelte/store');
   return { api: writable({ vPaymentCreate, vFeeDetail: getFee }), problem: writable(null) };
 });
-const fees = vi.hoisted(() => ({ deposit: null as unknown }));
+const fees = vi.hoisted(() => ({ deposit: null as unknown, withdraw: null as unknown }));
 vi.mock('$lib/api/fee', async () => {
   const real = await vi.importActual<typeof import('$lib/api/fee')>('$lib/api/fee');
-  return { ...real, loadFee: vi.fn(async (_api: unknown, type: string) => (type === 'Deposit' ? fees.deposit : null)) };
+  return {
+    ...real,
+    loadFee: vi.fn(async (_api: unknown, type: string) => (type === 'Deposit' ? fees.deposit : fees.withdraw)),
+  };
 });
 vi.mock('airwallex-payment-elements', () => ({
   default: { loadAirwallex: vi.fn(), redirectToCheckout: (...a: unknown[]) => redirectToCheckout(...a) },
@@ -46,6 +49,7 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.clearAllMocks();
   fees.deposit = null;
+  fees.withdraw = null;
   document.body.style.overflow = '';
 });
 
@@ -210,5 +214,22 @@ describe('Top up sheet: review fixes', () => {
     mounted?.$destroy();
     mounted = null;
     expect(document.body.style.overflow).toBe('auto');
+  });
+});
+
+describe('Top up sheet: fee lines', () => {
+  it('with a deposit fee too, the withdrawal line says "also" (never "withdrawals only")', async () => {
+    fees.deposit = { percentage: 1, flatAmount: 0, cap: null };
+    fees.withdraw = { percentage: 4, flatAmount: 0, cap: null };
+    await open();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('fee also applies to withdrawals'));
+    expect(document.body.textContent).not.toContain('withdrawals only');
+  });
+
+  it('with free deposits, the withdrawal line says "withdrawals only"', async () => {
+    fees.deposit = { percentage: 0, flatAmount: 0, cap: null };
+    fees.withdraw = { percentage: 4, flatAmount: 0, cap: null };
+    await open();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('fee applies to withdrawals only'));
   });
 });

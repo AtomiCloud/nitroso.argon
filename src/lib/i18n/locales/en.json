@@ -1375,7 +1375,8 @@
       "feeLoadFailed": "Failed to load fee information",
       "feeNoticeWithdraw": "A {desc} fee applies to withdrawals only.",
       "feeNoticeWithdrawGeneric": "A fee applies to withdrawals only.",
-      "feeNoticeDeposit": "A {desc} fee applies to deposits."
+      "feeNoticeDeposit": "A {desc} fee applies to deposits.",
+      "feeNoticeWithdrawAlso": "A {desc} fee also applies to withdrawals."
     },
     "adminIn": {
       "trigger": "Add Usable Balance",

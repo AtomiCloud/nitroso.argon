@@ -1375,7 +1375,8 @@
       "feeLoadFailed": "无法加载手续费信息",
       "feeNoticeWithdraw": "{desc} 的手续费仅适用于提款。",
       "feeNoticeWithdrawGeneric": "提款将收取手续费。",
-      "feeNoticeDeposit": "充值将收取 {desc} 的手续费。"
+      "feeNoticeDeposit": "充值将收取 {desc} 的手续费。",
+      "feeNoticeWithdrawAlso": "提款还将收取 {desc} 的手续费。"
     },
     "adminIn": {
       "trigger": "增加可用余额",

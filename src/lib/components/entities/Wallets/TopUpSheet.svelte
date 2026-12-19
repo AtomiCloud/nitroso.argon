@@ -164,7 +164,9 @@
         <p data-testid="topup-pay-with">{$_('wallets.topup.payWith', { locale: $lang })}</p>
         {#if showWithdrawLine}
             <p class="flex items-center gap-1">
-                {#if wdDesc != null}
+                {#if wdDesc != null && depDesc != null}
+                    {$_('wallets.deposit.feeNoticeWithdrawAlso', { locale: $lang, values: { desc: wdDesc } })}
+                {:else if wdDesc != null}
                     {$_('wallets.deposit.feeNoticeWithdraw', { locale: $lang, values: { desc: wdDesc } })}
                 {:else}
                     {$_('wallets.deposit.feeNoticeWithdrawGeneric', { locale: $lang })}

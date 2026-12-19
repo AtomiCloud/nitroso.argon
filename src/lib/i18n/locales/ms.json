@@ -1375,7 +1375,8 @@
       "feeLoadFailed": "Gagal memuatkan maklumat yuran",
       "feeNoticeWithdraw": "Yuran {desc} hanya dikenakan pada pengeluaran.",
       "feeNoticeWithdrawGeneric": "Yuran dikenakan pada pengeluaran sahaja.",
-      "feeNoticeDeposit": "Yuran {desc} dikenakan pada deposit."
+      "feeNoticeDeposit": "Yuran {desc} dikenakan pada deposit.",
+      "feeNoticeWithdrawAlso": "Yuran {desc} juga dikenakan pada pengeluaran."
     },
     "adminIn": {
       "trigger": "Tambah Baki Boleh Guna",
