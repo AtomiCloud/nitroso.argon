@@ -2736,6 +2736,8 @@
       "colUser": "Pengguna",
       "colSlot": "Slot",
       "colFee": "Fi",
+      "colStatus": "Rempuh",
+      "paid": "Berbayar",
       "free": "Percuma",
       "freeTargeted": "Percuma (disasarkan)",
       "adminBadge": "Pentadbir",
