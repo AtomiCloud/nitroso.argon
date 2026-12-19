@@ -31,7 +31,7 @@
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
     import {checkPayNowDetails} from "./validation";
     import {describeProblem, isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
-    import {MIN_WITHDRAWAL_AMOUNT} from "../minimum";
+    import {resolveMinimum} from "../minimum";
     import {callPieces} from "./call";
     import {createLock, newClientRequestId, runCreate, syncCreateLock} from "./create-lock";
     import {classifyCreateCall} from "./create-send";
@@ -76,7 +76,9 @@
     let amountText = "";
     let amountTouched = false;
     $: row = rows.find(r => r.key === selected && !r.disabled) ?? null;
-    $: amountCheck = row ? checkSourceAmount(amountText, row) : null;
+    // zinc #115 sends the minimum with the listing; an older zinc falls back to 1.00
+    $: minimum = resolveMinimum(data?.minWithdrawalAmount);
+    $: amountCheck = row ? checkSourceAmount(amountText, row, minimum) : null;
     $: request = row && amountCheck && amountCheck.error == null ? ({source: row.key, amount: amountCheck.amount} satisfies SourceRequest) : null;
     $: requestKey = sourceRequestKey(request);
     $: hasAmountError = row != null && amountCheck?.error != null;
@@ -244,7 +246,7 @@
         const still = fresh.find(x => x.key === selected && !x.disabled);
         if (opts.keep && still) {
             // the balance changed under the customer: keep the row and amount, re-quote, ask again
-            const kept = checkSourceAmount(amountText, still);
+            const kept = checkSourceAmount(amountText, still, resolveMinimum(parsed.minWithdrawalAmount));
             amountTouched = true;
             adoptedKey = kept.error == null ? sourceRequestKey({source: still.key, amount: kept.amount}) : null;
             lastKey = "";
@@ -477,7 +479,7 @@
                     {#if amountCheck?.error && (amountTouched || amountCheck.error === 'exceedsAvailable' || amountCheck.error === 'belowMinimum')}
                         <p class="text-destructive" role="alert" data-testid="amount-error">
                             {#if amountCheck.error === 'belowMinimum'}
-                                {$_('withdrawals.pieces.amountError.belowMinimum', {locale: $lang, values: {minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang), available: formatSgd(row.available, $lang)}})}
+                                {$_('withdrawals.pieces.amountError.belowMinimum', {locale: $lang, values: {minimum: formatSgd(minimum, $lang), available: formatSgd(row.available, $lang)}})}
                             {:else if amountCheck.error === 'exceedsAvailable'}
                                 {$_('withdrawals.sheet.exceeds', {locale: $lang, values: {max: formatSgd(row.available, $lang)}})}
                             {:else}
@@ -500,7 +502,7 @@
                         </p>
                     {/if}
                     <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
-                        {$_('withdrawals.pieces.minimumHint', {locale: $lang, values: {minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang)}})}
+                        {$_('withdrawals.pieces.minimumHint', {locale: $lang, values: {minimum: formatSgd(minimum, $lang)}})}
                     </p>
                     {#if isWholeBalance}
                         <p class="text-xs text-foreground" data-testid="whole-balance-note">{$_('withdrawals.pieces.wholeBalance', {locale: $lang})}</p>

@@ -1799,7 +1799,9 @@
     },
     "detail": {
       "title": "提款",
-      "notFound": "找不到该提款记录"
+      "notFound": "找不到该提款记录",
+      "seeCustomerView": "查看客户所见的页面",
+      "backToAdminView": "返回管理视图"
     },
     "approve": {
       "trigger": "自动批准（Airwallex）",
@@ -1908,12 +1910,11 @@
       "failed": "申请提款失败",
       "rejected": "{reason} 未提取任何款项。",
       "unconfirmed": "我们无法确认您的提款。请先查看您的提款列表，再决定是否重试。",
-      "feeLine": "提款手续费（{desc}）：−{fee}",
-      "youReceive": "您将收到：{net}",
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
       "feeLoadFailed": "无法加载提款手续费率",
       "minimumHint": "最低金额 {minimum}，或提取全部剩余余额。",
-      "amountBelowMinimum": "最低金额为 S$1.00，或提取全部剩余余额"
+      "amountBelowMinimum": "最低金额为 {minimum}，或提取全部剩余余额",
+      "youReceiveAfterFee": "扣除 {desc} 手续费后，您将收到 {net}"
     },
     "completeManual": {
       "trigger": "手动完成（上传收据）",

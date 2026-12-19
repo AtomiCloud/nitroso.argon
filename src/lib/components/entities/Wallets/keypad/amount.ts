@@ -7,7 +7,7 @@
  * without a browser.
  */
 import { toCents } from '$lib/components/entities/Withdrawals/pieces/validation';
-import { formatNumber } from '$lib/i18n/format';
+import { formatNumber, formatSgd } from '$lib/i18n/format';
 import type { SupportedLocale } from '$lib/i18n/resolve';
 
 /** A key on the on-screen keypad. */
@@ -92,16 +92,8 @@ export function checkAmount(
   return 'ok';
 }
 
-/**
- * "S$12.50" in every locale. `formatMoney` gives "$12.50" for en-SG, which is
- * ambiguous next to the sheets' "S$" display, so the wallet sheets use this.
- * `whole` drops the decimals for round chip amounts ("S$20").
- */
-export function formatSgd(amount: number, locale: SupportedLocale, opts: { whole?: boolean } = {}): string {
-  const digits = opts.whole ? 0 : 2;
-  const n = formatNumber(Math.abs(amount), locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return `${amount < 0 ? '-' : ''}S$${n}`;
-}
+/** "S$12.50" in every locale: the one SGD formatter lives in `$lib/i18n/format`. */
+export { formatSgd };
 
 /** Is this chip the current amount? (compares cents, so "20" and "20.00" match) */
 export function chipSelected(text: string, chipCents: number): boolean {

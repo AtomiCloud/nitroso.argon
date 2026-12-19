@@ -35,7 +35,7 @@
     } from "./withdrawal";
     import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
     import {describeProblem} from "./pieces/problem";
-    import {MIN_WITHDRAWAL_AMOUNT} from "./minimum";
+    import {resolveMinimum} from "./minimum";
 
     export let userId: string;
 
@@ -281,10 +281,13 @@
     // form validations — rebuilt per method / pool / locale so bounds and
     // messages always match the current state (must come after the method
     // reconcile above — see the note there)
+    // zinc #115 sends the minimum with the settings; an older zinc (or a failed load) falls back to 1.00
+    $: minimum = resolveMinimum(settings?.minWithdrawalAmount);
     $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
         usable: wallet.usable,
         method,
         pool: refundable?.pool ?? null,
+        minimum,
     });
 
     // re-validate when the schema itself changes (method switch, pool arriving,
@@ -339,14 +342,15 @@
     $: amountError = taints.amount === true ? errors.find(e => e.path.join(".") === "amount")?.message ?? null : null;
     $: typedCents = textToCents(amountText);
     // the one button states the exact action once the form is valid
-    // PayNow: the gross leaving the wallet. Card: what lands on the card (net of the same fee the fee line shows);
-    // while the fee is unknown the card label states the gross as a withdrawal, never as the refund amount.
+    // Both methods name the amount typed (the gross leaving the wallet), like the pieces sheet; the fee line under
+    // the keypad says what arrives ("You receive S$Y after the 4% fee"). While the fee is unknown the card label
+    // states the gross as a withdrawal, never as a refund.
     $: submitLabel = !(isValid && methodAvailable && typedCents != null && typedCents > 0)
         ? $_('withdrawals.sheet.title', {locale: $lang})
         : method === "PayNow"
             ? $_('withdrawals.sheet.confirmPayNow', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
             : feeInfo != null
-                ? $_('withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(isZeroFee(feeInfo) ? typedCents / 100 : netAmount, $lang)}})
+                ? $_('withdrawals.sheet.legacyConfirmCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}})
                 : $_('withdrawals.sheet.legacyWithdrawCard', {locale: $lang, values: {amount: formatSgd(typedCents / 100, $lang)}});
 </script>
 
@@ -458,8 +462,7 @@
                 <p class="text-destructive" role="alert" data-testid="amount-error">{amountError}</p>
             {:else if showFeeBreakdown}
                 <p class="flex items-center gap-1 text-muted-foreground" data-testid="legacy-fee-line">
-                    {$_('withdrawals.create.feeLine', { locale: $lang, values: { desc: feeDesc, fee: formatSgd(feeAmount, $lang) } })}
-                    · {$_('withdrawals.create.youReceive', { locale: $lang, values: { net: formatSgd(netAmount, $lang) } })}
+                    {$_('withdrawals.create.youReceiveAfterFee', { locale: $lang, values: { net: formatSgd(netAmount, $lang), desc: feeDesc } })}
                     <InfoTip label={$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}>
                         {$_('withdrawals.create.feeTooltip', { locale: $lang, values: { desc: feeDesc } })}
                     </InfoTip>
@@ -467,7 +470,7 @@
             {/if}
             <!-- zinc #107: the minimum withdrawal; the whole usable balance is always allowed -->
             <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
-                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatSgd(MIN_WITHDRAWAL_AMOUNT, $lang) } })}
+                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatSgd(minimum, $lang) } })}
             </p>
         </div>
     </AmountKeypad>

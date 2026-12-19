@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatMoney,
+  formatSgd,
   formatNumber,
   formatDate,
   formatDateTime,
@@ -14,19 +15,36 @@ import {
 const INSTANT = new Date('2024-01-15T04:00:00Z');
 
 describe('formatMoney (FR12)', () => {
-  it('formats SGD by default with locale-appropriate grouping', () => {
-    expect(formatMoney(1234.5, 'en')).toBe('$1,234.50');
-    // Malay renders the ISO code rather than the bare "$" glyph.
-    expect(formatMoney(1234.5, 'ms')).toContain('SGD');
-    expect(formatMoney(1234.5, 'ms')).toContain('1,234.50');
+  it('formats SGD by default as S$ with locale-appropriate grouping, in every locale', () => {
+    expect(formatMoney(1234.5, 'en')).toBe('S$1,234.50');
+    expect(formatMoney(1234.5, 'zh')).toBe('S$1,234.50');
+    expect(formatMoney(1234.5, 'ms')).toBe('S$1,234.50');
   });
 
-  it('produces a locale-appropriate money string that differs across locales', () => {
-    expect(formatMoney(1234.5, 'en')).not.toBe(formatMoney(1234.5, 'ms'));
+  it('always shows two decimals and puts the minus before the S$', () => {
+    expect(formatMoney(12.3, 'en')).toBe('S$12.30');
+    expect(formatMoney(0, 'en')).toBe('S$0.00');
+    expect(formatMoney(-1.15, 'en')).toBe('-S$1.15');
+    expect(formatMoney(-1.15, 'ms')).toBe('-S$1.15');
   });
 
-  it('honours an explicit currency', () => {
+  it('treats an explicit SGD currency like the default', () => {
+    expect(formatMoney(5, 'en', { currency: 'SGD' })).toBe('S$5.00');
+    expect(formatMoney(5, 'ms', { currency: 'sgd' })).toBe('S$5.00');
+  });
+
+  it('leaves other currencies on their own Intl rendering (never S$)', () => {
     expect(formatMoney(10, 'en', { currency: 'USD' })).toContain('10.00');
+    expect(formatMoney(10, 'en', { currency: 'USD' })).toBe('US$10.00');
+    expect(formatMoney(1234.5, 'en', { currency: 'MYR' }).replace(/\s/g, ' ')).toBe('MYR 1,234.50');
+    expect(formatMoney(1234.5, 'ms', { currency: 'MYR' }).replace(/\s/g, ' ')).toBe('RM 1,234.50');
+  });
+});
+
+describe('formatSgd', () => {
+  it('is the same shape as formatMoney for SGD', () => {
+    expect(formatSgd(20, 'en')).toBe(formatMoney(20, 'en'));
+    expect(formatSgd(50, 'en', { whole: true })).toBe('S$50');
   });
 });
 

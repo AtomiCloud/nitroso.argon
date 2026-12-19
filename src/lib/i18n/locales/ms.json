@@ -1799,7 +1799,9 @@
     },
     "detail": {
       "title": "Pengeluaran",
-      "notFound": "Pengeluaran tidak dapat dijumpai"
+      "notFound": "Pengeluaran tidak dapat dijumpai",
+      "seeCustomerView": "Lihat apa yang pelanggan lihat",
+      "backToAdminView": "Kembali ke paparan admin"
     },
     "approve": {
       "trigger": "Lulus automatik (Airwallex)",
@@ -1908,12 +1910,11 @@
       "failed": "Gagal membuat pengeluaran",
       "rejected": "{reason} Tiada wang yang dikeluarkan.",
       "unconfirmed": "Kami tidak dapat mengesahkan pengeluaran anda. Sila semak senarai pengeluaran anda sebelum mencuba lagi.",
-      "feeLine": "Yuran pengeluaran ({desc}): −{fee}",
-      "youReceive": "Anda akan menerima: {net}",
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
       "feeLoadFailed": "Gagal memuatkan kadar yuran pengeluaran",
       "minimumHint": "Minimum {minimum}, atau keluarkan seluruh baki anda.",
-      "amountBelowMinimum": "Minimum ialah S$1.00, atau keluarkan seluruh baki anda"
+      "amountBelowMinimum": "Minimum ialah {minimum}, atau keluarkan seluruh baki anda",
+      "youReceiveAfterFee": "Anda menerima {net} selepas yuran {desc}"
     },
     "completeManual": {
       "trigger": "Selesaikan secara manual (muat naik resit)",
