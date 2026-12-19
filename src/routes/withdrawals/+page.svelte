@@ -1,9 +1,14 @@
 <script lang="ts">
     import Page from "$lib/components/complex/page.svelte";
-    import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
+    import type {WithdrawalPrincipalRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
     import {Res} from "$lib/core/result";
-    import {problem} from "../../store";
+    import {api, problem} from "../../store";
+    import {onMount} from "svelte";
+    import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
+    import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
+    import {LucideLoader} from "lucide-svelte";
+    import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
@@ -25,7 +30,8 @@
     import {ArrowLeftRight} from "lucide-svelte";
     import {WITHDRAWAL_STATUS, WITHDRAWAL_STATUS_BADGE} from "./withdrawal_status";
     import {Button} from "$lib/components/ui/button";
-    import CreateWithdrawal from "$lib/components/entities/Withdrawals/CreateWithdrawal.svelte";
+    import CreateWithdrawalEntry from "$lib/components/entities/Withdrawals/CreateWithdrawalEntry.svelte";
+    import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import ExportWithdrawals from "$lib/components/entities/Withdrawals/ExportWithdrawals.svelte";
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
@@ -64,24 +70,81 @@
         return format(t, "dd-MM-yyyy");
     }
 
-    $: withdrawals = (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(data.result)
-        .match({
-            ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] => {
-                problem.set(null)
-                return a;
-            },
-            err: (e) => {
-                console.error(e);
-                problem.set(e);
-                return null as never;
-            }
-        }) satisfies Promise<WithdrawalPrincipalRes[]>)
+    // The first load shows the loader; later loads (an action's invalidateAll) and live updates swap the rows in
+    // place, so the list never flashes back to the loader and open dialogs / scroll position survive.
+    let rows: WithdrawalPrincipalRes[] = [];
+    let loaded = false;
+    let loadSeq = 0;
+    $: void adoptRows(data.result);
+    async function adoptRows(result: PageData['result']) {
+        const seq = ++loadSeq;
+        const a = await (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(result)
+            .match({
+                ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] | null => {
+                    problem.set(null)
+                    return a;
+                },
+                err: (e): WithdrawalPrincipalRes[] | null => {
+                    console.error(e);
+                    problem.set(e);
+                    return null;
+                }
+            }) satisfies Promise<WithdrawalPrincipalRes[] | null>);
+        if (seq !== loadSeq) return;
+        // a failed load must not leave the previous rows (and their admin actions) on screen
+        rows = a ?? [];
+        loaded = true;
+    }
 
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        withdrawals = withdrawals.then(rows => rows.map(row => row.id === fresh.id ? fresh : row));
+        rows = rows.map(row => row.id === fresh.id ? fresh : row);
     }
+
+    // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
+    // shared timer (3 s, then 10 s), at most 4 reads at a time, and swapped in place. A read that an action overtook
+    // is dropped; a fresh read that an Approve lock is waiting for is judged by the existing policy (never looser).
+    let stalled = false;
+    let refreshingLive = false;
+    const rowById = (id: string) => rows.find(r => r.id === id) ?? null;
+    const pollBatch = createLivePollBatch<{before: WithdrawalPrincipalRes | null; epoch: number; data: unknown}, WithdrawalPrincipalRes | null>({
+        fetch: async (id) => {
+            const before = rowById(id);
+            const epoch = actionEpoch();
+            const own = $page.data.user?.principal?.id ?? '';
+            const res = await $api.vWithdrawalDetail2(id, "1.0", {userId: ($page.data.session as any)?.roles?.includes("admin") ? undefined : own}, {cache: 'no-store'});
+            if (!res.ok) throw Object.assign(new Error('Withdrawal reload failed'), {status: res.status});
+            return {before, epoch, data: res.data?.principal};
+        },
+        apply: (id, {before, epoch, data}) => {
+            const fresh = validFreshPrincipal(data, id);
+            if (fresh && before && rowById(id) === before && actionEpoch() === epoch) {
+                updateWithdrawal(fresh);
+                rejudgeLockFromPoll({principal: fresh} as WithdrawalRes);
+            }
+            return rowById(id);
+        },
+        isInFlight: principalInFlight,
+        onChange: () => {
+            stalled = pollBatch.gaveUp;
+        },
+    });
+    async function refreshLive() {
+        if (refreshingLive) return;
+        refreshingLive = true;
+        noteAction();
+        const ok = await pollBatch.refresh();
+        noteAction();
+        refreshingLive = false;
+        if (ok) toast.info($_('withdrawals.approve.refreshed', { locale: $lang }));
+        else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
+    }
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+        return () => pollBatch.stop();
+    });
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -262,6 +325,11 @@
     // export covers the server-side filtered set.
     $: exportFilters = withdrawalFiltersFromUrl($page.url);
 
+    // the rows on the page being looked at (same filter + slice as the list below)
+    $: filteredRows = rows.filter(w => withdrawalMatchesSearch(w, searchTerm));
+    $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
+    $: if (mounted) pollBatch.sync(visibleRows.filter(w => principalInFlight(w)).map(w => ({id: w.id, value: w})));
+
 </script>
 
 <div class="flex flex-col">
@@ -312,7 +380,7 @@
             </Select.Root>
 
             {#if $page.data.user}
-                <CreateWithdrawal
+                <CreateWithdrawalEntry
                         userId={$page.data.user.principal.id}
                         wallet={$page.data.user.wallet}
                 />
@@ -337,9 +405,19 @@
             {/if}
         </div>
 
-        {#await withdrawals}
+        {#if stalled}
+            <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
+                {$_('withdrawals.approve.liveStalled', { locale: $lang })}
+                <Button variant="link" size="sm" class="h-auto p-0" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
+                    {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                    {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
+                </Button>
+            </div>
+        {/if}
+        {#if !loaded}
             <Loader/>
-        {:then ws}
+        {:else}
+            {@const ws = rows}
             <!-- Apply client-side search, then slice the visible page.
                  Pagination is 20/page — matches the bookings list convention. -->
             {@const filtered = ws.filter(w => withdrawalMatchesSearch(w, searchTerm))}
@@ -356,7 +434,9 @@
                         <Card.Root>
                             <Card.Header>
                                 <Card.Title>
-                                    {#if isCardRefund(w.record)}
+                                    {#if isPiecesFlow(w)}
+                                        {$_('withdrawals.pieces.detail.title', { locale: $lang, values: { amount: formatMoney(w.record.amount, $lang) } })}
+                                    {:else if isCardRefund(w.record)}
                                         {$_(cardRefundTitleI18nKey(w.status.status ?? 'Pending'), {
                                             locale: $lang,
                                             values: { amount: formatMoney(w.record.amount, $lang) }
@@ -372,7 +452,7 @@
                                 {#if w.payout}
                                     <WithdrawalPayoutDetails payout={w.payout} compact/>
                                 {/if}
-                                {#if !isCardRefund(w.record)}
+                                {#if !isCardRefund(w.record) && !isPiecesFlow(w)}
                                     <PayoutStatus withdrawal={w} admin={session?.roles?.includes("admin") ?? false} compact/>
                                 {/if}
 
@@ -381,7 +461,8 @@
 
                                 <div class="flex flex-wrap justify-between gap-4">
                                     <div class="flex flex-1 flex-wrap gap-4">
-                                        {#if w.status.status?.toLowerCase() == "pending"}
+                                        <!-- Pieces withdrawals are acted on from their detail page, where the legs are known -->
+                                        {#if w.status.status?.toLowerCase() == "pending" && !isPiecesFlow(w)}
                                             {#if session?.roles?.includes("admin") ?? false}
                                                 <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
                                                 <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
@@ -433,6 +514,6 @@
                     </div>
                 </div>
             {/if}
-        {/await}
+        {/if}
     </div>
 </div>

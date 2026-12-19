@@ -28,6 +28,9 @@ import type {
   BookingTerminalPnlRowRes,
   TravelAnalysisBucketRes,
   CancelWithdrawalReq,
+  FundingLossRes,
+  LegNoteReq,
+  ResolveFundingLossReq,
   CapturedPaymentRes,
   CostPolicyPrincipalRes,
   CostPolicyReq,
@@ -64,6 +67,9 @@ import type {
   PrioritySettingsRes,
   RefundablePoolRes,
   RejectWithdrawalReq,
+  ResyncCountRes,
+  ResyncPaymentsReq,
+  ResyncPaymentsRes,
   ScheduleBulkUpdateReq,
   SchedulePrincipalRes,
   ScheduleRecordReq,
@@ -92,6 +98,21 @@ import type {
   ApproveWithdrawalReq,
   WithdrawalRes,
   WithdrawalSettingsRes,
+  WithdrawalPiecesRes,
+  WithdrawalQuoteReq,
+  WithdrawalQuoteRes,
+  CreatePiecesWithdrawalReq,
+  SetPayNowDetailsReq,
+  AdminWalletPiecesRes,
+  WithdrawalSourcesRes,
+  WithdrawalSourceQuoteReq,
+  CreateSourceWithdrawalReq,
+  MyRolesRes,
+  RoleGrantRes,
+  RoleMemberRes,
+  AdminAuditEventRes,
+  AdminAuditPageRes,
+  GrantRoleReq,
 } from './data-contracts';
 import { ContentType, HttpClient, type RequestParams } from './http-client';
 
@@ -143,6 +164,47 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
   vAdminPromoCreate = (userId: string, version: string, data: TransferReq, params: RequestParams = {}) =>
     this.request<WalletPrincipalRes, any>({
       path: `/api/v${version}/Admin/promo/${userId}`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * @description HAND-ADDED (zinc fix/airwallex-background-rate-limit) pending
+   * swagger regeneration. How many stored payments the "credited" resync scope
+   * would look at: rows whose wallet was credited but whose stored status went
+   * backwards (OnlyAdmin).
+   *
+   * @tags Admin
+   * @name VAdminPaymentsResyncCreditedCountList
+   * @request GET:/api/v{version}/Admin/payments/resync/credited/count
+   * @secure
+   */
+  vAdminPaymentsResyncCreditedCountList = (version: string, params: RequestParams = {}) =>
+    this.request<ResyncCountRes, any>({
+      path: `/api/v${version}/Admin/payments/resync/credited/count`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * @description HAND-ADDED pending swagger regeneration. Reconcile stored
+   * payments against Airwallex (GET only) and repair rows an out-of-order
+   * webhook regressed. dryRun (default) returns the plan plus a confirmToken;
+   * applying needs dryRun=false AND that token, for the same scope / cursor /
+   * pageSize, at most 30 minutes old (409 otherwise). OnlyAdmin.
+   *
+   * @tags Admin
+   * @name VAdminPaymentsResyncCreate
+   * @request POST:/api/v{version}/Admin/payments/resync
+   * @secure
+   */
+  vAdminPaymentsResyncCreate = (version: string, data: ResyncPaymentsReq, params: RequestParams = {}) =>
+    this.request<ResyncPaymentsRes, any>({
+      path: `/api/v${version}/Admin/payments/resync`,
       method: 'POST',
       body: data,
       secure: true,
@@ -2673,6 +2735,491 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       body: data,
       secure: true,
       type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+
+  /**
+   * HAND-ADDED (pieces contract v1, zinc PR #88) pending swagger regeneration —
+   * the user's pieces and where each part can go. 400 pieces_not_enabled while
+   * the zinc flag is off.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalPiecesDetail
+   * @request GET:/api/v{version}/Withdrawal/pieces
+   * @secure
+   */
+  vWithdrawalPiecesDetail = (version: string, query?: { userId?: string }, params: RequestParams = {}) =>
+    this.request<WithdrawalPiecesRes, any>({
+      path: `/api/v${version}/Withdrawal/pieces`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — price the picked slices (fee, legs, hash).
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalQuoteCreate
+   * @request POST:/api/v{version}/Withdrawal/quote
+   * @secure
+   */
+  vWithdrawalQuoteCreate = (version: string, data: WithdrawalQuoteReq, params: RequestParams = {}) =>
+    this.request<WithdrawalQuoteRes, any>({
+      path: `/api/v${version}/Withdrawal/quote`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — create a withdrawal from picks + quoteHash.
+   * 409 quote_changed carries the fresh quote.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalPiecesCreate
+   * @request POST:/api/v{version}/Withdrawal
+   * @secure
+   */
+  vWithdrawalPiecesCreate = (version: string, data: CreatePiecesWithdrawalReq, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — add/replace PayNow name + phone while the
+   * withdrawal is Pending or parked with manualReason paynow_details_required.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalPaynowDetailsUpdate
+   * @request PUT:/api/v{version}/Withdrawal/{id}/paynow-details
+   * @secure
+   */
+  vWithdrawalPaynowDetailsUpdate = (
+    id: string,
+    version: string,
+    data: SetPayNowDetailsReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/paynow-details`,
+      method: 'PUT',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — admin: re-sync with Airwallex now.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSyncCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/sync
+   * @secure
+   */
+  vWithdrawalSyncCreate = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/sync`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — admin: move a definitively failed card
+   * leg to the PayNow leg.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegSwitchToPaynowCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/switch-to-paynow
+   * @secure
+   */
+  vWithdrawalLegSwitchToPaynowCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/switch-to-paynow`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1) — admin: the leg was paid by hand; upload
+   * the receipt.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegMarkPaidCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/mark-paid
+   * @secure
+   */
+  vWithdrawalLegMarkPaidCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: {
+      /** @format binary */
+      file?: File;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/mark-paid`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #13) — admin: durably claim a definitively failed single-source card leg
+   * for manual resolution BEFORE paying it by hand. Suppresses the automatic return to the wallet.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegClaimManualCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/claim-manual
+   * @secure
+   */
+  vWithdrawalLegClaimManualCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: LegNoteReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/claim-manual`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #13) — admin: give a claimed leg back to the automatic return to the wallet.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegReleaseManualCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/release-manual
+   * @secure
+   */
+  vWithdrawalLegReleaseManualCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/release-manual`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #106, #14) — admin: close the finance incident of a refund that settled after its leg
+   * was returned to the wallet (note required). Moves no money; unfreezes the wallet's withdrawals.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegResolveLateSettlementCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/resolve-late-settlement
+   * @secure
+   */
+  vWithdrawalLegResolveLateSettlementCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: LegNoteReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/resolve-late-settlement`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #109) — admin: refunds and disputes on deposits zinc did not make.
+   *
+   * @tags FundingLoss
+   * @name VAdminFundingLossesList
+   * @request GET:/api/v{version}/admin/funding-losses
+   * @secure
+   */
+  vAdminFundingLossesList = (
+    version: string,
+    query?: { unresolvedOnly?: boolean; limit?: number },
+    params: RequestParams = {},
+  ) =>
+    this.request<FundingLossRes[], any>({
+      path: `/api/v${version}/admin/funding-losses`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc #109) — admin: mark a funding loss as handled (note required). Moves no money.
+   *
+   * @tags FundingLoss
+   * @name VAdminFundingLossesResolveCreate
+   * @request POST:/api/v{version}/admin/funding-losses/{id}/resolve
+   * @secure
+   */
+  vAdminFundingLossesResolveCreate = (
+    id: string,
+    version: string,
+    data: ResolveFundingLossReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<FundingLossRes, any>({
+      path: `/api/v${version}/admin/funding-losses/${id}/resolve`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pieces contract v1.8) — customer cancels a Pending Pieces
+   * withdrawal; the reserved slices return to the same pieces.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalPiecesCancelCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/cancel
+   * @secure
+   */
+  vWithdrawalPiecesCancelCreate = (
+    id: string,
+    version: string,
+    data: CancelWithdrawalReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/cancel`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (existing zinc admin endpoint) — per-user piece ledger with movements.
+   *
+   * @tags WalletPieces
+   * @name VAdminWalletPiecesDetail
+   * @request GET:/api/v{version}/admin/wallets/{walletId}/pieces
+   * @secure
+   */
+  vAdminWalletPiecesDetail = (
+    walletId: string,
+    version: string,
+    query?: { skip?: number; limit?: number },
+    params: RequestParams = {},
+  ) =>
+    this.request<AdminWalletPiecesRes, any>({
+      path: `/api/v${version}/admin/wallets/${walletId}/pieces`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0, single-source withdrawals) pending swagger
+   * regeneration — where the user's money can go back to: one row per card and
+   * one PayNow row. 400 pieces_not_enabled while the zinc flag is off.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourcesDetail
+   * @request GET:/api/v{version}/Withdrawal/sources
+   * @secure
+   */
+  vWithdrawalSourcesDetail = (version: string, query?: { userId?: string }, params: RequestParams = {}) =>
+    this.request<WithdrawalSourcesRes, any>({
+      path: `/api/v${version}/Withdrawal/sources`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0) — price an amount from ONE source (v2 body).
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourceQuoteCreate
+   * @request POST:/api/v{version}/Withdrawal/quote
+   * @secure
+   */
+  vWithdrawalSourceQuoteCreate = (version: string, data: WithdrawalSourceQuoteReq, params: RequestParams = {}) =>
+    this.request<WithdrawalQuoteRes, any>({
+      path: `/api/v${version}/Withdrawal/quote`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (contract v2.0) — create a withdrawal from ONE source (v2 body).
+   * 409 quote_changed carries the fresh quote; idempotent on clientRequestId.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalSourceCreate
+   * @request POST:/api/v{version}/Withdrawal
+   * @secure
+   */
+  vWithdrawalSourceCreate = (version: string, data: CreateSourceWithdrawalReq, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) pending swagger regeneration — the
+   * caller's EFFECTIVE staff roles (Descope JWT roles ∪ zinc grants, owner ⇒
+   * admin). Any signed-in user.
+   *
+   * @tags Role
+   * @name VRolesMeList
+   * @request GET:/api/v{version}/roles/me
+   * @secure
+   */
+  vRolesMeList = (version: string, params: RequestParams = {}) =>
+    this.request<MyRolesRes, any>({
+      path: `/api/v${version}/roles/me`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — every admin / owner zinc knows of:
+   * zinc grants plus staff roles seen on Descope tokens. Owner only.
+   *
+   * @tags Role
+   * @name VRolesList
+   * @request GET:/api/v{version}/roles
+   * @secure
+   */
+  vRolesList = (version: string, params: RequestParams = {}) =>
+    this.request<RoleMemberRes[], any>({
+      path: `/api/v${version}/roles`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — zinc grant history. Owner only.
+   *
+   * @tags Role
+   * @name VRolesGrantsList
+   * @request GET:/api/v{version}/roles/grants
+   * @secure
+   */
+  vRolesGrantsList = (version: string, query?: { includeRevoked?: boolean }, params: RequestParams = {}) =>
+    this.request<RoleGrantRes[], any>({
+      path: `/api/v${version}/roles/grants`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — grant admin or owner. Owner only.
+   *
+   * @tags Role
+   * @name VRolesGrantsCreate
+   * @request POST:/api/v{version}/roles/grants
+   * @secure
+   */
+  vRolesGrantsCreate = (version: string, data: GrantRoleReq, params: RequestParams = {}) =>
+    this.request<RoleGrantRes, any>({
+      path: `/api/v${version}/roles/grants`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc staff roles, !A174) — revoke a zinc grant. Owner only.
+   * 409 role_last_owner when no owner would remain.
+   *
+   * @tags Role
+   * @name VRolesGrantsDelete
+   * @request DELETE:/api/v{version}/roles/grants/{userId}/{role}
+   * @secure
+   */
+  vRolesGrantsDelete = (
+    userId: string,
+    role: string,
+    version: string,
+    query?: { reason?: string },
+    params: RequestParams = {},
+  ) =>
+    this.request<RoleGrantRes, any>({
+      path: `/api/v${version}/roles/grants/${encodeURIComponent(userId)}/${encodeURIComponent(role)}`,
+      method: 'DELETE',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc admin audit trail, !A162 / !A174) — the append-only admin
+   * money audit trail, newest first, keyset paged. OWNER only (a plain admin
+   * gets 403). `from` inclusive, `to` exclusive (UTC); `limit` 1..200.
+   * `types` = comma-separated exact event types.
+   *
+   * @tags Admin
+   * @name VAdminAuditList
+   * @request GET:/api/v{version}/admin/audit
+   * @secure
+   */
+  vAdminAuditList = (
+    version: string,
+    query?: {
+      walletId?: string;
+      withdrawalId?: string;
+      actorId?: string;
+      types?: string;
+      /** @format date-time */
+      from?: string;
+      /** @format date-time */
+      to?: string;
+      /** @format int64 */
+      cursor?: number;
+      /** @format int32 */
+      limit?: number;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<AdminAuditPageRes, any>({
+      path: `/api/v${version}/admin/audit`,
+      method: 'GET',
+      query: query,
+      secure: true,
       format: 'json',
       ...params,
     });

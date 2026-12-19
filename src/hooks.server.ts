@@ -6,6 +6,11 @@ import type { Session } from '@auth/core/types';
 import type { Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { negotiateLocale, LOCALE_COOKIE } from '$lib/i18n/resolve';
+import { config as shared } from './config/shared';
+import { sessionRoles, zincRolesFetcher } from '$lib/server/effective-roles';
+
+// effective staff roles come from zinc (JWT roles ∪ zinc grants, owner ⇒ admin; !A174)
+const fetchZincRoles = zincRolesFetcher(`${shared.api.scheme}://${shared.api.domain}`);
 
 function expired(token?: string, now?: Date): boolean {
   if (now == null) now = new Date();
@@ -53,7 +58,9 @@ const authHandle = SvelteKitAuth({
       if (t.raw?.refresh_token) s.refresh_token = t.raw.refresh_token;
       if (t.raw?.id_token) s.id_token = t.raw.id_token;
       if (t.scopes) s.scopes = t.scopes;
-      if (t.roles) s.roles = t.roles ?? [];
+      // JWT roles ∪ zinc's effective staff roles (cached 30 s; JWT roles only if zinc can't answer)
+      const live = s.access_token && !expired(s.access_token, new Date()) ? s.access_token : null;
+      s.roles = await sessionRoles(t.roles ?? [], live, fetchZincRoles);
       if (t.permissions) s.permissions = t.permissions ?? [];
       return session;
     },

@@ -2,12 +2,14 @@
     import {Button} from "$lib/components/ui/button";
     import {Badge} from "$lib/components/ui/badge";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatDateTime} from "$lib/i18n";
     import {
         canRefreshPayout,
@@ -34,6 +36,7 @@
     async function refresh() {
         if (refreshing) return;
         refreshing = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalReconcileCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.reconcile.failed', {locale: $lang})).match({
             ok: () => {
@@ -42,10 +45,11 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reconcile.failed', { locale: $lang })));
             }
         })
         refreshing = false;
+        noteAction();
     }
 </script>
 
@@ -55,11 +59,12 @@
             <span>{$_('withdrawals.payout.label', {locale: $lang})}</span>
             <Badge class={PAYOUT_STAGE_BADGE[stage]}>{$_(PAYOUT_STAGE_I18N[stage], {locale: $lang})}</Badge>
             {#if showRefresh}
-                <Button variant="outline" size="sm" on:click={refresh} disabled={refreshing}>
+                <!-- a fallback: the server re-checks by itself and the page updates on its own -->
+                <Button variant="link" size="sm" class="h-auto p-0" on:click={refresh} disabled={refreshing} data-testid="payout-refresh">
                     {#if refreshing}
-                        <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+                        <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                     {/if}
-                    {$_('withdrawals.payout.refresh', {locale: $lang})}
+                    {$_(refreshing ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
                 </Button>
             {/if}
         </div>

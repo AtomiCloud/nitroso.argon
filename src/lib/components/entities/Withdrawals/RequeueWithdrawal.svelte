@@ -4,12 +4,14 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -23,7 +25,9 @@
     // twice — hence the explicit confirmation dialog with a double-pay
     // warning. Only for cases verified in Airwallex as "no money left".
     async function requeueWithdrawal() {
+        if (submitting) return;
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalRequeueCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.rmi.requeue.failed', { locale: $lang })).match({
             ok: () => {
@@ -33,10 +37,11 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.rmi.requeue.failed', { locale: $lang })));
             }
         })
         submitting = false;
+        noteAction();
     }
 </script>
 <Dialog.Root bind:open={dialogOpen}>
@@ -55,7 +60,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}
-                        {$_('withdrawals.rmi.requeue.confirm', { locale: $lang })}
+                        {$_(submitting ? 'actions.requeueing' : 'withdrawals.rmi.requeue.confirm', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

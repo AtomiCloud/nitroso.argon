@@ -19,22 +19,75 @@
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
-    import {canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
+    import {canRefreshPayout, canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
-    import {cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
+    import {canRejectParkedCardRefund, cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
+    import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
+    import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import {AlertTriangle, LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatDate, formatTime, formatDateTime} from "$lib/i18n";
+    import {onMount} from "svelte";
+    import {createLivePoller} from "$lib/components/entities/Withdrawals/live-poll";
+    import {actionEpoch, noteAction, rejudgeLockFromPoll, validFreshWithdrawal, withdrawalInFlight} from "$lib/components/entities/Withdrawals/live-status";
 
     export let withdrawal: WithdrawalRes;
     export let admin: boolean;
 
     let reconciling = false;
+
+    // Live status: while money is moving (see withdrawalInFlight) the page re-reads this withdrawal by itself and
+    // updates in place. A read that was overtaken by an action (or by a newer page load) is thrown away. A fresh,
+    // validated read is also judged by the EXISTING approval policy when the Approve lock is waiting for one
+    // (rejudgeLockFromPoll): the lock only opens when that policy says another payment is provably safe.
+    let stalled = false;
+    let refreshingLive = false;
+    const poller = createLivePoller<{before: WithdrawalRes; epoch: number; data: unknown}, WithdrawalRes>({
+        fetch: async () => {
+            const before = withdrawal;
+            const epoch = actionEpoch();
+            const userId = admin ? undefined : ($page.data.user?.principal?.id ?? '');
+            const res = await $api.vWithdrawalDetail2(before.principal.id, "1.0", {userId}, {cache: 'no-store'});
+            if (!res.ok) throw Object.assign(new Error('Withdrawal reload failed'), {status: res.status});
+            return {before, epoch, data: res.data};
+        },
+        apply: ({before, epoch, data}) => {
+            const fresh = validFreshWithdrawal(data, withdrawal.principal.id);
+            if (fresh && withdrawal === before && actionEpoch() === epoch) {
+                withdrawal = fresh;
+                rejudgeLockFromPoll(fresh);
+            }
+            return withdrawal;
+        },
+        isInFlight: withdrawalInFlight,
+        onChange: () => {
+            stalled = poller.gaveUp;
+        },
+    });
+    // the fallback after the live updates gave up (errors, or the server refused): one read on demand
+    async function refreshLive() {
+        if (refreshingLive) return;
+        refreshingLive = true;
+        noteAction();
+        const ok = await poller.refresh();
+        noteAction();
+        refreshingLive = false;
+        if (ok) toast.info($_('withdrawals.approve.refreshed', { locale: $lang }));
+        else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
+    }
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+        return () => poller.stop();
+    });
+    $: if (mounted) poller.sync(withdrawal);
+    $: live = withdrawalInFlight(withdrawal);
 
     // card-refund slices Airwallex refused to create, surfaced in the RMI alert
     $: rejectedSlices = sliceErrors(withdrawal);
@@ -46,6 +99,8 @@
     // Airwallex paid and then failed the transfer: no retry / mark-paid /
     // force-complete / reject is safe, only manual finance reconciliation
     $: postSettlement = isPostSettlementFailure(withdrawal.principal);
+    // zinc #110: a parked CARD withdrawal is only rejected when no refund paid and none can still be live
+    $: rejectAllowed = !isCardRefund(withdrawal.principal.record) || canRejectParkedCardRefund({...withdrawal.principal, refunds: withdrawal.refunds});
     $: canResolve = isCardRefund(withdrawal.principal.record) || canResolveFailedPayNow(withdrawal.principal);
     $: pendingActions = pendingActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
     $: pendingNonPaymentActions = pendingNonPaymentActionsAllowed(withdrawal.principal, approvalStateFor(withdrawal.principal.id, $approvalStates));
@@ -54,7 +109,9 @@
     // payout against Airwallex right now instead of waiting for the next
     // scheduled reconcile pass.
     async function reconcile() {
+        if (reconciling) return;
         reconciling = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalReconcileCreate(withdrawal.principal.id, "1.0"
         ), $_('withdrawals.reconcile.failed', { locale: $lang })).match({
             ok: () => {
@@ -63,15 +120,29 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reconcile.failed', { locale: $lang })));
             }
         })
         reconciling = false;
+        noteAction();
     }
 
 </script>
 
 
+{#if stalled}
+    <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
+        {$_('withdrawals.approve.liveStalled', { locale: $lang })}
+        <Button variant="link" size="sm" class="h-auto p-0" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
+            {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+            {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
+        </Button>
+    </div>
+{/if}
+{#if isPiecesFlow(withdrawal.principal)}
+    <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
+    <PiecesWithdrawal bind:withdrawal {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
+{:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">
         <Card.Header>
@@ -103,6 +174,9 @@
                     <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                 </div>
             {/if}
+            {#if live}
+                <p class="pb-4 text-sm text-muted-foreground" data-testid="live-hint">{$_('withdrawals.approve.sendingToBank', { locale: $lang })}</p>
+            {/if}
             {#if !isCardRefund(withdrawal.principal.record)}
                 <div class="pb-4 flex flex-col gap-3">
                     <PayoutStatus withdrawal={withdrawal.principal} {admin}/>
@@ -111,13 +185,14 @@
                     </div>
                 </div>
             {/if}
-            {#if admin && isCardRefund(withdrawal.principal.record) && withdrawal.principal.status.status === "Processing"}
+            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
                 <div class="pb-4">
-                    <Button variant="outline" size="sm" on:click={reconcile} disabled={reconciling}>
+                    <!-- a fallback: the server re-checks by itself and this page updates on its own -->
+                    <Button variant="link" size="sm" class="h-auto p-0" on:click={reconcile} disabled={reconciling} data-testid="reconcile-now">
                         {#if reconciling}
-                            <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
+                            <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                         {/if}
-                        {$_('withdrawals.reconcile.trigger', { locale: $lang })}
+                        {$_(reconciling ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
                     </Button>
                 </div>
             {/if}
@@ -235,9 +310,14 @@
                         {#if rmi.completeManual || !isCardRefund(withdrawal.principal.record)}
                             <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
                         {/if}
-                        <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
+                        {#if rejectAllowed}
+                            <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
+                        {/if}
                         <RequeueWithdrawal withdrawal={withdrawal.principal}/>
                     </div>
+                    {#if !rejectAllowed}
+                        <p class="text-justify text-sm" data-testid="reject-blocked-card">{$_('withdrawals.rmi.rejectBlockedCard', { locale: $lang })}</p>
+                    {/if}
                 {/if}
             </div>
             {:else}
@@ -300,3 +380,4 @@
         </Card.Root>
     {/if}
 </div>
+{/if}

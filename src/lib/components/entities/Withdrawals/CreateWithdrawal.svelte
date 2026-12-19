@@ -23,9 +23,17 @@
         DEFAULT_WITHDRAWAL_SETTINGS,
         makeCreateWithdrawalSchema,
         methodAvailability,
+        methodSubmittable,
+        reconcileMethod,
+        classifyCreateWithdrawalFailure,
+        isCreatedWithdrawal,
         toCreateWithdrawalReq,
+        normalizePayeeName,
         type WithdrawalMethod,
     } from "./withdrawal";
+    import {isPayeeNameInvalid, isPayeeNameRequired} from "./payout";
+    import {describeProblem} from "./pieces/problem";
+    import {MIN_WITHDRAWAL_AMOUNT} from "./minimum";
 
     export let userId: string;
 
@@ -112,19 +120,22 @@
             });
     }
 
-    // form validations — rebuilt per method / pool / locale so bounds and
-    // messages always match the current state
-    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
-        usable: wallet.usable,
-        method,
-        pool: refundable?.pool ?? null,
-    });
-
-    type Withdrawal = { amount: number; payNowNumber?: string };
+    type Withdrawal = { amount: number; payNowNumber?: string; payeeName?: string };
 
     const val: Withdrawal = {
         amount: 0,
         payNowNumber: "",
+        payeeName: "",
+    }
+
+    // zinc's own verdict on the PayNow legal name (payee_name_required /
+    // payee_name_invalid on a 4xx create), shown at the field until the user
+    // edits the name or submits again
+    let serverPayeeError: 'required' | 'invalid' | null = null;
+
+    function onPayeeInput() {
+        serverPayeeError = null;
+        return onChange("payeeName")();
     }
 
     const onChange = (path: string) => async () => {
@@ -142,10 +153,6 @@
             errors = [];
         }
     }
-
-    // re-validate when the schema itself changes (method switch, pool arriving,
-    // locale switch) so a stale bound never gates or un-gates the submit
-    $: revalidateOnSchema(createWithdrawalSchema);
 
     function revalidateOnSchema(_schema: ReturnType<typeof makeCreateWithdrawalSchema>) {
         if (Object.keys(taints).length === 0) return;
@@ -166,22 +173,68 @@
         }
     }
 
+    // a failed create must never throw out of the click handler, and the
+    // button always comes back (finally). A clear zinc rejection says "nothing
+    // was withdrawn" and keeps the dialog open with the form as typed; any
+    // other failure may have created the withdrawal (see
+    // classifyCreateWithdrawalFailure), so the dialog closes onto the
+    // refreshed list instead of offering a quick (possibly duplicate) retry.
     async function makeWithdrawal(v: Withdrawal) {
         submitting = true;
-        await toResult(() => $api.vWithdrawalCreate(
-            userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
-            .match({
-                ok: () => {
-                    toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
-                    dialogOpen = false;
-                    invalidateAll();
-                },
-                err: (e) => {
-                    console.error(e);
-                    toast.error(e.detail);
-                }
-            })
-        submitting = false;
+        serverPayeeError = null;
+        try {
+            await toResult(() => $api.vWithdrawalCreate(
+                userId, "1.0", toCreateWithdrawalReq(method, v)), $_('withdrawals.create.failed', { locale: $lang }))
+                .match({
+                    ok: (created) => {
+                        // 2xx without the withdrawal in the body: can't confirm it
+                        if (!isCreatedWithdrawal(created)) return unconfirmed();
+                        toast.info($_('withdrawals.create.success', { locale: $lang, values: { amount: formatMoney(v.amount, $lang) } }));
+                        dialogOpen = false;
+                        refresh();
+                    },
+                    err: (e) => {
+                        console.error(e);
+                        const failure = classifyCreateWithdrawalFailure(e);
+                        if (failure.kind === "rejected") {
+                            // a payee-name rejection is also pinned to the name
+                            // field (PayNow only) so the user sees what to fix
+                            // — but only while the field still holds the name that was
+                            // sent: an edit made while the request was in flight is a
+                            // new name zinc has not judged yet
+                            if (method === "PayNow" && (isPayeeNameRequired(e) || isPayeeNameInvalid(e))
+                                && normalizePayeeName(val.payeeName) === v.payeeName) {
+                                serverPayeeError = isPayeeNameRequired(e) ? 'required' : 'invalid';
+                            }
+                            toast.error($_('withdrawals.create.rejected', { locale: $lang, values: { reason: describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), failure.reason) } }));
+                        } else {
+                            unconfirmed();
+                        }
+                    }
+                });
+        } catch (e) {
+            console.error(e);
+            unconfirmed();
+        } finally {
+            submitting = false;
+        }
+    }
+
+    // the outcome is unknown: never claim nothing moved. Close the dialog so
+    // the user lands on the withdrawals list, refreshed so a withdrawal that
+    // did go through shows up there (create has no idempotency key, so Request
+    // must not stay one click away). The typed values stay in the form.
+    function unconfirmed() {
+        toast.error($_('withdrawals.create.unconfirmed', { locale: $lang }));
+        dialogOpen = false;
+        refresh();
+    }
+
+    // reload page data after a create; a failing reload must not surface as an
+    // unhandled rejection from the dialog
+    function refresh() {
+        // wrapped so a synchronous throw is caught too, not just a rejection
+        Promise.resolve().then(() => invalidateAll()).catch((e) => console.error(e));
     }
 
     $: amountNum = Number(val.amount);
@@ -193,34 +246,58 @@
     $: availability = methodAvailability(settings ?? DEFAULT_WITHDRAWAL_SETTINGS,
         refundable?.pool ?? null, amountNum);
 
-    // reconcile the selection with the (re)computed availability:
-    // - PayNow selected, then the amount drops back within the pool (or PayNow
-    //   turns off): flip back to card with a note.
-    // - card selected but policy-disabled while PayNow is open: move over.
-    $: reconcileSelection(availability);
+    // reconcile the selection with the (re)computed availability (see
+    // reconcileMethod): flip PayNow back to card when the fallback re-locks,
+    // and move card → PayNow when card can't be used but PayNow can (policy
+    // off, or nothing refundable to a card — PayNow is then the default).
+    //
+    // ORDER MATTERS. Svelte 4 runs `$:` statements once per tick, sorted by
+    // the assignments it can SEE — it cannot see an assignment hidden inside a
+    // called function. So this must stay a visible `method = …` assignment
+    // (re-runs only when `availability` changes; `method` itself is not a
+    // dependency of its own assignment), and the schema + revalidation below
+    // must stay after it. Otherwise the schema is built for the old method in
+    // the same tick the method flips and never rebuilt (pool 0 → PayNow shown
+    // selected but validated with the card schema → Request stuck disabled).
+    // CreateWithdrawal.test.ts mounts the component to pin this.
+    $: method = reconcileSelection(availability);
 
-    function reconcileSelection(a: ReturnType<typeof methodAvailability>) {
-        if (method === "PayNow" && a.payNow !== "selectable" && a.card === "selectable") {
-            method = "CardRefund";
-            // only announce the flip when it was the live fallback unlock
-            // re-locking (amount lowered) — not a mode/policy change on load
-            if (a.payNow === "locked") {
-                toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
-            }
-        } else if (method === "CardRefund" && a.card !== "selectable" && a.payNow === "selectable") {
-            method = "PayNow";
+    function reconcileSelection(a: ReturnType<typeof methodAvailability>): WithdrawalMethod {
+        const r = reconcileMethod(method, a);
+        if (r.announceBackToCard) {
+            toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
         }
+        return r.method;
     }
 
+    // form validations — rebuilt per method / pool / locale so bounds and
+    // messages always match the current state (must come after the method
+    // reconcile above — see the note there)
+    $: createWithdrawalSchema = makeCreateWithdrawalSchema($lang, {
+        usable: wallet.usable,
+        method,
+        pool: refundable?.pool ?? null,
+    });
+
+    // re-validate when the schema itself changes (method switch, pool arriving,
+    // locale switch) so a stale bound never gates or un-gates the submit
+    $: revalidateOnSchema(createWithdrawalSchema);
+
     // the card option additionally needs the refundable pool to be loaded and
-    // positive; when it is 0 or failed to load the option stays visible but
-    // explains why and the submit stays blocked (unless PayNow opens up)
-    $: poolUsable = refundable != null && refundable.pool > 0;
-    $: methodAvailable = method === "CardRefund"
-        ? availability.card === "selectable" && poolUsable
-        : availability.payNow === "selectable";
+    // positive; when it failed to load (or is 0 with PayNow hidden) the option
+    // stays visible but explains why and the submit stays blocked
+    $: methodAvailable = methodSubmittable(method, availability, refundable?.pool ?? null);
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
+
+    // the legal-name field is described by its hint plus whichever error is
+    // showing (the client one only once the field is touched, like Validation)
+    $: payeeClientError = taints.payeeName === true && errors.some(e => e.path.join(".") === "payeeName");
+    $: payeeDescribedBy = [
+        `withdraw-payee-hint-${userId}`,
+        payeeClientError ? `withdraw-payee-error-${userId}` : null,
+        serverPayeeError ? `withdraw-payee-server-error-${userId}` : null,
+    ].filter(Boolean).join(" ");
 
     // live fee breakdown (display only — flat + percentage with banker's
     // rounding, capped at the amount, matching the server's authoritative
@@ -273,6 +350,8 @@
                             <span class="text-xs text-muted-foreground">
                                 {#if availability.card === "selectable"}
                                     {$_('withdrawals.create.methodCardRefundDesc', { locale: $lang })}
+                                {:else if availability.card === "empty"}
+                                    {$_('withdrawals.create.methodCardRefundEmpty', { locale: $lang, values: { windowDays: refundable?.windowDays } })}
                                 {:else}
                                     {$_('withdrawals.create.methodCardRefundDisabled', { locale: $lang })}
                                 {/if}
@@ -363,6 +442,10 @@
                                     bind:value={val.amount}
                                     on:input={onChange("amount")}/>
                             </div>
+                            <!-- zinc #107: the minimum withdrawal; the whole usable balance is always allowed -->
+                            <p class="text-xs text-muted-foreground" data-testid="minimum-hint">
+                                {$_('withdrawals.create.minimumHint', { locale: $lang, values: { minimum: formatMoney(MIN_WITHDRAWAL_AMOUNT, $lang) } })}
+                            </p>
                         </div>
                     </Validation>
                     {#if showFeeBreakdown}
@@ -383,6 +466,31 @@
                                     bind:value={val.payNowNumber}
                                     on:input={onChange("payNowNumber")}
                             />
+                        </Validation>
+                        <!-- the PayNow account holder's legal name: Airwallex matches it
+                             against the bank account, so a wrong one can fail the payout -->
+                        <Validation {errors} {taints} path="payeeName" errorId="withdraw-payee-error-{userId}">
+                            <label for="withdraw-payee-name-{userId}" class="text-sm font-medium text-foreground">
+                                {$_('withdrawals.create.payeeLabel', { locale: $lang })}
+                            </label>
+                            <Input
+                                    id="withdraw-payee-name-{userId}"
+                                    type="text"
+                                    autocomplete="name"
+                                    maxlength={200}
+                                    aria-describedby={payeeDescribedBy}
+                                    aria-invalid={serverPayeeError != null || payeeClientError}
+                                    bind:value={val.payeeName}
+                                    on:input={onPayeeInput}
+                            />
+                            <p id="withdraw-payee-hint-{userId}" class="text-xs text-muted-foreground">
+                                {$_('withdrawals.create.payeeHint', { locale: $lang })}
+                            </p>
+                            {#if serverPayeeError}
+                                <p id="withdraw-payee-server-error-{userId}" class="text-xs text-destructive" role="alert">
+                                    {$_(serverPayeeError === 'required' ? 'withdrawals.create.payeeServerRequired' : 'withdrawals.create.payeeServerInvalid', { locale: $lang })}
+                                </p>
+                            {/if}
                         </Validation>
                     {/if}
                     <Button class="my-2" on:click={submit} disabled={submitting || !isValid || !methodAvailable}>

@@ -6,6 +6,7 @@
     //@ts-ignore
     import * as Alert from "$lib/components/ui/alert";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -16,7 +17,9 @@
     import Validation from "$lib/components/core/Validation.svelte";
     import {Textarea} from "$lib/components/ui/textarea";
     import {isCardRefund} from "./withdrawal";
+    import {isPiecesFlow} from "./approval";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -64,6 +67,7 @@
 
     async function rejectWithdrawal(note: string) {
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalRejectCreate(withdrawal.id, "1.0", {note}
         ), $_('withdrawals.reject.failed', { locale: $lang })).match({
             ok: () => {
@@ -73,10 +77,11 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reject.failed', { locale: $lang })));
             }
         })
         submitting = false;
+        noteAction();
     }
 
 
@@ -92,7 +97,9 @@
             <Dialog.Description>
                 <div class="flex flex-col gap-4">
                     <p class="text-justify py-2">
-                        {#if isCardRefund(withdrawal.record)}
+                        {#if isPiecesFlow(withdrawal)}
+                            {$_('withdrawals.reject.confirmPieces', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
+                        {:else if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.reject.confirmCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
                             {$_('withdrawals.reject.confirm', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: withdrawal.record.payNowNumber } })}
@@ -109,7 +116,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
                         {/if}
-                        {$_('actions.reject', { locale: $lang })}
+                        {$_(submitting ? 'actions.rejecting' : 'actions.reject', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>
