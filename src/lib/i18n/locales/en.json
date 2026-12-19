@@ -1353,9 +1353,7 @@
     },
     "deposit": {
       "title": "Deposit",
-      "subtitle": "Deposit to BunnyBooker",
       "balance": "Balance: {amount}",
-      "prompt": "How much in SGD would you like to deposit?",
       "viewWallet": "View Wallet",
       "cancel": {
         "title": "Deposit Cancelled",
@@ -1375,19 +1373,9 @@
       "feeTooltip": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
       "feeTooltipGeneric": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
       "feeLoadFailed": "Failed to load fee information",
-      "amountLabel": "Deposit amount",
-      "keypadBackspace": "Delete last digit",
-      "enterAmount": "Enter amount",
-      "keypad": {
-        "title": "Enter deposit (SGD $)",
-        "clear": "Clear"
-      },
-      "feeNoticeFree": "Deposits are free.",
       "feeNoticeWithdraw": "A {desc} fee applies to withdrawals only.",
       "feeNoticeWithdrawGeneric": "A fee applies to withdrawals only.",
-      "feeNoticeWithdrawAlso": "A {desc} fee also applies to withdrawals.",
-      "feeNoticeDeposit": "A {desc} fee applies to deposits.",
-      "feeTooltipDeposit": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} deposit fee discourages this abuse and keeps BunnyBooker sustainable."
+      "feeNoticeDeposit": "A {desc} fee applies to deposits."
     },
     "adminIn": {
       "trigger": "Add Usable Balance",
@@ -1412,6 +1400,31 @@
       "descriptionAfter": "'s account.",
       "successToast": "Successfully added {amount} worth of Promo Credit to user's account.",
       "errorToast": "Failed to create promo transfer"
+    },
+    "home": {
+      "balance": "Wallet balance",
+      "usable": "Usable",
+      "held": "Held",
+      "heldHint": "Money held for a withdrawal",
+      "inBookings": "In bookings",
+      "topUp": "Top up",
+      "withdraw": "Withdraw"
+    },
+    "topup": {
+      "title": "Top up wallet",
+      "amountLabel": "Top up amount",
+      "payWith": "Pay with any card, Google Pay, Apple Pay or PayNow on the next screen",
+      "noFee": "No fee · {amount} lands in your wallet",
+      "minHint": "Minimum {amount}",
+      "min": "Minimum top up is {amount}",
+      "max": "Maximum top up is {amount}",
+      "button": "Top up {amount}",
+      "buttonEmpty": "Top up"
+    },
+    "keypad": {
+      "label": "Amount keypad",
+      "backspace": "Delete last digit",
+      "decimal": "Decimal point"
     }
   },
   "partners": {

@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    page: readable({ data: { locale: 'en', user: { wallet: { id: 'w-1' }, principal: { id: 'u-1' } } } }),
+    navigating: readable(null),
+    updated: readable(false),
+  };
+});
+
+// The payment call and the hosted checkout are spied on: the sheet must send
+// exactly the same request as the old /wallets/deposit page did.
+const { vPaymentCreate, getFee, redirectToCheckout } = vi.hoisted(() => ({
+  vPaymentCreate: vi.fn(),
+  getFee: vi.fn(),
+  redirectToCheckout: vi.fn(),
+}));
+vi.mock('../../../../store', async () => {
+  const { writable } = await import('svelte/store');
+  return { api: writable({ vPaymentCreate, vFeeDetail: getFee }), problem: writable(null) };
+});
+vi.mock('$lib/api/fee', async () => {
+  const real = await vi.importActual<typeof import('$lib/api/fee')>('$lib/api/fee');
+  return { ...real, loadFee: vi.fn(async () => null) };
+});
+vi.mock('airwallex-payment-elements', () => ({
+  default: { loadAirwallex: vi.fn(), redirectToCheckout: (...a: unknown[]) => redirectToCheckout(...a) },
+}));
+
+import { tick } from 'svelte';
+import { waitLocale } from 'svelte-i18n';
+import TopUpSheet from './TopUpSheet.svelte';
+import { config } from '../../../../config/client';
+
+beforeAll(async () => {
+  await waitLocale('en');
+});
+
+let mounted: { $destroy(): void } | null = null;
+afterEach(() => {
+  mounted?.$destroy();
+  mounted = null;
+  document.body.innerHTML = '';
+  vi.clearAllMocks();
+});
+
+async function open() {
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  mounted = new TopUpSheet({ target, props: { open: true } });
+  await tick();
+  await tick();
+}
+
+const q = (sel: string) => document.querySelector(sel) as HTMLElement;
+const key = (k: string) => q(`[data-key="${k}"]`);
+const submit = () => q('[data-testid="topup-submit"]') as HTMLButtonElement;
+const display = () => q('[data-testid="amount-display"]').getAttribute('aria-label');
+async function tap(...keys: string[]) {
+  for (const k of keys) {
+    key(k).click();
+    await tick();
+  }
+}
+
+describe('Top up sheet', () => {
+  it('opens empty, with the button disabled and the "any card…" line', async () => {
+    await open();
+    expect(display()).toBe('Top up amount: S$0');
+    expect(submit().disabled).toBe(true);
+    expect(submit().textContent?.trim()).toBe('Top up');
+    expect(q('[data-testid="topup-pay-with"]').textContent).toBe(
+      'Pay with any card, Google Pay, Apple Pay or PayNow on the next screen',
+    );
+    // no saved card / card picker in this sheet
+    expect(document.body.textContent).not.toMatch(/Visa|Mastercard|••|ending/);
+  });
+
+  it('every keypad button has an accessible name and is a real button', async () => {
+    await open();
+    const keys = [...document.querySelectorAll('[data-key]')] as HTMLButtonElement[];
+    expect(keys).toHaveLength(12);
+    for (const b of keys) {
+      expect(b.tagName).toBe('BUTTON');
+      expect(b.getAttribute('aria-label') ?? b.textContent?.trim()).toBeTruthy();
+    }
+    expect(key('backspace').getAttribute('aria-label')).toBe('Delete last digit');
+    expect(key('.').getAttribute('aria-label')).toBe('Decimal point');
+  });
+
+  it('keypad taps build the amount; the button states the exact amount', async () => {
+    await open();
+    await tap('2', '0', '.', '5');
+    expect(display()).toBe('Top up amount: S$20.5');
+    expect(submit().disabled).toBe(false);
+    expect(submit().textContent?.trim()).toBe('Top up S$20.50');
+    await tap('0', '9'); // third decimal ignored
+    expect(display()).toBe('Top up amount: S$20.50');
+  });
+
+  it('the physical keyboard types too', async () => {
+    await open();
+    for (const k of ['1', '5', 'Backspace', '2']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+      await tick();
+    }
+    expect(display()).toBe('Top up amount: S$12');
+  });
+
+  it('chips set the amount and show as pressed', async () => {
+    await open();
+    await tap('7');
+    q('[data-testid="topup-chip-50"]').click();
+    await tick();
+    expect(display()).toBe('Top up amount: S$50');
+    expect(q('[data-testid="topup-chip-50"]').getAttribute('aria-pressed')).toBe('true');
+    expect(submit().textContent?.trim()).toBe('Top up S$50.00');
+  });
+
+  it('below S$5 and above S$2,000 are refused with a clear line', async () => {
+    await open();
+    await tap('4');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$5.00');
+    await tap('backspace', '2', '0', '0', '1');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Maximum top up is S$2,000.00');
+    await tap('backspace', '0');
+    expect(submit().disabled).toBe(false);
+  });
+
+  it('pays with the same payment-intent call and Airwallex redirect as before', async () => {
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await tap('2', '0');
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(vPaymentCreate).toHaveBeenCalledWith('w-1', '1.0', { amount: 20, currency: 'SGD' }, { userId: 'u-1' });
+    expect(redirectToCheckout).toHaveBeenCalledWith({
+      env: 'prod',
+      intent_id: 'int_1',
+      client_secret: 'sec_1',
+      currency: 'SGD',
+      successUrl: `${config.baseUrl}/wallets/deposit/success`,
+      failUrl: `${config.baseUrl}/wallets/deposit/failed`,
+      cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
+    });
+  });
+
+  it('a disabled (invalid) amount never calls the payment API', async () => {
+    await open();
+    await tap('3');
+    submit().click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await tick();
+    expect(vPaymentCreate).not.toHaveBeenCalled();
+  });
+});
