@@ -869,7 +869,7 @@ export interface GatewayFeeSyncRes {
 export interface CapturedPaymentRes {
   paymentIntentId: string;
   /** @format double */
-  capturedAmount: number;
+  capturedAmount: number | null;
   currency: string;
   /** @format date-time */
   createdAt: string;
