@@ -28,6 +28,8 @@
     export let userId: string;
     /** admin panel: a quiet full-width secondary button instead of the solid red one; same dialog */
     export let secondary = false;
+    /** the words on the button that opens the dialog; the default is "Cancel" */
+    export let triggerLabel: string | null = null;
 
     let dialogOpen = false;
     let submitting = false;
@@ -105,7 +107,7 @@
 </script>
 <Dialog.Root bind:open={dialogOpen}>
     <Dialog.Trigger class={secondary ? `w-full min-h-[48px] ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="cancel-trigger">
-        {$_('actions.cancel', { locale: $lang })}
+        {triggerLabel ?? $_('actions.cancel', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
         <Dialog.Header>

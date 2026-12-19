@@ -1353,9 +1353,7 @@
     },
     "deposit": {
       "title": "Deposit",
-      "subtitle": "Deposit to BunnyBooker",
       "balance": "Balance: {amount}",
-      "prompt": "How much in SGD would you like to deposit?",
       "viewWallet": "View Wallet",
       "cancel": {
         "title": "Deposit Cancelled",
@@ -1375,19 +1373,10 @@
       "feeTooltip": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
       "feeTooltipGeneric": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The withdrawal fee discourages this abuse and keeps BunnyBooker sustainable.",
       "feeLoadFailed": "Failed to load fee information",
-      "amountLabel": "Deposit amount",
-      "keypadBackspace": "Delete last digit",
-      "enterAmount": "Enter amount",
-      "keypad": {
-        "title": "Enter deposit (SGD $)",
-        "clear": "Clear"
-      },
-      "feeNoticeFree": "Deposits are free.",
       "feeNoticeWithdraw": "A {desc} fee applies to withdrawals only.",
       "feeNoticeWithdrawGeneric": "A fee applies to withdrawals only.",
-      "feeNoticeWithdrawAlso": "A {desc} fee also applies to withdrawals.",
       "feeNoticeDeposit": "A {desc} fee applies to deposits.",
-      "feeTooltipDeposit": "Why a fee? Some users have been abusing the wallet system by repeatedly depositing and withdrawing large sums. The {desc} deposit fee discourages this abuse and keeps BunnyBooker sustainable."
+      "feeNoticeWithdrawAlso": "A {desc} fee also applies to withdrawals."
     },
     "adminIn": {
       "trigger": "Add Usable Balance",
@@ -1412,6 +1401,31 @@
       "descriptionAfter": "'s account.",
       "successToast": "Successfully added {amount} worth of Promo Credit to user's account.",
       "errorToast": "Failed to create promo transfer"
+    },
+    "home": {
+      "balance": "Wallet balance",
+      "usable": "Usable",
+      "held": "Held",
+      "heldHint": "Money held for a withdrawal",
+      "inBookings": "In bookings",
+      "topUp": "Top up",
+      "withdraw": "Withdraw"
+    },
+    "topup": {
+      "title": "Top up wallet",
+      "amountLabel": "Top up amount",
+      "payWith": "Pay with any card, Google Pay, Apple Pay or PayNow on the next screen",
+      "noFee": "No fee · {amount} lands in your wallet",
+      "minHint": "Minimum {amount}",
+      "min": "Minimum top up is {amount}",
+      "max": "Maximum top up is {amount}",
+      "button": "Top up {amount}",
+      "buttonEmpty": "Top up"
+    },
+    "keypad": {
+      "label": "Amount keypad",
+      "backspace": "Delete last digit",
+      "decimal": "Decimal point"
     }
   },
   "partners": {
@@ -2303,6 +2317,109 @@
       "returningCustomer": "Your card refund failed. The money is going back to your wallet; you can then withdraw it by PayNow.",
       "returnStuckAdmin": "Airwallex has not confirmed the failure for 3 days. Press Re-sync to retry the return, or Mark paid only if it was paid by hand.",
       "markPaidReturning": "\"Mark paid\" is locked while the money is being returned to the wallet (paying by hand now could pay twice)."
+    },
+    "timeline": {
+      "pageTitle": "Withdrawal",
+      "back": "Back to withdrawals",
+      "ref": "Ref {ref}",
+      "receiptNumbered": "Download receipt {n} (PDF)",
+      "receiptPending": "Receipt ready once paid",
+      "withdrawByPayNow": "Withdraw {amount} by PayNow",
+      "title": {
+        "inFlight": {
+          "paynow": "Sending to your bank",
+          "card": "Refund on its way",
+          "mixed": "On its way to you"
+        },
+        "pending": "Waiting for approval",
+        "paid": "Paid",
+        "refunded": "Refunded to your card",
+        "completed": "Completed",
+        "refused": "Card refused the refund",
+        "partial": "Part of it is back in your wallet",
+        "returning": "Card refused the refund",
+        "rejected": "Not approved",
+        "cancelled": "Cancelled",
+        "needsDetails": "PayNow details needed",
+        "review": "We're checking your withdrawal"
+      },
+      "line": {
+        "live": "Updating automatically…",
+        "done": "Done · no action needed",
+        "choice": "Needs your choice",
+        "waiting": "We check every withdrawal before it is sent",
+        "checking": "Nothing for you to do right now",
+        "wallet": "Your money is back in your wallet",
+        "details": "Needs your details"
+      },
+      "step": {
+        "requested": "Requested",
+        "approved": "Approved",
+        "sendingPayNow": "Sending by PayNow",
+        "sentPayNow": "Sent by PayNow",
+        "paid": "Paid",
+        "paidDone": "Paid",
+        "detailsNeeded": "PayNow details needed",
+        "rejected": "Not approved",
+        "cancelled": "Cancelled",
+        "backInWallet": "Money back in your wallet",
+        "checking": "We're checking on it",
+        "refundSent": "Refund sent",
+        "refundSending": "Sending the refund",
+        "backOnCard": "Back on your card",
+        "backOnCardDone": "Back on your card",
+        "backOnCardPart": "Back on your card",
+        "cardRefused": "Card refused",
+        "returning": "Putting your money back in your wallet",
+        "feeRefundedBack": "Fee refunded, money back in wallet",
+        "partRefused": "One refund was refused",
+        "cardLeg": "Refund to your card",
+        "cardLegDone": "Refunded to your card",
+        "payNowLeg": "PayNow transfer",
+        "payNowLegDone": "Paid by PayNow"
+      },
+      "detail": {
+        "rejected": "We couldn't send this withdrawal.",
+        "cancelled": "This withdrawal was cancelled.",
+        "backInWalletUsable": "{amount} is usable again",
+        "sendingToUsually": "To {to} · usually a few minutes",
+        "sendingUsually": "Usually a few minutes",
+        "paidBankApp": "You'll see it in your bank app",
+        "paidTo": "To {to}",
+        "detailsNeeded": "Add the name and mobile number your PayNow is registered to.",
+        "checking": "Our team is taking a quick look. You don't need to do anything.",
+        "refundTo": "to {card}",
+        "statement": "On your statement as AIRWALLEX",
+        "cardDays": "5–10 working days · on your statement as AIRWALLEX",
+        "refundSending": "Sending the refund to your card",
+        "cardRefused": "Your bank didn't accept the refund",
+        "returning": "Your money is on its way back to your wallet",
+        "backInWalletWithdraw": "{amount} is usable again · withdraw it by PayNow",
+        "partOnCard": "{amount} refunded to your card",
+        "partRefused": "Your bank didn't accept part of the refund",
+        "legCard": "{card} · {amount}",
+        "legPayNowTo": "{to} · {amount}",
+        "legAmount": "{amount}"
+      },
+      "rows": {
+        "withdrawn": "Withdrawn",
+        "fee": "Fee",
+        "youReceive": "You receive",
+        "backInWallet": "Back in your wallet",
+        "notCharged": "not charged",
+        "refunded": "refunded",
+        "onItsWay": "on its way"
+      },
+      "state": {
+        "done": "Done",
+        "now": "In progress",
+        "todo": "Not yet",
+        "fail": "Failed",
+        "back": "Money back in wallet",
+        "stop": "Stopped",
+        "warn": "Needs a look"
+      },
+      "stepsLabel": "Steps of this withdrawal"
     },
     "admin": {
       "action": "Action",

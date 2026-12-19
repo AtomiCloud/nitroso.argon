@@ -23,7 +23,7 @@
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {canRejectParkedCardRefund, cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
-    import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
+    import CustomerWithdrawalStatus from "$lib/components/entities/Withdrawals/CustomerWithdrawalStatus.svelte";
     import AdminWithdrawal from "$lib/components/entities/Withdrawals/pieces/AdminWithdrawal.svelte";
     import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
@@ -140,12 +140,12 @@
         </Button>
     </div>
 {/if}
-{#if isPiecesFlow(withdrawal.principal) && admin}
-    <!-- the admin panel of a Pieces withdrawal: one lead action, legs, owner-only activity -->
-    <AdminWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null} onRefreshLive={refreshLive} {refreshingLive} {stalled}/>
+{#if !admin}
+    <!-- the customer sees one full-page status per withdrawal (legacy or Pieces); the live poller above feeds it -->
+    <CustomerWithdrawalStatus bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else if isPiecesFlow(withdrawal.principal)}
-    <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
-    <PiecesWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null}/>
+    <!-- the admin panel of a Pieces withdrawal: one lead action, legs, owner-only activity; Legacy renders exactly as before -->
+    <AdminWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null} onRefreshLive={refreshLive} {refreshingLive} {stalled}/>
 {:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">

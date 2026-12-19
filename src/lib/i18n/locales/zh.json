@@ -1353,9 +1353,7 @@
     },
     "deposit": {
       "title": "充值",
-      "subtitle": "充值到 BunnyBooker",
       "balance": "余额：{amount}",
-      "prompt": "您想充值多少新元（SGD）？",
       "viewWallet": "查看钱包",
       "cancel": {
         "title": "充值已取消",
@@ -1375,19 +1373,10 @@
       "feeTooltip": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
       "feeTooltipGeneric": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。提款手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。",
       "feeLoadFailed": "无法加载手续费信息",
-      "amountLabel": "充值金额",
-      "keypadBackspace": "删除最后一位",
-      "enterAmount": "输入金额",
-      "keypad": {
-        "title": "输入充值金额（SGD $）",
-        "clear": "清除"
-      },
-      "feeNoticeFree": "存款免费。",
       "feeNoticeWithdraw": "{desc} 的手续费仅适用于提款。",
       "feeNoticeWithdrawGeneric": "提款将收取手续费。",
-      "feeNoticeWithdrawAlso": "提款还将收取 {desc} 的手续费。",
       "feeNoticeDeposit": "充值将收取 {desc} 的手续费。",
-      "feeTooltipDeposit": "为什么收取手续费？部分用户滥用钱包系统，反复存入和提取大额资金。{desc} 的充值手续费旨在遏制这种滥用行为，保持 BunnyBooker 的可持续运营。"
+      "feeNoticeWithdrawAlso": "提款还将收取 {desc} 的手续费。"
     },
     "adminIn": {
       "trigger": "增加可用余额",
@@ -1412,6 +1401,31 @@
       "descriptionAfter": " 的账户。",
       "successToast": "已成功向用户账户增加价值 {amount} 的促销积分。",
       "errorToast": "创建促销转账失败"
+    },
+    "home": {
+      "balance": "钱包余额",
+      "usable": "可用",
+      "held": "提款中",
+      "heldHint": "为提款冻结的金额",
+      "inBookings": "预订中",
+      "topUp": "充值",
+      "withdraw": "提款"
+    },
+    "topup": {
+      "title": "钱包充值",
+      "amountLabel": "充值金额",
+      "payWith": "下一步可用任意银行卡、Google Pay、Apple Pay 或 PayNow 付款",
+      "noFee": "免手续费 · {amount} 将存入您的钱包",
+      "minHint": "最低 {amount}",
+      "min": "最低充值金额为 {amount}",
+      "max": "最高充值金额为 {amount}",
+      "button": "充值 {amount}",
+      "buttonEmpty": "充值"
+    },
+    "keypad": {
+      "label": "金额键盘",
+      "backspace": "删除最后一位",
+      "decimal": "小数点"
     }
   },
   "partners": {
@@ -2303,6 +2317,109 @@
       "returningCustomer": "退款到您的卡失败了。这笔钱正在退回您的钱包；之后您可以通过 PayNow 提取。",
       "returnStuckAdmin": "Airwallex 已 3 天未确认失败。请按\"重新同步\"重试退回，或仅在已手动支付时使用\"标记为已付\"。",
       "markPaidReturning": "资金退回钱包期间，\"标记为已付\"保持锁定（此时手动支付可能导致重复付款）。"
+    },
+    "timeline": {
+      "pageTitle": "提款",
+      "back": "返回提款列表",
+      "ref": "编号 {ref}",
+      "receiptNumbered": "下载收据 {n}（PDF）",
+      "receiptPending": "付款后即可下载收据",
+      "withdrawByPayNow": "通过 PayNow 提款 {amount}",
+      "title": {
+        "inFlight": {
+          "paynow": "正在转入您的银行账户",
+          "card": "退款在途中",
+          "mixed": "款项正在转给您"
+        },
+        "pending": "等待审批",
+        "paid": "已到账",
+        "refunded": "已退回您的银行卡",
+        "completed": "已完成",
+        "refused": "银行卡拒绝了退款",
+        "partial": "部分款项已退回您的钱包",
+        "returning": "银行卡拒绝了退款",
+        "rejected": "未获批准",
+        "cancelled": "已取消",
+        "needsDetails": "需要您的 PayNow 资料",
+        "review": "我们正在核对您的提款"
+      },
+      "line": {
+        "live": "自动更新中…",
+        "done": "已完成 · 无需操作",
+        "choice": "请您选择",
+        "waiting": "每笔提款发出前我们都会先审核",
+        "checking": "您目前无需操作",
+        "wallet": "款项已退回您的钱包",
+        "details": "需要您提供资料"
+      },
+      "step": {
+        "requested": "已申请",
+        "approved": "已批准",
+        "sendingPayNow": "通过 PayNow 转账中",
+        "sentPayNow": "已通过 PayNow 发出",
+        "paid": "到账",
+        "paidDone": "已到账",
+        "detailsNeeded": "需要 PayNow 资料",
+        "rejected": "未获批准",
+        "cancelled": "已取消",
+        "backInWallet": "款项已退回钱包",
+        "checking": "我们正在处理",
+        "refundSent": "退款已发出",
+        "refundSending": "正在发出退款",
+        "backOnCard": "退回您的银行卡",
+        "backOnCardDone": "已退回您的银行卡",
+        "backOnCardPart": "已退回您的银行卡",
+        "cardRefused": "银行卡拒绝退款",
+        "returning": "正在把款项退回您的钱包",
+        "feeRefundedBack": "手续费已退还，款项已退回钱包",
+        "partRefused": "有一笔退款被拒绝",
+        "cardLeg": "退款至银行卡",
+        "cardLegDone": "已退款至银行卡",
+        "payNowLeg": "PayNow 转账",
+        "payNowLegDone": "已通过 PayNow 付款"
+      },
+      "detail": {
+        "rejected": "我们无法发出这笔提款。",
+        "cancelled": "这笔提款已取消。",
+        "backInWalletUsable": "{amount} 已可再次使用",
+        "sendingToUsually": "转给 {to} · 通常几分钟内到账",
+        "sendingUsually": "通常几分钟内到账",
+        "paidBankApp": "您可在银行 App 中看到这笔款项",
+        "paidTo": "转给 {to}",
+        "detailsNeeded": "请填写您的 PayNow 登记姓名和手机号码。",
+        "checking": "我们的团队正在查看，您无需做任何事。",
+        "refundTo": "退至 {card}",
+        "statement": "银行账单上显示为 AIRWALLEX",
+        "cardDays": "5–10 个工作日 · 银行账单上显示为 AIRWALLEX",
+        "refundSending": "正在把退款发到您的银行卡",
+        "cardRefused": "您的银行没有接受这笔退款",
+        "returning": "款项正在退回您的钱包",
+        "backInWalletWithdraw": "{amount} 已可再次使用 · 可改用 PayNow 提款",
+        "partOnCard": "{amount} 已退回银行卡",
+        "partRefused": "您的银行没有接受其中一部分退款",
+        "legCard": "{card} · {amount}",
+        "legPayNowTo": "{to} · {amount}",
+        "legAmount": "{amount}"
+      },
+      "rows": {
+        "withdrawn": "提款金额",
+        "fee": "手续费",
+        "youReceive": "您将收到",
+        "backInWallet": "退回钱包",
+        "notCharged": "不收取",
+        "refunded": "已退还",
+        "onItsWay": "退回中"
+      },
+      "state": {
+        "done": "已完成",
+        "now": "进行中",
+        "todo": "尚未开始",
+        "fail": "失败",
+        "back": "款项已退回钱包",
+        "stop": "已终止",
+        "warn": "需要查看"
+      },
+      "stepsLabel": "这笔提款的步骤"
     },
     "admin": {
       "action": "操作",
