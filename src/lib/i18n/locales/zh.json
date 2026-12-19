@@ -2901,16 +2901,17 @@
       "found": "请确认是正确的人：",
       "userId": "用户 ID",
       "emailUnverified": "电子邮件（自行填写，未验证）",
-      "back": "返回"
+      "back": "返回",
+      "lookupError": "无法查找该用户，请重试。"
     },
     "revoke": {
       "open": "移除",
       "title": "移除角色？",
-      "description": "确定移除 {name} 的 {role} 角色吗？对方将在约一分钟内失去权限。",
+      "description": "确定移除 {name} 在 BunnyBooker 中的 {role} 授权吗？约一分钟内失效。若 Descope 也赋予对方 {role}，则在 Descope 中移除前对方仍保留该角色。",
       "confirm": "移除角色",
       "success": "已移除 {name} 的 {role} 角色。",
       "error": "无法移除该角色。",
-      "self": "这是您自己。您将失去这些权限。"
+      "self": "这是您自己。您将失去此授权（除非 Descope 也赋予您此角色）。"
     },
     "role": {
       "admin": "管理员",

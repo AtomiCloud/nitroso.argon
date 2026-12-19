@@ -58,31 +58,40 @@
     let reason = "";
     let submitting = false;
     let resolved: {id: string; username: string; email?: string | null} | null = null;
+    // bumped on every (re)open: a lookup answering after its dialog was closed is ignored
+    let lookupGen = 0;
 
     function openGrant() {
         username = "";
         role = "admin";
         reason = "";
         resolved = null;
+        lookupGen++;
         grantOpen = true;
     }
 
     async function lookup() {
         const name = username.trim().replace(/^@/, "");
         if (name === "") return;
+        const gen = lookupGen;
         submitting = true;
-        const user = await toResult(() => $api.vUserUsernameDetail(name, "1"),
-            $_("roles.grant.userNotFound", {locale: $lang, values: {username: name}})).match({
-            ok: (u: UserRes) => u,
-            err: (): UserRes | null => null,
+        const found = await toResult(() => $api.vUserUsernameDetail(name, "1"),
+            $_("roles.grant.lookupError", {locale: $lang})).match({
+            ok: (u: UserRes) => ({user: u as UserRes | null, error: null as any}),
+            err: (e) => ({user: null as UserRes | null, error: e as any}),
         });
-        const id = user?.principal?.id;
-        if (id == null) {
+        submitting = false;
+        if (gen !== lookupGen) return;
+        const id = found.user?.principal?.id;
+        if (id != null) {
+            resolved = {id, username: found.user?.principal?.username ?? name, email: found.user?.principal?.email};
+        } else if (found.error == null || found.error?.status === 404) {
+            // only a confirmed miss is "no such user"; anything else is retryable
             toast.error($_("roles.grant.userNotFound", {locale: $lang, values: {username: name}}));
         } else {
-            resolved = {id, username: user?.principal?.username ?? name, email: user?.principal?.email};
+            console.error(found.error);
+            toast.error(problemMessage(found.error, $_("roles.grant.lookupError", {locale: $lang})));
         }
-        submitting = false;
     }
 
     async function grant() {
@@ -108,17 +117,21 @@
     let revokeTarget: {member: RoleMemberRes; grant: RoleGrantRes} | null = null;
     let revokeReason = "";
     let revokeError = "";
+    // bumped per dialog: a revoke answering after its dialog was replaced only refreshes the list
+    let revokeGen = 0;
 
     function confirmRevoke(member: RoleMemberRes, g: RoleGrantRes) {
         revokeTarget = {member, grant: g};
         revokeReason = "";
         revokeError = "";
+        revokeGen++;
         revokeOpen = true;
     }
 
     async function revoke() {
         if (revokeTarget == null) return;
         const {member, grant: g} = revokeTarget;
+        const gen = revokeGen;
         submitting = true;
         revokeError = "";
         await toResult(() => $api.vRolesGrantsDelete(member.userId, g.role, "1",
@@ -126,11 +139,12 @@
             $_("roles.revoke.error", {locale: $lang})).match({
             ok: () => {
                 toast.success($_("roles.revoke.success", {locale: $lang, values: {name: label(member), role: roleName(g.role)}}));
-                revokeOpen = false;
+                if (gen === revokeGen) revokeOpen = false;
                 load();
             },
             err: (e) => {
                 console.error(e);
+                if (gen !== revokeGen) return;
                 // the last-owner refusal stays in the dialog: it is the one
                 // error the owner must act on (grant another owner first)
                 revokeError = roleError(e, $_("roles.revoke.error", {locale: $lang}));

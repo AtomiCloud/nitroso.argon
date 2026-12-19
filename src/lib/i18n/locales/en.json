@@ -2901,16 +2901,17 @@
       "found": "Check this is the right person:",
       "userId": "User ID",
       "emailUnverified": "Email (self-reported, not verified)",
-      "back": "Back"
+      "back": "Back",
+      "lookupError": "Could not look up that user. Try again."
     },
     "revoke": {
       "open": "Remove",
       "title": "Remove role?",
-      "description": "Remove {role} from {name}? They lose access within about a minute.",
+      "description": "Remove the BunnyBooker {role} grant from {name}? It stops working within about a minute. If Descope also gives them {role}, they keep it until it is removed in Descope.",
       "confirm": "Remove role",
       "success": "Removed {role} from {name}.",
       "error": "Could not remove the role.",
-      "self": "This is you. You will lose these rights yourself."
+      "self": "This is you. You will lose this grant yourself (unless Descope also gives you this role)."
     },
     "role": {
       "admin": "Admin",

@@ -2901,16 +2901,17 @@
       "found": "Pastikan ini orang yang betul:",
       "userId": "ID pengguna",
       "emailUnverified": "E-mel (dilaporkan sendiri, belum disahkan)",
-      "back": "Kembali"
+      "back": "Kembali",
+      "lookupError": "Tidak dapat mencari pengguna itu. Cuba lagi."
     },
     "revoke": {
       "open": "Buang",
       "title": "Buang peranan?",
-      "description": "Buang {role} daripada {name}? Mereka akan hilang akses dalam kira-kira seminit.",
+      "description": "Buang pemberian {role} BunnyBooker daripada {name}? Ia berhenti berfungsi dalam kira-kira seminit. Jika Descope juga memberi mereka {role}, mereka kekalkannya sehingga ia dibuang dalam Descope.",
       "confirm": "Buang peranan",
       "success": "{role} telah dibuang daripada {name}.",
       "error": "Tidak dapat membuang peranan.",
-      "self": "Ini anda. Anda sendiri akan hilang hak ini."
+      "self": "Ini anda. Anda sendiri akan hilang pemberian ini (melainkan Descope juga memberi anda peranan ini)."
     },
     "role": {
       "admin": "Pentadbir",
