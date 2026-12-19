@@ -79,7 +79,7 @@
 
 {#if isPiecesFlow(withdrawal.principal)}
     <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
-    <PiecesWithdrawal {withdrawal} {admin}/>
+    <PiecesWithdrawal {withdrawal} {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else}
 <div class="flex flex-wrap gap-4">
     <Card.Root class="flex-1">

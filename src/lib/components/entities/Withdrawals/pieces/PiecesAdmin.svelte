@@ -17,7 +17,8 @@
     import {lang, formatDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
-    import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
+    import RejectWithdrawal from "../RejectWithdrawal.svelte";
+    import {canRejectPieces, parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
 
     export let withdrawal: WithdrawalRes;
 
@@ -28,7 +29,8 @@
     $: view = piecesWithdrawalView(withdrawal, {admin: true});
     $: canResync = resyncAllowed(withdrawal, state) && !syncing;
     // Approve also pays the remaining Pending legs of a Processing / parked withdrawal (e.g. a failover PayNow leg)
-    $: showApprove = ['Pending', 'Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? '');
+    $: showReject = canRejectPieces(withdrawal);
+    $: showApprove =['Pending', 'Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? '');
 
     async function resync() {
         if (!canResync) return;
@@ -94,6 +96,12 @@
             <Button variant="ghost" href="/wallets/{withdrawal.wallet.id}/pieces" data-testid="pieces-link">
                 {$_('withdrawals.pieces.admin.viewPieces', {locale: $lang})}
             </Button>
+            {#if showReject}
+                <!-- zinc's Reject (admin only) releases the reserve; same dialog + required note as the legacy screen -->
+                <div data-testid="pieces-reject">
+                    <RejectWithdrawal withdrawal={withdrawal.principal}/>
+                </div>
+            {/if}
         </div>
         {#if view.sync && view.sync.diff.length > 0}
             <div data-testid="sync-diff">

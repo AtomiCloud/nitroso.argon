@@ -20,15 +20,17 @@
     import LegActions from "./LegActions.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
-    import {CARD_REFUND_RETURN_STUCK, customerCanCancelPieces, isReturningToWallet, lateSettlementOpenLegs, legsOf, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
+    import {CARD_REFUND_RETURN_STUCK, canCancelPieces, isReturningToWallet, lateSettlementOpenLegs, legsOf, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
 
     export let withdrawal: WithdrawalRes;
     export let admin: boolean;
+    /** the signed-in user: Cancel is the owner's own action (zinc cancels for the caller only), admin or not */
+    export let currentUserId: string | null = null;
 
     $: p = withdrawal.principal;
     $: status = p.status.status ?? '';
-    $: showCancel = !admin && customerCanCancelPieces(withdrawal);
+    $: showCancel = canCancelPieces(withdrawal, currentUserId);
     $: showDetailsForm = needsPayNowDetailsForm(withdrawal, admin);
     $: hasPayNowDetails = !!(p.payNowFullName && p.payNowPhone);
     $: source = withdrawalSource(withdrawal);

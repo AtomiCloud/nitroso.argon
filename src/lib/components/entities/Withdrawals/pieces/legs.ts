@@ -478,6 +478,42 @@ export function customerCanCancelPieces(w: WithdrawalRes): boolean {
 }
 
 /**
+ * Cancel on a Pieces withdrawal is the OWNER's own action: zinc's `POST /Withdrawal/{id}/cancel` looks the
+ * withdrawal up by the caller's id, so it refuses anyone else (an admin included). The button therefore
+ * shows to the signed-in user only on their own withdrawal, admin or not, and never on someone else's.
+ */
+export function canCancelPieces(w: WithdrawalRes, currentUserId: string | null | undefined): boolean {
+  const owner = w.user?.id;
+  return !!currentUserId && !!owner && owner === currentUserId && customerCanCancelPieces(w);
+}
+
+/**
+ * Admin: Reject releases the reserve of a Pieces withdrawal (zinc LegService.Restore, reject = true). zinc
+ * accepts it while the withdrawal is Pending or parked (RequireManualIntervention), or Processing only while a
+ * failed card leg is on its way back to the wallet, and refuses it as soon as any leg has settled or may still
+ * move money (Processing / Completed leg, a post-settlement failure, an unconfirmed started attempt), is held
+ * for manual resolution, or has an open late settlement. zinc stays the authority (it also re-proves a
+ * definitively failed leg at the gateway); this only hides a button zinc would certainly refuse.
+ */
+export function canRejectPieces(w: WithdrawalRes): boolean {
+  if (!parsePiecesWithdrawal(w)) return false;
+  const status = w.principal.status.status ?? '';
+  const open =
+    status === 'Pending' ||
+    status === 'RequireManualIntervention' ||
+    (status === 'Processing' && isReturningToWallet(w));
+  if (!open) return false;
+  return legsOf(w).every(l => {
+    if (l.lateSettlementOpen === true || l.postSettlementFailure) return false;
+    if (l.manualClaimed === true && l.status === 'Failed') return false;
+    if (l.status === 'Processing' || l.status === 'Completed') return false;
+    // a started attempt zinc has not proven dead may still move money (retired legs and proven failures are fine)
+    if (hasStarted(l) && !l.definitivelyFailed && !RETIRED_LEG_STATUSES.has(l.status)) return false;
+    return true;
+  });
+}
+
+/**
  * Re-judge a withdrawal's approval lock from freshly GET-ed data (after Re-sync
  * or a leg repair). Only a validated fresh read can move it, exactly like the
  * manual "Refresh status" button.
