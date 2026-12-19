@@ -13,6 +13,16 @@ describe('guardOwner', () => {
   it('returns a 404 when there is no session', () => {
     expectOwnerNotFound(() => guardOwner(null));
   });
+
+  it('allows an owner with legacy Descope casing or a zinc owner grant (no separate admin role)', () => {
+    expect(() => guardOwner({ roles: ['Owner'] })).not.toThrow();
+    expect(() => guardOwner({ roles: ['owner', 'admin'] })).not.toThrow();
+  });
+
+  it('returns a 404 for a customer and for a non-array roles value', () => {
+    expectOwnerNotFound(() => guardOwner({ roles: [] }));
+    expectOwnerNotFound(() => guardOwner({ roles: 'owner' }));
+  });
 });
 
 function expectOwnerNotFound(run: () => void): void {

@@ -29,7 +29,8 @@
     "invoices": "Invoices",
     "pnl": "P&L",
     "repairPayments": "Repair payments",
-    "fundingLosses": "Funding losses"
+    "fundingLosses": "Funding losses",
+    "roles": "Admins & owners"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -2866,6 +2867,63 @@
       "refund": "Refund",
       "dispute": "Dispute",
       "unknown": "Other"
+    }
+  },
+  "roles": {
+    "title": "Admins & owners",
+    "loadError": "Could not load admins and owners.",
+    "reload": "Reload",
+    "empty": "No admins or owners found yet.",
+    "explainTitle": "Who can do what",
+    "explain": {
+      "admin": "Admin: day-to-day operations — users, bookings, wallets, withdrawals, fees, prices, settings and booking volume analysis.",
+      "owner": "Owner: everything an admin can do, plus P&L and profit, invoices, partner P&L, the withdrawal export, the audit trail, and adding or removing admins and owners.",
+      "descope": "Roles from the sign-in system (Descope) are shown but can only be removed in Descope.",
+      "delay": "A change can take about a minute to apply everywhere."
+    },
+    "grantLine": "{role} — granted by {by} on {at}",
+    "descopeLine": "{role} — from sign-in token, last seen {at}",
+    "descopeOnly": "Remove in Descope",
+    "reason": "Reason (optional)",
+    "cancel": "Cancel",
+    "grant": {
+      "open": "Add admin or owner",
+      "title": "Add an admin or owner",
+      "description": "Look the person up by username, check it is the right account, then grant. They must have signed in at least once.",
+      "username": "Username",
+      "role": "Role",
+      "ownerWarning": "Owners can see all finance data and add or remove other owners.",
+      "confirm": "Grant {role}",
+      "success": "Granted {role} to @{username}.",
+      "error": "Could not grant the role.",
+      "userNotFound": "No user called @{username}.",
+      "lookup": "Look up",
+      "found": "Check this is the right person:",
+      "userId": "User ID",
+      "emailUnverified": "Email (self-reported, not verified)",
+      "back": "Back",
+      "lookupError": "Could not look up that user. Try again."
+    },
+    "revoke": {
+      "open": "Remove",
+      "title": "Remove role?",
+      "description": "Remove the BunnyBooker {role} grant from {name}? It stops working within about a minute. If Descope also gives them {role}, they keep it until it is removed in Descope.",
+      "confirm": "Remove role",
+      "success": "Removed {role} from {name}.",
+      "error": "Could not remove the role.",
+      "self": "This is you. You will lose this grant yourself (unless Descope also gives you this role)."
+    },
+    "role": {
+      "admin": "Admin",
+      "owner": "Owner"
+    },
+    "errors": {
+      "lastOwner": "This is the last owner. Add another owner first, then try again.",
+      "actorNotOwner": "You are no longer an owner, so you cannot change roles.",
+      "alreadyGranted": "They already have this role.",
+      "notGranted": "They do not have this role in BunnyBooker (it may come from Descope).",
+      "userNotFound": "That user does not exist yet. They must sign in once first.",
+      "invalidRole": "Pick admin or owner."
     }
   }
 }
