@@ -125,6 +125,11 @@
                         {$_('account.roles', { locale: $lang })}
                     </DropdownMenu.Item>
                 </a>
+                <a href="/audit">
+                    <DropdownMenu.Item>
+                        {$_('account.audit', { locale: $lang })}
+                    </DropdownMenu.Item>
+                </a>
             {/if}
             {/if}
             <DropdownMenu.Separator/>

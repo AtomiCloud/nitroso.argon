@@ -30,7 +30,8 @@
     "pnl": "P&L",
     "repairPayments": "Repair payments",
     "fundingLosses": "Funding losses",
-    "roles": "Admins & owners"
+    "roles": "Admins & owners",
+    "audit": "Audit trail"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -2927,5 +2928,118 @@
       "userNotFound": "That user does not exist yet. They must sign in once first.",
       "invalidRole": "Pick admin or owner."
     }
+  },
+  "audit": {
+    "title": "Audit trail",
+    "intro": "Every admin and automation action that moves or relabels money, newest first. Rows cannot be edited or deleted. Times are Singapore time.",
+    "loadError": "Could not load the audit trail.",
+    "reload": "Reload",
+    "loading": "Loading…",
+    "loadMore": "Load more",
+    "end": "That's everything.",
+    "empty": "No audit events yet.",
+    "emptyFiltered": "No audit events match these filters.",
+    "by": "By",
+    "sgt": "Singapore time",
+    "fee": "Fee {amount}",
+    "reason": "Reason / note",
+    "details": "Details",
+    "actor": {
+      "system": "System",
+      "tin": "Automation (tin)"
+    },
+    "target": {
+      "user": "User",
+      "withdrawal": "Withdrawal",
+      "wallet": "Wallet"
+    },
+    "raw": {
+      "type": "Event type",
+      "actor": "Actor"
+    },
+    "filter": {
+      "group": "Action",
+      "allActions": "All actions",
+      "admin": "Admin",
+      "anyone": "Anyone",
+      "from": "From",
+      "to": "To",
+      "withdrawalId": "Withdrawal ID",
+      "walletId": "Wallet ID",
+      "clear": "Clear filters",
+      "sgtHint": "Dates are Singapore days.",
+      "badId": "Withdrawal and wallet IDs look like 00000000-0000-0000-0000-000000000000.",
+      "badRange": "The From date must not be after the To date."
+    },
+    "group": {
+      "wallet": "Wallet changes",
+      "withdrawals": "Withdrawals",
+      "fees": "Fees & settings",
+      "bookings": "Bookings",
+      "pricing": "Pricing",
+      "roles": "Roles"
+    },
+    "outcome": {
+      "approved": "Approved",
+      "redrive": "Re-sent",
+      "granted_free": "Granted free"
+    },
+    "link": "Audit trail",
+    "type": {
+      "wallet_admin_inflow": "Added money to a wallet",
+      "wallet_admin_outflow": "Took money out of a wallet",
+      "wallet_promo": "Gave promo credit",
+      "wallet_pieces_backfill": "Activated wallet pieces (backfill)",
+      "withdrawal_create_for_user": "Created a withdrawal for a customer",
+      "withdrawal_approve": "Approved a withdrawal",
+      "withdrawal_reject": "Rejected a withdrawal",
+      "withdrawal_cancel": "Cancelled a withdrawal",
+      "withdrawal_manual_complete": "Completed a withdrawal by hand",
+      "withdrawal_force_complete_payout": "Force-completed a payout",
+      "withdrawal_requeue": "Re-queued a withdrawal",
+      "withdrawal_payout_proven_retired": "Proved an earlier payout was not sent",
+      "withdrawal_paynow_details": "Changed PayNow details",
+      "withdrawal_leg_mark_paid": "Marked a payout leg as paid",
+      "withdrawal_leg_switch_to_paynow": "Switched a payout leg to PayNow",
+      "withdrawal_leg_claim_manual": "Claimed a payout leg to pay by hand",
+      "withdrawal_leg_release_manual": "Released a manual payout claim",
+      "withdrawal_leg_resolve_late_settlement": "Resolved a late settlement",
+      "withdrawal_refund_reconcile_attach": "Attached a card refund to a withdrawal",
+      "withdrawal_refund_rejected_by_card": "Card refused the refund, money returned",
+      "withdrawal_card_refund_refusal": "Recorded a card refund refusal",
+      "fee_add": "Added a fee",
+      "fee_cancel": "Cancelled a fee",
+      "withdrawal_settings_create": "Changed withdrawal settings",
+      "funding_loss_resolve": "Resolved a funding loss",
+      "payment_resync_restore": "Restored a payment (resync)",
+      "payment_method_backfill": "Filled in a payment method",
+      "booking_refund": "Refunded a booking",
+      "booking_complete": "Completed a booking",
+      "booking_complete_no_collect": "Completed a booking (nothing collected)",
+      "booking_revert": "Reverted a booking",
+      "booking_duplicate": "Refunded a duplicate booking",
+      "booking_recovery_expire": "Ended a recovery booking",
+      "booking_cancel": "Cancelled a booking for a customer",
+      "booking_terminate": "Terminated a booking for a customer",
+      "booking_purchase": "Bought a booking for a customer",
+      "booking_prioritize": "Prioritised a booking",
+      "pricing_cost_create": "Set a new base cost",
+      "pricing_cost_policy_create": "Created a cost rule",
+      "pricing_cost_policy_update": "Changed a cost rule",
+      "pricing_cost_policy_delete": "Deleted a cost rule",
+      "pricing_discount_create": "Created a discount",
+      "pricing_discount_update": "Changed a discount",
+      "pricing_discount_delete": "Deleted a discount",
+      "pricing_priority_settings_set": "Changed priority settings",
+      "pricing_priority_access_add": "Gave a user priority access",
+      "pricing_priority_access_remove": "Removed a user's priority access",
+      "pricing_ktmb_cost_set": "Set the KTMB cost",
+      "pricing_ktmb_fx_set": "Set the KTMB exchange rate",
+      "pricing_extra_role_grant": "Gave a user an extra role",
+      "pricing_extra_role_remove": "Removed a user's extra role",
+      "role_grant": "Granted a staff role",
+      "role_revoke": "Revoked a staff role"
+    },
+    "linkBy": "Audit trail: this user's actions"
   }
 }

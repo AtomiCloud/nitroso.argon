@@ -30,7 +30,8 @@
     "pnl": "Untung Rugi",
     "repairPayments": "Baiki pembayaran",
     "fundingLosses": "Kerugian pembiayaan",
-    "roles": "Pentadbir & pemilik"
+    "roles": "Pentadbir & pemilik",
+    "audit": "Jejak audit"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -2927,5 +2928,118 @@
       "userNotFound": "Pengguna itu belum wujud. Mereka mesti log masuk sekali dahulu.",
       "invalidRole": "Pilih pentadbir atau pemilik."
     }
+  },
+  "audit": {
+    "title": "Jejak audit",
+    "intro": "Setiap tindakan pentadbir dan automasi yang menggerakkan atau melabel semula wang, terbaharu dahulu. Rekod tidak boleh diubah atau dipadam. Masa ialah waktu Singapura.",
+    "loadError": "Tidak dapat memuatkan jejak audit.",
+    "reload": "Muat semula",
+    "loading": "Memuatkan…",
+    "loadMore": "Muat lagi",
+    "end": "Itu sahaja.",
+    "empty": "Belum ada peristiwa audit.",
+    "emptyFiltered": "Tiada peristiwa audit sepadan dengan penapis ini.",
+    "by": "Oleh",
+    "sgt": "Waktu Singapura",
+    "fee": "Yuran {amount}",
+    "reason": "Sebab / catatan",
+    "details": "Butiran",
+    "actor": {
+      "system": "Sistem",
+      "tin": "Automasi (tin)"
+    },
+    "target": {
+      "user": "Pengguna",
+      "withdrawal": "Pengeluaran",
+      "wallet": "Dompet"
+    },
+    "raw": {
+      "type": "Jenis peristiwa",
+      "actor": "Pelaku"
+    },
+    "filter": {
+      "group": "Tindakan",
+      "allActions": "Semua tindakan",
+      "admin": "Pentadbir",
+      "anyone": "Sesiapa sahaja",
+      "from": "Dari",
+      "to": "Hingga",
+      "withdrawalId": "ID pengeluaran",
+      "walletId": "ID dompet",
+      "clear": "Kosongkan penapis",
+      "sgtHint": "Tarikh ialah hari mengikut waktu Singapura.",
+      "badId": "ID pengeluaran dan dompet berbentuk seperti 00000000-0000-0000-0000-000000000000.",
+      "badRange": "Tarikh Dari tidak boleh selepas tarikh Hingga."
+    },
+    "group": {
+      "wallet": "Perubahan dompet",
+      "withdrawals": "Pengeluaran",
+      "fees": "Yuran & tetapan",
+      "bookings": "Tempahan",
+      "pricing": "Harga",
+      "roles": "Peranan"
+    },
+    "outcome": {
+      "approved": "Diluluskan",
+      "redrive": "Dihantar semula",
+      "granted_free": "Diberi percuma"
+    },
+    "link": "Jejak audit",
+    "type": {
+      "wallet_admin_inflow": "Menambah wang ke dompet",
+      "wallet_admin_outflow": "Mengeluarkan wang dari dompet",
+      "wallet_promo": "Memberi kredit promosi",
+      "wallet_pieces_backfill": "Mengaktifkan kepingan dompet (isi semula)",
+      "withdrawal_create_for_user": "Mencipta pengeluaran untuk pelanggan",
+      "withdrawal_approve": "Meluluskan pengeluaran",
+      "withdrawal_reject": "Menolak pengeluaran",
+      "withdrawal_cancel": "Membatalkan pengeluaran",
+      "withdrawal_manual_complete": "Melengkapkan pengeluaran secara manual",
+      "withdrawal_force_complete_payout": "Memaksa pembayaran selesai",
+      "withdrawal_requeue": "Mengantrekan semula pengeluaran",
+      "withdrawal_payout_proven_retired": "Membuktikan pembayaran terdahulu tidak dihantar",
+      "withdrawal_paynow_details": "Menukar butiran PayNow",
+      "withdrawal_leg_mark_paid": "Menanda bahagian bayaran sebagai dibayar",
+      "withdrawal_leg_switch_to_paynow": "Menukar bahagian bayaran ke PayNow",
+      "withdrawal_leg_claim_manual": "Menuntut bahagian bayaran untuk dibayar manual",
+      "withdrawal_leg_release_manual": "Melepaskan tuntutan bayaran manual",
+      "withdrawal_leg_resolve_late_settlement": "Menyelesaikan penyelesaian lewat",
+      "withdrawal_refund_reconcile_attach": "Memautkan bayaran balik kad ke pengeluaran",
+      "withdrawal_refund_rejected_by_card": "Kad menolak bayaran balik, wang dikembalikan",
+      "withdrawal_card_refund_refusal": "Merekod penolakan bayaran balik kad",
+      "fee_add": "Menambah yuran",
+      "fee_cancel": "Membatalkan yuran",
+      "withdrawal_settings_create": "Menukar tetapan pengeluaran",
+      "funding_loss_resolve": "Menyelesaikan kerugian pembiayaan",
+      "payment_resync_restore": "Memulihkan pembayaran (segerak semula)",
+      "payment_method_backfill": "Mengisi kaedah pembayaran",
+      "booking_refund": "Membayar balik tempahan",
+      "booking_complete": "Melengkapkan tempahan",
+      "booking_complete_no_collect": "Melengkapkan tempahan (tiada kutipan)",
+      "booking_revert": "Mengembalikan tempahan",
+      "booking_duplicate": "Membayar balik tempahan pendua",
+      "booking_recovery_expire": "Menamatkan tempahan pemulihan",
+      "booking_cancel": "Membatalkan tempahan untuk pelanggan",
+      "booking_terminate": "Menamatkan tempahan untuk pelanggan",
+      "booking_purchase": "Membeli tempahan untuk pelanggan",
+      "booking_prioritize": "Mengutamakan tempahan",
+      "pricing_cost_create": "Menetapkan kos asas baharu",
+      "pricing_cost_policy_create": "Mencipta peraturan kos",
+      "pricing_cost_policy_update": "Menukar peraturan kos",
+      "pricing_cost_policy_delete": "Memadam peraturan kos",
+      "pricing_discount_create": "Mencipta diskaun",
+      "pricing_discount_update": "Menukar diskaun",
+      "pricing_discount_delete": "Memadam diskaun",
+      "pricing_priority_settings_set": "Menukar tetapan keutamaan",
+      "pricing_priority_access_add": "Memberi akses keutamaan kepada pengguna",
+      "pricing_priority_access_remove": "Menarik balik akses keutamaan pengguna",
+      "pricing_ktmb_cost_set": "Menetapkan kos KTMB",
+      "pricing_ktmb_fx_set": "Menetapkan kadar tukaran KTMB",
+      "pricing_extra_role_grant": "Memberi peranan tambahan kepada pengguna",
+      "pricing_extra_role_remove": "Membuang peranan tambahan pengguna",
+      "role_grant": "Memberi peranan kakitangan",
+      "role_revoke": "Menarik balik peranan kakitangan"
+    },
+    "linkBy": "Jejak audit: tindakan pengguna ini"
   }
 }

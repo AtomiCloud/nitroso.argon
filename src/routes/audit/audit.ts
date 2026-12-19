@@ -1,0 +1,273 @@
+// Pure helpers for the owner-only "Audit trail" page (!A162 / !A174).
+// The API (zinc GET /api/v1/admin/audit) is an open set of event types: every
+// KNOWN type maps to a friendly i18n label and a filter group; an unknown type
+// (a newer zinc) renders by its raw name and is never dropped.
+import type { AdminAuditEventRes } from '$lib/api/core/data-contracts';
+
+export const GROUPS = ['wallet', 'withdrawals', 'fees', 'bookings', 'pricing', 'roles'] as const;
+export type AuditGroup = (typeof GROUPS)[number];
+
+// every event type zinc writes today (Domain/Audit/AdminAudit.cs) → its filter group
+const TYPE_GROUP: Record<string, AuditGroup> = {
+  'wallet.admin_inflow': 'wallet',
+  'wallet.admin_outflow': 'wallet',
+  'wallet.promo': 'wallet',
+  'wallet.pieces_backfill': 'wallet',
+
+  'withdrawal.create_for_user': 'withdrawals',
+  'withdrawal.approve': 'withdrawals',
+  'withdrawal.reject': 'withdrawals',
+  'withdrawal.cancel': 'withdrawals',
+  'withdrawal.manual_complete': 'withdrawals',
+  'withdrawal.force_complete_payout': 'withdrawals',
+  'withdrawal.requeue': 'withdrawals',
+  'withdrawal.payout_proven_retired': 'withdrawals',
+  'withdrawal.paynow_details': 'withdrawals',
+  'withdrawal.leg.mark_paid': 'withdrawals',
+  'withdrawal.leg.switch_to_paynow': 'withdrawals',
+  'withdrawal.leg.claim_manual': 'withdrawals',
+  'withdrawal.leg.release_manual': 'withdrawals',
+  'withdrawal.leg.resolve_late_settlement': 'withdrawals',
+  'withdrawal.refund_reconcile_attach': 'withdrawals',
+  'withdrawal.refund_rejected_by_card': 'withdrawals',
+  'withdrawal.card_refund_refusal': 'withdrawals',
+
+  'fee.add': 'fees',
+  'fee.cancel': 'fees',
+  'withdrawal_settings.create': 'fees',
+  'funding_loss.resolve': 'fees',
+  'payment.resync_restore': 'fees',
+  'payment.method_backfill': 'fees',
+
+  'booking.refund': 'bookings',
+  'booking.complete': 'bookings',
+  'booking.complete_no_collect': 'bookings',
+  'booking.revert': 'bookings',
+  'booking.duplicate': 'bookings',
+  'booking.recovery_expire': 'bookings',
+  'booking.cancel': 'bookings',
+  'booking.terminate': 'bookings',
+  'booking.purchase': 'bookings',
+  'booking.prioritize': 'bookings',
+
+  'pricing.cost.create': 'pricing',
+  'pricing.cost_policy.create': 'pricing',
+  'pricing.cost_policy.update': 'pricing',
+  'pricing.cost_policy.delete': 'pricing',
+  'pricing.discount.create': 'pricing',
+  'pricing.discount.update': 'pricing',
+  'pricing.discount.delete': 'pricing',
+  'pricing.priority_settings.set': 'pricing',
+  'pricing.priority_access.add': 'pricing',
+  'pricing.priority_access.remove': 'pricing',
+  'pricing.ktmb_cost.set': 'pricing',
+  'pricing.ktmb_fx.set': 'pricing',
+  'pricing.extra_role.grant': 'pricing',
+  'pricing.extra_role.remove': 'pricing',
+
+  'role.grant': 'roles',
+  'role.revoke': 'roles',
+};
+
+export const KNOWN_TYPES: string[] = Object.keys(TYPE_GROUP);
+
+export function groupOf(type: string): AuditGroup | undefined {
+  return Object.prototype.hasOwnProperty.call(TYPE_GROUP, type) ? TYPE_GROUP[type] : undefined;
+}
+
+/** Exact event types of a group (sent to zinc as `types=`). */
+export function groupTypes(group: AuditGroup): string[] {
+  return KNOWN_TYPES.filter(t => TYPE_GROUP[t] === group);
+}
+
+export function isGroup(v: unknown): v is AuditGroup {
+  return typeof v === 'string' && (GROUPS as readonly string[]).includes(v);
+}
+
+/** i18n key of a KNOWN type's plain-words label; undefined for an unknown type (render the raw type). */
+export function typeLabelKey(type: string): string | undefined {
+  return groupOf(type) ? `audit.type.${type.replace(/\./g, '_')}` : undefined;
+}
+
+export function groupLabelKey(group: AuditGroup): string {
+  return `audit.group.${group}`;
+}
+
+const KINDS = ['admin', 'tin', 'user', 'system'];
+
+// ---------------------------------------------------------------- who
+
+/** First 8 characters of an id — enough to recognise, short enough for a phone. */
+export function shortId(id: string): string {
+  return id.length > 8 ? id.slice(0, 8) : id;
+}
+
+export type Actor = { kind: 'system' } | { kind: 'tin' } | { kind: 'person'; id: string; actorKind: string }; // admin / user (or an unknown kind): a real account
+
+/** Who acted: zinc itself, the tin automation, or an account (admin / user). */
+export function actorOf(e: Pick<AdminAuditEventRes, 'actorId' | 'actorKind'>): Actor {
+  const k = (e.actorKind ?? '').toLowerCase();
+  if (k === 'system') return { kind: 'system' };
+  if (k === 'tin') return { kind: 'tin' };
+  return { kind: 'person', id: e.actorId, actorKind: KINDS.includes(k) ? k : 'unknown' };
+}
+
+// ---------------------------------------------------------------- money
+
+export type Money = { sign: '+' | '−' | ''; amount: number | null; fee: number | null };
+
+/** Amount with its credit / debit sign (credit +, debit −, none unsigned) and the fee, if any. */
+export function moneyOf(e: Pick<AdminAuditEventRes, 'amount' | 'fee' | 'direction'>): Money {
+  const d = (e.direction ?? '').toLowerCase();
+  return {
+    sign: d === 'credit' ? '+' : d === 'debit' ? '−' : '',
+    amount: e.amount ?? null,
+    fee: e.fee ?? null,
+  };
+}
+
+// ---------------------------------------------------------------- filters
+
+export type AuditFilters = {
+  group: AuditGroup | '';
+  actorId: string;
+  withdrawalId: string;
+  walletId: string;
+  /** SGT calendar day yyyy-MM-dd, inclusive */
+  from: string;
+  /** SGT calendar day yyyy-MM-dd, inclusive */
+  to: string;
+};
+
+export const EMPTY_FILTERS: AuditFilters = { group: '', actorId: '', withdrawalId: '', walletId: '', from: '', to: '' };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function validDay(v: string): boolean {
+  // round-trip: JS silently rolls 2026-02-31 over to March
+  if (!DAY.test(v)) return false;
+  const t = new Date(`${v}T00:00:00Z`).getTime();
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
+}
+
+/** Start of an SGT (UTC+8, no DST) calendar day as a UTC ISO instant; undefined if not a date. */
+export function sgtDayStartIso(day: string): string | undefined {
+  return validDay(day) ? new Date(`${day}T00:00:00+08:00`).toISOString() : undefined;
+}
+
+/** Exclusive end of an inclusive SGT day: the start of the NEXT SGT day, in UTC. */
+export function sgtDayEndExclusiveIso(day: string): string | undefined {
+  if (!validDay(day)) return undefined;
+  const next = new Date(new Date(`${day}T00:00:00+08:00`).getTime() + 24 * 3600 * 1000);
+  return next.toISOString();
+}
+
+/** Filters ← query string (deep links: ?withdrawalId=&walletId=&actorId=&group=&from=&to=). */
+export function filtersFromSearch(p: URLSearchParams): AuditFilters {
+  const group = p.get('group') ?? '';
+  return {
+    group: isGroup(group) ? group : '',
+    actorId: (p.get('actorId') ?? '').trim(),
+    withdrawalId: (p.get('withdrawalId') ?? '').trim(),
+    walletId: (p.get('walletId') ?? '').trim(),
+    from: validDay(p.get('from') ?? '') ? (p.get('from') as string) : '',
+    to: validDay(p.get('to') ?? '') ? (p.get('to') as string) : '',
+  };
+}
+
+/** Query string ← filters (only non-empty values), without the leading "?". */
+export function filtersToSearch(f: AuditFilters): string {
+  const p = new URLSearchParams();
+  for (const k of ['group', 'actorId', 'withdrawalId', 'walletId', 'from', 'to'] as const) {
+    if (f[k]) p.set(k, f[k]);
+  }
+  return p.toString();
+}
+
+export function hasFilters(f: AuditFilters): boolean {
+  return Object.values(f).some(v => v !== '');
+}
+
+export type AuditQuery = {
+  walletId?: string;
+  withdrawalId?: string;
+  actorId?: string;
+  types?: string;
+  from?: string;
+  to?: string;
+  cursor?: number;
+  limit: number;
+};
+
+export const PAGE_SIZE = 50;
+
+/** The zinc query for these filters; cursor is the previous page's nextCursor. */
+export function buildQuery(f: AuditFilters, cursor?: number | null, limit = PAGE_SIZE): AuditQuery {
+  const q: AuditQuery = { limit };
+  if (f.walletId) q.walletId = f.walletId;
+  if (f.withdrawalId) q.withdrawalId = f.withdrawalId;
+  if (f.actorId) q.actorId = f.actorId;
+  if (f.group) q.types = groupTypes(f.group).join(',');
+  const from = sgtDayStartIso(f.from);
+  if (from) q.from = from;
+  const to = sgtDayEndExclusiveIso(f.to);
+  if (to) q.to = to;
+  if (cursor != null) q.cursor = cursor;
+  return q;
+}
+
+// ---------------------------------------------------------------- paging
+
+/** Whether a (possibly older zinc) answer row belongs to the chosen group — zinc filters too; this is the safety net. */
+export function inGroup(e: Pick<AdminAuditEventRes, 'type'>, group: AuditGroup | ''): boolean {
+  return group === '' || groupOf(e.type) === group;
+}
+
+/** Append the next page below the loaded ones; a row seen twice (a concurrent write shifted a page) is kept once. */
+export function appendPage(
+  loaded: AdminAuditEventRes[],
+  page: AdminAuditEventRes[],
+  group: AuditGroup | '' = '',
+): AdminAuditEventRes[] {
+  const seen = new Set(loaded.map(e => e.id));
+  const out = [...loaded];
+  for (const e of page) {
+    if (seen.has(e.id) || !inGroup(e, group)) continue;
+    seen.add(e.id);
+    out.push(e);
+  }
+  return out;
+}
+
+/** The cursor of the next page, or null when this was the last one. */
+export function nextCursorOf(page: { nextCursor?: number | null } | null | undefined): number | null {
+  return page?.nextCursor ?? null;
+}
+
+// ---------------------------------------------------------------- details
+
+/** details as sorted [key, value] pairs, nulls shown as "—"; raw (ids and enum words only). */
+export function detailRows(details: Record<string, string | null> | null | undefined): [string, string][] {
+  return Object.entries(details ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => [k, v == null || v === '' ? '—' : v]);
+}
+
+// ---------------------------------------------------------------- deep links
+
+/** Link to the audit trail pre-filtered (other pages show it to owners only). */
+export function auditHref(f: Partial<AuditFilters>): string {
+  const qs = filtersToSearch({ ...EMPTY_FILTERS, ...f });
+  return qs ? `/audit?${qs}` : '/audit';
+}
+
+// ---------------------------------------------------------------- validation
+
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What would make zinc answer 400 for these filters, caught before asking: a non-GUID id, or From after To. */
+export function filterProblem(f: AuditFilters): 'badId' | 'badRange' | null {
+  if ((f.withdrawalId && !GUID.test(f.withdrawalId)) || (f.walletId && !GUID.test(f.walletId))) return 'badId';
+  if (f.from && f.to && f.from > f.to) return 'badRange'; // yyyy-MM-dd compares as text
+  return null;
+}

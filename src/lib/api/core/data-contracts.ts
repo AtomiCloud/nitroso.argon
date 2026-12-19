@@ -2069,3 +2069,46 @@ export interface GrantRoleReq {
   role: string;
   reason?: string | null;
 }
+
+/**
+ * HAND-ADDED (zinc admin audit trail, !A162) — one immutable row of the
+ * owner-only admin money audit trail. Rows hold ids, amounts and enum words;
+ * `reason` is the admin's own note. `type` is an open set (new event types ship
+ * with zinc): argon renders unknown types by their raw name.
+ */
+export interface AdminAuditEventRes {
+  id: string;
+  /** @format int64 */
+  seq: number;
+  /** @format date-time */
+  occurredAt: string;
+  /** the JWT subject of whoever acted */
+  actorId: string;
+  /** admin | tin | user | system */
+  actorKind: string;
+  type: string;
+  outcome: string;
+  walletId?: string | null;
+  userId?: string | null;
+  withdrawalId?: string | null;
+  legId?: string | null;
+  ledgerTransactionId?: string | null;
+  subjectId?: string | null;
+  subjectKind?: string | null;
+  /** @format double */
+  amount?: number | null;
+  /** @format double */
+  fee?: number | null;
+  /** credit | debit | none */
+  direction: string;
+  reason?: string | null;
+  beneficiaryHash?: string | null;
+  details: Record<string, string | null>;
+}
+
+/** HAND-ADDED (zinc admin audit trail): one newest-first page, keyset paged. */
+export interface AdminAuditPageRes {
+  items: AdminAuditEventRes[];
+  /** pass back as `cursor` for the next page; null/absent on the last page @format int64 */
+  nextCursor?: number | null;
+}
