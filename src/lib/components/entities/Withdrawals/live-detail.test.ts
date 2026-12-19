@@ -38,6 +38,7 @@ vi.mock('../../../../store', async () => {
 
 const { default: Withdrawal } = await import('./Withdrawal.svelte');
 const { default: ApprovePieces } = await import('./pieces/ApprovePiecesWithdrawal.svelte');
+const liveStatus = await import('./live-status');
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
 const mount = (props: Record<string, unknown>) => {
@@ -177,7 +178,8 @@ describe('legacy withdrawal detail', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     await flush();
     expect(q('live-hint')).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(3_000);
+    // the failed read doubled the wait: 6 s
+    await vi.advanceTimersByTimeAsync(6_000);
     await flush();
     expect(q('live-hint')).not.toBeNull();
     await vi.advanceTimersByTimeAsync(3_000);
@@ -265,5 +267,102 @@ describe('Approve stays locked; only the words change', () => {
     link.click();
     await flush();
     expect(m.detail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('stale reads, refused reads, and the lock', () => {
+  const { noteAction } = liveStatus;
+  const refused = (status: number) => Object.assign(new Error(`http ${status}`), { status });
+
+  it('a read that an action overtook is dropped; the next one is applied', async () => {
+    let release: (v: unknown) => void = () => {};
+    m.detail.mockReturnValueOnce(new Promise(r => (release = r)));
+    m.detail.mockResolvedValue({ ok: true, data: legacy('Completed') });
+    mount({ withdrawal: legacy('Processing'), admin: false });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    // an action (Reject, Cancel, …) ran while that read was out
+    noteAction();
+    release({ ok: true, data: legacy('Completed') });
+    await flush();
+    expect(q('live-hint')).not.toBeNull();
+    // the very next poll is fresh and is applied
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flush();
+    expect(q('live-hint')).toBeNull();
+    expect(text()).toContain('Completed');
+  });
+
+  it.each([401, 403, 404])('a %i stops the live updates and offers "Refresh now", which still works', async status => {
+    m.detail.mockRejectedValue(refused(status));
+    mount({ withdrawal: legacy('Processing'), admin: false });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flush();
+    expect(q('live-stalled')).not.toBeNull();
+    expect(text()).toContain('Live updates paused');
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+
+    m.detail.mockReset();
+    m.detail.mockResolvedValue({ ok: true, data: legacy('Completed') });
+    (q('live-refresh') as HTMLButtonElement).click();
+    await flush();
+    await flush();
+    expect(q('live-stalled')).toBeNull();
+    expect(q('live-hint')).toBeNull();
+    expect(text()).toContain('Completed');
+  });
+
+  it('a server error backs off instead of hammering: 3 s, then 6 s, then 12 s', async () => {
+    m.detail.mockRejectedValue(refused(503));
+    mount({ withdrawal: legacy('Processing'), admin: false });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5_999);
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(m.detail).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(m.detail).toHaveBeenCalledTimes(3);
+  });
+
+  it('Pieces: a fresh read the existing policy accepts releases a waiting Approve lock; Approve is open again', async () => {
+    const stuck = piecesProcessing();
+    stuck.principal.id = `${stuck.principal.id}-lock-1`;
+    const safe = structuredClone(WITHDRAWALS[WID.mixed]());
+    safe.principal.id = stuck.principal.id;
+    // a lock waiting for a fresh read (e.g. after a reload)
+    sessionStorage.setItem(`withdrawal-approval-unresolved:${stuck.principal.id}`, '1');
+    m.detail.mockResolvedValue({ ok: true, data: safe });
+    mount({ withdrawal: stuck, admin: true });
+    await flush();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flush();
+    await flush();
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    expect(q('approval-notice')).toBeNull();
+    const trigger = [...document.querySelectorAll('button')].find(
+      b => b.textContent?.trim() === 'Auto approve (Airwallex)',
+    );
+    expect(trigger).toBeTruthy();
+    expect(trigger!.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('Pieces: a fresh read that does NOT pass the policy leaves the lock in place', async () => {
+    const stuck = piecesProcessing();
+    stuck.principal.id = `${stuck.principal.id}-lock-2`;
+    // still being sent, and not finished: nothing to pay, so the existing policy keeps Approve closed
+    const still = structuredClone(stuck);
+    sessionStorage.setItem(`withdrawal-approval-unresolved:${stuck.principal.id}`, '1');
+    m.detail.mockResolvedValue({ ok: true, data: still });
+    mount({ withdrawal: stuck, admin: true });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await flush();
+    await flush();
+    const trigger = [...document.querySelectorAll('button')].find(b => b.textContent?.includes('Pay remaining'));
+    expect(trigger?.hasAttribute('disabled')).toBe(true);
+    // judged by the existing policy and kept closed, with its own reason shown
+    expect(q('approve-blocked-reason')).not.toBeNull();
   });
 });

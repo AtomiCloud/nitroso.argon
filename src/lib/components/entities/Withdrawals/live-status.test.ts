@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { WithdrawalPrincipalRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
-import type { ApprovalState } from './approval';
+import { get } from 'svelte/store';
+import {
+  ApprovalSafety,
+  approvalStateFor,
+  approvalStates,
+  canApproveWithdrawal,
+  type ApprovalState,
+  type ApprovalStorage,
+} from './approval';
+import { piecesApprovalPolicy } from './pieces/legs';
 import {
   SENDING_NOTICE,
   UNKNOWN_NOTICE,
+  actionEpoch,
   approvalNotice,
+  noteAction,
+  rejudgeLockFromPoll,
   piecesInFlight,
   principalInFlight,
   validFreshPrincipal,
@@ -185,5 +197,179 @@ describe('fresh payload validation', () => {
   it('rejects a partial row', () => {
     expect(validFreshPrincipal({ id: 'w-1' }, 'w-1')).toBeNull();
     expect(validFreshPrincipal(undefined, 'w-1')).toBeNull();
+  });
+});
+
+describe('approvalNotice: a "ready" lock whose data does not prove Approve is safe (legacy)', () => {
+  const base = { state: 'ready' as const, inFlight: false, ambiguous: false };
+
+  it('stays silent only while the data proves it safe (or canApprove is not given)', () => {
+    expect(approvalNotice(base)).toBeNull();
+    expect(approvalNotice({ ...base, canApprove: true })).toBeNull();
+  });
+
+  it('is red (with its Refresh link) when ready but not provably safe: it must never be a silent disabled Approve', () => {
+    expect(approvalNotice({ ...base, canApprove: false })).toEqual(UNKNOWN_NOTICE);
+    expect(approvalNotice({ ...base, canApprove: false, ambiguous: true })).toEqual(UNKNOWN_NOTICE);
+  });
+
+  it('is calm when that data genuinely shows a normal in-flight payout', () => {
+    expect(approvalNotice({ ...base, canApprove: false, inFlight: true })).toEqual(SENDING_NOTICE);
+  });
+
+  it('a real Pending row with a payout that is not definitively failed is "ready but not safe"', () => {
+    const row = legacy('Pending', {
+      payout: {
+        fee: 0,
+        reconcileAttempts: 0,
+        attempt: 1,
+        definitivelyFailed: false,
+        postSettlementFailure: false,
+        gatewayStatus: 'PROCESSING',
+      },
+    });
+    expect(canApproveWithdrawal(row.principal)).toBe(false);
+    expect(
+      approvalNotice({
+        state: 'ready',
+        inFlight: withdrawalInFlight(row),
+        ambiguous: withdrawalAmbiguous(row),
+        canApprove: canApproveWithdrawal(row.principal),
+      }),
+    ).toEqual(UNKNOWN_NOTICE);
+  });
+
+  it('submitting is still silent', () => {
+    expect(approvalNotice({ ...base, state: 'submitting', canApprove: false })).toBeNull();
+  });
+});
+
+describe('rejudgeLockFromPoll: a poll feeds a fresh read through the EXISTING policy', () => {
+  const memory = (): ApprovalStorage => {
+    const d = new Map<string, string>();
+    return { getItem: k => d.get(k) ?? null, setItem: (k, v) => void d.set(k, v), removeItem: k => void d.delete(k) };
+  };
+  let seq = 0;
+  const unique = (w: WithdrawalRes): WithdrawalRes => {
+    const c = structuredClone(w);
+    c.principal.id = `${w.principal.id}-rejudge-${++seq}`;
+    return c;
+  };
+  // every live leg is being sent: nothing is left to pay, so the policy must keep Approve closed
+  const allLegsSending = (): WithdrawalRes => {
+    const w = unique(pieces(WID.mixed));
+    w.principal.status.status = 'Processing';
+    for (const l of w.legs!) if (!l.absorbedByFee) l.status = 'Processing';
+    return w;
+  };
+  const lock = (storage: ApprovalStorage, id: string) => storage.setItem(`withdrawal-approval-unresolved:${id}`, '1');
+  const stateOf = (id: string, storage: ApprovalStorage) => approvalStateFor(id, get(approvalStates), storage);
+  const settle = () => new Promise(r => setTimeout(r, 0));
+
+  it('Pieces: releases an unknown lock only when the fresh read passes the pieces policy', async () => {
+    const storage = memory();
+    const safe = unique(pieces(WID.mixed));
+    lock(storage, safe.principal.id);
+    expect(stateOf(safe.principal.id, storage)).toBe('unknown');
+    rejudgeLockFromPoll(safe, storage);
+    await settle();
+    expect(stateOf(safe.principal.id, storage)).toBe('ready');
+  });
+
+  it('Pieces: a read that still shows a leg in flight keeps it locked (blocked)', async () => {
+    const storage = memory();
+    const busy = allLegsSending();
+    lock(storage, busy.principal.id);
+    rejudgeLockFromPoll(busy, storage);
+    await settle();
+    expect(stateOf(busy.principal.id, storage)).toBe('blocked');
+  });
+
+  it('Pieces: an unverified read never releases it', async () => {
+    const storage = memory();
+    const unverified = unique(pieces(WID.unverified));
+    lock(storage, unverified.principal.id);
+    rejudgeLockFromPoll(unverified, storage);
+    await settle();
+    expect(stateOf(unverified.principal.id, storage)).not.toBe('ready');
+  });
+
+  it('Pieces: a blocked lock is released once the read is safe, and not before', async () => {
+    const storage = memory();
+    const busy = allLegsSending();
+    lock(storage, busy.principal.id);
+    rejudgeLockFromPoll(busy, storage);
+    await settle();
+    expect(stateOf(busy.principal.id, storage)).toBe('blocked');
+    const back = structuredClone(pieces(WID.mixed));
+    back.principal.id = busy.principal.id;
+    rejudgeLockFromPoll(back, storage);
+    await settle();
+    expect(stateOf(back.principal.id, storage)).toBe('ready');
+  });
+
+  it('never touches a lock that is submitting or refreshing, or one that is already ready', async () => {
+    const storage = memory();
+    const w = unique(pieces(WID.mixed));
+    const safety = new ApprovalSafety<WithdrawalRes>(w.principal.id, storage, piecesApprovalPolicy);
+    expect(safety.begin(w)).toBe(true);
+    expect(stateOf(w.principal.id, storage)).toBe('submitting');
+    rejudgeLockFromPoll(w, storage);
+    await settle();
+    expect(stateOf(w.principal.id, storage)).toBe('submitting');
+
+    const ready = unique(pieces(WID.mixed));
+    const unsafe = structuredClone(ready);
+    unsafe.principal.status.status = 'Processing';
+    rejudgeLockFromPoll(unsafe, storage);
+    await settle();
+    expect(stateOf(ready.principal.id, storage)).toBe('ready');
+  });
+
+  it('legacy: releases only when the fresh row proves the payout is retired', async () => {
+    const storage = memory();
+    const id = 'legacy-rejudge-1';
+    lock(storage, id);
+    const live = legacy('Pending', {
+      id,
+      payout: { fee: 0, reconcileAttempts: 0, attempt: 1, definitivelyFailed: false, postSettlementFailure: false },
+    });
+    rejudgeLockFromPoll(live, storage);
+    await settle();
+    expect(stateOf(id, storage)).toBe('blocked');
+    const failed = legacy('Pending', {
+      id,
+      payout: {
+        fee: 0,
+        reconcileAttempts: 0,
+        attempt: 1,
+        definitivelyFailed: true,
+        postSettlementFailure: false,
+        gatewayStatus: 'FAILED',
+      },
+    });
+    rejudgeLockFromPoll(failed, storage);
+    await settle();
+    expect(stateOf(id, storage)).toBe('ready');
+    // and a post-settlement failure never releases it
+    const id2 = 'legacy-rejudge-2';
+    lock(storage, id2);
+    rejudgeLockFromPoll(
+      legacy('Pending', {
+        id: id2,
+        payout: { fee: 0, reconcileAttempts: 0, attempt: 1, definitivelyFailed: false, postSettlementFailure: true },
+      }),
+      storage,
+    );
+    await settle();
+    expect(stateOf(id2, storage)).not.toBe('ready');
+  });
+});
+
+describe('actionEpoch', () => {
+  it('moves on every noted action, so a poll started before it can be recognised as stale', () => {
+    const before = actionEpoch();
+    noteAction();
+    expect(actionEpoch()).toBe(before + 1);
   });
 });

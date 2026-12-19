@@ -15,7 +15,7 @@
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
     import {ApprovalSafety, approvalStates, approvalStateFor, canApproveWithdrawal, confirmedApprovalResponse} from "./approval";
-    import {approvalNotice, principalInFlight, withdrawalAmbiguous} from "./live-status";
+    import {approvalNotice, noteAction, principalInFlight, withdrawalAmbiguous} from "./live-status";
     import ApprovalNotice from "./ApprovalNotice.svelte";
     import {createEventDispatcher} from "svelte";
     import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
@@ -39,7 +39,10 @@
         inFlight: principalInFlight(withdrawal),
         ambiguous: withdrawalAmbiguous({principal: withdrawal}),
         localFailure,
+        // ready but not provably safe is still a locked Approve: it must say so and offer the refresh
+        canApprove: canApproveWithdrawal(withdrawal),
     });
+    $: if (approvalState === 'ready') localFailure = false;
 
     async function refreshStatus() {
         const reload = safety.refresh(async () => {
@@ -59,7 +62,9 @@
 
     // the manual fallback: re-reads the withdrawal and tells the admin how it went
     async function refreshNow() {
+        noteAction();
         const fresh = await refreshStatus();
+        noteAction();
         if (fresh) toast.info($_('withdrawals.approve.refreshed', { locale: $lang }));
         else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
     }
@@ -127,6 +132,7 @@
         if (!canSubmit) return;
         if (!safety.begin(withdrawal)) return;
         submitting = true;
+        noteAction();
         const body = payNow ? { payeeName: normalizePayeeName(payeeName) } : undefined;
         await toResult(() => $api.vWithdrawalApproveCreate(withdrawal.id, "1.0", body
         ), $_('withdrawals.approve.failed', { locale: $lang })).match({
@@ -195,6 +201,7 @@
             }
         })
         submitting = false;
+        noteAction();
     }
 </script>
 <Dialog.Root bind:open={dialogOpen} {onOpenChange}>

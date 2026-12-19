@@ -1,8 +1,16 @@
 import type { WithdrawalPrincipalRes, WithdrawalRes } from '$lib/api/core/data-contracts';
-import type { ApprovalState } from './approval';
-import { isPiecesFlow, parseWithdrawalPrincipal } from './approval';
+import { get } from 'svelte/store';
+import {
+  ApprovalSafety,
+  approvalStateFor,
+  approvalStates,
+  isPiecesFlow,
+  parseWithdrawalPrincipal,
+  type ApprovalState,
+  type ApprovalStorage,
+} from './approval';
 import { payoutStage } from './payout';
-import { legPayoutStage, legsOf, parsePiecesWithdrawal } from './pieces/legs';
+import { legPayoutStage, legsOf, parsePiecesWithdrawal, piecesApprovalPolicy } from './pieces/legs';
 
 /**
  * Pure predicates for the live status of a withdrawal and the wording of the approval notice.
@@ -79,12 +87,18 @@ export interface ApprovalNoticeInput {
   localFailure?: boolean;
   /** zinc ACCEPTED our approve call (2xx) and we are reading the result back */
   accepted?: boolean;
+  /**
+   * Legacy only: does the data prove another payment is safe (canApproveWithdrawal)? A lock that is already
+   * "ready" but whose data does NOT prove it is still a locked Approve, so it still needs a word. Default true.
+   */
+  canApprove?: boolean;
 }
 
 /**
  * Which note sits under a locked Approve, or null when there is nothing to say.
  *
- * - ready / submitting: nothing (the button itself shows the progress).
+ * - submitting, or ready with data that proves Approve is safe: nothing (the button itself shows the progress).
+ *   Ready but NOT provably safe (`canApprove === false`) is a locked Approve like any other.
  * - calm "Sending to the bank… updates automatically": a NORMAL in-flight payout, i.e. zinc's data shows it
  *   moving and nothing is ambiguous, or zinc just accepted our approve and we are reading it back.
  * - red "Status unknown": everything else, in particular ambiguous data, a local failure whose outcome we have
@@ -93,7 +107,8 @@ export interface ApprovalNoticeInput {
  * It only chooses words and colour: the lock itself stays exactly as ApprovalSafety left it.
  */
 export function approvalNotice(i: ApprovalNoticeInput): ApprovalNotice | null {
-  if (i.state === 'ready' || i.state === 'submitting') return null;
+  if (i.state === 'submitting') return null;
+  if (i.state === 'ready' && i.canApprove !== false) return null;
   if (i.ambiguous || i.localFailure) return UNKNOWN_NOTICE;
   if (i.inFlight) return SENDING_NOTICE;
   if (i.accepted && (i.state === 'unknown' || i.state === 'refreshing')) return SENDING_NOTICE;
@@ -116,4 +131,31 @@ export function validFreshWithdrawal(value: unknown, id: string): WithdrawalRes 
 export function validFreshPrincipal(value: unknown, id: string): WithdrawalPrincipalRes | null {
   const p = parseWithdrawalPrincipal(value);
   return p && p.id === id ? p : null;
+}
+
+/**
+ * A counter of user actions (approve, reject, cancel, refresh, …). A poll remembers the value when it starts and
+ * throws its answer away if it changed: an action that ran while the read was out makes that read stale.
+ */
+let actionEpochValue = 0;
+export const actionEpoch = (): number => actionEpochValue;
+export const noteAction = (): void => {
+  actionEpochValue++;
+};
+
+/**
+ * A poll just applied a fresh, validated read. If the Approve lock is waiting on exactly such a read
+ * (unknown / blocked / complete; never while submitting or refreshing), judge it the same way the manual
+ * "Refresh now" does: the existing policy, nothing looser. It releases the lock only if that policy says
+ * this read proves another payment is safe, and otherwise leaves it locked (blocked / unknown).
+ */
+export function rejudgeLockFromPoll(fresh: WithdrawalRes, storage?: ApprovalStorage | null): void {
+  const id = fresh.principal.id;
+  const state = approvalStateFor(id, get(approvalStates), storage);
+  if (state !== 'unknown' && state !== 'blocked' && state !== 'complete') return;
+  if (isPiecesFlow(fresh.principal)) {
+    void new ApprovalSafety<WithdrawalRes>(id, storage, piecesApprovalPolicy).refresh(async () => fresh);
+  } else {
+    void new ApprovalSafety<WithdrawalPrincipalRes>(id, storage).refresh(async () => fresh.principal);
+  }
 }

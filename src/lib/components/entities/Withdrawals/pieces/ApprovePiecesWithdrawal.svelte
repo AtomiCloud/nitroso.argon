@@ -22,12 +22,12 @@
     import {ApprovalSafety, approvalStates, approvalStateFor} from "../approval";
     import {maskPayNow, normalizePayeeName, validatePayeeName} from "../payout";
     import {callPieces} from "./call";
-    import {attemptLegOf, legStarted, readApproveAttempt, writeApproveAttempt, type AttemptLeg} from "./approve-attempt";
+    import {attemptLegOf, attemptUnresolved, legStarted, readApproveAttempt, writeApproveAttempt, type AttemptLeg} from "./approve-attempt";
     import {isLegLocked, legLockKey, legLocks} from "./leg-actions";
     import {CARD_UNKNOWN_KEY} from "./badges";
-    import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
+    import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, isExecutableLeg, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {describeProblem, type ProblemLike} from "./problem";
-    import {approvalNotice, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
+    import {approvalNotice, noteAction, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
     import ApprovalNotice from "../ApprovalNotice.svelte";
 
     export let withdrawal: WithdrawalRes;
@@ -38,6 +38,8 @@
 
     let dialogOpen = false;
     let submitting = false;
+    // releasing an unresolved attempt (confirm → re-read): its button stays on screen, busy, until it is done
+    let releasing = false;
 
     $: approvalState = approvalStateFor(id, $approvalStates);
     $: availability = piecesApproveAvailability(withdrawal, approvalState);
@@ -48,10 +50,18 @@
     // zinc ACCEPTED the call and we are reading the result back: calm, the lock stays until the read is done
     let acceptedReading = false;
     // only the WORDS depend on this; the lock itself is still ApprovalSafety's
+    // an earlier approve attempt whose legs do not show started in this snapshot: we do not know what it did, however
+    // much ELSE is in flight (e.g. another leg that is being sent)
+    const attemptIsUnsettled = (w: WithdrawalRes, _state: string): boolean => {
+        const a = readApproveAttempt(id);
+        return a !== null && attemptUnresolved(w, a, l => isExecutableLeg(l));
+    };
+    $: attemptUnsettled = attemptIsUnsettled(withdrawal, approvalState);
+    $: if (approvalState === 'ready') { localFailure = false; acceptedReading = false; }
     $: notice = approvalNotice({
         state: approvalState,
         inFlight: withdrawalInFlight(withdrawal),
-        ambiguous: withdrawalAmbiguous(withdrawal),
+        ambiguous: withdrawalAmbiguous(withdrawal) || (!acceptedReading && attemptUnsettled),
         localFailure,
         accepted: acceptedReading,
     });
@@ -119,7 +129,7 @@
     // the durable evidence of an attempt lives in approve-attempt.ts and is enforced by the approval policy itself
     const hasOpenAttempt = (_w: WithdrawalRes, state: string): boolean =>
         (state === 'unknown' || state === 'blocked') && readApproveAttempt(id) !== null;
-    $: attemptOpen = hasOpenAttempt(withdrawal, approvalState);
+    $: attemptOpen = releasing || hasOpenAttempt(withdrawal, approvalState);
 
     async function refreshStatus(): Promise<WithdrawalRes | null> {
         const fresh = await safety.refresh(load);
@@ -135,16 +145,25 @@
 
     // the manual fallback: re-reads the withdrawal and tells the admin how it went
     async function refreshNow() {
+        noteAction();
         const fresh = await refreshStatus();
+        noteAction();
         if (fresh) toast.info($_('withdrawals.approve.refreshed', {locale: $lang}));
         else toast.error($_('withdrawals.approve.refreshFailed', {locale: $lang}));
     }
 
     // the operator confirms the previous attempt did not go through: the only way to re-open Approve on an unchanged snapshot
     async function releaseAttempt() {
+        if (releasing) return;
         if (!window.confirm($_('withdrawals.pieces.approve.releaseConfirm', {locale: $lang}))) return;
+        releasing = true;
+        noteAction();
         writeApproveAttempt(id, null);
-        await refreshStatus();
+        const fresh = await refreshStatus();
+        releasing = false;
+        noteAction();
+        if (fresh) toast.info($_('withdrawals.pieces.approve.released', {locale: $lang}));
+        else toast.error($_('withdrawals.approve.refreshFailed', {locale: $lang}));
     }
 
     async function approve() {
@@ -159,6 +178,7 @@
         if (!safety.begin(withdrawal)) return;
         writeApproveAttempt(id, {legs: review.evidence});
         submitting = true;
+        noteAction();
         // the reviewed legs always travel with the request: zinc answers 409 legs_changed (nothing executed) on a mismatch
         const reviewedNow = review;
         // v1.12: no payeeName override for a Pieces approve (the name is fixed through the details first);
@@ -173,8 +193,12 @@
         acceptedReading = accepted;
         localFailure = !accepted;
         const fresh = await refreshStatus();
+        noteAction();
         // a read-back that failed leaves us without evidence: no calm "sending" note then
-        if (!fresh) acceptedReading = false;
+        if (!fresh) {
+            acceptedReading = false;
+            localFailure = true;
+        }
         submitting = false;
         if (accepted) {
             // trust only the fresh GET, and only for the reviewed legs (re-sent ones aside): each must show a start (status moved on, or a refund / payout now exists)
@@ -204,7 +228,10 @@
             {#if needsStatusRefresh && notice}
                 <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
                     {#if attemptOpen}
-                        <Button variant="outline" size="sm" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+                        <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
+                            {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                            {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
+                        </Button>
                     {/if}
                 </ApprovalNotice>
             {/if}
@@ -281,7 +308,10 @@
     {#if needsStatusRefresh && notice && !dialogOpen}
         <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
             {#if attemptOpen}
-                <Button variant="outline" size="sm" on:click={releaseAttempt} data-testid="release-approve">{$_('withdrawals.pieces.approve.release', {locale: $lang})}</Button>
+                <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
+                    {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                    {$_(releasing ? 'actions.releasing' : 'withdrawals.pieces.approve.release', {locale: $lang})}
+                </Button>
             {/if}
         </ApprovalNotice>
     {/if}

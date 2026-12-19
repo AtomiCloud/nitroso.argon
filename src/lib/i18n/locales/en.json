@@ -1817,7 +1817,8 @@
       "statusUnknown": "Status unknown — refresh before approving again.",
       "sendingToBank": "Sending to the bank… updates automatically",
       "refreshed": "Status refreshed.",
-      "refreshFailed": "Could not refresh the status. Try again."
+      "refreshFailed": "Could not refresh the status. Try again.",
+      "liveStalled": "Live updates paused."
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -2148,6 +2149,7 @@
         "arn": "Bank reference (ARN):",
         "release": "I confirm it was not done: unlock",
         "releaseConfirm": "Only unlock if you are sure the first attempt was NOT completed (nothing was sent or paid). Otherwise you may pay twice. Unlock anyway?",
+        "lockReleased": "Lock released.",
         "claimManual": "Claim for manual payment",
         "claimConfirm": "Claiming stops the automatic return of {amount} to the wallet, so you can pay it by hand. Only claim a leg you will pay.",
         "claimNote": "Why are you paying this by hand? (required)",
@@ -2184,7 +2186,8 @@
         "partial": "Some legs started and some did not. Refresh and review before pressing again.",
         "sendsTo": "Sends {net} by PayNow to {name} ({phone}) now.",
         "release": "I confirm it was not sent: unlock",
-        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed: no refund was requested and no new PayNow transfer attempt was created (a retried payout counts too). Otherwise a payment may be repeated. Unlock anyway?"
+        "releaseConfirm": "Only unlock if you are sure the last Approve was NOT processed: no refund was requested and no new PayNow transfer attempt was created (a retried payout counts too). Otherwise a payment may be repeated. Unlock anyway?",
+        "released": "Attempt released. The status was re-read."
       },
       "approveBlocked": {
         "invalid": "The withdrawal data could not be read. Refresh the status.",

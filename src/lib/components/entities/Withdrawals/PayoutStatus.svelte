@@ -9,6 +9,7 @@
     import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatDateTime} from "$lib/i18n";
     import {
         canRefreshPayout,
@@ -35,6 +36,7 @@
     async function refresh() {
         if (refreshing) return;
         refreshing = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalReconcileCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.reconcile.failed', {locale: $lang})).match({
             ok: () => {
@@ -47,6 +49,7 @@
             }
         })
         refreshing = false;
+        noteAction();
     }
 </script>
 

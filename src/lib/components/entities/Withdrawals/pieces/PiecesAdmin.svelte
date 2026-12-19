@@ -14,6 +14,7 @@
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "../live-status";
     import {lang, formatDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
@@ -35,6 +36,7 @@
     async function resync() {
         if (!canResync) return;
         syncing = true;
+        noteAction();
         const id = withdrawal.principal.id;
         const r = await callPieces(() => $api.vWithdrawalSyncCreate(id, "1.0"), $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
         // a re-sync only counts when it answers with a valid withdrawal of THIS id
@@ -63,6 +65,7 @@
             toast.error((r.kind === 'problem' ? r.problem.detail : null) ?? $_('withdrawals.pieces.admin.resyncFailed', {locale: $lang}));
         }
         syncing = false;
+        noteAction();
     }
 </script>
 

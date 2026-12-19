@@ -11,6 +11,7 @@
     import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -32,6 +33,7 @@
     async function forceComplete() {
         if (submitting) return;
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalCompletePayoutCreate(withdrawal.id, "1.0"
         ), $_('withdrawals.rmi.forceComplete.failed', { locale: $lang })).match({
             ok: () => {
@@ -45,6 +47,7 @@
             }
         })
         submitting = false;
+        noteAction();
     }
 </script>
 {#if confirmationNumber}

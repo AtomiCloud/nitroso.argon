@@ -19,6 +19,7 @@
     import {isCardRefund} from "./withdrawal";
     import {isPiecesFlow} from "./approval";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
@@ -66,6 +67,7 @@
 
     async function rejectWithdrawal(note: string) {
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalRejectCreate(withdrawal.id, "1.0", {note}
         ), $_('withdrawals.reject.failed', { locale: $lang })).match({
             ok: () => {
@@ -79,6 +81,7 @@
             }
         })
         submitting = false;
+        noteAction();
     }
 
 

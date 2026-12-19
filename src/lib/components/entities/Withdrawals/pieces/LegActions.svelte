@@ -6,7 +6,7 @@
      * Approve: after any unclear outcome the leg stays locked until a fresh GET
      * of the withdrawal has been read.
      */
-    import {createEventDispatcher} from "svelte";
+    import {createEventDispatcher, tick} from "svelte";
     import {Button, buttonVariants} from "$lib/components/ui/button";
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
@@ -23,6 +23,7 @@
     import {Textarea} from "$lib/components/ui/textarea";
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {describeProblem, isDefinitiveRejection, type ProblemLike} from "./problem";
+    import {noteAction} from "../live-status";
 
     type CallResult = {ok: boolean; problem?: ProblemLike};
 
@@ -115,6 +116,7 @@
             return;
         }
         busy = true;
+        noteAction();
         busyAction = action;
         unclear = false;
         let shown: ProblemLike | null = null;
@@ -131,6 +133,7 @@
             reached,
         );
         busy = false;
+        noteAction();
         busyAction = null;
         if (result === 'done') {
             toast.info($_(DONE_KEY[action], {locale: $lang}));
@@ -191,8 +194,18 @@
     }
 
     // the admin confirms the first attempt did not go through (or was not made): the only way to lift an unchanged lock
-    function releaseManually() {
-        if (window.confirm($_('withdrawals.pieces.leg.releaseConfirm', {locale: $lang}))) releaseLegLock(legLockKey(wid, leg.id));
+    let releasingLock = false;
+    async function releaseManually() {
+        if (releasingLock) return;
+        if (!window.confirm($_('withdrawals.pieces.leg.releaseConfirm', {locale: $lang}))) return;
+        releasingLock = true;
+        noteAction();
+        // let the spinner paint before the lock (and this whole panel) goes away
+        await tick();
+        releaseLegLock(legLockKey(wid, leg.id));
+        releasingLock = false;
+        noteAction();
+        toast.info($_('withdrawals.pieces.leg.lockReleased', {locale: $lang}));
     }
 </script>
 
@@ -317,7 +330,10 @@
                     {#if resolving}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
                     {$_(resolving ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
                 </Button>
-                <Button variant="outline" size="sm" class="self-start" on:click={releaseManually} data-testid="release-leg-lock">{$_('withdrawals.pieces.leg.release', {locale: $lang})}</Button>
+                <Button variant="outline" size="sm" class="self-start" on:click={releaseManually} disabled={releasingLock} data-testid="release-leg-lock">
+                    {#if releasingLock}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                    {$_(releasingLock ? 'actions.releasing' : 'withdrawals.pieces.leg.release', {locale: $lang})}
+                </Button>
             </div>
         {:else if unclear}
             <p role="status" class="text-sm text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>

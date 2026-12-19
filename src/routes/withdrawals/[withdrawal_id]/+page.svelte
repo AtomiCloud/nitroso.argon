@@ -25,6 +25,11 @@
     $: void adopt(data.result);
     async function adopt(result: PageData['result']) {
         const seq = ++loadSeq;
+        // another withdrawal: never keep showing the previous one (and its admin actions) under the new URL
+        if (withdrawal && withdrawal.principal.id !== $page.params.withdrawal_id) {
+            withdrawal = null;
+            loaded = false;
+        }
         const w = await (Res.fromSerial<WithdrawalRes, ProblemDetails>(result)
             .match({
                 ok: (a: WithdrawalRes): WithdrawalRes | null => {
@@ -37,7 +42,8 @@
                 }
             }) satisfies Promise<WithdrawalRes | null>);
         if (seq !== loadSeq) return;
-        if (w) withdrawal = w;
+        // a failed load clears it too
+        withdrawal = w;
         loaded = true;
     }
     const session: any = $page.data.session;
