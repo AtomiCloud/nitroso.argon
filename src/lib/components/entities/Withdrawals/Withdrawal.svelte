@@ -134,7 +134,7 @@
 {#if stalled}
     <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
         {$_('withdrawals.approve.liveStalled', { locale: $lang })}
-        <Button variant="link" size="sm" class="h-auto p-0" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
+        <Button variant="link" size="sm" class="p-0 {admin ? 'h-auto' : 'min-h-11 px-2'}" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
             {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
             {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
         </Button>
@@ -142,7 +142,7 @@
 {/if}
 {#if !admin}
     <!-- the customer sees one full-page status per withdrawal (legacy or Pieces); the live poller above feeds it -->
-    <CustomerWithdrawalStatus bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null}/>
+    <CustomerWithdrawalStatus bind:withdrawal {stalled} currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else if isPiecesFlow(withdrawal.principal)}
     <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
     <PiecesWithdrawal bind:withdrawal {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>

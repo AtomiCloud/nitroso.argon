@@ -2343,6 +2343,7 @@
       },
       "line": {
         "live": "Dikemas kini secara automatik…",
+        "stalled": "Kami sedang menyemak",
         "done": "Selesai · tiada tindakan diperlukan",
         "choice": "Perlukan pilihan anda",
         "waiting": "Kami menyemak setiap pengeluaran sebelum dihantar",
@@ -2389,6 +2390,7 @@
         "refundTo": "ke {card}",
         "statement": "Pada penyata anda sebagai AIRWALLEX",
         "cardDays": "5–10 hari bekerja · pada penyata anda sebagai AIRWALLEX",
+        "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
         "refundSending": "Menghantar bayaran balik ke kad anda",
         "cardRefused": "Bank anda tidak menerima bayaran balik",
         "returning": "Wang anda sedang dipulangkan ke dompet anda",

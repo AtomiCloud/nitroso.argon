@@ -2343,6 +2343,7 @@
       },
       "line": {
         "live": "自动更新中…",
+        "stalled": "我们正在核查",
         "done": "已完成 · 无需操作",
         "choice": "请您选择",
         "waiting": "每笔提款发出前我们都会先审核",
@@ -2389,6 +2390,7 @@
         "refundTo": "退至 {card}",
         "statement": "银行账单上显示为 AIRWALLEX",
         "cardDays": "5–10 个工作日 · 银行账单上显示为 AIRWALLEX",
+        "cardDaysDone": "可能需要 5–10 个工作日才会显示 · 银行账单上显示为 AIRWALLEX",
         "refundSending": "正在把退款发到您的银行卡",
         "cardRefused": "您的银行没有接受这笔退款",
         "returning": "款项正在退回您的钱包",
@@ -2402,7 +2404,7 @@
       "rows": {
         "withdrawn": "提款金额",
         "fee": "手续费",
-        "youReceive": "您将收到",
+        "youReceive": "实收金额",
         "backInWallet": "退回钱包",
         "notCharged": "不收取",
         "refunded": "已退还",

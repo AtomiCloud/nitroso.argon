@@ -3,7 +3,7 @@ import { isPiecesFlow } from './approval';
 import { withdrawalInFlight } from './live-status';
 import { payoutReceiptUrl } from './payout';
 import { cardLabel } from './pieces/badges';
-import { CARD_REFUND_RETURN_STUCK, isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
+import { isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
 import { isCardRefund, withdrawalNet } from './withdrawal';
 
 /**
@@ -148,6 +148,9 @@ function piecesTotals(w: WithdrawalRes): Totals {
     } else if (l.absorbedByFee) {
       // the fee swallowed this leg whole
       fee += c(l.gross) - c(l.net);
+    } else if (l.status === 'SwitchedToPayNow') {
+      // zinc: a switched card leg keeps only its fee here; its net money moved to a PayNow leg
+      fee += c(l.fee);
     } else if (!RETIRED.has(l.status)) {
       fee += c(l.fee);
       net += c(l.net);
@@ -231,24 +234,33 @@ function outcomeOf(w: WithdrawalRes, rail: Rail, t: Totals): Outcome {
   const p = w.principal;
   const status = p.status?.status ?? '';
   if (status === 'Cancel') return 'cancelled';
-  if (status === 'Rejected') return 'rejected';
-  if (status === 'Pending') return 'pending';
   const pieces = isPiecesFlow(p);
   const legs = legsOf(w);
+  // zinc rolls a withdrawal whose EVERY leg went back to the wallet up as Rejected (nothing is kept as fee): that is
+  // the refused card, with its money back in the wallet, not an admin rejection
+  if (status === 'Rejected' && pieces && legs.length > 0 && legs.every(l => l.status === 'ReturnedToWallet')) {
+    return t.consistent ? 'refused' : 'review';
+  }
+  if (status === 'Rejected') return 'rejected';
+  if (status === 'Pending') return 'pending';
   const returned = legs.some(l => l.status === 'ReturnedToWallet');
   // a refusal whose money is on its way back to the wallet: only a SINGLE-source card withdrawal, and only when zinc
   // says so (a failed leg of an older mixed withdrawal is resolved by an admin, it never goes back by itself)
+  // (a STUCK return is parked for a person, who may still mark it paid: that is 'review', never a promise)
   const refusing =
     pieces &&
+    status === 'Processing' &&
     rail === 'card' &&
     withdrawalSource(w)?.kind === 'card' &&
-    (isReturningToWallet(w) || p.manualReason === CARD_REFUND_RETURN_STUCK);
+    isReturningToWallet(w);
   if (status === 'Completed') {
     if (returned) {
       // the amounts must add up before anything is promised about the wallet
       if (!t.consistent) return 'review';
       return t.net != null && t.net > 0 ? 'partial' : 'refused';
     }
+    // pieces money that does not add up is never presented as "received"
+    if (pieces && !t.consistent) return 'review';
     return rail === 'card' ? 'refunded' : rail === 'paynow' ? 'paid' : 'completed';
   }
   if (refusing) return 'returning';
@@ -425,7 +437,7 @@ function cardSteps(w: WithdrawalRes, outcome: Outcome, t: Totals, requestedAt: s
       return [
         requested,
         step('sent', 'done', m(T('refundSent')), sentTo, sentAt),
-        step('back', 'done', m(T('backOnCardDone')), statement, done),
+        step('back', 'done', m(T('backOnCardDone')), m(D('cardDaysDone')), done),
       ];
     case 'refused':
     case 'returning': {
@@ -561,6 +573,7 @@ function heroOf(outcome: Outcome, t: Totals, gross: number): number {
   if (outcome === 'rejected' || outcome === 'cancelled') return gross;
   if (outcome === 'refused') return t.back;
   if (outcome === 'returning') return gross;
+  // the big number is what the customer receives only when the legs add up; otherwise it is the amount withdrawn
   return t.consistent && t.net != null ? t.net : gross;
 }
 
