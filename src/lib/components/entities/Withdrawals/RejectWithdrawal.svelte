@@ -17,6 +17,7 @@
     import Validation from "$lib/components/core/Validation.svelte";
     import {Textarea} from "$lib/components/ui/textarea";
     import {isCardRefund} from "./withdrawal";
+    import {isPiecesFlow} from "./approval";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
 
@@ -93,7 +94,9 @@
             <Dialog.Description>
                 <div class="flex flex-col gap-4">
                     <p class="text-justify py-2">
-                        {#if isCardRefund(withdrawal.record)}
+                        {#if isPiecesFlow(withdrawal)}
+                            {$_('withdrawals.reject.confirmPieces', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
+                        {:else if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.reject.confirmCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
                             {$_('withdrawals.reject.confirm', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: withdrawal.record.payNowNumber } })}

@@ -1814,6 +1814,7 @@
       "title": "拒绝提款",
       "confirm": "您正在拒绝这笔 {amount} 至 PayNow {payNowNumber} 的提款。",
       "confirmCard": "您正在拒绝这笔 {amount} 的银行卡退款提款。",
+      "confirmPieces": "您正在拒绝这笔 {amount} 的提现。款项将退回客户钱包中的原付款。",
       "noteRequired": "请输入备注。",
       "noteTooLong": "备注不能超过 4096 个字符。",
       "success": "已成功拒绝 {amount} 的提款。",
