@@ -24,6 +24,7 @@ vi.mock('../../../../../store', async () => {
 
 const { canCancelPieces, canRejectPieces } = await import('./legs');
 const { default: AdminWithdrawal } = await import('./AdminWithdrawal.svelte');
+const { default: CustomerWithdrawalStatus } = await import('../CustomerWithdrawalStatus.svelte');
 
 const OTHER = 'ffffffff-0000-4000-8000-0000000000ff';
 const w = (id: string): WithdrawalRes => WITHDRAWALS[id]();
@@ -149,5 +150,22 @@ describe('rendered matrix', () => {
   });
   it('parked RMI (failed leg only): admin gets Reject, nobody gets Cancel', async () => {
     expect(await show(w(WID.cardFailed), USER_ID)).toEqual({ reject: true, cancel: false });
+  });
+});
+
+describe('rendered: the customer view', () => {
+  it('customer + own pending: Cancel only, never Reject', async () => {
+    const c = new (CustomerWithdrawalStatus as unknown as new (o: {
+      target: Element;
+      props: Record<string, unknown>;
+    }) => Comp)({
+      target: document.body,
+      props: { withdrawal: pending(), currentUserId: USER_ID },
+    });
+    mounted.push(c);
+    await tick();
+    const labels = [...document.querySelectorAll('button')].map(b => b.textContent?.trim() ?? '');
+    expect(document.querySelector('[data-testid="status-cancel"]')).not.toBeNull();
+    expect(labels.some(l => /^Reject/.test(l))).toBe(false);
   });
 });

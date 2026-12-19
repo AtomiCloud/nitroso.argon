@@ -56,6 +56,7 @@ vi.mock('../../../../store', async () => {
 const { default: Withdrawal } = await import('./Withdrawal.svelte');
 const { default: LegActions } = await import('./pieces/LegActions.svelte');
 const { default: AdminWithdrawal } = await import('./pieces/AdminWithdrawal.svelte');
+const { default: CustomerWithdrawalStatus } = await import('./CustomerWithdrawalStatus.svelte');
 const { default: FundingLosses } = await import('../FundingLosses/FundingLosses.svelte');
 const legs = await import('./pieces/legs');
 type Comp = { $destroy(): void };
@@ -296,6 +297,14 @@ describe('pieces: a refund that settled after its leg was returned (zinc #106 #1
     mount(AdminWithdrawal as never, { withdrawal: w });
     expect(q('pieces-frozen')!.textContent).toContain('frozen');
     expect(q('pieces-rmi')!.textContent).toContain('settled after its money went back to the wallet');
+  });
+
+  it('the customer sees no finance incident (no freeze, no late-settlement words)', () => {
+    const w = lateSettled();
+    mount(CustomerWithdrawalStatus as never, { withdrawal: w, currentUserId: w.user.id });
+    expect(q('pieces-frozen')).toBeNull();
+    expect(q('pieces-rmi')).toBeNull();
+    expect(text()).not.toMatch(/late settlement|frozen|settled after/i);
   });
 
   it('the gate: resolve needs an OPEN late settlement and works on an ended withdrawal', () => {
