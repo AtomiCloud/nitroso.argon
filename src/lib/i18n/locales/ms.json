@@ -1818,7 +1818,8 @@
       "sendingToBank": "Sedang dihantar ke bank… dikemas kini secara automatik",
       "refreshed": "Status telah dimuat semula.",
       "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi.",
-      "liveStalled": "Kemas kini langsung dijeda."
+      "liveStalled": "Kemas kini langsung dijeda.",
+      "notMoving": "Tak bergerak?"
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2187,7 +2188,8 @@
         "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
         "release": "Saya sahkan ia tidak dihantar: buka kunci",
         "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?",
-        "released": "Percubaan dilepaskan. Status dibaca semula."
+        "released": "Percubaan dilepaskan. Status dibaca semula.",
+        "triggerPay": "Lulus & bayar {amount}"
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2301,6 +2303,17 @@
       "returningCustomer": "Bayaran balik ke kad anda gagal. Wang sedang dikembalikan ke dompet anda; anda kemudian boleh mengeluarkannya melalui PayNow.",
       "returnStuckAdmin": "Airwallex belum mengesahkan kegagalan selama 3 hari. Tekan Segerak semula untuk mencuba semula pemulangan, atau Tandakan dibayar hanya jika ia dibayar secara manual.",
       "markPaidReturning": "\"Tandakan dibayar\" dikunci semasa wang sedang dikembalikan ke dompet (membayar secara manual sekarang boleh menyebabkan bayaran dua kali)."
+    },
+    "admin": {
+      "action": "Tindakan",
+      "legs": "Bahagian · {count}",
+      "requested": "Jumlah diminta",
+      "userReceives": "Pengguna terima",
+      "activity": "Aktiviti",
+      "activityLoading": "Memuatkan aktiviti…",
+      "activityEmpty": "Belum ada aktiviti direkodkan.",
+      "activityMore": "Lihat jejak audit penuh",
+      "requestedBy": "Diminta oleh {name}"
     }
   },
   "status": {

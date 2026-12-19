@@ -1818,7 +1818,8 @@
       "sendingToBank": "正在汇款至银行… 将自动更新",
       "refreshed": "状态已刷新。",
       "refreshFailed": "无法刷新状态，请重试。",
-      "liveStalled": "实时更新已暂停。"
+      "liveStalled": "实时更新已暂停。",
+      "notMoving": "没有动静？"
     },
     "cancel": {
       "title": "取消提款",
@@ -2187,7 +2188,8 @@
         "sendsTo": "现在通过 PayNow 向 {name}（{phone}）发送 {net}。",
         "release": "我确认未发送：解锁",
         "releaseConfirm": "仅当您确定上一次批准没有被处理时才解锁：没有发起退款，也没有创建新的 PayNow 转账尝试（重试的付款同样算）。否则付款可能重复。仍要解锁吗？",
-        "released": "已释放该次尝试，并重新读取了状态。"
+        "released": "已释放该次尝试，并重新读取了状态。",
+        "triggerPay": "批准并支付 {amount}"
       },
       "approveBlocked": {
         "invalid": "无法读取提现数据。请刷新状态。",
@@ -2301,6 +2303,17 @@
       "returningCustomer": "退款到您的卡失败了。这笔钱正在退回您的钱包；之后您可以通过 PayNow 提取。",
       "returnStuckAdmin": "Airwallex 已 3 天未确认失败。请按\"重新同步\"重试退回，或仅在已手动支付时使用\"标记为已付\"。",
       "markPaidReturning": "资金退回钱包期间，\"标记为已付\"保持锁定（此时手动支付可能导致重复付款）。"
+    },
+    "admin": {
+      "action": "操作",
+      "legs": "分笔 · {count}",
+      "requested": "申请金额",
+      "userReceives": "用户实收",
+      "activity": "动态",
+      "activityLoading": "正在加载动态…",
+      "activityEmpty": "暂无记录。",
+      "activityMore": "查看完整审计记录",
+      "requestedBy": "{name} 提交了申请"
     }
   },
   "status": {

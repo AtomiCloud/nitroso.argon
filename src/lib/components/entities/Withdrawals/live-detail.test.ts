@@ -342,10 +342,10 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(m.detail).toHaveBeenCalledTimes(1);
     expect(q('approval-notice')).toBeNull();
-    const trigger = [...document.querySelectorAll('button')].find(
-      b => b.textContent?.trim() === 'Auto approve (Airwallex)',
-    );
+    // the admin panel's lead button names what the press pays (it was "Auto approve (Airwallex)")
+    const trigger = q('approve-trigger');
     expect(trigger).toBeTruthy();
+    expect(trigger!.textContent).toContain('Approve & pay');
     expect(trigger!.hasAttribute('disabled')).toBe(false);
   });
 

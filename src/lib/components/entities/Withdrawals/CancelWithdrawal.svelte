@@ -26,6 +26,8 @@
 
     export let withdrawal: WithdrawalPrincipalRes;
     export let userId: string;
+    /** admin panel: a quiet full-width secondary button instead of the solid red one; same dialog */
+    export let secondary = false;
 
     let dialogOpen = false;
     let submitting = false;
@@ -102,7 +104,7 @@
 
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class="w-full lg:max-w-40  {buttonVariants({ variant: 'destructive' })}">
+    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="cancel-trigger">
         {$_('actions.cancel', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>

@@ -1,0 +1,245 @@
+// @vitest-environment jsdom
+/**
+ * The admin view of one Pieces withdrawal (AdminWithdrawal.svelte): one lead action, the legs with chips and the
+ * gateway status, the in-flight note reusing ApprovalNotice + the page's live refresh, and an Activity card that
+ * only an OWNER gets and that reads the existing audit API filtered by this withdrawal.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { tick } from 'svelte';
+import { waitLocale } from 'svelte-i18n';
+import type { WithdrawalRes } from '$lib/api/core/data-contracts';
+import { USER_ID, WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const m = vi.hoisted(() => ({
+  roles: ['admin'] as string[],
+  audit: null as unknown as Mock<any[], any>,
+  user: null as unknown as Mock<any[], any>,
+}));
+
+vi.mock('svelte', async () => {
+  const actual = await vi.importActual<typeof import('svelte')>('svelte');
+  // @ts-expect-error svelte/internal ships no type declarations
+  const client = (await import('svelte/internal')) as unknown as typeof import('svelte');
+  return { ...actual, onMount: client.onMount, onDestroy: client.onDestroy };
+});
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    page: {
+      subscribe: (run: (v: unknown) => void) =>
+        readable({ data: { locale: 'en', session: { roles: m.roles } } }).subscribe(run),
+    },
+    navigating: readable(null),
+    updated: readable(false),
+  };
+});
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(() => Promise.resolve()) }));
+vi.mock('svelte-sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
+vi.mock('../../../../../store', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    api: readable({
+      vAdminAuditList: (...a: unknown[]) => m.audit(...a),
+      vUserDetail2: (...a: unknown[]) => m.user(...a),
+      vWithdrawalDetail2: vi.fn(),
+    }),
+  };
+});
+
+const { default: AdminWithdrawal } = await import('./AdminWithdrawal.svelte');
+type Comp = { $destroy(): void };
+const mounted: Comp[] = [];
+const mount = (props: Record<string, unknown>) => {
+  const c = new (AdminWithdrawal as unknown as new (o: { target: Element; props: unknown }) => Comp)({
+    target: document.body,
+    props,
+  });
+  mounted.push(c);
+  return c;
+};
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const text = () => document.body.textContent ?? '';
+const flush = async () => {
+  await new Promise(r => setTimeout(r, 0));
+  await tick();
+};
+
+const mixed = (): WithdrawalRes => WITHDRAWALS[WID.mixed]();
+const sending = (): WithdrawalRes => {
+  const w = WITHDRAWALS[WID.payNowOnly]();
+  w.principal.status = { status: 'Processing' } as never;
+  for (const l of w.legs!) if (!l.absorbedByFee) l.status = 'Processing';
+  return w;
+};
+const page = (items: unknown[] = [], nextCursor: number | null = null) =>
+  ({ ok: true, data: { items, nextCursor } }) as never;
+const event = (over: Record<string, unknown> = {}) => ({
+  id: 'ev-1',
+  seq: 1,
+  occurredAt: '2026-12-19T05:46:00Z',
+  actorId: 'admin-aaaa-bbbb',
+  actorKind: 'admin',
+  type: 'withdrawal.approve',
+  outcome: 'applied',
+  withdrawalId: WID.mixed,
+  direction: 'none',
+  details: {},
+  ...over,
+});
+
+beforeAll(async () => {
+  await waitLocale('en');
+});
+beforeEach(() => {
+  m.roles = ['admin'];
+  m.audit = vi.fn().mockResolvedValue(page());
+  m.user = vi.fn().mockResolvedValue({ ok: true, data: { principal: { username: 'jamie' } } });
+});
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.$destroy();
+  document.body.innerHTML = '';
+  sessionStorage.clear();
+});
+
+describe('header and legs', () => {
+  it('shows the user, the status pill, requested / fee / user receives and one row per leg with its chip and gateway status', async () => {
+    const w = sending();
+    w.legs![0].payout = { gatewayStatus: 'PROCESSING' } as never;
+    mount({ withdrawal: w, currentUserId: null });
+    await flush();
+    expect(q('admin-user')!.textContent).toContain('@sample.user');
+    expect(text()).toContain('sample.user@example.com');
+    expect(q('status-pill')!.getAttribute('data-tone')).toBe('info');
+    expect(q('status-pill')!.textContent).toContain('Processing');
+    expect(q('admin-totals')!.textContent).toContain('Requested');
+    expect(q('admin-totals')!.textContent).toContain('User receives');
+    const legs = q('legs')!;
+    expect(legs.querySelectorAll('[data-testid="leg-chip"]')).toHaveLength(w.legs!.length);
+    expect(legs.textContent).toContain('PROCESSING');
+  });
+
+  it('keeps every testid the page relied on (pieces-withdrawal, legs, pieces-admin)', async () => {
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    for (const id of ['pieces-withdrawal', 'legs', 'pieces-admin', 'admin-grid']) expect(q(id)).not.toBeNull();
+  });
+
+  it('lays out as one column below 900px and two columns from 900px', async () => {
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    const cls = q('admin-grid')!.className;
+    expect(cls).toContain('flex-col');
+    expect(cls).toContain('min-[900px]:grid');
+    expect(cls).toContain('min-[900px]:grid-cols-');
+  });
+});
+
+describe('ONE lead action', () => {
+  it('a Pending withdrawal leads with "Approve & pay <net>"; Reject is the secondary; no live note', async () => {
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    const approve = q('approve-trigger') as HTMLButtonElement;
+    expect(approve.textContent).toContain('Approve & pay');
+    expect(approve.disabled).toBe(false);
+    // the same legs the dialog lists: 20.00 + 24.85
+    expect(approve.textContent).toContain('44.85');
+    expect(q('reject-trigger')).not.toBeNull();
+    expect(q('reject-trigger')!.className).toContain('border');
+    expect(q('live-hint')).toBeNull();
+    // Cancel is the owner's own action: not for an admin looking at someone else's withdrawal
+    expect(q('cancel-trigger')).toBeNull();
+  });
+
+  it('Cancel shows as a secondary only for the withdrawal owner', async () => {
+    mount({ withdrawal: mixed(), currentUserId: USER_ID });
+    await flush();
+    expect(q('cancel-trigger')).not.toBeNull();
+    expect(q('reject-trigger')).not.toBeNull();
+  });
+
+  it("while a payout is in flight the calm note leads, Approve stays below it disabled, and Refresh uses the page's live refresh", async () => {
+    const refresh = vi.fn();
+    mount({ withdrawal: sending(), currentUserId: null, onRefreshLive: refresh });
+    await flush();
+    const note = q('live-hint')!;
+    expect(note.textContent).toContain('Sending to the bank');
+    expect(note.querySelector('[data-testid="approval-notice"]')!.getAttribute('data-tone')).toBe('calm');
+    expect(note.textContent).toContain('Not moving?');
+    expect((q('approve-trigger') as HTMLButtonElement).disabled).toBe(true);
+    expect(q('reject-trigger')).toBeNull();
+    (note.querySelector('[data-testid="approval-refresh"]') as HTMLButtonElement).click();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('a finished withdrawal has no action at all', async () => {
+    mount({ withdrawal: WITHDRAWALS[WID.completed](), currentUserId: null, onRefreshLive: vi.fn() });
+    await flush();
+    expect(q('approve-trigger')).toBeNull();
+    expect(q('reject-trigger')).toBeNull();
+    expect(q('live-hint')).toBeNull();
+  });
+});
+
+describe('Activity (owner only, from the existing audit API)', () => {
+  it('a plain admin gets no Activity card and the audit API is never called', async () => {
+    m.roles = ['admin'];
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    expect(q('admin-activity-card')).toBeNull();
+    expect(m.audit).not.toHaveBeenCalled();
+  });
+
+  it('an owner reads the audit trail filtered by this withdrawal and sees the events newest first', async () => {
+    m.roles = ['admin', 'owner'];
+    m.audit.mockResolvedValue(
+      page([
+        event({ id: 'ev-2', seq: 2, type: 'withdrawal.approve' }),
+        event({ id: 'ev-1', type: 'withdrawal.paynow_details' }),
+      ]),
+    );
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    await flush();
+    await flush();
+    expect(m.audit).toHaveBeenCalledTimes(1);
+    const [version, query] = m.audit.mock.calls[0];
+    expect(version).toBe('1');
+    expect(query).toMatchObject({ withdrawalId: WID.mixed, limit: 20 });
+    const rows = [...document.querySelectorAll('[data-testid="activity-event"]')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('jamie');
+    expect(q('activity-requested')!.textContent).toContain('Requested by @sample.user');
+    // the deep link to the full trail is the same Audit page, filtered
+    expect(q('activity-all')!.getAttribute('href')).toBe(`/audit?withdrawalId=${WID.mixed}`);
+  });
+
+  it('a failed read shows an error with Retry, not an empty list', async () => {
+    m.roles = ['owner'];
+    m.audit.mockResolvedValue({
+      ok: false,
+      status: 500,
+      error: { title: 'boom' },
+      text: async () => 'boom',
+      statusText: 'x',
+    });
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    await flush();
+    expect(q('activity-error')).not.toBeNull();
+    expect(document.querySelectorAll('[data-testid="activity-event"]')).toHaveLength(0);
+  });
+
+  it('is read again when the withdrawal moves', async () => {
+    m.roles = ['owner'];
+    const w = mixed();
+    const c = mount({ withdrawal: w, currentUserId: null }) as unknown as { $set(p: unknown): void };
+    await flush();
+    await flush();
+    expect(m.audit).toHaveBeenCalledTimes(1);
+    c.$set({ withdrawal: { ...w, principal: { ...w.principal, status: { status: 'Processing' } } } });
+    await flush();
+    await flush();
+    expect(m.audit).toHaveBeenCalledTimes(2);
+  });
+});

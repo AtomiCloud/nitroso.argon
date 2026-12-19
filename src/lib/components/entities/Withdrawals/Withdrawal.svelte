@@ -24,6 +24,7 @@
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
     import {canRejectParkedCardRefund, cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import PiecesWithdrawal from "$lib/components/entities/Withdrawals/pieces/PiecesWithdrawal.svelte";
+    import AdminWithdrawal from "$lib/components/entities/Withdrawals/pieces/AdminWithdrawal.svelte";
     import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import {toResult} from "$lib/utility";
     import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
@@ -139,7 +140,10 @@
         </Button>
     </div>
 {/if}
-{#if isPiecesFlow(withdrawal.principal)}
+{#if isPiecesFlow(withdrawal.principal) && admin}
+    <!-- the admin panel of a Pieces withdrawal: one lead action, legs, owner-only activity -->
+    <AdminWithdrawal bind:withdrawal currentUserId={$page.data.user?.principal?.id ?? null} onRefreshLive={refreshLive} {refreshingLive}/>
+{:else if isPiecesFlow(withdrawal.principal)}
     <!-- contract v1: a Pieces withdrawal renders its legs; Legacy renders exactly as before -->
     <PiecesWithdrawal bind:withdrawal {admin} currentUserId={$page.data.user?.principal?.id ?? null}/>
 {:else}

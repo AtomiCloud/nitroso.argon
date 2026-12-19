@@ -19,9 +19,18 @@
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
     import RejectWithdrawal from "../RejectWithdrawal.svelte";
-    import {canRejectPieces, parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
+    import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
+    import {adminActionPlan} from "./admin-panel";
+    import CancelWithdrawal from "../CancelWithdrawal.svelte";
+    import ApprovalNotice from "../ApprovalNotice.svelte";
+    import {SENDING_NOTICE} from "../live-status";
 
     export let withdrawal: WithdrawalRes;
+    /** the signed-in user: Cancel is the owner's own action (canCancelPieces), shown here as a secondary button */
+    export let currentUserId: string | null = null;
+    /** the page's live re-read (Withdrawal.svelte's poller); the in-flight note only shows where the page gives it */
+    export let onRefreshLive: (() => void) | null = null;
+    export let refreshingLive = false;
 
     const dispatch = createEventDispatcher<{updated: WithdrawalRes}>();
     let syncing = false;
@@ -29,9 +38,11 @@
     $: state = approvalStateFor(withdrawal.principal.id, $approvalStates);
     $: view = piecesWithdrawalView(withdrawal, {admin: true});
     $: canResync = resyncAllowed(withdrawal, state) && !syncing;
-    // Approve also pays the remaining Pending legs of a Processing / parked withdrawal (e.g. a failover PayNow leg)
-    $: showReject = canRejectPieces(withdrawal);
-    $: showApprove =['Pending', 'Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? '');
+    // which ONE action leads; every "may it" answer comes from the existing gates (see admin-panel.ts). Approve also
+    // pays the remaining Pending legs of a Processing / parked withdrawal (e.g. a failover PayNow leg)
+    $: plan = adminActionPlan(withdrawal, state, currentUserId);
+    $: showReject = plan.showReject;
+    $: showApprove = plan.showApprove;
 
     async function resync() {
         if (!canResync) return;
@@ -69,9 +80,9 @@
     }
 </script>
 
-<Card.Root data-testid="pieces-admin">
-    <Card.Header>
-        <Card.Title>{$_('withdrawals.pieces.admin.title', {locale: $lang})}</Card.Title>
+<Card.Root data-testid="pieces-admin" class="rounded-2xl">
+    <Card.Header class="pb-3">
+        <Card.Title class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{$_('withdrawals.admin.action', {locale: $lang})}</Card.Title>
         <Card.Description class="flex flex-wrap items-center gap-2">
             {#if view.sync?.syncedAt}
                 {$_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatDateTime(view.sync.syncedAt, $lang)}})}
@@ -85,27 +96,42 @@
             {/if}
         </Card.Description>
     </Card.Header>
-    <Card.Content class="flex flex-col gap-4">
-        <div class="flex flex-wrap items-start gap-4">
-            {#if showApprove}
-                {#key withdrawal.principal.id}
-                    <ApprovePiecesWithdrawal {withdrawal} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
-                {/key}
-            {/if}
+    <Card.Content class="flex flex-col gap-3">
+        {#if plan.showLiveNotice && onRefreshLive}
+            <!-- the notice and live polling of #416, drawn by the same ApprovalNotice that locks Approve -->
+            <div data-testid="live-hint">
+                <ApprovalNotice notice={SENDING_NOTICE} refreshing={refreshingLive} on:refresh={() => onRefreshLive?.()}/>
+            </div>
+        {/if}
+        {#if showApprove}
+            {#key withdrawal.principal.id}
+                <ApprovePiecesWithdrawal {withdrawal} wide on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
+            {/key}
+        {/if}
+        {#if showReject || plan.showCancel}
+            <div class="grid grid-cols-1 gap-2 {showReject && plan.showCancel ? 'min-[420px]:grid-cols-2' : ''}">
+                {#if showReject}
+                    <!-- zinc's Reject (admin only) releases the reserve; same dialog + required note as the legacy screen -->
+                    <div data-testid="pieces-reject" class="min-w-0 [&>*]:w-full">
+                        <RejectWithdrawal withdrawal={withdrawal.principal} secondary/>
+                    </div>
+                {/if}
+                {#if plan.showCancel}
+                    <div class="min-w-0 [&>*]:w-full">
+                        <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal.user?.id ?? ''} secondary/>
+                    </div>
+                {/if}
+            </div>
+        {/if}
+        <div class="flex flex-wrap items-center justify-center gap-x-2">
             <!-- a fallback: the server re-checks by itself and the page updates on its own -->
-            <Button variant="link" class="px-0" on:click={resync} disabled={!canResync} data-testid="resync">
+            <Button variant="link" class="min-h-[44px] px-2 text-muted-foreground" on:click={resync} disabled={!canResync} data-testid="resync">
                 {#if syncing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
                 {$_(syncing ? 'actions.resyncing' : 'withdrawals.pieces.admin.resync', {locale: $lang})}
             </Button>
-            <Button variant="ghost" href="/wallets/{withdrawal.wallet.id}/pieces" data-testid="pieces-link">
+            <Button variant="link" class="min-h-[44px] px-2 text-muted-foreground" href="/wallets/{withdrawal.wallet.id}/pieces" data-testid="pieces-link">
                 {$_('withdrawals.pieces.admin.viewPieces', {locale: $lang})}
             </Button>
-            {#if showReject}
-                <!-- zinc's Reject (admin only) releases the reserve; same dialog + required note as the legacy screen -->
-                <div data-testid="pieces-reject">
-                    <RejectWithdrawal withdrawal={withdrawal.principal}/>
-                </div>
-            {/if}
         </div>
         {#if view.sync && view.sync.diff.length > 0}
             <div data-testid="sync-diff">
