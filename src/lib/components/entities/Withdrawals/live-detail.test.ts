@@ -108,7 +108,7 @@ describe('legacy withdrawal detail', () => {
     mount({ withdrawal: legacy('Processing'), admin: false });
     await flush();
     expect(q('live-hint')).not.toBeNull();
-    expect(text()).toContain('Sending to the bank');
+    expect(text()).toContain('Updating automatically');
     const card = document.body.firstElementChild;
     expect(m.detail).not.toHaveBeenCalled();
 
@@ -121,7 +121,7 @@ describe('legacy withdrawal detail', () => {
     // updated in place: same DOM root, the hint is gone, the badge says Completed
     expect(document.body.firstElementChild).toBe(card);
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(m.detail).toHaveBeenCalledTimes(1);
@@ -290,7 +290,7 @@ describe('stale reads, refused reads, and the lock', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     await flush();
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
   });
 
   it.each([401, 403, 404])('a %i stops the live updates and offers "Refresh now", which still works', async status => {
@@ -300,6 +300,12 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(q('live-stalled')).not.toBeNull();
     expect(text()).toContain('Live updates paused');
+    // a stalled page is not updating by itself: it must not claim it is
+    expect(q('live-hint')).toBeNull();
+    expect(text()).not.toContain('Updating automatically');
+    expect(q('live-stalled-hint')?.textContent).toContain("We're checking on it");
+    // the customer's "Refresh now" is a comfortable tap target
+    expect((q('live-refresh') as HTMLButtonElement).className).toContain('min-h-11');
     await vi.advanceTimersByTimeAsync(120_000);
     expect(m.detail).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
@@ -311,7 +317,7 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(q('live-stalled')).toBeNull();
     expect(q('live-hint')).toBeNull();
-    expect(text()).toContain('Completed');
+    expect(q('status-title')?.textContent).toContain('Paid');
   });
 
   it('a server error backs off instead of hammering: 3 s, then 6 s, then 12 s', async () => {
@@ -342,10 +348,10 @@ describe('stale reads, refused reads, and the lock', () => {
     await flush();
     expect(m.detail).toHaveBeenCalledTimes(1);
     expect(q('approval-notice')).toBeNull();
-    const trigger = [...document.querySelectorAll('button')].find(
-      b => b.textContent?.trim() === 'Auto approve (Airwallex)',
-    );
+    // the admin panel's lead button names what the press pays (it was "Auto approve (Airwallex)")
+    const trigger = q('approve-trigger');
     expect(trigger).toBeTruthy();
+    expect(trigger!.textContent).toContain('Approve & pay');
     expect(trigger!.hasAttribute('disabled')).toBe(false);
   });
 

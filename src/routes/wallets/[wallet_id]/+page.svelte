@@ -11,6 +11,7 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {page} from "$app/stores";
     import Wallet from "$lib/components/entities/Wallets/Wallet.svelte";
+    import WalletHome from "$lib/components/entities/Wallets/WalletHome.svelte";
     import type {PageData} from "./$types";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
@@ -32,6 +33,8 @@
             }
         }) satisfies Promise<WalletRes>)
     const session: any = $page.data.session;
+    // the signed-in person looking at their own wallet gets the wallet home (balance, Top up, Withdraw)
+    const isOwn = (w: WalletRes): boolean => w.user?.id != null && w.user.id === $page.data.user?.principal?.id;
 </script>
 
 <Page notFoundMessage={$_('wallets.detail.notFound', { locale: $lang })}>
@@ -51,11 +54,18 @@
                 <Loader/>
             {:then w}
                 <div class="flex flex-col gap-4">
-                    <Wallet
-                            user={w.user}
-                            wallet={w.principal}
-                            admin={session?.roles?.includes("admin")}
-                    />
+                    {#if isOwn(w)}
+                        <div class="w-full max-w-lg">
+                            <WalletHome wallet={w.principal} userId={w.user.id}/>
+                        </div>
+                    {/if}
+                    {#if !isOwn(w) || session?.roles?.includes("admin")}
+                        <Wallet
+                                user={w.user}
+                                wallet={w.principal}
+                                admin={session?.roles?.includes("admin")}
+                        />
+                    {/if}
                 </div>
             {/await}
         </div>

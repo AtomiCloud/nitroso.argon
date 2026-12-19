@@ -23,7 +23,8 @@ vi.mock('../../../../../store', async () => {
 });
 
 const { canCancelPieces, canRejectPieces } = await import('./legs');
-const { default: PiecesWithdrawal } = await import('./PiecesWithdrawal.svelte');
+const { default: AdminWithdrawal } = await import('./AdminWithdrawal.svelte');
+const { default: CustomerWithdrawalStatus } = await import('../CustomerWithdrawalStatus.svelte');
 
 const OTHER = 'ffffffff-0000-4000-8000-0000000000ff';
 const w = (id: string): WithdrawalRes => WITHDRAWALS[id]();
@@ -112,10 +113,11 @@ describe('canCancelPieces is the owner only', () => {
 
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
-async function show(x: WithdrawalRes, admin: boolean, currentUserId: string | null) {
-  const c = new (PiecesWithdrawal as unknown as new (o: { target: Element; props: Record<string, unknown> }) => Comp)({
+async function show(x: WithdrawalRes, currentUserId: string | null) {
+  // the admin panel (the customer's cancel lives in CustomerWithdrawalStatus, see status-render.test.ts)
+  const c = new (AdminWithdrawal as unknown as new (o: { target: Element; props: Record<string, unknown> }) => Comp)({
     target: document.body,
-    props: { withdrawal: x, admin, currentUserId },
+    props: { withdrawal: x, currentUserId },
   });
   mounted.push(c);
   await tick();
@@ -133,23 +135,37 @@ afterEach(() => {
 
 describe('rendered matrix', () => {
   it('admin + own pending: Reject and Cancel', async () => {
-    expect(await show(pending(), true, USER_ID)).toEqual({ reject: true, cancel: true });
+    expect(await show(pending(), USER_ID)).toEqual({ reject: true, cancel: true });
   });
   it("admin + someone else's pending: Reject only", async () => {
-    expect(await show(pending(), true, OTHER)).toEqual({ reject: true, cancel: false });
-  });
-  it('customer + own pending: Cancel only (no Reject)', async () => {
-    expect(await show(pending(), false, USER_ID)).toEqual({ reject: false, cancel: true });
+    expect(await show(pending(), OTHER)).toEqual({ reject: true, cancel: false });
   });
   it('sent / Processing / Completed / Rejected: neither, for an admin who owns it', async () => {
     const sent = withLegs(withStatus(pending(), 'Processing'), l => [{ ...l[0], status: 'Processing' }, l[1]]);
-    expect(await show(sent, true, USER_ID)).toEqual({ reject: false, cancel: false });
+    expect(await show(sent, USER_ID)).toEqual({ reject: false, cancel: false });
     document.body.innerHTML = '';
-    expect(await show(w(WID.completed), true, USER_ID)).toEqual({ reject: false, cancel: false });
+    expect(await show(w(WID.completed), USER_ID)).toEqual({ reject: false, cancel: false });
     document.body.innerHTML = '';
-    expect(await show(withStatus(pending(), 'Rejected'), true, USER_ID)).toEqual({ reject: false, cancel: false });
+    expect(await show(withStatus(pending(), 'Rejected'), USER_ID)).toEqual({ reject: false, cancel: false });
   });
   it('parked RMI (failed leg only): admin gets Reject, nobody gets Cancel', async () => {
-    expect(await show(w(WID.cardFailed), true, USER_ID)).toEqual({ reject: true, cancel: false });
+    expect(await show(w(WID.cardFailed), USER_ID)).toEqual({ reject: true, cancel: false });
+  });
+});
+
+describe('rendered: the customer view', () => {
+  it('customer + own pending: Cancel only, never Reject', async () => {
+    const c = new (CustomerWithdrawalStatus as unknown as new (o: {
+      target: Element;
+      props: Record<string, unknown>;
+    }) => Comp)({
+      target: document.body,
+      props: { withdrawal: pending(), currentUserId: USER_ID },
+    });
+    mounted.push(c);
+    await tick();
+    const labels = [...document.querySelectorAll('button')].map(b => b.textContent?.trim() ?? '');
+    expect(document.querySelector('[data-testid="status-cancel"]')).not.toBeNull();
+    expect(labels.some(l => /^Reject/.test(l))).toBe(false);
   });
 });

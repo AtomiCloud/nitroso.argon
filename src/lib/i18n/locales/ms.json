@@ -1353,9 +1353,7 @@
     },
     "deposit": {
       "title": "Deposit",
-      "subtitle": "Deposit ke BunnyBooker",
       "balance": "Baki: {amount}",
-      "prompt": "Berapa banyak dalam SGD yang anda ingin depositkan?",
       "viewWallet": "Lihat Dompet",
       "cancel": {
         "title": "Deposit Dibatalkan",
@@ -1375,19 +1373,10 @@
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
       "feeTooltipGeneric": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
       "feeLoadFailed": "Gagal memuatkan maklumat yuran",
-      "amountLabel": "Jumlah deposit",
-      "keypadBackspace": "Padam digit terakhir",
-      "enterAmount": "Masukkan jumlah",
-      "keypad": {
-        "title": "Masukkan deposit (SGD $)",
-        "clear": "Kosongkan"
-      },
-      "feeNoticeFree": "Deposit adalah percuma.",
       "feeNoticeWithdraw": "Yuran {desc} hanya dikenakan pada pengeluaran.",
       "feeNoticeWithdrawGeneric": "Yuran dikenakan pada pengeluaran sahaja.",
-      "feeNoticeWithdrawAlso": "Yuran {desc} juga dikenakan pada pengeluaran.",
       "feeNoticeDeposit": "Yuran {desc} dikenakan pada deposit.",
-      "feeTooltipDeposit": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran deposit {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan."
+      "feeNoticeWithdrawAlso": "Yuran {desc} juga dikenakan pada pengeluaran."
     },
     "adminIn": {
       "trigger": "Tambah Baki Boleh Guna",
@@ -1412,6 +1401,31 @@
       "descriptionAfter": " akaun.",
       "successToast": "Berjaya menambah kredit promosi bernilai {amount} ke akaun pengguna.",
       "errorToast": "Gagal mencipta pemindahan promosi"
+    },
+    "home": {
+      "balance": "Baki dompet",
+      "usable": "Boleh guna",
+      "held": "Ditahan",
+      "heldHint": "Wang ditahan untuk pengeluaran",
+      "inBookings": "Dalam tempahan",
+      "topUp": "Tambah nilai",
+      "withdraw": "Keluarkan"
+    },
+    "topup": {
+      "title": "Tambah nilai dompet",
+      "amountLabel": "Jumlah tambah nilai",
+      "payWith": "Bayar dengan mana-mana kad, Google Pay, Apple Pay atau PayNow di skrin seterusnya",
+      "noFee": "Tiada caj · {amount} masuk ke dompet anda",
+      "minHint": "Minimum {amount}",
+      "min": "Tambah nilai minimum ialah {amount}",
+      "max": "Tambah nilai maksimum ialah {amount}",
+      "button": "Tambah nilai {amount}",
+      "buttonEmpty": "Tambah nilai"
+    },
+    "keypad": {
+      "label": "Papan kekunci jumlah",
+      "backspace": "Padam digit terakhir",
+      "decimal": "Titik perpuluhan"
     }
   },
   "partners": {
@@ -1818,7 +1832,8 @@
       "sendingToBank": "Sedang dihantar ke bank… dikemas kini secara automatik",
       "refreshed": "Status telah dimuat semula.",
       "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi.",
-      "liveStalled": "Kemas kini langsung dijeda."
+      "liveStalled": "Kemas kini langsung dijeda.",
+      "notMoving": "Tak bergerak?"
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2187,7 +2202,8 @@
         "sendsTo": "Menghantar {net} melalui PayNow kepada {name} ({phone}) sekarang.",
         "release": "Saya sahkan ia tidak dihantar: buka kunci",
         "releaseConfirm": "Buka kunci hanya jika anda pasti Lulus terakhir TIDAK diproses: tiada bayaran balik diminta dan tiada percubaan pemindahan PayNow baharu dibuat (bayaran yang dicuba semula juga dikira). Jika tidak, pembayaran mungkin diulang. Buka kunci juga?",
-        "released": "Percubaan dilepaskan. Status dibaca semula."
+        "released": "Percubaan dilepaskan. Status dibaca semula.",
+        "triggerPay": "Lulus & bayar {amount}"
       },
       "approveBlocked": {
         "invalid": "Data pengeluaran tidak dapat dibaca. Muat semula status.",
@@ -2301,6 +2317,148 @@
       "returningCustomer": "Bayaran balik ke kad anda gagal. Wang sedang dikembalikan ke dompet anda; anda kemudian boleh mengeluarkannya melalui PayNow.",
       "returnStuckAdmin": "Airwallex belum mengesahkan kegagalan selama 3 hari. Tekan Segerak semula untuk mencuba semula pemulangan, atau Tandakan dibayar hanya jika ia dibayar secara manual.",
       "markPaidReturning": "\"Tandakan dibayar\" dikunci semasa wang sedang dikembalikan ke dompet (membayar secara manual sekarang boleh menyebabkan bayaran dua kali)."
+    },
+    "timeline": {
+      "pageTitle": "Pengeluaran",
+      "back": "Kembali ke pengeluaran",
+      "ref": "Rujukan {ref}",
+      "receiptNumbered": "Muat turun resit {n} (PDF)",
+      "receiptPending": "Resit sedia selepas dibayar",
+      "withdrawByPayNow": "Keluarkan {amount} melalui PayNow",
+      "title": {
+        "inFlight": {
+          "paynow": "Sedang dihantar ke bank anda",
+          "card": "Bayaran balik dalam perjalanan",
+          "mixed": "Wang anda dalam perjalanan"
+        },
+        "pending": "Menunggu kelulusan",
+        "paid": "Telah dibayar",
+        "refunded": "Dikembalikan ke kad anda",
+        "completed": "Selesai",
+        "refused": "Kad menolak bayaran balik",
+        "partial": "Sebahagian wang sudah kembali ke dompet anda",
+        "returning": "Kad menolak bayaran balik",
+        "rejected": "Tidak diluluskan",
+        "cancelled": "Dibatalkan",
+        "needsDetails": "Butiran PayNow diperlukan",
+        "review": "Kami sedang menyemak pengeluaran anda"
+      },
+      "line": {
+        "live": "Dikemas kini secara automatik…",
+        "stalled": "Kami sedang menyemak",
+        "done": "Selesai · tiada tindakan diperlukan",
+        "choice": "Perlukan pilihan anda",
+        "waiting": "Kami menyemak setiap pengeluaran sebelum dihantar",
+        "checking": "Tiada tindakan diperlukan daripada anda sekarang",
+        "wallet": "Wang anda sudah kembali ke dompet",
+        "details": "Perlukan butiran anda"
+      },
+      "step": {
+        "requested": "Dimohon",
+        "approved": "Diluluskan",
+        "sendingPayNow": "Sedang dihantar melalui PayNow",
+        "sentPayNow": "Telah dihantar melalui PayNow",
+        "paid": "Dibayar",
+        "paidDone": "Dibayar",
+        "detailsNeeded": "Butiran PayNow diperlukan",
+        "rejected": "Tidak diluluskan",
+        "cancelled": "Dibatalkan",
+        "backInWallet": "Wang kembali ke dompet anda",
+        "checking": "Kami sedang menyemaknya",
+        "refundSent": "Bayaran balik dihantar",
+        "refundSending": "Menghantar bayaran balik",
+        "backOnCard": "Kembali ke kad anda",
+        "backOnCardDone": "Telah kembali ke kad anda",
+        "backOnCardPart": "Kembali ke kad anda",
+        "cardRefused": "Kad menolak bayaran balik",
+        "returning": "Memulangkan wang ke dompet anda",
+        "feeRefundedBack": "Yuran dipulangkan, wang kembali ke dompet",
+        "partRefused": "Satu bayaran balik ditolak",
+        "cardLeg": "Bayaran balik ke kad anda",
+        "cardLegDone": "Dikembalikan ke kad anda",
+        "payNowLeg": "Pindahan PayNow",
+        "payNowLegDone": "Dibayar melalui PayNow"
+      },
+      "detail": {
+        "rejected": "Kami tidak dapat menghantar pengeluaran ini.",
+        "cancelled": "Pengeluaran ini telah dibatalkan.",
+        "backInWalletUsable": "{amount} boleh digunakan semula",
+        "sendingToUsually": "Kepada {to} · biasanya beberapa minit",
+        "sendingUsually": "Biasanya beberapa minit",
+        "paidBankApp": "Anda akan nampak dalam apl bank anda",
+        "paidTo": "Kepada {to}",
+        "detailsNeeded": "Masukkan nama dan nombor telefon yang didaftarkan dengan PayNow anda.",
+        "checking": "Pasukan kami sedang menyemaknya. Anda tidak perlu buat apa-apa.",
+        "refundTo": "ke {card}",
+        "statement": "Pada penyata anda sebagai AIRWALLEX",
+        "cardDays": "5–10 hari bekerja · pada penyata anda sebagai AIRWALLEX",
+        "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
+        "refundSending": "Menghantar bayaran balik ke kad anda",
+        "cardRefused": "Bank anda tidak menerima bayaran balik",
+        "returning": "Wang anda sedang dipulangkan ke dompet anda",
+        "backInWalletWithdraw": "{amount} boleh digunakan semula · keluarkan melalui PayNow",
+        "partOnCard": "{amount} dikembalikan ke kad anda",
+        "partRefused": "Bank anda tidak menerima sebahagian bayaran balik",
+        "legCard": "{card} · {amount}",
+        "legPayNowTo": "{to} · {amount}",
+        "legAmount": "{amount}"
+      },
+      "rows": {
+        "withdrawn": "Dikeluarkan",
+        "fee": "Yuran",
+        "youReceive": "Anda terima",
+        "backInWallet": "Kembali ke dompet anda",
+        "notCharged": "tidak dicaj",
+        "refunded": "dipulangkan",
+        "onItsWay": "dalam perjalanan"
+      },
+      "state": {
+        "done": "Selesai",
+        "now": "Sedang berjalan",
+        "todo": "Belum lagi",
+        "fail": "Gagal",
+        "back": "Wang kembali ke dompet",
+        "stop": "Dihentikan",
+        "warn": "Perlu disemak"
+      },
+      "stepsLabel": "Langkah pengeluaran ini"
+    },
+    "sheet": {
+      "title": "Keluarkan",
+      "pickTitle": "Keluarkan daripada",
+      "explainer": "Wang daripada kad dikembalikan ke kad asalnya. Selebihnya dihantar melalui PayNow.",
+      "cardName": "{brand} berakhir {last4}",
+      "payNow": "PayNow",
+      "upTo": "sehingga {amount}",
+      "toBank": "ke akaun bank anda",
+      "toCard": "bayaran balik ke kad ini",
+      "topUpsOn": "daripada tambah nilai pada {date}",
+      "topUpsBetween": "daripada tambah nilai {from} – {to}",
+      "continue": "Teruskan",
+      "change": "Tukar",
+      "changeLabel": "Mengeluarkan daripada {source}. Tukar ke mana wang dihantar",
+      "max": "Maks",
+      "exceeds": "Anda boleh keluarkan sehingga {max} dari sini.",
+      "quoteLine": "Caj {fee} · Anda terima {net}",
+      "payNowHint": "Kami menghantar wang ke akaun bank yang dipautkan kepada nombor mudah alih PayNow ini. Nama mesti sepadan dengan akaun itu.",
+      "confirmPayNow": "Keluarkan {amount} melalui PayNow",
+      "confirmCard": "Bayar balik {amount} ke {card}",
+      "cardStatement": "Dipaparkan pada penyata kad anda sebagai AIRWALLEX",
+      "breakdown": "Lihat pecahan",
+      "legacyConfirmCard": "Bayar balik {amount} ke kad anda",
+      "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu.",
+      "legacyWithdrawCard": "Keluarkan {amount} ke kad anda"
+    },
+    "admin": {
+      "action": "Tindakan",
+      "legs": "Bahagian · {count}",
+      "requested": "Jumlah diminta",
+      "userReceives": "Pengguna terima",
+      "activity": "Aktiviti",
+      "activityLoading": "Memuatkan aktiviti…",
+      "activityEmpty": "Belum ada aktiviti direkodkan.",
+      "activityMore": "Lihat jejak audit penuh",
+      "requestedBy": "Diminta oleh {name}"
     }
   },
   "status": {

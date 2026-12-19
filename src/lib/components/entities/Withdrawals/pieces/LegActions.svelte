@@ -221,7 +221,7 @@
         <div class="flex flex-wrap gap-2">
             {#if leg.rail === 'Card' && !single}
                 <Dialog.Root bind:open={switchOpen}>
-                    <Dialog.Trigger disabled={!switchGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="switch-trigger">
+                    <Dialog.Trigger disabled={!switchGate.allowed || busy} class="min-h-[44px] {buttonVariants({ variant: 'outline' })}" data-testid="switch-trigger">
                         {$_('withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
                     </Dialog.Trigger>
                     <Dialog.Content>
@@ -243,7 +243,7 @@
             {#if leg.lateSettlementOpen !== true}
             {#if claimGate.allowed || (single && leg.rail === 'Card' && failedHere && leg.manualClaimed !== true)}
                 <Dialog.Root bind:open={claimOpen}>
-                    <Dialog.Trigger disabled={!claimGate.allowed || busy} class="{buttonVariants({ variant: 'default' })}" data-testid="claim-trigger">
+                    <Dialog.Trigger disabled={!claimGate.allowed || busy} class="min-h-[44px] {buttonVariants({ variant: 'default' })}" data-testid="claim-trigger">
                         {$_('withdrawals.pieces.leg.claimManual', {locale: $lang})}
                     </Dialog.Trigger>
                     <Dialog.Content>
@@ -264,13 +264,13 @@
                 </Dialog.Root>
             {/if}
             {#if releaseGate.allowed}
-                <Button variant="outline" on:click={doRelease} disabled={busy} data-testid="release-claim">
+                <Button variant="outline" class="min-h-[44px]" on:click={doRelease} disabled={busy} data-testid="release-claim">
                     {#if busyAction === 'releaseManual'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                     {$_(busyAction === 'releaseManual' ? 'actions.releasing' : 'withdrawals.pieces.leg.releaseClaim', {locale: $lang})}
                 </Button>
             {/if}
             <Dialog.Root bind:open={markOpen}>
-                <Dialog.Trigger disabled={!markGate.allowed || busy} class="{buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger"
+                <Dialog.Trigger disabled={!markGate.allowed || busy} class="min-h-[44px] {buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger"
                                 title={returning ? $_('withdrawals.sources.markPaidReturning', {locale: $lang}) : undefined}>
                     {$_('withdrawals.pieces.leg.markPaid', {locale: $lang})}
                 </Dialog.Trigger>
@@ -293,7 +293,7 @@
             {/if}
             {#if lateGate.allowed || leg.lateSettlementOpen === true}
                 <Dialog.Root bind:open={lateOpen}>
-                    <Dialog.Trigger disabled={!lateGate.allowed || busy} class="{buttonVariants({ variant: 'default' })}" data-testid="resolve-late-trigger">
+                    <Dialog.Trigger disabled={!lateGate.allowed || busy} class="min-h-[44px] {buttonVariants({ variant: 'default' })}" data-testid="resolve-late-trigger">
                         {$_('withdrawals.pieces.leg.resolveLate', {locale: $lang})}
                     </Dialog.Trigger>
                     <Dialog.Content>
@@ -326,11 +326,11 @@
         {#if locked}
             <div class="flex flex-col gap-2 text-sm">
                 <p role="status" class="text-destructive">{$_('withdrawals.pieces.leg.unclear', {locale: $lang})}</p>
-                <Button variant="link" size="sm" class="h-auto self-start p-0" on:click={resolveUnclear} disabled={resolving} data-testid="leg-refresh">
+                <Button variant="link" size="sm" class="h-auto min-h-[44px] self-start p-0" on:click={resolveUnclear} disabled={resolving} data-testid="leg-refresh">
                     {#if resolving}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
                     {$_(resolving ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
                 </Button>
-                <Button variant="outline" size="sm" class="self-start" on:click={releaseManually} disabled={releasingLock} data-testid="release-leg-lock">
+                <Button variant="outline" size="sm" class="min-h-[44px] self-start" on:click={releaseManually} disabled={releasingLock} data-testid="release-leg-lock">
                     {#if releasingLock}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
                     {$_(releasingLock ? 'actions.releasing' : 'withdrawals.pieces.leg.release', {locale: $lang})}
                 </Button>
