@@ -1353,9 +1353,7 @@
     },
     "deposit": {
       "title": "Deposit",
-      "subtitle": "Deposit ke BunnyBooker",
       "balance": "Baki: {amount}",
-      "prompt": "Berapa banyak dalam SGD yang anda ingin depositkan?",
       "viewWallet": "Lihat Dompet",
       "cancel": {
         "title": "Deposit Dibatalkan",
@@ -1375,19 +1373,10 @@
       "feeTooltip": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
       "feeTooltipGeneric": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran pengeluaran menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan.",
       "feeLoadFailed": "Gagal memuatkan maklumat yuran",
-      "amountLabel": "Jumlah deposit",
-      "keypadBackspace": "Padam digit terakhir",
-      "enterAmount": "Masukkan jumlah",
-      "keypad": {
-        "title": "Masukkan deposit (SGD $)",
-        "clear": "Kosongkan"
-      },
-      "feeNoticeFree": "Deposit adalah percuma.",
       "feeNoticeWithdraw": "Yuran {desc} hanya dikenakan pada pengeluaran.",
       "feeNoticeWithdrawGeneric": "Yuran dikenakan pada pengeluaran sahaja.",
-      "feeNoticeWithdrawAlso": "Yuran {desc} juga dikenakan pada pengeluaran.",
       "feeNoticeDeposit": "Yuran {desc} dikenakan pada deposit.",
-      "feeTooltipDeposit": "Mengapa ada yuran? Sesetengah pengguna menyalahgunakan sistem dompet dengan berulang kali mendeposit dan mengeluarkan jumlah yang besar. Yuran deposit {desc} menghalang penyalahgunaan ini dan memastikan BunnyBooker kekal mampan."
+      "feeNoticeWithdrawAlso": "Yuran {desc} juga dikenakan pada pengeluaran."
     },
     "adminIn": {
       "trigger": "Tambah Baki Boleh Guna",
@@ -1412,6 +1401,31 @@
       "descriptionAfter": " akaun.",
       "successToast": "Berjaya menambah kredit promosi bernilai {amount} ke akaun pengguna.",
       "errorToast": "Gagal mencipta pemindahan promosi"
+    },
+    "home": {
+      "balance": "Baki dompet",
+      "usable": "Boleh guna",
+      "held": "Ditahan",
+      "heldHint": "Wang ditahan untuk pengeluaran",
+      "inBookings": "Dalam tempahan",
+      "topUp": "Tambah nilai",
+      "withdraw": "Keluarkan"
+    },
+    "topup": {
+      "title": "Tambah nilai dompet",
+      "amountLabel": "Jumlah tambah nilai",
+      "payWith": "Bayar dengan mana-mana kad, Google Pay, Apple Pay atau PayNow di skrin seterusnya",
+      "noFee": "Tiada caj · {amount} masuk ke dompet anda",
+      "minHint": "Minimum {amount}",
+      "min": "Tambah nilai minimum ialah {amount}",
+      "max": "Tambah nilai maksimum ialah {amount}",
+      "button": "Tambah nilai {amount}",
+      "buttonEmpty": "Tambah nilai"
+    },
+    "keypad": {
+      "label": "Papan kekunci jumlah",
+      "backspace": "Padam digit terakhir",
+      "decimal": "Titik perpuluhan"
     }
   },
   "partners": {
