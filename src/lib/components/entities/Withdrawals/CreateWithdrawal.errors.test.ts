@@ -12,6 +12,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
+import { isKeypadInput, keypadInput, tapKeypad } from '../Wallets/keypad/keypad-test-utils';
 
 const m = vi.hoisted(() => ({
   post: null as unknown as () => Promise<Response>,
@@ -83,8 +84,8 @@ async function settle() {
 
 const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')];
 const dialogTrigger = () => buttons().find(b => b.textContent?.includes('Make a Withdrawal'))!;
-const requestButton = () => buttons().find(b => b.textContent?.includes('Request Withdrawal'));
-const amountInput = () => document.querySelector<HTMLInputElement>('input[inputmode="numeric"]');
+const requestButton = () => document.querySelector<HTMLButtonElement>('[data-testid="legacy-confirm"]') ?? undefined;
+const amountInput = () => keypadInput();
 
 /** open the dialog, type a valid card-refund amount and press Request */
 async function requestWithdrawal(amount = '20') {
@@ -94,9 +95,7 @@ async function requestWithdrawal(amount = '20') {
   });
   dialogTrigger().click();
   await settle();
-  const input = amountInput()!;
-  input.value = amount;
-  input.dispatchEvent(new Event('input'));
+  tapKeypad(amount);
   await settle();
   expect(requestButton()!.disabled).toBe(false);
   requestButton()!.click();
@@ -246,6 +245,11 @@ describe('CreateWithdrawal — zinc rejects the PayNow legal name', () => {
 
   async function type(input: HTMLInputElement | null, value: string) {
     expect(input).toBeTruthy();
+    if (isKeypadInput(input)) {
+      tapKeypad(value);
+      await settle();
+      return;
+    }
     input!.value = value;
     input!.dispatchEvent(new Event('input'));
     await settle();

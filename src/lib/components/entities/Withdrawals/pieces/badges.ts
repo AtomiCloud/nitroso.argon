@@ -11,12 +11,20 @@ const BRAND_NAMES: Record<string, string> = {
   diners: 'Diners Club',
 };
 
+/** "Visa"; unknown brands are title-cased rather than dropped; '' when unknown. */
+export function cardBrand(card: PieceCardRes | null | undefined): string {
+  const raw = (card?.brand ?? '').trim();
+  return BRAND_NAMES[raw.toLowerCase()] ?? (raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '');
+}
+
+/** "4242"; '' when unknown. */
+export const cardLast4 = (card: PieceCardRes | null | undefined): string => (card?.last4 ?? '').trim();
+
 /** "Visa •••• 4242". Unknown brands are title-cased rather than dropped. */
 export function cardLabel(card: PieceCardRes | null | undefined): string {
   if (!card) return '';
-  const raw = (card.brand ?? '').trim();
-  const brand = BRAND_NAMES[raw.toLowerCase()] ?? (raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : '');
-  const last4 = (card.last4 ?? '').trim();
+  const brand = cardBrand(card);
+  const last4 = cardLast4(card);
   return [brand, last4 ? `•••• ${last4}` : ''].filter(Boolean).join(' ');
 }
 

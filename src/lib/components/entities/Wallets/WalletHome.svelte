@@ -1,22 +1,29 @@
 <script lang="ts">
     /**
      * The customer's wallet home: balance header with Top up / Withdraw, and the
-     * Top up sheet over it. Withdraw still goes to the withdrawals page (its
-     * sheet comes in the next step of the redesign).
+     * two bottom sheets over it. Withdraw uses the same entry as the withdrawals
+     * page (pieces flow when zinc has it on, the legacy form when it is off).
      */
     import type {WalletPrincipalRes} from "$lib/api/core/data-contracts";
     import WalletHeader from "./WalletHeader.svelte";
     import TopUpSheet from "./TopUpSheet.svelte";
+    import CreateWithdrawalEntry from "../Withdrawals/CreateWithdrawalEntry.svelte";
     import {withdrawalsHref} from "./wallet-home";
 
-    export let wallet: Pick<WalletPrincipalRes, 'usable' | 'withdrawReserve' | 'bookingReserve'>;
+    export let wallet: WalletPrincipalRes;
     export let userId: string | null | undefined;
     /** open the Top up sheet straight away (the /wallets/deposit link) */
     export let topUpOpen = false;
+    let withdrawOpen = false;
 </script>
 
 <WalletHeader {wallet}
-              withdrawHref={withdrawalsHref(userId)}
-              on:topup={() => topUpOpen = true}/>
+              withdrawHref={userId ? null : withdrawalsHref(userId)}
+              on:topup={() => topUpOpen = true}
+              on:withdraw={() => withdrawOpen = true}/>
 
 <TopUpSheet open={topUpOpen} on:close={() => topUpOpen = false}/>
+
+{#if userId}
+    <CreateWithdrawalEntry {userId} {wallet} bind:open={withdrawOpen} showTrigger={false}/>
+{/if}
