@@ -42,9 +42,11 @@ describe('viewer-zone pre-paint bootstrap from the real app template', () => {
     expect(state.classes.has('viewer-tz-pending')).toBe(true);
     expect(state.writes[0]).toBe('tz=Asia%2FSingapore;path=/;max-age=31536000;samesite=lax');
   });
-  it('uses the SvelteKit nonce for the bootstrap and its critical mask style', () => {
-    expect(html).toContain('<script id="viewer-time-zone" nonce="%sveltekit.nonce%">');
-    expect(html).toContain('<style nonce="%sveltekit.nonce%">');
+  it('puts the static bootstrap and mask before body text and preserves Cloudflare fallback generation', () => {
+    expect(html.indexOf('<script id="viewer-time-zone">')).toBeLessThan(html.indexOf('<body'));
+    expect(html.indexOf('<style id="viewer-time-zone-mask">')).toBeLessThan(html.indexOf('<body'));
+    // SvelteKit rejects nonce placeholders when Cloudflare generates its static 404 fallback.
+    expect(html).not.toContain('%sveltekit.nonce%');
     expect(html).toMatch(/\.viewer-tz-pending \[data-event-time\][\s\S]*?visibility: hidden !important/);
   });
 });

@@ -91,12 +91,14 @@ The root hook validates the `tz` cookie with `Intl`, puts it in request-local
 data, and the root server layout returns it on every path. SSR and hydration
 both start from that data. Only after mount does browser detection update the
 store and persist a root-path, one-year, SameSite=Lax cookie (Secure on HTTPS).
-Before body text can paint, the nonce-bearing bootstrap in `app.html` compares
+Before body text can paint, the static inline bootstrap in `app.html` compares
 the device zone with the cookie. A missing, invalid or stale cookie is repaired
 and a critical CSS mask hides event text. This also handles a visitor whose
 device zone changed since their last visit. Mount updates all store subscribers
 before removing that mask after a Svelte tick. Existing CSP settings are
-unchanged; the script and critical style use SvelteKit's response nonce.
+unchanged; the script and critical style follow the app's existing inline policy
+and their static contents can be authorized with CSP hashes. No template nonce
+placeholder is introduced: Cloudflare's static 404 fallback must remain renderable.
 The mutable override is browser-only; SSR never writes shared zone state.
 Do not initialize it from `Intl` before hydration or write to it on the server.
 

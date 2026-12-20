@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <!-- Match the device before any event text can paint, including a stale tz cookie. -->
-    <script id="viewer-time-zone" nonce="%sveltekit.nonce%">
+    <script id="viewer-time-zone">
       try {
         const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const entry = document.cookie
@@ -24,7 +24,7 @@
         /* EventTime stays hidden if browser detection is unavailable. */
       }
     </script>
-    <style nonce="%sveltekit.nonce%">
+    <style id="viewer-time-zone-mask">
       .viewer-tz-pending [data-event-time] {
         visibility: hidden !important;
       }
