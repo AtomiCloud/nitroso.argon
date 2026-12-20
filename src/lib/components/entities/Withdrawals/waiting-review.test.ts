@@ -115,6 +115,43 @@ afterEach(() => {
 });
 
 describe('independent review regressions', () => {
+  it('a refused first live read of a confirmed legacy card refund stays quiet', async () => {
+    const w = cards();
+    w.principal.flow = 'Legacy';
+    w.principal.record.method = 'CardRefund';
+    w.refunds = [w.legs![0].refund!];
+    w.legs = [];
+    mount(Withdrawal, { withdrawal: w, admin: true });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await tick();
+    expect(document.querySelector('[data-testid=live-stalled]')).not.toBeNull();
+    expect(document.querySelector('[data-testid=reconcile-now]')).not.toBeNull();
+    expect(document.querySelector('[data-testid=live-refresh]')).toBeNull();
+    expect(text()).not.toContain('Refresh now');
+  });
+  it('a gateway-confirmed refund has a sent step even when its date is invalid', async () => {
+    const w = cards();
+    w.legs![0].refund!.createdAt = 'invalid';
+    mount(Customer, { withdrawal: w });
+    await flush();
+    const sent = document.querySelector('[data-step=sent]');
+    expect(sent?.getAttribute('data-state')).toBe('done');
+    expect(sent?.textContent).toContain('Refund sent');
+    expect(sent?.querySelector('time')).toBeNull();
+    expect(document.querySelector('[data-testid=sent-on]')).toBeNull();
+  });
+  it('a valid local refund date without gateway confirmation is still sending', async () => {
+    const w = cards();
+    w.legs![0].refund!.airwallexRefundId = null;
+    mount(Customer, { withdrawal: w });
+    await flush();
+    const sent = document.querySelector('[data-step=sent]');
+    expect(sent?.getAttribute('data-state')).toBe('now');
+    expect(sent?.textContent).toContain('Sending the refund');
+    expect(sent?.querySelector('time')).toBeNull();
+    expect(document.querySelector('[data-testid=sent-on]')).toBeNull();
+  });
+
   it('B1: legacy reconcile stays available without a usable sent date', async () => {
     const w = cards();
     w.principal.flow = 'Legacy';

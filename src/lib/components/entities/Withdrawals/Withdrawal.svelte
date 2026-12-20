@@ -141,7 +141,7 @@
 {#if stalled && !(isPiecesFlow(withdrawal.principal) && admin)}
     <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
         {$_('withdrawals.approve.liveStalled', { locale: $lang })}
-        {#if admin || !hasWaiting}
+        {#if !hasWaiting}
         <Button variant="link" size="sm" class="p-0 {admin ? 'h-auto' : 'min-h-11 px-2'}" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
             {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
             {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}

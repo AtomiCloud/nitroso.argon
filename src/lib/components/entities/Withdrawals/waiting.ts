@@ -28,12 +28,23 @@ export interface WaitingState {
   overdue: boolean;
 }
 
+/** Gateway evidence of sending; creating a local refund row proves nothing about delivery. */
+export function refundWasSent(r: WithdrawalRefundRes | null | undefined): boolean {
+  if (!r) return false;
+  return (
+    !!r.airwallexRefundId?.trim() ||
+    r.status === 'Settled' ||
+    !!r.acquirerReferenceNumber?.trim() ||
+    ['RECEIVED', 'ACCEPTED', 'SETTLED'].includes((r.gatewayStatus ?? '').trim().toUpperCase())
+  );
+}
+
 export function refundWaiting(
   r: WithdrawalRefundRes | null | undefined,
   now = Date.now(),
   id = '',
 ): WaitingState | null {
-  if (!r || r.status !== 'Created' || !r.airwallexRefundId || r.gatewayStatus?.toUpperCase() === 'FAILED') return null;
+  if (!r || r.status !== 'Created' || !refundWasSent(r) || r.gatewayStatus?.toUpperCase() === 'FAILED') return null;
   const at = Date.parse(r.createdAt);
   const valid = Number.isFinite(at) && at <= now;
   return {
