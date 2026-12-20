@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {CostPolicyPrincipalRes} from "$lib/api/core/data-contracts";
@@ -253,7 +253,7 @@
                                                         {adjustmentText(p)}
                                                     </Badge>
                                                 </Table.Cell>
-                                                <Table.Cell class="whitespace-nowrap text-sm text-muted-foreground">{#if p.effectiveAt || p.expiresAt}<EventTime value={p.effectiveAt ?? p.expiresAt}>{windowText(p, $viewerTz)}</EventTime>{:else}{windowText(p, $viewerTz)}{/if}</Table.Cell>
+                                                <Table.Cell class="whitespace-nowrap text-sm text-muted-foreground">{#if p.effectiveAt || p.expiresAt}<EventTime value={p.effectiveAt ?? p.expiresAt} reserve={reserveEventTime(windowText(p, null), 2)}>{windowText(p, $viewerTz)}</EventTime>{:else}{windowText(p, $viewerTz)}{/if}</Table.Cell>
                                                 <Table.Cell>
                                                     <Switch checked={p.enabled}
                                                             disabled={togglingId != null}
@@ -292,7 +292,7 @@
                             <Card.Header>
                                 <Card.Title>{formatMoney(c.cost, $lang)}</Card.Title>
                                 <div class="flex justify-between py-2">
-                                    <Card.Description><EventTime value={c.createdAt}>{formatEventDateTime(c.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
+                                    <Card.Description><EventTime value={c.createdAt} reserve={reserveEventTime(formatEventDateTime(c.createdAt, $lang, null))}>{formatEventDateTime(c.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
                                 </div>
                             </Card.Header>
                         </Card.Root>

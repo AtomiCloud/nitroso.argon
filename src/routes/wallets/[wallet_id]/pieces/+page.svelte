@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import {Res} from "$lib/core/result";
@@ -65,7 +65,7 @@
                             {#each v.pieces as p (p.id)}
                                 <Table.Row>
                                     <Table.Cell>{$_(`withdrawals.pieces.source.${p.source}`, {locale: $lang, default: p.source})}<div class="font-mono text-xs text-muted-foreground">{p.id.slice(0, 8)}…</div></Table.Cell>
-                                    <Table.Cell><EventTime value={p.createdAt}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
+                                    <Table.Cell><EventTime value={p.createdAt} reserve={reserveEventTime(formatEventDateTime(p.createdAt, $lang, null))}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.original, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.usable, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.bookingReserve, $lang)}</Table.Cell>
@@ -90,7 +90,7 @@
                         <Table.Body>
                             {#each v.movements as m (m.id)}
                                 <Table.Row>
-                                    <Table.Cell><EventTime value={m.createdAt}>{formatEventDateTime(m.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
+                                    <Table.Cell><EventTime value={m.createdAt} reserve={reserveEventTime(formatEventDateTime(m.createdAt, $lang, null))}>{formatEventDateTime(m.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                     <Table.Cell class="font-mono text-xs">{m.lotId.slice(0, 8)}…</Table.Cell>
                                     <Table.Cell>{$_(`withdrawals.pieces.container.${m.from}`, {locale: $lang, default: m.from})}</Table.Cell>
                                     <Table.Cell>{$_(`withdrawals.pieces.container.${m.to}`, {locale: $lang, default: m.to})}</Table.Cell>

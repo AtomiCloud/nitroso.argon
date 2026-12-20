@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {onMount} from "svelte";
     import {page} from "$app/stores";
@@ -1126,7 +1126,7 @@
                                             </Table.Cell>
                                             <Table.Cell class="px-2 py-1.5 text-right">{formatMoney(h.cost, $lang, { currency: 'MYR' })}</Table.Cell>
                                             <Table.Cell class="px-2 py-1.5 whitespace-nowrap">{formatSingaporeBusinessEffectiveAt(h.effectiveAt, $lang, $_('time.singapore', {locale: $lang}))}</Table.Cell>
-                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap"><EventTime value={h.createdAt}>{formatEventDateTime(h.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
+                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap"><EventTime value={h.createdAt} reserve={reserveEventTime(formatEventDateTime(h.createdAt, $lang, null))}>{formatEventDateTime(h.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                             <Table.Cell class="px-2 py-1.5">
                                                 <Badge variant={h.status === 'current' ? 'default' : h.status === 'upcoming' ? 'outline' : 'secondary'}>
                                                     {$_(`invoices.fare.status.${h.status}`, { locale: $lang })}

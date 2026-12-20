@@ -2010,7 +2010,7 @@
       "transferId": "Transfer ID:",
       "reference": "Reference:",
       "gatewayStatus": "Airwallex status:",
-      "checkedAt": "Last checked {at} (SGT)",
+      "checkedAt": "Last checked {at}",
       "notChecked": "Not checked with Airwallex yet",
       "lastError": "Last error: {message}",
       "refresh": "Refresh status",
@@ -3250,6 +3250,7 @@
   },
   "time": {
     "singapore": "Singapore time",
-    "businessSingapore": "Days are Singapore time"
+    "businessSingapore": "Days are Singapore time",
+    "singaporeDates": "Singapore dates"
   }
 }

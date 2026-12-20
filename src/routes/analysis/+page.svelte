@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {onMount, tick} from "svelte";
     import {page} from "$app/stores";
@@ -1265,7 +1265,7 @@
                                             {#each visibleBoosts as b (`${b.bookingId}|${b.boostedAt}`)}
                                                 {@const v = boostView(b, money)}
                                                 <Table.Row>
-                                                    <Table.Cell class="px-2 py-1.5 whitespace-nowrap text-sm"><EventTime value={b.boostedAt}>{formatEventDateTime(b.boostedAt, $lang, $viewerTz)}</EventTime></Table.Cell>
+                                                    <Table.Cell class="px-2 py-1.5 whitespace-nowrap text-sm"><EventTime value={b.boostedAt} reserve={reserveEventTime(formatEventDateTime(b.boostedAt, $lang, null))}>{formatEventDateTime(b.boostedAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                                     <Table.Cell class="px-2 py-1.5 text-sm">
                                                         <span title={b.userId}>{b.userIdentity}</span>
                                                     </Table.Cell>
@@ -1353,7 +1353,7 @@
                                                         on:click={() => copyId(c.paymentIntentId)}>
                                                     {shortenId(c.paymentIntentId)}
                                                 </button>
-                                                <span class="text-xs text-muted-foreground"><EventTime value={c.createdAt}>{formatEventDateTime(c.createdAt, $lang, $viewerTz)}</EventTime></span>
+                                                <span class="text-xs text-muted-foreground"><EventTime value={c.createdAt} reserve={reserveEventTime(formatEventDateTime(c.createdAt, $lang, null))}>{formatEventDateTime(c.createdAt, $lang, $viewerTz)}</EventTime></span>
                                             </div>
                                             <div class="flex items-center gap-3 shrink-0 text-sm">
                                                 {#if money}

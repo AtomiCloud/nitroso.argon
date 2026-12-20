@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -152,7 +152,10 @@
                                 {$_('admin.costs.ktmbFx.rateValue', {locale: $lang, values: {rate: String(res.current.rate)}})}
                             </span>
                             <span class="text-sm text-muted-foreground">
-                                <EventTime value={res.current.effectiveAt}>{$_('admin.costs.ktmbFx.effectiveSince', {
+                                <EventTime value={res.current.effectiveAt} reserve={reserveEventTime($_('admin.costs.ktmbFx.effectiveSince', {
+                                    locale: $lang,
+                                    values: {date: formatEventDateTime(res.current.effectiveAt, $lang, null)},
+                                }))}>{$_('admin.costs.ktmbFx.effectiveSince', {
                                     locale: $lang,
                                     values: {date: formatEventDateTime(res.current.effectiveAt, $lang, $viewerTz)},
                                 })}</EventTime>
@@ -168,7 +171,13 @@
                     {:else}
                         {#each res.recent as r (r.createdAt)}
                             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border p-3 text-sm">
-                                <EventTime value={r.effectiveAt}>{$_('admin.costs.ktmbFx.recentLine', {
+                                <EventTime value={r.effectiveAt} reserve={reserveEventTime($_('admin.costs.ktmbFx.recentLine', {
+                                    locale: $lang,
+                                    values: {
+                                        rate: String(r.rate),
+                                        date: formatEventDateTime(r.effectiveAt, $lang, null),
+                                    },
+                                }))}>{$_('admin.costs.ktmbFx.recentLine', {
                                     locale: $lang,
                                     values: {
                                         rate: String(r.rate),

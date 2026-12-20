@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
 
     //@ts-ignore
@@ -231,9 +231,9 @@
     <Card.Root class="flex w-full lg:flex-1 flex-full justify-center items-center">
         <Card.Header>
             <Card.Title
-                    class="text-3xl"><EventTime value={withdrawal?.principal?.createAt}>{formatEventDate(withdrawal?.principal?.createAt, $lang, $viewerTz)}</EventTime></Card.Title>
+                    class="text-3xl"><EventTime value={withdrawal?.principal?.createAt} reserve={formatEventDate(withdrawal?.principal?.createAt, $lang, null)}>{formatEventDate(withdrawal?.principal?.createAt, $lang, $viewerTz)}</EventTime></Card.Title>
             <Card.Description
-                    class="text-center"><EventTime value={withdrawal?.principal?.createAt}>{formatEventTime(withdrawal?.principal?.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
+                    class="text-center"><EventTime value={withdrawal?.principal?.createAt} reserve={reserveEventTime(formatEventTime(withdrawal?.principal?.createAt, $lang, null))}>{formatEventTime(withdrawal?.principal?.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
         </Card.Header>
     </Card.Root>
 </div>
@@ -341,7 +341,7 @@
                 <div class="flex justify-between">
                     <div>
                         <Card.Title>{$_(`withdrawals.status.${withdrawal.principal.status.status ?? ''}`, { locale: $lang })}</Card.Title>
-                        <Card.Description><EventTime value={withdrawal.principal.complete.completedAt}>{formatEventDateTime(withdrawal.principal.complete.completedAt, $lang, $viewerTz)}</EventTime></Card.Description>
+                        <Card.Description><EventTime value={withdrawal.principal.complete.completedAt} reserve={reserveEventTime(formatEventDateTime(withdrawal.principal.complete.completedAt, $lang, null))}>{formatEventDateTime(withdrawal.principal.complete.completedAt, $lang, $viewerTz)}</EventTime></Card.Description>
                     </div>
                     {#if withdrawal.completer}
                     <div class="flex flex-wrap gap-2">

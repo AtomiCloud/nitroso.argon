@@ -2,6 +2,33 @@
 <html lang="%lang%">
   <head>
     <meta charset="utf-8" />
+    <!-- Match the device before any event text can paint, including a stale tz cookie. -->
+    <script id="viewer-time-zone" nonce="%sveltekit.nonce%">
+      try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const entry = document.cookie
+          .split(';')
+          .map(v => v.trim())
+          .find(v => v.startsWith('tz='));
+        let previous = '';
+        try {
+          previous = decodeURIComponent(entry?.slice(3) ?? '');
+        } catch {
+          /* invalid cookie */
+        }
+        if (zone && previous !== zone) {
+          document.documentElement.classList.add('viewer-tz-pending');
+          document.cookie = `tz=${encodeURIComponent(zone)};path=/;max-age=31536000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`;
+        }
+      } catch {
+        /* EventTime stays hidden if browser detection is unavailable. */
+      }
+    </script>
+    <style nonce="%sveltekit.nonce%">
+      .viewer-tz-pending [data-event-time] {
+        visibility: hidden !important;
+      }
+    </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

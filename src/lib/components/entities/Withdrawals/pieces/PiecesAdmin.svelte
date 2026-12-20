@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     /** Admin panel of a Pieces withdrawal: Approve, Re-sync, sync time + diff, link to the user's pieces ledger. */
     import {createEventDispatcher} from "svelte";
@@ -89,7 +89,7 @@
         <Card.Title class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{$_('withdrawals.admin.action', {locale: $lang})}</Card.Title>
         <Card.Description class="flex flex-wrap items-center gap-2">
             {#if view.sync?.syncedAt}
-                <EventTime value={view.sync.syncedAt}>{$_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatEventDateTime(view.sync.syncedAt, $lang, $viewerTz)}})}</EventTime>
+                <EventTime value={view.sync.syncedAt} reserve={reserveEventTime($_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatEventDateTime(view.sync.syncedAt, $lang, null)}}))}>{$_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatEventDateTime(view.sync.syncedAt, $lang, $viewerTz)}})}</EventTime>
             {:else}
                 {$_('withdrawals.pieces.admin.neverSynced', {locale: $lang})}
             {/if}

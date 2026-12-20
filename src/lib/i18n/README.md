@@ -44,7 +44,8 @@ Dates, times, and money are rendered through stateless helpers in
 {formatMoney(amount, $lang)}        <!-- SGD by default, locale grouping -->
 {formatCalendarDate(travelDay, $lang)} <!-- floating train/calendar day -->
 {formatClockTime(slot, $lang)}        <!-- train wall-clock, unchanged -->
-<EventTime value={tx.createdAt}>
+<EventTime value={tx.createdAt}
+  reserve={reserveEventTime(formatEventDateTime(tx.createdAt, $lang, null))}>
   {formatEventDateTime(tx.createdAt, $lang, $viewerTz)}
 </EventTime>
 {formatSingaporeBusinessDate(bucketInstant, $lang)} <!-- accounting day -->
@@ -77,13 +78,25 @@ Choose the time semantics explicitly:
 Import `viewerTz` from `$lib/time/viewer-store` and `EventTime` from
 `$lib/time/EventTime.svelte`. Wrap event text, including translations that
 interpolate a formatted instant, in `EventTime` with the original instant as
-`value`. It emits semantic `<time datetime="…">` markup and reserves text space
-without painting a placeholder time when a first-time visitor has no cookie.
+`value`. Pass zone-independent sizing text through the required `reserve`
+property: format the same label with a null zone and apply `reserveEventTime`
+(also exported by `viewer-store`) for clock/date-time labels. Date-only labels
+need no zone suffix in their reservation. A hidden grid cell keeps this sizing
+text after mount, including space for the longest GMT label, so the arrival of
+PST/PDT cannot wrap a mobile row and move the content below it. Reservation text
+is excluded from accessibility and never painted. The real label remains a
+semantic `<time datetime="…">` element.
 
 The root hook validates the `tz` cookie with `Intl`, puts it in request-local
 data, and the root server layout returns it on every path. SSR and hydration
 both start from that data. Only after mount does browser detection update the
 store and persist a root-path, one-year, SameSite=Lax cookie (Secure on HTTPS).
+Before body text can paint, the nonce-bearing bootstrap in `app.html` compares
+the device zone with the cookie. A missing, invalid or stale cookie is repaired
+and a critical CSS mask hides event text. This also handles a visitor whose
+device zone changed since their last visit. Mount updates all store subscribers
+before removing that mask after a Svelte tick. Existing CSP settings are
+unchanged; the script and critical style use SvelteKit's response nonce.
 The mutable override is browser-only; SSR never writes shared zone state.
 Do not initialize it from `Intl` before hydration or write to it on the server.
 
@@ -91,6 +104,8 @@ Audit filters use viewer calendar days, adding one calendar day for the
 exclusive end so daylight saving days can span 23 or 25 hours. Effective-period
 pickers already submit the admin browser's local wall-clock as a UTC instant;
 their payload conversion stays unchanged and their event labels now agree.
+The transaction and withdrawal list date filters keep their existing Singapore
+calendar-date wire contract and visibly label their pickers "Singapore dates".
 
 ## SSR-safety rule
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {Button} from "$lib/components/ui/button";
     import {Badge} from "$lib/components/ui/badge";
@@ -93,7 +93,7 @@
         {/if}
         <div>
             {#if payout?.gatewayCheckedAt}
-                <EventTime value={payout.gatewayCheckedAt}>{$_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatEventDateTime(payout.gatewayCheckedAt, $lang, $viewerTz)}})}</EventTime>
+                <EventTime value={payout.gatewayCheckedAt} reserve={reserveEventTime($_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatEventDateTime(payout.gatewayCheckedAt, $lang, null)}}))}>{$_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatEventDateTime(payout.gatewayCheckedAt, $lang, $viewerTz)}})}</EventTime>
             {:else if stage !== 'paid'}
                 {$_('withdrawals.payout.notChecked', {locale: $lang})}
             {/if}

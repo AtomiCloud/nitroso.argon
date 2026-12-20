@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -100,7 +100,7 @@
                     <Table.Body>
                         {#each payments as p (p.id)}
                             <Table.Row>
-                                <Table.Cell class="whitespace-nowrap"><EventTime value={p.createdAt}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
+                                <Table.Cell class="whitespace-nowrap"><EventTime value={p.createdAt} reserve={reserveEventTime(formatEventDateTime(p.createdAt, $lang, null))}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                 <Table.Cell>
                                     <button type="button"
                                             class="font-mono text-xs hover:underline underline-offset-4"

@@ -2,6 +2,12 @@
 export const TIME_ZONE_COOKIE = 'tz';
 export const SINGAPORE_ZONE = 'Asia/Singapore';
 
+/** Hidden sizing text, independent of the viewer zone. Includes a longest GMT
+ * label and two digits of slack for date/hour changes at the viewer boundary. */
+export function reserveEventTime(text: string, labels = 1): string {
+  return text + ' GMT+14:00 00'.repeat(labels);
+}
+
 export function validTimeZone(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 100 || !/^[A-Za-z0-9_+\-/]+$/.test(value)) return null;
   try {

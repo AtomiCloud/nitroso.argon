@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -78,7 +78,7 @@
                             {/if}
                             {#if r.settledAt}
                                 <div class="text-xs text-muted-foreground">
-                                    <EventTime value={r.settledAt}>{$_('withdrawals.refunds.settledAt', { locale: $lang, values: { at: formatEventDateTime(r.settledAt, $lang, $viewerTz) } })}</EventTime>
+                                    <EventTime value={r.settledAt} reserve={reserveEventTime($_('withdrawals.refunds.settledAt', { locale: $lang, values: { at: formatEventDateTime(r.settledAt, $lang, null) } }))}>{$_('withdrawals.refunds.settledAt', { locale: $lang, values: { at: formatEventDateTime(r.settledAt, $lang, $viewerTz) } })}</EventTime>
                                 </div>
                             {/if}
                         </div>
@@ -134,7 +134,7 @@
                             {/if}
                             <p class="text-muted-foreground">
                                 {#if r.gatewayCheckedAt}
-                                    <EventTime value={r.gatewayCheckedAt}>{$_('withdrawals.refunds.progress.checkedAt', { locale: $lang, values: { at: formatEventDateTime(r.gatewayCheckedAt, $lang, $viewerTz) } })}</EventTime>
+                                    <EventTime value={r.gatewayCheckedAt} reserve={reserveEventTime($_('withdrawals.refunds.progress.checkedAt', { locale: $lang, values: { at: formatEventDateTime(r.gatewayCheckedAt, $lang, null) } }))}>{$_('withdrawals.refunds.progress.checkedAt', { locale: $lang, values: { at: formatEventDateTime(r.gatewayCheckedAt, $lang, $viewerTz) } })}</EventTime>
                                 {:else}
                                     {$_('withdrawals.refunds.progress.notChecked', { locale: $lang })}
                                 {/if}

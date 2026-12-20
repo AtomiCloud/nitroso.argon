@@ -1,7 +1,9 @@
 import { browser } from '$app/environment';
 import { page } from '$app/stores';
 import { derived, writable } from 'svelte/store';
+import { tick } from 'svelte';
 import { TIME_ZONE_COOKIE, validTimeZone } from './viewer-zone';
+export { reserveEventTime } from './viewer-zone';
 
 // Only written after mount, in the browser. SSR always reads request-scoped page data.
 const clientZone = writable<string | null>(null);
@@ -10,7 +12,7 @@ export const viewerTz = derived(
   ([$page, $client]) => (browser ? $client : null) ?? validTimeZone($page.data.viewerTimeZone),
 );
 
-export function detectViewerTimeZone(): void {
+export async function detectViewerTimeZone(): Promise<void> {
   if (!browser) return;
   const zone = validTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   if (!zone) return;
@@ -22,4 +24,7 @@ export function detectViewerTimeZone(): void {
     document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)};path=/;max-age=31536000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`;
   }
   clientZone.set(zone);
+  // Keep the pre-paint mask until every subscriber has the device's zone.
+  await tick();
+  document.documentElement.classList.remove('viewer-tz-pending');
 }

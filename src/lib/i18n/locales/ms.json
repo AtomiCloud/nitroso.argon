@@ -2010,7 +2010,7 @@
       "transferId": "ID pemindahan:",
       "reference": "Rujukan:",
       "gatewayStatus": "Status Airwallex:",
-      "checkedAt": "Disemak kali terakhir {at} (SGT)",
+      "checkedAt": "Disemak kali terakhir {at}",
       "notChecked": "Belum disemak dengan Airwallex",
       "lastError": "Ralat terakhir: {message}",
       "refresh": "Muat semula status",
@@ -3250,6 +3250,7 @@
   },
   "time": {
     "singapore": "Waktu Singapura",
-    "businessSingapore": "Hari mengikut waktu Singapura"
+    "businessSingapore": "Hari mengikut waktu Singapura",
+    "singaporeDates": "Tarikh Singapura"
   }
 }

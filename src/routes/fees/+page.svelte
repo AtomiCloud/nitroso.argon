@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import type {AnnounceFeeReq, FeeChangeRes, FeeRes, WithdrawalSettingsRes} from "$lib/api/core/data-contracts";
     import {api} from "../../store";
@@ -471,7 +471,7 @@
                                                   aria-label={$_('fees.queue.selectAria', { locale: $lang })}/>
                                         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                             <span class="font-medium">{describeFee(c, $_, $lang)}</span>
-                                            <span class="text-sm text-muted-foreground"><EventTime value={c.effectiveAt}>{$_('fees.queue.from', { locale: $lang, values: { date: formatEventDateTime(c.effectiveAt, $lang, $viewerTz) } })}</EventTime></span>
+                                            <span class="text-sm text-muted-foreground"><EventTime value={c.effectiveAt} reserve={reserveEventTime($_('fees.queue.from', { locale: $lang, values: { date: formatEventDateTime(c.effectiveAt, $lang, null) } }))}>{$_('fees.queue.from', { locale: $lang, values: { date: formatEventDateTime(c.effectiveAt, $lang, $viewerTz) } })}</EventTime></span>
                                         </div>
                                     </div>
                                 {/each}

@@ -14,13 +14,17 @@
     export let numberOfMonths: number;
 
     export let placeholder: string;
+    export let label: string | undefined = undefined;
+    export let id: string | undefined = undefined;
 
 </script>
 
 <div class="w-full lg:max-w-60">
+    {#if label}<label for={id} class="mb-1 block text-xs text-muted-foreground">{label}</label>{/if}
     <Popover.Root openFocus>
         <Popover.Trigger asChild let:builder>
             <Button
+                    {id}
                     variant="outline"
                     class={cn(
           "w-full  justify-start text-left font-normal",

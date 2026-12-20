@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -76,18 +76,18 @@
                         </div>
                     </Card.Title>
                     <Card.Description>
-                        <div class="flex flex-col gap-2 my-4">
+                        <span class="flex flex-col gap-2 my-4">
                             <Badge class="flex justify-center flex-wrap gap-2">
-                                <div>
+                                <span class="block">
                                     {formatCalendarDate(parse(b.date, "dd-MM-yyyy", new Date()), $lang)}
-                                </div>
-                                <div>
+                                </span>
+                                <span class="block">
                                     {formatClockTime(b.time, $lang)}
-                                </div>
+                                </span>
                             </Badge>
                             <span class="text-xs text-muted-foreground">{$_("time.singapore", {locale: $lang})}</span>
-                            <div><EventTime value={new Date(b.createdAt)}>{$_('bookingActions.card.started', { locale: $lang, values: { datetime: formatEventDateTime(new Date(b.createdAt), $lang, $viewerTz) } })}</EventTime></div>
-                        </div>
+                            <span class="block"><EventTime value={new Date(b.createdAt)} reserve={reserveEventTime($_('bookingActions.card.started', { locale: $lang, values: { datetime: formatEventDateTime(new Date(b.createdAt), $lang, null) } }))}>{$_('bookingActions.card.started', { locale: $lang, values: { datetime: formatEventDateTime(new Date(b.createdAt), $lang, $viewerTz) } })}</EventTime></span>
+                        </span>
                     </Card.Description>
                 </div>
                 <div class="flex flex-col gap-1.5 text-center">
@@ -113,7 +113,7 @@
                 </Card.Title>
             </Card.Header>
             <Card.Description>
-                <div class="flex flex-wrap justify-center gap-4 p-4 w-full">
+                <span class="flex flex-wrap justify-center gap-4 p-4 w-full">
                     {#if b.status === "Pending"}
                         <PrioritizeBooking booking={b}/>
                         <CancelBooking booking={b}/>
@@ -121,7 +121,7 @@
                         <Button class="w-full sm:max-w-40" href="{b.ticketLink}">{$_('bookingActions.card.viewTicket', { locale: $lang })}</Button>
                         <TerminateBooking booking={b}/>
                     {/if}
-                </div>
+                </span>
             </Card.Description>
         </Card.Root>
     {/if}
@@ -140,9 +140,9 @@
                         <div>{booking.principal.passenger.fullName}</div>
                     </Card.Title>
                     <Card.Description>
-                        <div>{booking.principal.passenger.passportNumber}</div>
+                        <span class="block">{booking.principal.passenger.passportNumber}</span>
                         {#if session?.roles?.includes("admin") && booking.user}
-                            <div class="text-xs text-muted-foreground mt-2">
+                            <span class="block text-xs text-muted-foreground mt-2">
                                 <strong>{$_('bookingActions.card.owner', { locale: $lang })}</strong>
                                 <a href="/users/{booking.user.id}" class="text-blue-600 hover:text-blue-800 underline">
                                     {booking.user.username || booking.user.id}
@@ -150,7 +150,7 @@
                                 {#if booking.user.email}
                                     ({booking.user.email})
                                 {/if}
-                            </div>
+                            </span>
                         {/if}
                     </Card.Description>
 
@@ -176,10 +176,10 @@
                     {$_('bookingActions.card.ticketInformation', { locale: $lang })}
                 </Card.Title>
                 <Card.Description>
-                    <div class="flex flex-col">
-                        <div>{$_('bookingActions.card.ticketNo', { locale: $lang, values: { value: booking.principal.ticketNo } })}</div>
-                        <div>{$_('bookingActions.card.bookingNo', { locale: $lang, values: { value: booking.principal.bookingNo } })}</div>
-                    </div>
+                    <span class="flex flex-col">
+                        <span class="block">{$_('bookingActions.card.ticketNo', { locale: $lang, values: { value: booking.principal.ticketNo } })}</span>
+                        <span class="block">{$_('bookingActions.card.bookingNo', { locale: $lang, values: { value: booking.principal.bookingNo } })}</span>
+                    </span>
                 </Card.Description>
             </Card.Header>
             <Card.Content>
@@ -188,7 +188,7 @@
                         {$_('bookingActions.card.viewTicket', { locale: $lang })}
                     </Button>
                     <div class="text-muted-foreground text-sm">
-                        <EventTime value={new Date(booking.principal.completedAt)}>{$_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
+                        <EventTime value={new Date(booking.principal.completedAt)} reserve={reserveEventTime($_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, null) } }))}>{$_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
                     </div>
                 </div>
 
@@ -197,7 +197,7 @@
     {:else if ["Cancelled", "Refunded", "Terminated", "Duplicate"].includes(booking.principal.status)}
         <Card.Root class="flex-1 flex justify-center items-center min-w-fit p-8">
             <Card.Title class="text-center">
-                <EventTime value={new Date(booking.principal.completedAt)}>{$_('bookingActions.card.statusOn', { locale: $lang, values: { status: $_(`status.booking.${booking.principal.status}`, { locale: $lang }), datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
+                <EventTime value={new Date(booking.principal.completedAt)} reserve={reserveEventTime($_('bookingActions.card.statusOn', { locale: $lang, values: { status: $_(`status.booking.${booking.principal.status}`, { locale: $lang }), datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, null) } }))}>{$_('bookingActions.card.statusOn', { locale: $lang, values: { status: $_(`status.booking.${booking.principal.status}`, { locale: $lang }), datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
             </Card.Title>
         </Card.Root>
     {/if}

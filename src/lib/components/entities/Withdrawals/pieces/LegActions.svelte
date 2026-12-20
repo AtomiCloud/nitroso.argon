@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     /**
      * Admin tools for a leg Airwallex DEFINITIVELY failed: "Switch to PayNow"
@@ -320,7 +320,7 @@
             <p class="text-xs text-muted-foreground" data-testid="claim-required">{$_('withdrawals.pieces.leg.claimRequired', {locale: $lang})}</p>
         {/if}
         {#if leg.manualClaimed === true}
-            <p class="text-xs text-muted-foreground" data-testid="claimed-by"><EventTime value={leg.manualClaimedAt}>{$_('withdrawals.pieces.leg.claimedBy', {locale: $lang, values: {by: leg.manualClaimedBy ?? '-', at: leg.manualClaimedAt ? formatEventDateTime(leg.manualClaimedAt, $lang, $viewerTz) : '-', note: leg.manualClaimNote ?? '-'}})}</EventTime></p>
+            <p class="text-xs text-muted-foreground" data-testid="claimed-by"><EventTime value={leg.manualClaimedAt} reserve={reserveEventTime($_('withdrawals.pieces.leg.claimedBy', {locale: $lang, values: {by: leg.manualClaimedBy ?? '-', at: leg.manualClaimedAt ? formatEventDateTime(leg.manualClaimedAt, $lang, null) : '-', note: leg.manualClaimNote ?? '-'}}))}>{$_('withdrawals.pieces.leg.claimedBy', {locale: $lang, values: {by: leg.manualClaimedBy ?? '-', at: leg.manualClaimedAt ? formatEventDateTime(leg.manualClaimedAt, $lang, $viewerTz) : '-', note: leg.manualClaimNote ?? '-'}})}</EventTime></p>
         {/if}
         {#if returning && failedHere}
             <p class="text-xs text-muted-foreground" data-testid="markpaid-returning">{$_('withdrawals.sources.markPaidReturning', {locale: $lang})}</p>

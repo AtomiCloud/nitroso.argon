@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     /**
      * "Activity" of one withdrawal for OWNERS: the existing owner-only audit trail (#415: GET admin/audit via
@@ -116,7 +116,7 @@
                             {label(e)}{#if money.amount != null} · {money.sign}{formatMoney(money.amount, $lang)}{/if}
                         </div>
                         <div class="break-words text-sm text-muted-foreground">
-                            {$_('audit.by', {locale: $lang})} {who(e, names)} <EventTime value={e.occurredAt}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>
+                            {$_('audit.by', {locale: $lang})} {who(e, names)} <EventTime value={e.occurredAt} reserve={reserveEventTime(formatEventDateTime(e.occurredAt, $lang, null))}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>
                         </div>
                         {#if e.reason}
                             <div class="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">{e.reason}</div>
@@ -131,7 +131,7 @@
                     </span>
                     <div class="min-w-0">
                         <div class="break-words font-medium leading-snug">{$_('withdrawals.admin.requestedBy', {locale: $lang, values: {name: requester ? (requester.username ? `@${requester.username}` : shortId(requester.id)) : ''}})}</div>
-                        <div class="text-sm text-muted-foreground"><EventTime value={requestedAt}>{formatEventDateTime(requestedAt, $lang, $viewerTz)}</EventTime></div>
+                        <div class="text-sm text-muted-foreground"><EventTime value={requestedAt} reserve={reserveEventTime(formatEventDateTime(requestedAt, $lang, null))}>{formatEventDateTime(requestedAt, $lang, $viewerTz)}</EventTime></div>
                     </div>
                 </li>
             {/if}

@@ -2010,7 +2010,7 @@
       "transferId": "转账编号：",
       "reference": "参考编号：",
       "gatewayStatus": "Airwallex 状态：",
-      "checkedAt": "上次检查时间 {at}（新加坡时间）",
+      "checkedAt": "上次检查时间 {at}",
       "notChecked": "尚未与 Airwallex 核对",
       "lastError": "最近错误：{message}",
       "refresh": "刷新状态",
@@ -3250,6 +3250,7 @@
   },
   "time": {
     "singapore": "新加坡时间",
-    "businessSingapore": "日期按新加坡时间计算"
+    "businessSingapore": "日期按新加坡时间计算",
+    "singaporeDates": "新加坡日期"
   }
 }

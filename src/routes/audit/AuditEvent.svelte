@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     // One audit-trail row, mobile-first (a card, never a table). Ids / amounts /
     // enum words only come from zinc; `reason` is the admin's own note.
@@ -55,7 +55,7 @@
 
     <div class="text-sm text-muted-foreground flex flex-col">
         <span>{formatRelativeDate(event.occurredAt, $lang)}</span>
-        <span class="text-xs"><EventTime value={event.occurredAt}>{formatEventDateTime(event.occurredAt, $lang, $viewerTz, {timeStyle: "medium"})}</EventTime></span>
+        <span class="text-xs"><EventTime value={event.occurredAt} reserve={reserveEventTime(formatEventDateTime(event.occurredAt, $lang, null, {timeStyle: "medium"}))}>{formatEventDateTime(event.occurredAt, $lang, $viewerTz, {timeStyle: "medium"})}</EventTime></span>
     </div>
 
     <div class="text-sm flex flex-wrap gap-x-2 gap-y-1 items-baseline min-w-0">

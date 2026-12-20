@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
 
     //@ts-ignore
@@ -65,8 +65,8 @@
     </Card.Root>
     <Card.Root class="flex-1 flex justify-center items-center">
         <Card.Header>
-            <Card.Title class="text-3xl"><EventTime value={transaction.principal.createdAt}>{formatEventDate(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Title>
-            <Card.Description class="text-center"><EventTime value={transaction.principal.createdAt}>{formatEventTime(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
+            <Card.Title class="text-3xl"><EventTime value={transaction.principal.createdAt} reserve={formatEventDate(transaction.principal.createdAt, $lang, null)}>{formatEventDate(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Title>
+            <Card.Description class="text-center"><EventTime value={transaction.principal.createdAt} reserve={reserveEventTime(formatEventTime(transaction.principal.createdAt, $lang, null))}>{formatEventTime(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
         </Card.Header>
     </Card.Root>
     <Card.Root class="flex-1">

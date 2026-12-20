@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     /**
      * The ADMIN view of one Pieces withdrawal: who asked and how much, ONE lead action (Approve, or the calm
@@ -94,7 +94,7 @@
                         </div>
                     </div>
                     <div class="break-all text-xs text-muted-foreground">{p.id}</div>
-                    <div class="text-xs text-muted-foreground"><EventTime value={p.createAt}>{formatEventDateTime(p.createAt, $lang, $viewerTz)}</EventTime></div>
+                    <div class="text-xs text-muted-foreground"><EventTime value={p.createAt} reserve={reserveEventTime(formatEventDateTime(p.createAt, $lang, null))}>{formatEventDateTime(p.createAt, $lang, $viewerTz)}</EventTime></div>
                 </Card.Header>
                 <Card.Content class="flex flex-col gap-3 text-sm">
                     {#if totals}

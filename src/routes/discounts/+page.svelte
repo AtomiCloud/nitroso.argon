@@ -1,5 +1,5 @@
 <script lang="ts">
-    import {viewerTz} from "$lib/time/viewer-store";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {DiscountPrincipalRes, DiscountRecordRes} from "$lib/api/core/data-contracts";
@@ -101,9 +101,9 @@
 
     // compact chips for the slot matchers a discount carries, mirroring the
     // /costs policy rows; empty = the discount applies to every slot
-    function matcherChips(r: DiscountRecordRes, zone: string | null): {text: string; at?: string}[] {
+    function matcherChips(r: DiscountRecordRes, zone: string | null): {text: string; at?: string; reserve?: string}[] {
         const chips: string[] = [];
-        let eventChip: {text: string; at?: string} | undefined;
+        let eventChip: {text: string; at?: string; reserve?: string} | undefined;
         if (r.matchDate) chips.push(formatCalendarDate(parse(r.matchDate, "dd-MM-yyyy", new Date()), $lang));
         if (r.matchTime) chips.push(formatClockTime(r.matchTime, $lang));
         if (r.matchDayOfWeek) chips.push($_(`stats.days.${r.matchDayOfWeek.toLowerCase()}`, { locale: $lang }));
@@ -121,7 +121,13 @@
             else if (from !== "") chips.push($_('admin.costs.policies.fromDate', { locale: $lang, values: { date: from } }));
             else chips.push($_('admin.costs.policies.untilDate', { locale: $lang, values: { date: to } }));
         }
-        if (chips.length > count) eventChip = {text: chips.pop()!, at: r.effectiveAt ?? r.expiresAt ?? undefined};
+        if (chips.length > count) eventChip = {
+            text: chips.pop()!, at: r.effectiveAt ?? r.expiresAt ?? undefined,
+            reserve: reserveEventTime([
+                r.effectiveAt ? formatEventDateTime(r.effectiveAt, $lang, null) : '',
+                r.expiresAt ? formatEventDateTime(r.expiresAt, $lang, null) : '',
+            ].filter(Boolean).join(' → '), 2),
+        };
         return [...chips.map(text => ({text})), ...(eventChip ? [eventChip] : [])];
     }
 
@@ -237,7 +243,7 @@
                                         {#if matcherChips(d.record, $viewerTz).length > 0}
                                             <div class="flex gap-2 items-center flex-wrap my-2">
                                                 {#each matcherChips(d.record, $viewerTz) as chip}
-                                                    <Badge variant="outline">{#if chip.at}<EventTime value={chip.at}>{chip.text}</EventTime>{:else}{chip.text}{/if}</Badge>
+                                                    <Badge variant="outline">{#if chip.at}<EventTime value={chip.at} reserve={chip.reserve ?? chip.text}>{chip.text}</EventTime>{:else}{chip.text}{/if}</Badge>
                                                 {/each}
                                             </div>
                                         {/if}
