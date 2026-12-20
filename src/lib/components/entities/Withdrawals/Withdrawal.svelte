@@ -141,7 +141,7 @@
 {#if stalled && !(isPiecesFlow(withdrawal.principal) && admin)}
     <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
         {$_('withdrawals.approve.liveStalled', { locale: $lang })}
-        {#if !hasWaiting}
+        {#if admin || !hasWaiting}
         <Button variant="link" size="sm" class="p-0 {admin ? 'h-auto' : 'min-h-11 px-2'}" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
             {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
             {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
@@ -187,7 +187,7 @@
                     <WithdrawalPayoutDetails payout={withdrawal.principal.payout}/>
                 </div>
             {/if}
-            {#if live}
+            {#if live || hasWaiting}
                 <div class="pb-4" data-testid="live-hint"><WithdrawalWaiting {withdrawal} admin summary/></div>
             {/if}
             {#if !isCardRefund(withdrawal.principal.record)}
@@ -198,14 +198,14 @@
                     </div>
                 </div>
             {/if}
-            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal) && (!hasWaiting || withdrawalWaiting(withdrawal).some(w => w.overdue))}
+            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
                 <div class="pb-4">
                     <!-- a fallback: the server re-checks by itself and this page updates on its own -->
                     <Button variant="link" size="sm" class="h-auto p-0" on:click={reconcile} disabled={reconciling} data-testid="reconcile-now">
                         {#if reconciling}
                             <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                         {/if}
-                        {$_(reconciling ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
+                        {$_(reconciling ? 'actions.refreshing' : 'withdrawals.reconcile.trigger', { locale: $lang })}
                     </Button>
                 </div>
             {/if}

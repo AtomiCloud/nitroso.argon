@@ -19,7 +19,7 @@
     import {createWaitingClock} from "../waiting-clock";
     const clock = createWaitingClock();
     const now = clock.now;
-    $: clock.active(withdrawal.principal.status.status === 'Processing');
+    $: clock.active(['Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? ''));
     const observe = createWaitingObserver(clock.observations);
     $: wait = observe({...withdrawal, legs: [leg]}, $now)[0] ?? null;
 
@@ -75,7 +75,7 @@
                 <Badge variant="outline">{$_(REFUND_STAGE[v.refund.stage], {locale: $lang})}</Badge>
             </div>
         {/if}
-        {#if wait}<WaitingStatus {wait} {admin}/>{/if}
+        {#if wait}<WaitingStatus {wait} {admin} prompt={!admin}/>{/if}
     {#if v.payout && v.payout !== 'none'}
             <div class="flex flex-wrap items-center gap-2" data-testid="leg-payout">
                 <span>{$_('withdrawals.payout.label', {locale: $lang})}</span>

@@ -1,18 +1,27 @@
 import type { WithdrawalLegRes, WithdrawalRefundRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from './approval';
 
-// Last 90 days: 120 card refunds, approve → Airwallex SETTLED: ~2d fastest,
-// 4.3d median, 8.2d p90, ~10d slowest. Banks may add statement time.
-// PayNow DISPATCHED 31–45 seconds after approval; stop suggesting an imminent
-// arrival after 15 minutes. These are expectations, never settlement evidence.
-export const CARD_REFUND_MIN_DAYS = 2;
-export const CARD_REFUND_MAX_DAYS = 10;
-export const PAYNOW_CALM_AFTER_MINUTES = 15;
-export const DAY_MS = 86_400_000;
+import { payoutStage, type PayoutStage } from './payout';
+import { legPayoutStage } from './pieces/legs';
+import type { WithdrawalPayoutRes } from '$lib/api/core/data-contracts';
+import { CARD_REFUND_MAX_DAYS, PAYNOW_CALM_AFTER_MINUTES, DAY_MS } from './waiting-window';
+export * from './waiting-window';
+
+export type WaitingPhase = 'sent' | 'preparing' | 'awaitingApproval';
+
+/** Only known sending gateway states with a transfer are delivery waits. */
+function payNowPhase(payout: WithdrawalPayoutRes | null | undefined, stage: PayoutStage): WaitingPhase | null {
+  if (stage === 'awaitingApproval') return 'awaitingApproval';
+  if (stage !== 'sending') return null;
+  const gateway = (payout?.gatewayStatus ?? '').trim().toUpperCase();
+  const transfer = payout?.transferId?.trim() || payout?.confirmationNumber?.trim();
+  return transfer && ['PROCESSING', 'SENT', 'DISPATCHED'].includes(gateway) ? 'sent' : 'preparing';
+}
 
 export interface WaitingState {
   id: string;
   rail: 'card' | 'paynow';
+  phase: WaitingPhase;
   sentAt: string | null;
   expectedBy: string | null;
   spinning: boolean;
@@ -30,6 +39,7 @@ export function refundWaiting(
   return {
     id,
     rail: 'card',
+    phase: 'sent',
     sentAt: valid ? r.createdAt : null,
     expectedBy: valid ? new Date(at + CARD_REFUND_MAX_DAYS * DAY_MS).toISOString() : null,
     spinning: false,
@@ -37,12 +47,12 @@ export function refundWaiting(
   };
 }
 
-export function payNowWaiting(id: string, now: number, observedAt: number): WaitingState {
+export function payNowWaiting(id: string, now: number, observedAt: number, phase: WaitingPhase = 'sent'): WaitingState {
   // Zinc does not expose Payout.RequestedAt. Neither gatewayCheckedAt (latest
   // read) nor principal.createAt (withdrawal request) proves when it was sent.
   // Conservatively age time observed here, without inventing a Sent on date.
-  const overdue = now - observedAt >= PAYNOW_CALM_AFTER_MINUTES * 60_000;
-  return { id, rail: 'paynow', sentAt: null, expectedBy: null, spinning: !overdue, overdue };
+  const overdue = phase === 'sent' && now - observedAt >= PAYNOW_CALM_AFTER_MINUTES * 60_000;
+  return { id, rail: 'paynow', phase, sentAt: null, expectedBy: null, spinning: phase === 'sent' && !overdue, overdue };
 }
 
 export function legWaiting(leg: WithdrawalLegRes, now = Date.now(), observedAt = now): WaitingState | null {
@@ -52,12 +62,12 @@ export function legWaiting(leg: WithdrawalLegRes, now = Date.now(), observedAt =
     leg.definitivelyFailed ||
     leg.postSettlementFailure ||
     leg.payout?.postSettlementFailure ||
-    leg.payout?.definitivelyFailed ||
-    ['FAILED', 'CANCELLED', 'REJECTED', 'RETURNED'].includes(leg.payout?.gatewayStatus?.toUpperCase() ?? '')
+    leg.payout?.definitivelyFailed
   )
     return null;
   if (leg.rail === 'Card') return refundWaiting(leg.refund, now, leg.id);
-  return payNowWaiting(leg.id, now, observedAt);
+  const phase = payNowPhase(leg.payout, legPayoutStage(leg));
+  return phase ? payNowWaiting(leg.id, now, observedAt, phase) : null;
 }
 
 export function withdrawalWaiting(
@@ -65,18 +75,12 @@ export function withdrawalWaiting(
   now = Date.now(),
   observedAt = now,
 ): WaitingState[] {
-  if (w.principal.status.status !== 'Processing') return [];
+  if (!['Processing', 'RequireManualIntervention'].includes(w.principal.status.status ?? '')) return [];
   if (isPiecesFlow(w.principal)) return (w.legs ?? []).flatMap(l => legWaiting(l, now, observedAt) ?? []);
   if (w.principal.record.method === 'CardRefund')
     return (w.refunds ?? []).flatMap((r, i) => refundWaiting(r, now, String(i)) ?? []);
-  const payout = w.principal.payout;
-  if (
-    payout?.postSettlementFailure ||
-    payout?.definitivelyFailed ||
-    ['FAILED', 'CANCELLED', 'REJECTED', 'RETURNED'].includes(payout?.gatewayStatus?.toUpperCase() ?? '')
-  )
-    return [];
-  return [payNowWaiting(w.principal.id, now, observedAt)];
+  const phase = payNowPhase(w.principal.payout, payoutStage(w.principal));
+  return phase ? [payNowWaiting(w.principal.id, now, observedAt, phase)] : [];
 }
 
 export type WaitingObservations = Map<string, { attempt: string; at: number }>;
@@ -96,6 +100,10 @@ export function createWaitingObserver(firstSeen: WaitingObservations = new Map()
     previous = active;
     return waits.map(wait => {
       if (wait.rail !== 'paynow') return wait;
+      if (wait.phase !== 'sent') {
+        firstSeen.delete(keyOf(wait.id));
+        return wait;
+      }
       const payout = isPiecesFlow(w.principal) ? w.legs?.find(l => l.id === wait.id)?.payout : w.principal.payout;
       const attempt = `${payout?.attempt ?? 0}:${payout?.transferId ?? payout?.confirmationNumber ?? ''}`;
       const key = keyOf(wait.id);

@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalRes } from '$lib/api/core/data-contracts';
-import { USER_ID, WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
+import { USER_ID, WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const m = vi.hoisted(() => ({
@@ -69,7 +69,19 @@ const mixed = (): WithdrawalRes => WITHDRAWALS[WID.mixed]();
 const sending = (): WithdrawalRes => {
   const w = WITHDRAWALS[WID.payNowOnly]();
   w.principal.status = { status: 'Processing' } as never;
-  for (const l of w.legs!) if (!l.absorbedByFee) l.status = 'Processing';
+  for (const l of w.legs!)
+    if (!l.absorbedByFee) {
+      l.status = 'Processing';
+      if (l.rail === 'PayNow')
+        l.payout = {
+          ...failedPayout,
+          gatewayStatus: 'PROCESSING',
+          transferId: 'tr_waiting',
+          confirmationNumber: 'tr_waiting',
+          definitivelyFailed: false,
+          lastError: null,
+        };
+    }
   return w;
 };
 const page = (items: unknown[] = [], nextCursor: number | null = null) =>

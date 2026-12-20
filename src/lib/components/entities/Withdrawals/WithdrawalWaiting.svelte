@@ -10,7 +10,7 @@
     export let prompt = true;
     const clock = createWaitingClock();
     const now = clock.now;
-    $: clock.active(withdrawal.principal.status.status === 'Processing');
+    $: clock.active(['Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? ''));
     const observe = createWaitingObserver(clock.observations);
     $: waits = observe(withdrawal, $now);
     // A summary has one message per rail. Per-refund dates live on each leg.

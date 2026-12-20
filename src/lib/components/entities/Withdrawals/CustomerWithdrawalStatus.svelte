@@ -31,10 +31,12 @@
     import {createWaitingObserver} from "./waiting";
     const clock = createWaitingClock();
     const now = clock.now;
-    $: clock.active(withdrawal.principal.status.status === 'Processing');
+    $: clock.active(['Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? ''));
     const observe = createWaitingObserver(clock.observations);
     $: waits = observe(withdrawal, $now);
     $: summaryWaits = [...new Set(waits.map(w => w.rail))].map(rail => waits.find(w => w.rail === rail && w.overdue) ?? waits.find(w => w.rail === rail)!);
+    $: payNowWait = view.rail === 'paynow' && view.outcome === 'inFlight' ? waits.find(w => w.rail === 'paynow') : null;
+    $: preSendTitle = payNowWait?.phase === 'awaitingApproval' ? 'withdrawals.payout.stage.awaitingApproval' : payNowWait?.phase === 'preparing' ? 'withdrawals.waiting.payNowPreparingTitle' : null;
     $: calm = view.outcome === 'inFlight' && waits.length > 0 && !waits.some(w => w.spinning);
 
     export let withdrawal: WithdrawalRes;
@@ -117,7 +119,7 @@
         <div class="flex h-16 w-16 items-center justify-center rounded-full {TONE_ICON[view.tone]}" aria-hidden="true">
             {#if calm}
                 <Clock class="h-7 w-7"/>
-            {:else if view.live || view.outcome === 'inFlight'}
+            {:else if (view.live && view.outcome !== 'review' && view.outcome !== 'needsDetails') || view.outcome === 'inFlight'}
                 <Loader2 class="h-7 w-7 animate-spin motion-reduce:animate-none"/>
             {:else if view.tone === 'ok'}
                 <Check class="h-8 w-8"/>
@@ -136,7 +138,7 @@
             <span class="mr-1 mt-1 text-xl font-semibold text-muted-foreground" aria-hidden="true">S$</span>
             <span class="text-5xl sm:text-6xl" aria-hidden="true">{sgdNumber(view.hero, $lang)}</span>
         </p>
-        <h2 class="mt-1 text-lg font-semibold text-foreground" data-testid="status-title">{tr(view.title)}</h2>
+        <h2 class="mt-1 text-lg font-semibold text-foreground" data-testid="status-title">{preSendTitle ? $_(preSendTitle, {locale: $lang}) : tr(view.title)}</h2>
         <div class="min-h-6 text-sm font-medium {LINE_TEXT[view.line]}" role="status" aria-live="polite" data-testid="status-line"
            data-line={view.line}>
             {#if view.outcome === 'inFlight' && waits.length > 0}
@@ -164,7 +166,7 @@
                 {/if}
                 <span class="relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full {MARK[s.state]}" aria-hidden="true">
                     {#if s.state === 'done'}<Check class="h-4 w-4"/>
-                    {:else if s.state === 'now' && (calm || (view.outcome === 'inFlight' && (s.id === 'back' || waits.some(w => w.id === s.id.slice(4) && !w.spinning))))}<Clock class="h-3.5 w-3.5"/>
+                    {:else if s.state === 'now' && (calm || (s.id === 'back' && waits.some(w => w.rail === 'card')) || waits.some(w => w.id === s.id.slice(4) && !w.spinning))}<Clock class="h-3.5 w-3.5"/>
                     {:else if s.state === 'now'}<Loader2 class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"/>
                     {:else if s.state === 'fail' || s.state === 'stop'}<X class="h-4 w-4"/>
                     {:else if s.state === 'back'}<Wallet class="h-4 w-4"/>
@@ -173,12 +175,12 @@
                 </span>
                 <div class="min-w-0 flex-1 pt-0.5">
                     <p class="break-words text-base font-semibold leading-snug {TITLE_TEXT[s.state]}">
-                        <span class="sr-only">{$_(`withdrawals.timeline.state.${s.state}`, {locale: $lang})}: </span>{tr(s.title)}
+                        <span class="sr-only">{$_(`withdrawals.timeline.state.${s.state}`, {locale: $lang})}: </span>{s.id === 'sending' && preSendTitle ? $_(preSendTitle, {locale: $lang}) : tr(s.title)}
                     </p>
                     {#if s.at || s.detail}
                         <p class="mt-0.5 break-words text-sm leading-snug text-muted-foreground">
                             {#if s.at}<span class="block"><EventTime value={s.at} reserve={reserveEventTime(formatEventDateTime(s.at, $lang, null))}>{when(s.at)}</EventTime></span>{/if}
-                            {#if s.detail && !(view.outcome === 'inFlight' && waits.length > 0 && (s.id === 'back' || s.id === 'sending'))}<span class="block">{tr(s.detail)}</span>{/if}
+                            {#if s.detail}<span class="block">{tr(s.detail)}</span>{/if}
                         </p>
                     {/if}
                 </div>
@@ -186,9 +188,9 @@
         {/each}
     </ol>
 
-    {#if view.outcome === 'inFlight' && waits.length > 0 && view.refunds.length === 0}
-        {#each waits as wait (wait.id)}<WaitingStatus {wait} message={false}/>{/each}
-    {/if}
+    {#each waits.filter(w => !view.refunds.some(r => r.id === w.id)) as wait (wait.id)}
+        <WaitingStatus {wait} message={view.outcome !== 'inFlight' || view.rail === 'mixed'}/>
+    {/each}
 
     {#if view.refunds.length > 0}
         <section class="flex flex-col gap-2 border-t border-border pt-5" data-testid="status-refunds" aria-labelledby="status-refunds-title">
@@ -202,7 +204,7 @@
                         <div class="min-w-0 flex-1">
                             <p class="{LINE_AMOUNT} text-foreground">{formatSgd(r.amount, $lang)}</p>
                             <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" "}<span class="block"><EventTime value={r.topUpAt} reserve={formatEventDate(r.topUpAt, $lang, null)}>{formatEventDate(r.topUpAt, $lang, $viewerTz)}</EventTime></span>{/if}</p>
-                            {#if wait}<div class="mt-2"><WaitingStatus {wait} message={false}/></div>{/if}
+                            {#if wait}<div class="mt-2"><WaitingStatus {wait} message={view.outcome !== 'inFlight'}/></div>{/if}
                             {#if r.paymentRef}
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
                             {/if}

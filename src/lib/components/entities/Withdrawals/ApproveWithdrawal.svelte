@@ -211,7 +211,7 @@
     </Dialog.Trigger>
     <Dialog.Content>
         {#if needsStatusRefresh && notice}
-            <ApprovalNotice {notice} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
+            <ApprovalNotice {notice} prompt={false} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
         {/if}
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.approve.title', { locale: $lang })}</Dialog.Title>
@@ -281,5 +281,5 @@
     </Dialog.Content>
 </Dialog.Root>
 {#if !dialogOpen && needsStatusRefresh && notice}
-    <ApprovalNotice {notice} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
+    <ApprovalNotice {notice} prompt={false} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
 {/if}

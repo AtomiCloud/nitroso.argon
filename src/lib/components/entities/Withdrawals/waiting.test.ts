@@ -5,6 +5,7 @@ import {
   samplePrincipal,
   sampleWithdrawal,
   SOURCE_REF,
+  failedPayout,
   WID,
 } from '$lib/api/pieces-mock/fixtures';
 import {
@@ -26,7 +27,17 @@ const refund = (age: number) => ({
 });
 const payNow = () =>
   sampleWithdrawal(samplePrincipal(WID.singlePayNow, { status: { status: 'Processing' }, source: SOURCE_REF.payNow }), [
-    samplePayNowLeg({ status: 'Processing' }),
+    samplePayNowLeg({
+      status: 'Processing',
+      payout: {
+        ...failedPayout,
+        gatewayStatus: 'PROCESSING',
+        transferId: 'tr_waiting',
+        confirmationNumber: 'tr_waiting',
+        definitivelyFailed: false,
+        lastError: null,
+      },
+    }),
   ]);
 beforeEach(() => {
   vi.useFakeTimers();
@@ -77,7 +88,17 @@ describe('honest waiting windows', () => {
     observe(w);
     vi.advanceTimersByTime(20 * 60_000);
     expect(observe(w)[0].overdue).toBe(true);
-    w.legs![0].payout = { fee: 0, reconcileAttempts: 0, attempt: 2 };
+    w.legs![0].payout = {
+      ...{
+        ...failedPayout,
+        gatewayStatus: 'PROCESSING',
+        transferId: 'tr_waiting',
+        confirmationNumber: 'tr_waiting',
+        definitivelyFailed: false,
+        lastError: null,
+      },
+      attempt: 2,
+    };
     expect(observe(w)[0].spinning).toBe(true);
     w.principal.status.status = 'Pending';
     expect(observe(w)).toEqual([]);

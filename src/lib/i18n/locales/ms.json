@@ -2404,7 +2404,7 @@
         "checking": "Pasukan kami sedang menyemaknya. Anda tidak perlu buat apa-apa.",
         "refundTo": "ke {card}",
         "statement": "Pada penyata anda sebagai AIRWALLEX",
-        "cardDays": "Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank",
+        "cardDays": "Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank. Tertera sebagai AIRWALLEX pada penyata anda.",
         "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
         "refundSending": "Menghantar bayaran balik ke kad anda",
         "cardRefused": "Bank anda tidak menerima bayaran balik",
@@ -2504,7 +2504,10 @@
       "expectedBy": "Dijangka tiba sekitar {date}",
       "contact": "Masih belum tiba? Hubungi kami",
       "checkAirwallex": "Masih belum tiba? Semak dengan Airwallex",
-      "sent": "Telah dihantar"
+      "sent": "Telah dihantar",
+      "payNowPreparing": "Pindahan PayNow anda sedang disediakan.",
+      "payNowApproval": "PayNow menunggu kelulusan sebelum boleh dihantar.",
+      "payNowPreparingTitle": "Menyediakan pindahan PayNow anda"
     }
   },
   "status": {

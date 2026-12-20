@@ -27,19 +27,12 @@
     // compact renders the smaller, muted style used by list cards
     export let compact = false;
 
-    import {createWaitingClock} from "./waiting-clock";
-    import {createWaitingObserver} from "./waiting";
-    const clock = createWaitingClock();
-    const now = clock.now;
-    $: clock.active(withdrawal.status.status === 'Processing');
-    const observe = createWaitingObserver(clock.observations);
-    $: waits = observe({principal: withdrawal}, $now);
     let refreshing = false;
 
     $: stage = payoutStage(withdrawal);
     $: payout = withdrawal.payout ?? null;
     $: error = payoutError(payout);
-    $: showRefresh = admin && canRefreshPayout(withdrawal) && (waits.length === 0 || waits.some(w => w.overdue));
+    $: showRefresh = admin && canRefreshPayout(withdrawal);
 
     // Ask the backend to re-check the transfer against Airwallex right now.
     async function refresh() {
@@ -73,7 +66,7 @@
                     {#if refreshing}
                         <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                     {/if}
-                    {$_(refreshing ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
+                    {$_(refreshing ? 'actions.refreshing' : 'withdrawals.reconcile.trigger', {locale: $lang})}
                 </Button>
             {/if}
         </div>

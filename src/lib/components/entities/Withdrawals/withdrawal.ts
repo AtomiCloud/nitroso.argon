@@ -1,4 +1,4 @@
-import { CARD_REFUND_MAX_DAYS } from './waiting';
+import { CARD_REFUND_MAX_DAYS } from './waiting-window';
 import { z } from 'zod';
 import { formatSgd, formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';

@@ -9,6 +9,7 @@ import {
   sampleWithdrawal,
   WID,
   SOURCE_REF,
+  failedPayout,
 } from '$lib/api/pieces-mock/fixtures';
 import { formatEventDate } from '$lib/i18n';
 import { CARD_REFUND_MAX_DAYS, DAY_MS } from './waiting';
@@ -89,6 +90,14 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
     await vi.advanceTimersByTimeAsync(20 * 60_000);
     w.principal.status.status = 'Processing';
     w.legs![0].status = 'Processing';
+    w.legs![0].payout = {
+      ...failedPayout,
+      gatewayStatus: 'PROCESSING',
+      transferId: 'tr_waiting',
+      confirmationNumber: 'tr_waiting',
+      definitivelyFailed: false,
+      lastError: null,
+    };
     c.$set({ withdrawal: w });
     await tick();
     await vi.advanceTimersByTimeAsync(30_000);
@@ -117,8 +126,10 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
     await tick();
     expect(text()).toContain(admin ? 'Still not arrived? Check with Airwallex' : 'Still not arrived? Contact us');
     expect(document.querySelector('.animate-spin')).toBeNull();
-    if (admin) expect(document.querySelector('[data-testid="approval-refresh"]')).not.toBeNull();
-    else
+    if (admin) {
+      expect(document.querySelector('[data-testid="approval-refresh"]')).toBeNull();
+      expect(document.querySelector('[data-testid="resync"]')).not.toBeNull();
+    } else
       expect(document.querySelector('[data-testid="waiting-prompt"]')?.getAttribute('href')).toBe('#support-heading');
   });
   it('two refunds keep their own sent and expected dates', async () => {
@@ -132,7 +143,19 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
   it('PayNow spins at 30 seconds then becomes static at 20 minutes, with a prompt and no invented date', async () => {
     const w = sampleWithdrawal(
       samplePrincipal(WID.singlePayNow, { status: { status: 'Processing' }, source: SOURCE_REF.payNow }, { gross: 26 }),
-      [samplePayNowLeg({ status: 'Processing' })],
+      [
+        samplePayNowLeg({
+          status: 'Processing',
+          payout: {
+            ...failedPayout,
+            gatewayStatus: 'PROCESSING',
+            transferId: 'tr_waiting',
+            confirmationNumber: 'tr_waiting',
+            definitivelyFailed: false,
+            lastError: null,
+          },
+        }),
+      ],
     );
     const c = mount(admin, w);
     await vi.advanceTimersByTimeAsync(30_000);

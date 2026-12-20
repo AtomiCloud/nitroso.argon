@@ -113,7 +113,7 @@
                                     </li>
                                 {/each}
                             </ol>
-                            {#if wait}<WaitingStatus {wait} admin/>{/if}
+                            {#if wait}<WaitingStatus {wait} admin prompt={false}/>{/if}
                             {#if r.acquirerReferenceNumber}
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span class="text-muted-foreground">{$_('withdrawals.refunds.progress.arn', { locale: $lang })}</span>

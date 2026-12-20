@@ -11,7 +11,7 @@
     export let dates = true;
     export let message = true;
     export let prompt = true;
-    $: key = wait.rail === 'card' ? (admin ? 'cardAdmin' : 'card') : wait.spinning ? 'payNow' : 'payNowSlow';
+    $: key = wait.rail === 'card' ? (admin ? 'cardAdmin' : 'card') : wait.phase === 'awaitingApproval' ? 'payNowApproval' : wait.phase === 'preparing' ? 'payNowPreparing' : wait.spinning ? 'payNow' : 'payNowSlow';
 </script>
 
 <div class="flex flex-col gap-1 text-sm text-muted-foreground" data-testid="waiting-status" data-rail={wait.rail}>

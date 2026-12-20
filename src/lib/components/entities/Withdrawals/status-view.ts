@@ -331,6 +331,7 @@ function titleOf(outcome: Outcome, rail: Rail): Msg {
 function lineOf(outcome: Outcome, live: boolean, canWithdraw: boolean): StatusLine {
   // asking for the customer's details matters more than "updating"
   if (outcome === 'needsDetails') return 'details';
+  if (outcome === 'review' && live) return 'checking';
   if (live) return 'live';
   switch (outcome) {
     case 'pending':
@@ -401,7 +402,7 @@ function payNowSteps(w: WithdrawalRes, outcome: Outcome, requestedAt: string): T
       return [
         requested,
         approved('done'),
-        step('sending', 'now', m(T('sendingPayNow')), to ? m(D('sendingToUsually'), { to }) : m(D('sendingUsually'))),
+        step('sending', 'now', m(T('sendingPayNow')), to ? m(D('paidTo'), { to }) : null),
         step('paid', 'todo', m(T('paid')), m(D('paidBankApp'))),
       ];
     case 'paid':
