@@ -20,6 +20,8 @@
     import {lang, formatMoney} from "$lib/i18n";
 
     export let user: UserPrincipalRes;
+    /** override the trigger button classes (the Admin tools card uses small secondary buttons) */
+    export let triggerClass: string | null = null;
 
     // states
     let dialogOpen = false;
@@ -94,7 +96,7 @@
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class="w-full max-w-80  {buttonVariants({ variant: 'default' })}">
+    <Dialog.Trigger class={triggerClass ?? `w-full max-w-80 ${buttonVariants({ variant: 'default' })}`}>
         {$_('wallets.adminOut.trigger', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>

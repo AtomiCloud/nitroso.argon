@@ -1426,6 +1426,12 @@
       "label": "Amount keypad",
       "backspace": "Delete last digit",
       "decimal": "Decimal point"
+    },
+    "adminTools": {
+      "title": "Admin tools",
+      "userId": "User ID",
+      "copy": "Copy user ID",
+      "copied": "Copied"
     }
   },
   "partners": {
