@@ -2428,7 +2428,18 @@
         "stop": "已终止",
         "warn": "需要查看"
       },
-      "stepsLabel": "这笔提款的步骤"
+      "stepsLabel": "这笔提款的步骤",
+      "refunds": {
+        "title": "{count} 笔退卡款",
+        "ref": "付款编号 {ref}",
+        "state": {
+          "pending": "待处理",
+          "sending": "发送中",
+          "done": "已完成",
+          "failed": "失败",
+          "back": "已退回钱包"
+        }
+      }
     },
     "sheet": {
       "title": "提款",
@@ -2457,7 +2468,14 @@
       "breakdown": "查看明细",
       "legacyConfirmCard": "退款 {amount} 到您的银行卡",
       "blocked": "您之前发起的一笔提款仍在核实中，请先在本页处理完毕。",
-      "legacyWithdrawCard": "提款 {amount} 到您的银行卡"
+      "legacyWithdrawCard": "提款 {amount} 到您的银行卡",
+      "backToCard": "退回银行卡",
+      "toCards": "退回到您付款时用的卡",
+      "confirmCards": "退款 {amount} 到您的卡",
+      "splitTitle": "钱会退到哪里",
+      "splitTo": "退到",
+      "splitFee": "{gross} 扣除手续费 {fee}",
+      "splitAbsorbed": "{gross} 用于支付手续费，不会退到这张卡"
     },
     "admin": {
       "action": "操作",

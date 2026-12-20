@@ -2,7 +2,9 @@ import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contrac
 import { isPiecesFlow } from './approval';
 import { withdrawalInFlight } from './live-status';
 import { payoutReceiptUrl } from './payout';
-import { cardLabel } from './pieces/badges';
+import { cardBrand, cardLast4, cardLabel } from './pieces/badges';
+import { walletVia, type RefundCard } from './pieces/sheet';
+import { ALL_CARDS_SOURCE } from './pieces/sources';
 import { isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
 import { isCardRefund, withdrawalNet } from './withdrawal';
 
@@ -106,6 +108,25 @@ export interface StatusView {
   receiptPending: boolean;
   /** the "Withdraw S$X by PayNow" button: the money that came back to the wallet; null = no button */
   withdrawByPayNow: number | null;
+  /**
+   * "Back to card" over several payments (zinc #125): one line per card refund, each with its own card and state.
+   * Empty for a single card, PayNow, legacy, or a withdrawal that was rejected / cancelled.
+   */
+  refunds: RefundLine[];
+}
+
+/** Where one card refund is: Pending (not started), Sending, Done, Failed, or back in the wallet (refused). */
+export type RefundState = 'pending' | 'sending' | 'done' | 'failed' | 'back';
+
+export interface RefundLine extends RefundCard {
+  id: string;
+  /** what goes to this card (the leg's net) */
+  amount: number;
+  /** when the refunded payment topped the wallet up; null if unknown */
+  topUpAt: string | null;
+  state: RefundState;
+  /** short payment reference zinc sends (zinc #125); null on older zinc */
+  paymentRef: string | null;
 }
 
 const c = (n: number): number => Math.round(n * 100);
@@ -577,6 +598,36 @@ function heroOf(outcome: Outcome, t: Totals, gross: number): number {
   return t.consistent && t.net != null ? t.net : gross;
 }
 
+const REFUND_STATE: Record<string, RefundState> = {
+  Pending: 'pending',
+  Processing: 'sending',
+  Completed: 'done',
+  Failed: 'failed',
+  ReturnedToWallet: 'back',
+};
+
+/** One line per card refund of a "Back to card" withdrawal (or any Pieces withdrawal refunding 2+ card payments). */
+export function refundLines(w: WithdrawalRes, outcome: Outcome): RefundLine[] {
+  if (!isPiecesFlow(w.principal) || outcome === 'rejected' || outcome === 'cancelled') return [];
+  const legs = legsOf(w).filter(l => l.rail === 'Card' && !l.absorbedByFee && REFUND_STATE[l.status] != null);
+  const allCards = w.principal.source?.key === ALL_CARDS_SOURCE;
+  if (legs.length === 0 || (!allCards && legs.length < 2)) return [];
+  return legs.map(l => {
+    const via = walletVia(l.via);
+    const at = l.topUpAt ?? l.slices?.[0]?.pieceCreatedAt ?? null;
+    return {
+      id: l.id,
+      amount: l.net,
+      brand: cardBrand(l.card),
+      last4: via ? '' : cardLast4(l.card),
+      via,
+      topUpAt: at && Number.isFinite(Date.parse(at)) ? at : null,
+      state: REFUND_STATE[l.status],
+      paymentRef: typeof l.paymentRef === 'string' && l.paymentRef !== '' ? l.paymentRef : null,
+    };
+  });
+}
+
 /** Everything the customer status page shows for one withdrawal. */
 export function buildStatusView(w: WithdrawalRes): StatusView {
   const p = w.principal;
@@ -622,5 +673,6 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
     receipts,
     receiptPending,
     withdrawByPayNow: canWithdraw ? t.back : null,
+    refunds: rail === 'paynow' ? [] : refundLines(w, outcome),
   };
 }

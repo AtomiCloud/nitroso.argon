@@ -20,6 +20,13 @@ import { parseAmountInput, toCents, type AmountError } from './validation';
 /** The key of the one PayNow source. */
 export const PAYNOW_SOURCE = 'paynow';
 
+/**
+ * zinc #125 "Back to card": the key of the ONE card choice over every card the customer paid with. zinc splits
+ * the amount over the card payments (oldest first, one refund per payment, each to its own payment) and the
+ * quote lists where each part goes. Sent as `allCards` beside `sources`; older zinc does not send it.
+ */
+export const ALL_CARDS_SOURCE = 'card';
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === 'string';
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -64,6 +71,10 @@ export function parseSources(value: unknown): WithdrawalSourcesRes | null {
     return null;
   const keys = new Set((value.sources as WithdrawalSourceRes[]).map(s => s.key));
   if (keys.size !== value.sources.length) return null;
+  // "Back to card" (zinc #125): optional, but when sent it must be exactly the all-cards card row
+  const all: unknown = value.allCards;
+  if (all != null && !(validSource(all) && all.key === ALL_CARDS_SOURCE && all.kind === 'card' && !keys.has(all.key)))
+    return null;
   return value as unknown as WithdrawalSourcesRes;
 }
 
@@ -82,8 +93,15 @@ export interface SourceRow {
   disabled: boolean;
 }
 
-/** Card rows in the server's order (oldest money first), then the PayNow row. Promo is never listed. */
-export function sourceRows(res: Pick<WithdrawalSourcesRes, 'sources'>): SourceRow[] {
+/** zinc sends the "Back to card" choice: the sheet shows TWO choices (Back to card, PayNow) instead of one box per card. */
+export const hasAllCards = (res: Pick<WithdrawalSourcesRes, 'allCards'> | null | undefined): boolean =>
+  res?.allCards != null && res.allCards.key === ALL_CARDS_SOURCE;
+
+/**
+ * The rows of the withdraw screen. With "Back to card" (zinc #125): exactly two, Back to card then PayNow. Without
+ * it (older zinc): card rows in the server's order (oldest money first), then the PayNow row. Promo is never listed.
+ */
+export function sourceRows(res: Pick<WithdrawalSourcesRes, 'sources' | 'allCards'>): SourceRow[] {
   const row = (s: WithdrawalSourceRes): SourceRow => ({
     key: s.key,
     kind: s.kind,
@@ -94,10 +112,8 @@ export function sourceRows(res: Pick<WithdrawalSourcesRes, 'sources'>): SourceRo
     verified: s.verified,
     disabled: toCents(s.available) <= 0,
   });
-  return [
-    ...res.sources.filter(s => s.kind === 'card').map(row),
-    ...res.sources.filter(s => s.kind === 'paynow').map(row),
-  ];
+  const cards = hasAllCards(res) ? [row(res.allCards!)] : res.sources.filter(s => s.kind === 'card').map(row);
+  return [...cards, ...res.sources.filter(s => s.kind === 'paynow').map(row)];
 }
 
 /** The first row that has money, so the screen opens on something withdrawable. */

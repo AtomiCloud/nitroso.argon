@@ -855,3 +855,57 @@ describe('amount first: the withdraw boxes', () => {
     expect(confirmButton().textContent).toContain('to Visa via Google Pay');
   });
 });
+
+describe('zinc #125: two choices (Back to card, PayNow) and the breakdown before confirm', () => {
+  const TWO = sourcesOf(SCENARIOS.twoChoices, { allCards: true });
+  const TWO_PIECES = [...SCENARIOS.twoChoices.pieces];
+  const twoQuote = (source: string, amount: number) => {
+    const r = computeSourceQuote({ pieces: TWO_PIECES, feeSpec: FEE_SPEC, source, amount, verified: true });
+    if (!('quote' in r)) throw new Error(r.problem);
+    return r.quote;
+  };
+
+  it('shows exactly two big choices with their amounts and one muted line each', async () => {
+    await open(TWO);
+    expect(document.querySelector('[data-testid="sources"]')!.getAttribute('data-choices')).toBe('two');
+    const boxes = [...document.querySelectorAll('[data-testid="sources"] [role="radio"]')];
+    expect(boxes.map(b => b.getAttribute('data-testid'))).toEqual(['source-card', 'source-paynow']);
+    expect(row('card')!.textContent).toContain('Back to card');
+    expect(row('card')!.textContent).toContain(sgd(45));
+    expect(row('card')!.textContent).toContain('Goes back to the cards you paid with');
+    expect(row('paynow')!.textContent).toContain('Paid to your bank');
+    // no per-card boxes and no per-card explainer in this mode
+    expect(text()).not.toContain('Visa ending 4242');
+    expect(document.querySelector('[data-testid="sources-explainer"]')).toBeNull();
+  });
+
+  it('Back to card: before confirm, lists what lands on which card, then fee and what you receive', async () => {
+    mocks.quote = fn((_v: unknown, body: unknown) => {
+      const b = body as { source: string; amount: number };
+      return ok(twoQuote(b.source, b.amount));
+    });
+    await open(TWO);
+    await choose('card');
+    await type(amountInput(), '35');
+    await settleQuote();
+    expect(mocks.quote).toHaveBeenLastCalledWith('1.0', { source: 'card', amount: 35 });
+    const lines = [...document.querySelectorAll('[data-testid="split-line"]')].map(l => l.textContent ?? '');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain(sgd(30));
+    expect(lines[0]).toContain('Visa ending 4242');
+    expect(lines[1]).toContain(sgd(4.12));
+    expect(lines[1]).toContain('Visa via Google Pay');
+    expect(lines[1]).toContain(`${sgd(5)} minus ${sgd(0.88)} fee`);
+    expect(document.querySelector('[data-testid="split-total"]')!.textContent).toContain(`You receive ${sgd(34.12)}`);
+    expect(confirmButton().textContent).toContain(`Refund ${sgd(34.12)} to your cards`);
+  });
+
+  it('PayNow keeps its details form and shows no card breakdown', async () => {
+    await open(TWO);
+    await choose('paynow');
+    await type(amountInput(), '10');
+    await settleQuote();
+    expect(document.querySelector('[data-testid="split"]')).toBeNull();
+    expect(document.querySelector('[data-testid="paynow-details"]')).not.toBeNull();
+  });
+});
