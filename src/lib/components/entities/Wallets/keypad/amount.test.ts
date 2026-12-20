@@ -105,9 +105,9 @@ describe('chips', () => {
 
 describe('checkAmount (top up limits)', () => {
   const topup = { min: TOPUP_MIN, max: TOPUP_MAX };
-  it('min is S$5 (zinc PaymentValidator) and max S$2,000', () => {
+  it('min is S$5 (zinc PaymentValidator) and max S$999.99 (zinc numeric(5,2))', () => {
     expect(TOPUP_MIN).toBe(5);
-    expect(TOPUP_MAX).toBe(2000);
+    expect(TOPUP_MAX).toBe(999.99);
   });
   it.each([
     [null, 'empty'],
@@ -115,8 +115,8 @@ describe('checkAmount (top up limits)', () => {
     [499, 'below_min'],
     [500, 'ok'],
     [2000, 'ok'],
-    [200000, 'ok'],
-    [200001, 'above_max'],
+    [99999, 'ok'],
+    [100000, 'above_max'],
   ])('%s cents → %s', (cents, want) => {
     expect(checkAmount(cents, topup)).toBe(want);
   });

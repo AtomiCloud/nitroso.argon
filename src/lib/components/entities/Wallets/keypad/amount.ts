@@ -27,8 +27,8 @@ export const KEYPAD_LAYOUT: readonly KeypadKey[] = ['1', '2', '3', '4', '5', '6'
  * zinc or a failed read. zinc re-checks every top-up, so a stale hint costs a clean rejection, never money.
  */
 export const TOPUP_MIN = 5;
-/** Top up: one place for the upper limit (placeholder until the owner sets the real one). */
-export const TOPUP_MAX = 2000;
+/** Top up: the upper limit. zinc stores top-up amounts as numeric(5,2) (PaymentValidator PrecisionScale(5, 2)), so S$999.99 is the most it accepts. */
+export const TOPUP_MAX = 999.99;
 /** Top up quick amounts (set, never add). */
 export const TOPUP_CHIPS: readonly number[] = [10, 20, 50, 100];
 /** Top up quick amounts when the server minimum is below S$5 (staging: cheap live tests). */
