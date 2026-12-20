@@ -10,11 +10,5 @@ export const CHOICE_AMOUNT = 'text-3xl font-bold leading-tight tracking-tight ta
 export const ROW_AMOUNT = 'text-2xl font-bold leading-tight tracking-tight tabular-nums';
 /** one line of a breakdown or list: each refund, each leg */
 export const LINE_AMOUNT = 'text-lg font-bold leading-snug tabular-nums';
-/** what an amount is: "Back to card", "Visa ending 4242" */
-export const LABEL = 'text-sm font-medium';
-/** the small print under a label: dates, fees, hints */
-export const META = 'text-xs text-muted-foreground';
 /** a card on these screens (the wallet header's radius) */
 export const CARD = 'rounded-3xl';
-/** a row or tile inside a card, and every button */
-export const TILE = 'rounded-2xl';

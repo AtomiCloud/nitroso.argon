@@ -37,6 +37,15 @@ describe('wallet panel (the wallet block of /wallets/[id] and /users/[id])', () 
     );
   });
 
+  it('own wallet: the wallet home with Top up / Withdraw, and the Admin tools collapsed', () => {
+    const html = render({ wallet, user, own: true, admin: true });
+    expect(html).toContain('data-testid="wallet-topup"');
+    expect(html).toContain('data-testid="wallet-withdraw"');
+    const tools = html.match(/<details[^>]*data-testid="admin-wallet-tools"[^>]*>/)?.[0] ?? '';
+    expect(tools).not.toBe('');
+    expect(tools).not.toMatch(/\sopen/);
+  });
+
   it('shows no Admin tools to non-admins', () => {
     const html = render({ wallet, user, admin: false });
     expect(html).toContain('data-testid="wallet-header"');

@@ -59,7 +59,7 @@
         </div>
 
         {#if showActions}
-        <div class="mt-4 grid grid-cols-2 gap-2.5 lg:mt-0 lg:mr-32 lg:w-96 lg:shrink-0">
+        <div class="mt-4 grid grid-cols-2 gap-2.5 sm:max-w-sm lg:mt-0 lg:mr-32 lg:w-96 lg:shrink-0">
             <button type="button"
                     class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-[#0f172a] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
                     data-testid="wallet-topup"

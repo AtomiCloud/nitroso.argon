@@ -193,7 +193,7 @@
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-base" data-testid="status-rows">
             {#each view.rows as r}
                 <dt class={r.total ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{$_(r.label, {locale: $lang})}</dt>
-                <dd class="text-right tabular-nums text-foreground {r.total ? LINE_AMOUNT : ''}">
+                <dd class="text-right tabular-nums text-foreground {r.total ? (r.money != null ? LINE_AMOUNT : 'font-semibold') : ''}">
                     {#if r.money != null}{r.negative ? '−' : ''}{formatSgd(r.money, $lang)}{:else if r.textKey}{$_(r.textKey, {locale: $lang})}{/if}
                 </dd>
             {/each}
