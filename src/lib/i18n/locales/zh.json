@@ -2474,7 +2474,8 @@
       "confirmCards": "退款 {amount} 到您的卡",
       "splitTitle": "钱会退到哪里",
       "splitTo": "退到",
-      "splitFee": "{gross} 扣除手续费 {fee}"
+      "splitFee": "{gross} 扣除手续费 {fee}",
+      "splitAbsorbed": "{gross} 用于支付手续费，不会退到这张卡"
     },
     "admin": {
       "action": "操作",

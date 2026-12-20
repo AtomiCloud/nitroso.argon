@@ -2474,7 +2474,8 @@
       "confirmCards": "Bayar balik {amount} ke kad anda",
       "splitTitle": "Ke mana wang anda pergi",
       "splitTo": "ke",
-      "splitFee": "{gross} tolak caj {fee}"
+      "splitFee": "{gross} tolak caj {fee}",
+      "splitAbsorbed": "{gross} untuk caj, tiada wang dihantar ke kad ini"
     },
     "admin": {
       "action": "Tindakan",

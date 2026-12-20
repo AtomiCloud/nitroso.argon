@@ -161,7 +161,7 @@
         const src = q.source as {key?: string} | null | undefined;
         if (src?.key === ALL_CARDS_SOURCE) {
             // Back to card: one card named outright, several = "your cards" (the breakdown above says which)
-            const lines = splitLines(q);
+            const lines = splitLines(q).filter(l => !l.absorbed);
             return lines.length === 1
                 ? $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: refundCardTitle(lines[0], tr(locale))}})
                 : $_('withdrawals.sheet.confirmCards', {locale, values: {amount: formatSgd(a.net, locale)}});
@@ -573,14 +573,16 @@
                 <p class="text-sm font-semibold text-foreground">{$_('withdrawals.sheet.splitTitle', {locale: $lang})}</p>
                 <ul class="flex flex-col gap-2">
                     {#each split as l (l.lotId)}
-                        <li class="flex flex-col" data-testid="split-line">
+                        <li class="flex flex-col" data-testid="split-line" data-absorbed={l.absorbed ? 'true' : undefined}>
                             <span class="flex flex-wrap items-baseline gap-x-2">
-                                <span class="text-lg font-semibold tabular-nums text-foreground">{formatSgd(l.net, $lang)}</span>
+                                <span class="text-lg font-semibold tabular-nums {l.absorbed ? 'text-muted-foreground' : 'text-foreground'}">{formatSgd(l.net, $lang)}</span>
                                 <span class="text-muted-foreground" aria-hidden="true">→</span>
                                 <span class="sr-only">{$_('withdrawals.sheet.splitTo', {locale: $lang})}</span>
-                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · {formatDate(l.topUpAt, $lang)}</span>
+                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · <span class="whitespace-nowrap">{formatDate(l.topUpAt, $lang)}</span></span>
                             </span>
-                            {#if l.fee > 0}
+                            {#if l.absorbed}
+                                <span class="text-xs text-muted-foreground" data-testid="split-absorbed">{$_('withdrawals.sheet.splitAbsorbed', {locale: $lang, values: {gross: formatSgd(l.gross, $lang)}})}</span>
+                            {:else if l.fee > 0}
                                 <span class="text-xs text-muted-foreground" data-testid="split-fee">{$_('withdrawals.sheet.splitFee', {locale: $lang, values: {gross: formatSgd(l.gross, $lang), fee: formatSgd(l.fee, $lang)}})}</span>
                             {/if}
                         </li>

@@ -147,28 +147,30 @@ export interface SplitLine extends RefundCard {
   topUpAt: string;
   /** the last moment this payment can still be refunded to its card (zinc #125), when sent */
   refundUntil: string | null;
+  /** the fee swallowed this whole leg: nothing is sent to this card, its gross only pays (part of) the fee */
+  absorbed: boolean;
 }
 
 /**
- * The breakdown of a card quote, one line per payment refunded, in zinc's order (oldest first). A leg the fee
- * swallowed (net 0) is never sent anywhere, so it is not a line. Every figure is the quote's own.
+ * The breakdown of a card quote, one line per payment, in zinc's order (oldest first). A leg the fee swallowed
+ * (net 0) is still a line, marked `absorbed` (nothing is sent to that card), so the lines always add up: the
+ * grosses to the amount, the fees to the fee, the nets to "You receive". Every figure is the quote's own.
  */
 export function splitLines(quote: Pick<WithdrawalQuoteRes, 'cardLegs'> | null | undefined): SplitLine[] {
-  return (quote?.cardLegs ?? [])
-    .filter(l => !l.absorbedByFee && l.net > 0)
-    .map(l => {
-      const via = walletVia(l.via);
-      return {
-        lotId: l.lotId,
-        net: l.net,
-        gross: l.gross,
-        fee: l.fee,
-        brand: cardBrand(l.card),
-        // a wallet payment's last4 is a device token's: never shown
-        last4: via ? '' : cardLast4(l.card),
-        via,
-        topUpAt: l.pieceCreatedAt,
-        refundUntil: dateOrNull(l.refundUntil),
-      };
-    });
+  return (quote?.cardLegs ?? []).map(l => {
+    const via = walletVia(l.via);
+    return {
+      lotId: l.lotId,
+      net: l.net,
+      gross: l.gross,
+      fee: l.fee,
+      brand: cardBrand(l.card),
+      // a wallet payment's last4 is a device token's: never shown
+      last4: via ? '' : cardLast4(l.card),
+      via,
+      topUpAt: l.pieceCreatedAt,
+      refundUntil: dateOrNull(l.refundUntil),
+      absorbed: l.absorbedByFee || l.net <= 0,
+    };
+  });
 }

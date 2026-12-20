@@ -139,10 +139,18 @@ describe('the Back to card breakdown (shown before confirm)', () => {
     expect(lines[0].refundUntil).toBe('2027-06-13T03:00:00Z');
   });
 
-  it('leaves out a leg the fee swallowed (it is never sent anywhere)', () => {
-    const q = quote();
-    q.cardLegs[1] = { ...q.cardLegs[1], fee: 3, net: 0, absorbedByFee: true };
-    expect(splitLines(q).map(l => l.lotId)).toEqual(['a']);
+  it('keeps a leg the fee swallowed as a marked line, so grosses, fees and nets still add up', () => {
+    // cards A S$30 + Google Pay B S$0.10, fee 0.75: zinc takes the fee newest leg first, B is swallowed whole
+    const q = quote({ totalGross: 30.1, totalFee: 0.75, totalNet: 29.35 });
+    q.cardLegs[0] = { ...q.cardLegs[0], gross: 30, fee: 0.65, net: 29.35 };
+    q.cardLegs[1] = { ...q.cardLegs[1], gross: 0.1, fee: 0.1, net: 0, absorbedByFee: true };
+    const lines = splitLines(q);
+    expect(lines.map(l => [l.lotId, l.absorbed])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+    const sum = (f: (l: (typeof lines)[number]) => number) => lines.reduce((a, l) => a + Math.round(f(l) * 100), 0);
+    expect([sum(l => l.gross), sum(l => l.fee), sum(l => l.net)]).toEqual([3010, 75, 2935]);
   });
 
   it('works on a quote from an older zinc without via / refundUntil', () => {

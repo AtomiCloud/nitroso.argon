@@ -2474,7 +2474,8 @@
       "confirmCards": "Refund {amount} to your cards",
       "splitTitle": "Where your money goes",
       "splitTo": "to",
-      "splitFee": "{gross} minus {fee} fee"
+      "splitFee": "{gross} minus {fee} fee",
+      "splitAbsorbed": "{gross} pays the fee, nothing is sent to this card"
     },
     "admin": {
       "action": "Action",

@@ -174,7 +174,7 @@
                     <li class="flex items-start justify-between gap-3" data-testid="status-refund" data-state={r.state}>
                         <div class="min-w-0 flex-1">
                             <p class="text-lg font-semibold tabular-nums text-foreground">{formatSgd(r.amount, $lang)}</p>
-                            <p class="break-words text-sm text-foreground">{cardTitle(r)}{r.topUpAt ? " · " + formatDate(r.topUpAt, $lang) : ""}</p>
+                            <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" · "}<span class="whitespace-nowrap">{formatDate(r.topUpAt, $lang)}</span>{/if}</p>
                             {#if r.paymentRef}
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
                             {/if}
