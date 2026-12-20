@@ -1403,13 +1403,13 @@
       "errorToast": "Gagal mencipta pemindahan promosi"
     },
     "home": {
-      "balance": "Baki dompet",
-      "usable": "Boleh guna",
-      "held": "Ditahan",
-      "heldHint": "Wang ditahan untuk pengeluaran",
-      "inBookings": "Dalam tempahan",
+      "balance": "Baki",
+      "inBookings": "{amount} dalam tempahan",
       "topUp": "Tambah nilai",
-      "withdraw": "Keluarkan"
+      "withdraw": "Keluarkan",
+      "outgoing": "{amount} sedang dihantar kepada anda",
+      "inProgress": "Pengeluaran sedang diproses",
+      "allWithdrawals": "Semua pengeluaran"
     },
     "topup": {
       "title": "Tambah nilai dompet",

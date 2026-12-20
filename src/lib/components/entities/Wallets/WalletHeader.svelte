@@ -1,20 +1,24 @@
 <script lang="ts">
     /**
-     * Wallet home header: big balance, Usable vs Held, and the Top up /
-     * Withdraw buttons. Balance = usable + held for withdrawals + held for
-     * bookings, so the parts shown always add up to the big number. Full width of its column: on a wide screen
+     * Wallet home header: usable balance and Top up / Withdraw buttons.
+     * Withdrawals and pending bookings are separate from the spendable balance.
+     * Full width of its column: on a wide screen
      * (lg+) the balance sits left and the buttons right, clear of the mascot; on a phone they stack.
      */
-    import {createEventDispatcher} from "svelte";
+    import {createEventDispatcher, onMount} from "svelte";
     import {ArrowUpToLine, Plus} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import type {WalletPrincipalRes} from "$lib/api/core/data-contracts";
     import {lang, formatNumber} from "$lib/i18n";
     import {formatSgd} from "./keypad/amount";
     import mascot from "$lib/assets/wallet-mascot-160.png";
-    import {walletTotals} from "./wallet-home";
+    import {loadOpenWithdrawals, openWithdrawalsHref, pendingBookingsHref, walletTotals, type OpenWithdrawal} from "./wallet-home";
+    import {api} from "../../../../store";
 
     export let wallet: Pick<WalletPrincipalRes, 'usable' | 'withdrawReserve' | 'bookingReserve'>;
+    export let userId: string | null | undefined = undefined;
+    /** Optional preloaded open withdrawals; null falls back to the filtered list until loaded. */
+    export let openWithdrawals: OpenWithdrawal[] | null = null;
     /** where Withdraw goes when no sheet handles it (an href); otherwise fires `withdraw` */
     export let withdrawHref: string | null = null;
     /** false: read-only header (an admin looking at someone else's wallet): no Top up / Withdraw */
@@ -23,11 +27,30 @@
     const dispatch = createEventDispatcher<{ topup: void; withdraw: void }>();
 
     $: t = walletTotals(wallet);
-    $: big = formatNumber(t.total, $lang, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    $: big = formatNumber(t.usable, $lang, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    let mounted = false;
+    let lookupKey = '';
+    let resolvedWithdrawals: OpenWithdrawal[] | null = null;
+    onMount(() => { mounted = true; });
+    $: if (mounted) void resolveWithdrawals(userId, t.held);
+    async function resolveWithdrawals(id: typeof userId, held: number) {
+        const key = JSON.stringify([id, held]);
+        if (lookupKey === key) return;
+        lookupKey = key;
+        resolvedWithdrawals = null;
+        if (!id || held <= 0 || openWithdrawals !== null) return;
+        try {
+            const rows = await loadOpenWithdrawals($api, id);
+            if (lookupKey === key) resolvedWithdrawals = rows;
+        } catch {
+            // The filtered list remains a useful destination if the lookup fails.
+        }
+    }
+    $: outgoingHref = openWithdrawalsHref(userId, openWithdrawals ?? resolvedWithdrawals);
 </script>
 
 <section class="relative overflow-hidden rounded-3xl bg-[#0f172a] p-5 text-white max-[359px]:p-4 shadow-sm dark:border dark:border-white/10"
-         aria-labelledby="wallet-balance-label"
+         aria-label={$_('wallets.home.balance', { locale: $lang })}
          data-testid="wallet-header">
     <div class="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-[#f5b324] sm:h-44 sm:w-44" aria-hidden="true"></div>
     <img src={mascot} alt="" width="80" height="80" decoding="async"
@@ -35,27 +58,23 @@
 
     <div class="relative lg:flex lg:items-end lg:justify-between lg:gap-8">
         <div class="min-w-0">
-            <p id="wallet-balance-label" class="text-sm font-medium text-white/75">{$_('wallets.home.balance', { locale: $lang })}</p>
+            <p class="text-sm font-medium text-white/75">{$_('wallets.home.balance', { locale: $lang })}</p>
             <p class="mt-1 flex items-baseline font-semibold tabular-nums tracking-tight" data-testid="wallet-balance">
                 <span class="mr-0.5 text-xl text-white/70">S$</span>
                 <span class="text-[clamp(2.25rem,11vw,2.75rem)] leading-tight">{big}</span>
             </p>
-            <dl class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                <div class="flex gap-1.5">
-                    <dt class="text-white/70">{$_('wallets.home.usable', { locale: $lang })}</dt>
-                    <dd class="font-semibold tabular-nums" data-testid="wallet-usable">{formatSgd(t.usable, $lang)}</dd>
-                </div>
-                <div class="flex gap-1.5" title={$_('wallets.home.heldHint', { locale: $lang })}>
-                    <dt class="text-white/70">{$_('wallets.home.held', { locale: $lang })}<span class="sr-only"> ({$_('wallets.home.heldHint', { locale: $lang })})</span></dt>
-                    <dd class="font-semibold tabular-nums" data-testid="wallet-held">{formatSgd(t.held, $lang)}</dd>
-                </div>
-                {#if t.inBookings > 0}
-                    <div class="flex gap-1.5">
-                        <dt class="text-white/70">{$_('wallets.home.inBookings', { locale: $lang })}</dt>
-                        <dd class="font-semibold tabular-nums" data-testid="wallet-in-bookings">{formatSgd(t.inBookings, $lang)}</dd>
-                    </div>
+            <div class="mt-2 flex flex-col items-start text-sm text-white/80">
+                {#if t.held > 0}
+                    <a href={outgoingHref} class="min-h-11 inline-flex items-center underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f5b324]" data-testid="wallet-outgoing">
+                        {$_('wallets.home.outgoing', { locale: $lang, values: { amount: formatSgd(t.held, $lang) } })}
+                    </a>
                 {/if}
-            </dl>
+                {#if t.inBookings > 0}
+                    <a href={pendingBookingsHref(userId)} class="min-h-11 inline-flex items-center underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f5b324]" data-testid="wallet-in-bookings">
+                        {$_('wallets.home.inBookings', { locale: $lang, values: { amount: formatSgd(t.inBookings, $lang) } })}
+                    </a>
+                {/if}
+            </div>
         </div>
 
         {#if showActions}

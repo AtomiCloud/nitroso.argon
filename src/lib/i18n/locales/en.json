@@ -1403,13 +1403,13 @@
       "errorToast": "Failed to create promo transfer"
     },
     "home": {
-      "balance": "Wallet balance",
-      "usable": "Usable",
-      "held": "Held",
-      "heldHint": "Money held for a withdrawal",
-      "inBookings": "In bookings",
+      "balance": "Balance",
+      "inBookings": "{amount} in bookings",
       "topUp": "Top up",
-      "withdraw": "Withdraw"
+      "withdraw": "Withdraw",
+      "outgoing": "{amount} on its way to you",
+      "inProgress": "Withdrawals in progress",
+      "allWithdrawals": "All withdrawals"
     },
     "topup": {
       "title": "Top up wallet",

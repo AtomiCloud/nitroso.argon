@@ -11,11 +11,11 @@
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
-    import {Separator} from "$lib/components/ui/separator";
+    import WalletHeader from "$lib/components/entities/Wallets/WalletHeader.svelte";
     import type {PageData} from "./$types";
     import {Button} from "$lib/components/ui/button";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney} from "$lib/i18n";
+    import {lang} from "$lib/i18n";
 
 
     export let data: PageData;
@@ -65,12 +65,8 @@
                                 <Card.Content>
                                     <div class="flex gap-8 justify-between items-center flex-wrap">
 
-                                        <div class="flex h-5 items-center space-x-4 text-sm">
-                                            <div>{$_('wallets.card.usable', { locale: $lang })}: {formatMoney(wallet.usable, $lang)}</div>
-                                            <Separator orientation="vertical"/>
-                                            <div>{$_('wallets.card.withdrawReserve', { locale: $lang })}: {formatMoney(wallet.withdrawReserve, $lang)}</div>
-                                            <Separator orientation="vertical"/>
-                                            <div>{$_('wallets.card.bookingReserve', { locale: $lang })}: {formatMoney(wallet.bookingReserve, $lang)}</div>
+                                        <div class="w-full">
+                                            <WalletHeader {wallet} userId={wallet.userId} showActions={false}/>
                                         </div>
                                         <Button href="/wallets/{wallet.id}"
                                                 class="max-w-80 lg:max-w-40 w-full">

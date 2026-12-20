@@ -230,17 +230,17 @@
     function statusChange(s: Selected<string> | undefined) {
         withdrawStatus = s;
 
-        triggerSearch();
+        triggerSearch(false);
     }
 
 
     // Every filter funnels through here, so the URL is the single source of
     // truth for the whole view and Back restores a coherent one.
     //
-    // Only a change to one of the eight SERVER-side filter params re-runs the
+    // Only a change to one of the server-side filter params re-runs the
     // chunked load (re-downloading the history) — SvelteKit re-runs `load`
     // only for the params it actually read, and `+page.ts` reads exactly
-    // those eight through `withdrawalFiltersFromUrl`. Changing `search` or
+    // the export filters plus `inProgress`. Changing `search` or
     // `page` alone therefore navigates without refetching a single row.
     // Text-input filters still funnel through the debounced wrapper so a
     // keystroke burst costs one navigation, not one per key.
@@ -256,7 +256,7 @@
         }, 400);
     }
 
-    function triggerSearch() {
+    function triggerSearch(onlyOpen = $page.url.searchParams.get('inProgress') === 'true') {
         clearTimeout(searchDebounce);
         searchDebounce = undefined;
         currentPage = 1;
@@ -276,6 +276,7 @@
             search: searchTerm,
             page: "1",
         });
+        if (onlyOpen) q.set('inProgress', 'true');
         goto(`?${q.toString()}`,
             {
                 keepFocus: true,
@@ -288,8 +289,8 @@
     //
     // This does NOT re-download the history, even though the load is the
     // expensive chunked one. `+page.ts` reads the URL only through
-    // `withdrawalFiltersFromUrl(url)`, which touches exactly the eight
-    // server-side filter params via `searchParams.get()`. SvelteKit tracks
+    // `withdrawalFiltersFromUrl(url)`, plus `inProgress`, which read server-side
+    // filter params via `searchParams.get()`. SvelteKit tracks
     // `load`'s param reads individually and re-runs it only when a param it
     // actually read has changed, so a navigation that moves `page` alone
     // reuses the loaded rows and re-runs nothing. That fine-grained tracking
@@ -350,6 +351,12 @@
 
     </div>
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
+        {#if $page.url.searchParams.get('inProgress') === 'true'}
+            <div class="flex flex-wrap items-center gap-3 text-sm" data-testid="withdrawals-in-progress">
+                <span>{$_('wallets.home.inProgress', { locale: $lang })}</span>
+                <button class="min-h-11 underline underline-offset-4" on:click={() => triggerSearch(false)}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
+            </div>
+        {/if}
         <!-- Free-text client search across the rows the load returned:
              matches withdrawal id, PayNow number, payout confirmation
              number, or the row's amount as a string. Username / email
@@ -397,7 +404,8 @@
                  exact match would silently hide the button from a legitimate
                  owner carrying "Owner", and nobody reports a button they cannot
                  see. -->
-            {#if isOwner}
+            <!-- The CSV API accepts one status only; do not export a wider ledger than this open-only view. -->
+            {#if isOwner && $page.url.searchParams.get('inProgress') !== 'true'}
                 <div class="flex flex-col gap-1 w-full lg:max-w-60">
                     <ExportWithdrawals filters={exportFilters}/>
                     {#if searchTerm.trim() !== ""}

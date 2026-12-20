@@ -17,7 +17,7 @@
     let withdrawOpen = false;
 </script>
 
-<WalletHeader {wallet}
+<WalletHeader {wallet} {userId}
               withdrawHref={userId ? null : withdrawalsHref(userId)}
               on:topup={() => topUpOpen = true}
               on:withdraw={() => withdrawOpen = true}/>

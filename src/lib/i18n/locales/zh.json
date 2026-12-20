@@ -1403,13 +1403,13 @@
       "errorToast": "创建促销转账失败"
     },
     "home": {
-      "balance": "钱包余额",
-      "usable": "可用",
-      "held": "提款中",
-      "heldHint": "为提款冻结的金额",
-      "inBookings": "预订中",
+      "balance": "可用余额",
+      "inBookings": "{amount} 用于预订",
       "topUp": "充值",
-      "withdraw": "提款"
+      "withdraw": "提款",
+      "outgoing": "{amount} 正在转给您",
+      "inProgress": "进行中的提现",
+      "allWithdrawals": "全部提现"
     },
     "topup": {
       "title": "钱包充值",
