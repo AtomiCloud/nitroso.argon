@@ -12,14 +12,15 @@ vi.mock('$app/stores', async () => {
 
 // The payment call and the hosted checkout are spied on: the sheet must send
 // exactly the same request as the old /wallets/deposit page did.
-const { vPaymentCreate, getFee, redirectToCheckout } = vi.hoisted(() => ({
+const { vPaymentCreate, getFee, redirectToCheckout, vPaymentLimitsList } = vi.hoisted(() => ({
+  vPaymentLimitsList: vi.fn(),
   vPaymentCreate: vi.fn(),
   getFee: vi.fn(),
   redirectToCheckout: vi.fn(),
 }));
 vi.mock('../../../../store', async () => {
   const { writable } = await import('svelte/store');
-  return { api: writable({ vPaymentCreate, vFeeDetail: getFee }), problem: writable(null) };
+  return { api: writable({ vPaymentCreate, vFeeDetail: getFee, vPaymentLimitsList }), problem: writable(null) };
 });
 const fees = vi.hoisted(() => ({ deposit: null as unknown, withdraw: null as unknown }));
 vi.mock('$lib/api/fee', async () => {
@@ -48,6 +49,7 @@ afterEach(() => {
   mounted = null;
   document.body.innerHTML = '';
   vi.clearAllMocks();
+  vPaymentLimitsList.mockReset();
   fees.deposit = null;
   fees.withdraw = null;
   document.body.style.overflow = '';
@@ -231,5 +233,58 @@ describe('Top up sheet: fee lines', () => {
     fees.withdraw = { percentage: 4, flatAmount: 0, cap: null };
     await open();
     await vi.waitFor(() => expect(document.body.textContent).toContain('fee applies to withdrawals only'));
+  });
+});
+
+// zinc Payment:MinDepositAmount via GET Payment/limits: S$5 on production, S$1 on staging
+describe('Top up sheet: server minimum', () => {
+  const limits = (min: number) =>
+    vPaymentLimitsList.mockResolvedValue({ ok: true, status: 200, data: { minDepositAmount: min, currency: 'SGD' } });
+  const chipIds = () =>
+    [...document.querySelectorAll('[data-testid^="topup-chip-"]')].map(e => e.getAttribute('data-testid'));
+
+  it('min S$1 (staging): cheap chips, S$1 accepted, 0.99 refused naming S$1.00', async () => {
+    limits(1);
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await vi.waitFor(() =>
+      expect(chipIds()).toEqual(['topup-chip-1', 'topup-chip-2', 'topup-chip-5', 'topup-chip-10']),
+    );
+    expect(vPaymentLimitsList).toHaveBeenCalledWith('1.0');
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum S$1.00');
+    await tap('0', '.', '9', '9');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$1.00');
+    q('[data-testid="topup-chip-1"]').click();
+    await tick();
+    expect(submit().disabled).toBe(false);
+    expect(submit().textContent?.trim()).toBe('Top up S$1.00');
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(vPaymentCreate).toHaveBeenCalledWith('w-1', '1.0', { amount: 1, currency: 'SGD' }, { userId: 'u-1' });
+  });
+
+  it('min S$5 (production): the usual chips and S$5 minimum', async () => {
+    limits(5);
+    await open();
+    await vi.waitFor(() => expect(vPaymentLimitsList).toHaveBeenCalled());
+    await tick();
+    expect(chipIds()).toEqual(['topup-chip-10', 'topup-chip-20', 'topup-chip-50', 'topup-chip-100']);
+    await tap('4');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$5.00');
+  });
+
+  it('an older zinc (no limits endpoint) keeps the S$5 default', async () => {
+    vPaymentLimitsList.mockRejectedValue({ ok: false, status: 404 });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await open();
+    await vi.waitFor(() => expect(vPaymentLimitsList).toHaveBeenCalled());
+    await tick();
+    expect(chipIds()).toEqual(['topup-chip-10', 'topup-chip-20', 'topup-chip-50', 'topup-chip-100']);
+    await tap('1');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$5.00');
+    warn.mockRestore();
   });
 });

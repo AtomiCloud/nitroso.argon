@@ -60,6 +60,7 @@ import type {
   MilestoneRes,
   PassengerPrincipalRes,
   PassengerRes,
+  PaymentLimitsRes,
   PaymentPrincipalRes,
   PaymentRes,
   PriorityAccessRes,
@@ -1737,6 +1738,23 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     this.request<PaymentRes, any>({
       path: `/api/v${version}/Payment/reference/${reference}`,
       method: 'DELETE',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc Payment:MinDepositAmount PR) pending swagger regeneration —
+   * the top-up limits in effect (any signed-in caller).
+   *
+   * @tags Payment
+   * @name VPaymentLimitsList
+   * @request GET:/api/v{version}/Payment/limits
+   * @secure
+   */
+  vPaymentLimitsList = (version: string, params: RequestParams = {}) =>
+    this.request<PaymentLimitsRes, any>({
+      path: `/api/v${version}/Payment/limits`,
+      method: 'GET',
       secure: true,
       format: 'json',
       ...params,

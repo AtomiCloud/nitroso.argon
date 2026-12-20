@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   KEYPAD_LAYOUT,
   TOPUP_CHIPS,
+  TOPUP_CHIPS_SMALL,
   TOPUP_MAX,
   TOPUP_MIN,
   centsToTyped,
@@ -10,6 +11,8 @@ import {
   displayTyped,
   formatSgd,
   keyFromKeyboard,
+  resolveTopUpMin,
+  topUpChips,
   pressKey,
   textToCents,
   type KeypadKey,
@@ -143,5 +146,37 @@ describe('formatSgd', () => {
     expect(formatSgd(9.6, 'ms')).toBe('S$9.60');
     expect(formatSgd(50, 'en', { whole: true })).toBe('S$50');
     expect(formatSgd(-1.5, 'en')).toBe('-S$1.50');
+  });
+});
+
+describe('server top-up minimum (zinc Payment:MinDepositAmount)', () => {
+  it.each([
+    [1, 1],
+    [1.5, 1.5],
+    [5, 5],
+    [null, 5],
+    [undefined, 5],
+    [0, 5],
+    [-1, 5],
+    [Number.NaN, 5],
+    [Number.POSITIVE_INFINITY, 5],
+  ])('resolveTopUpMin(%s) → %s', (fromApi, min) => {
+    expect(resolveTopUpMin(fromApi as number | null | undefined)).toBe(min);
+  });
+  it('production (S$5 or more) keeps the usual chips', () => {
+    expect(topUpChips(5)).toEqual([10, 20, 50, 100]);
+    expect(topUpChips(TOPUP_MIN)).toEqual(TOPUP_CHIPS);
+  });
+  it('staging (under S$5) gets cheap chips', () => {
+    expect(TOPUP_CHIPS_SMALL).toEqual([1, 2, 5, 10]);
+    expect(topUpChips(1)).toEqual([1, 2, 5, 10]);
+  });
+  it('never offers a chip under the minimum', () => {
+    expect(topUpChips(1.5)).toEqual([2, 5, 10]);
+    expect(topUpChips(15)).toEqual([20, 50, 100]);
+  });
+  it('the S$1 minimum: 0.99 is refused, 1.00 is fine', () => {
+    expect(checkAmount(99, { min: 1, max: TOPUP_MAX })).toBe('below_min');
+    expect(checkAmount(100, { min: 1, max: TOPUP_MAX })).toBe('ok');
   });
 });
