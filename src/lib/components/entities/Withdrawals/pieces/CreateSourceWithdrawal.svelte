@@ -588,9 +588,6 @@
                         </li>
                     {/each}
                 </ul>
-                <p class="text-xs text-muted-foreground" data-testid="split-total">
-                    {$_('withdrawals.sheet.quoteLine', {locale: $lang, values: {fee: formatSgd(lineView.totalFee, $lang), net: formatSgd(lineView.totalNet, $lang)}})}
-                </p>
             </div>
         {/if}
 
@@ -614,7 +611,8 @@
             <p class="text-center text-xs text-muted-foreground" data-testid="card-statement-note">{$_('withdrawals.sheet.cardStatement', {locale: $lang})}</p>
         {/if}
 
-        {#if requestKey !== ''}
+        <!-- the per-card list above already is the breakdown; the collapsible is only for the views without that list -->
+        {#if requestKey !== '' && !(split.length > 0 && lineView)}
             <details class="group rounded-2xl border border-border text-sm" data-testid="quote-details">
                 <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 font-medium text-foreground">
                     {$_('withdrawals.sheet.breakdown', {locale: $lang})}

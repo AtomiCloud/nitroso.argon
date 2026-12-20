@@ -896,7 +896,13 @@ describe('zinc #125: two choices (Back to card, PayNow) and the breakdown before
     expect(lines[1]).toContain(sgd(4.12));
     expect(lines[1]).toContain('Visa via Google Pay');
     expect(lines[1]).toContain(`${sgd(5)} minus ${sgd(0.88)} fee`);
-    expect(document.querySelector('[data-testid="split-total"]')!.textContent).toContain(`You receive ${sgd(34.12)}`);
+    // the fee / you-receive line shows ONCE (under the big amount), not again inside the list, and no second breakdown
+    expect(document.querySelector('[data-testid="split-total"]')).toBeNull();
+    expect(document.querySelector('[data-testid="quote-details"]')).toBeNull();
+    const feeLines = [...document.querySelectorAll('[data-testid="quote-line"]')];
+    expect(feeLines).toHaveLength(1);
+    expect(feeLines[0].textContent).toContain(`You receive ${sgd(34.12)}`);
+    expect(document.body.textContent!.split(`You receive ${sgd(34.12)}`)).toHaveLength(2);
     expect(confirmButton().textContent).toContain(`Refund ${sgd(34.12)} to your cards`);
   });
 
