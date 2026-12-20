@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * The withdraw screen. With zinc #125 it is TWO choices: "Back to card" (zinc splits the amount over every card
      * payment, one refund per payment, each to its own payment; the breakdown is shown BEFORE confirm) and PayNow.
@@ -32,7 +34,7 @@
     import type {CreateSourceWithdrawalReq, WithdrawalQuoteRes, WithdrawalSourcesRes} from "$lib/api/core/data-contracts";
     import {AlertTriangle, ChevronDown, CreditCard, Landmark, Lock, LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDate} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDate} from "$lib/i18n";
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
     import {checkPayNowDetails} from "./validation";
     import {describeProblem, isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
@@ -180,8 +182,8 @@
     function boxName(b: SourceBox, locale: typeof $lang): string {
         return boxTitle(b, tr(locale));
     }
-    function boxMutedLine(b: SourceBox, locale: typeof $lang): string {
-        return boxMuted(b, tr(locale), locale);
+    function boxMutedLine(b: SourceBox, locale: typeof $lang, zone: string | null): string {
+        return boxMuted(b, tr(locale), locale, zone);
     }
     // S$10 / 20 / 50 (off above what the box has) and Max = the whole box
     $: chips = row ? withdrawChips(row.availableCents).map(c => ({
@@ -438,7 +440,7 @@
                                 {$_(b.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
                             </span>
                         {:else}
-                            <span class="text-xs text-muted-foreground" data-testid="source-sub-{b.key}">{boxMutedLine(b, $lang)}</span>
+                            <span class="text-xs text-muted-foreground" data-testid="source-sub-{b.key}">{#if b.firstTopUpAt || b.availableUntil}<EventTime value={b.firstTopUpAt ?? b.availableUntil}>{boxMutedLine(b, $lang, $viewerTz)}</EventTime>{:else}{boxMutedLine(b, $lang, $viewerTz)}{/if}</span>
                             {#if b.via}
                                 <span class="text-xs text-muted-foreground" data-testid="source-wallet-note-{b.key}">{$_('withdrawals.sheet.walletRefundNote', {locale: $lang})}</span>
                             {/if}
@@ -580,7 +582,7 @@
                                 <span class="{LINE_AMOUNT} {l.absorbed ? 'text-muted-foreground' : 'text-foreground'}">{formatSgd(l.net, $lang)}</span>
                                 <span class="text-muted-foreground" aria-hidden="true">→</span>
                                 <span class="sr-only">{$_('withdrawals.sheet.splitTo', {locale: $lang})}</span>
-                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · <span class="whitespace-nowrap">{formatDate(l.topUpAt, $lang)}</span></span>
+                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} <span class="whitespace-nowrap"><EventTime value={l.topUpAt}>{formatEventDate(l.topUpAt, $lang, $viewerTz)}</EventTime></span></span>
                             </span>
                             {#if l.absorbed}
                                 <span class="text-xs text-muted-foreground" data-testid="split-absorbed">{$_('withdrawals.sheet.splitAbsorbed', {locale: $lang, values: {gross: formatSgd(l.gross, $lang)}})}</span>

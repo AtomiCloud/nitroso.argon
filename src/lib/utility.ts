@@ -8,7 +8,7 @@ import { Err, Ok, Res } from '$lib/core/result';
 import type { ProblemDetails } from '../errors/problem_details';
 import { toDetail } from '../errors/error_utility';
 import { jwtDecode } from 'jwt-decode';
-import { formatDistanceToNow, format, parseISO, isValid } from 'date-fns';
+import { formatDistanceToNow, parseISO, isValid } from 'date-fns';
 import { enUS, zhCN, ms as msLocale } from 'date-fns/locale';
 
 // date-fns locale objects keyed by the app's supported locales (FR12): relative
@@ -134,26 +134,6 @@ function formatRelativeDate(date: string | Date, locale: keyof typeof DATE_FNS_L
   return formatDistanceToNow(dateObj, { addSuffix: true, locale: DATE_FNS_LOCALES[locale] ?? enUS });
 }
 
-function formatDateTime(date: string | Date, formatStr: string = 'dd MMM yyyy, hh:mm a'): string {
-  const dateObj = typeof date === 'string' ? parseISO(date) : date;
-
-  if (!isValid(dateObj)) {
-    return 'Invalid date';
-  }
-
-  return format(dateObj, formatStr);
-}
-
-function formatDate(date: string | Date, formatStr: string = 'dd MMM yyyy'): string {
-  const dateObj = typeof date === 'string' ? parseISO(date) : date;
-
-  if (!isValid(dateObj)) {
-    return 'Invalid date';
-  }
-
-  return format(dateObj, formatStr);
-}
-
 export {
   noop,
   compare,
@@ -169,6 +149,4 @@ export {
   isResponse,
   parseError,
   formatRelativeDate,
-  formatDateTime,
-  formatDate,
 };

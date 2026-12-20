@@ -42,9 +42,12 @@ Dates, times, and money are rendered through stateless helpers in
 
 ```svelte
 {formatMoney(amount, $lang)}        <!-- SGD by default, locale grouping -->
-{formatDate(booking.date, $lang)}   <!-- calendar date -->
-{formatDateTime(tx.createdAt, $lang)}
-{formatTime(slot, $lang)}
+{formatCalendarDate(travelDay, $lang)} <!-- floating train/calendar day -->
+{formatClockTime(slot, $lang)}        <!-- train wall-clock, unchanged -->
+<EventTime value={tx.createdAt}>
+  {formatEventDateTime(tx.createdAt, $lang, $viewerTz)}
+</EventTime>
+{formatSingaporeBusinessDate(bucketInstant, $lang)} <!-- accounting day -->
 {formatNumber(count, $lang)}
 ```
 
@@ -52,6 +55,42 @@ These take the active locale explicitly (`$lang`) and use `Intl` — they never
 read the process-global `$locale`, so they are SSR-safe like everything else
 here. Use them instead of ad-hoc `toFixed()` / `toLocaleString()` for any
 user-facing money or date value.
+
+Choose the time semantics explicitly:
+
+- **Events:** `formatEventDate`, `formatEventDateRange`, `formatEventDateTime`,
+  and `formatEventTime` require the viewer zone as an argument. Use these for
+  created/requested/synced/completed timestamps, activity and effective periods.
+  Date-only labels use the viewer's day. Time labels append an en-US short zone
+  name (PST/PDT, or GMT+5:30) only when the event's offset differs from Singapore.
+- **Train times:** `formatCalendarDate` and `formatClockTime` preserve floating
+  travel days and departures. Never convert them to viewer time.
+- **Singapore business days:** `formatSingaporeBusinessDate` and
+  `formatSingaporeBusinessDateRange` pin accounting labels to Singapore.
+  Analysis, P&L, stats and invoice query/bucket boundaries remain Singapore days.
+  Event timestamps on those pages still use the viewer zone.
+  Invoice effective dates use `formatSingaporeBusinessEffectiveAt`: midnight
+  renders the Singapore day entered in the picker, while an immediate change
+  retains its time and an explicit translated Singapore label. History
+  `createdAt` timestamps remain viewer events.
+
+Import `viewerTz` from `$lib/time/viewer-store` and `EventTime` from
+`$lib/time/EventTime.svelte`. Wrap event text, including translations that
+interpolate a formatted instant, in `EventTime` with the original instant as
+`value`. It emits semantic `<time datetime="…">` markup and reserves text space
+without painting a placeholder time when a first-time visitor has no cookie.
+
+The root hook validates the `tz` cookie with `Intl`, puts it in request-local
+data, and the root server layout returns it on every path. SSR and hydration
+both start from that data. Only after mount does browser detection update the
+store and persist a root-path, one-year, SameSite=Lax cookie (Secure on HTTPS).
+The mutable override is browser-only; SSR never writes shared zone state.
+Do not initialize it from `Intl` before hydration or write to it on the server.
+
+Audit filters use viewer calendar days, adding one calendar day for the
+exclusive end so daylight saving days can span 23 or 25 hours. Effective-period
+pickers already submit the admin browser's local wall-clock as a UTC instant;
+their payload conversion stays unchanged and their event labels now agree.
 
 ## SSR-safety rule
 

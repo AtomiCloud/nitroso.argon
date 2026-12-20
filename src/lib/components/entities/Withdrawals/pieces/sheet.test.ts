@@ -122,31 +122,33 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     expect(boxTitle(boxOf(listing({ card: null }))[0], t)).toBe('your card');
   });
 
-  it('the muted line: count (singular/plural) · day · card refund deadline', () => {
-    expect(boxMuted(boxOf(wallet())[0], t, 'en')).toBe(
-      '3 top-ups · 19 Dec · card refund until 14 Jun 2027, then PayNow',
+  it('the muted line: count (singular/plural), day and card refund deadline', () => {
+    expect(boxMuted(boxOf(wallet())[0], t, 'en', 'Asia/Singapore')).toBe(
+      '3 top-ups 19 Dec card refund until 14 Jun 2027, then PayNow',
     );
-    expect(boxMuted(boxOf(wallet({ topUpCount: 1 }))[0], t, 'en')).toBe(
-      '1 top-up · 19 Dec · card refund until 14 Jun 2027, then PayNow',
+    expect(boxMuted(boxOf(wallet({ topUpCount: 1 }))[0], t, 'en', 'Asia/Singapore')).toBe(
+      '1 top-up 19 Dec card refund until 14 Jun 2027, then PayNow',
     );
   });
 
   it('first and last on different days read as a range', () => {
     const b = boxOf(wallet({ firstTopUpAt: '2026-12-17T03:00:00Z', lastTopUpAt: '2026-12-19T03:00:00Z' }))[0];
-    expect(boxMuted(b, t, 'en')).toBe('3 top-ups · 17–19 Dec · card refund until 14 Jun 2027, then PayNow');
+    expect(boxMuted(b, t, 'en', 'Asia/Singapore')).toBe(
+      '3 top-ups 17–19 Dec card refund until 14 Jun 2027, then PayNow',
+    );
   });
 
   it('older zinc (no via / count / dates): builds the line from what exists, never "undefined"', () => {
     const old = boxOf(listing({ availableUntil: '2027-03-27T09:30:00Z' }))[0];
-    expect(boxMuted(old, t, 'en')).toBe('Card refund until 27 Mar 2027, then PayNow');
-    expect(boxMuted(boxOf(listing())[0], t, 'en')).toBe('Refund to this card');
-    expect(boxMuted(boxOf(listing({ topUpCount: null }))[0], t, 'en')).toBe('Refund to this card');
+    expect(boxMuted(old, t, 'en', 'Asia/Singapore')).toBe('Card refund until 27 Mar 2027, then PayNow');
+    expect(boxMuted(boxOf(listing())[0], t, 'en', 'Asia/Singapore')).toBe('Refund to this card');
+    expect(boxMuted(boxOf(listing({ topUpCount: null }))[0], t, 'en', 'Asia/Singapore')).toBe('Refund to this card');
     for (const b of [old, boxOf(listing())[0]])
-      expect(boxMuted(b, t, 'en') + boxTitle(b, t)).not.toMatch(/undefined|null|NaN/);
+      expect(boxMuted(b, t, 'en', 'Asia/Singapore') + boxTitle(b, t)).not.toMatch(/undefined|null|NaN/);
   });
 
   it('PayNow keeps one short line', () => {
-    expect(boxMuted(boxOf(listing())[1], t, 'en')).toBe('Paid to your bank');
+    expect(boxMuted(boxOf(listing())[1], t, 'en', 'Asia/Singapore')).toBe('Paid to your bank');
   });
 
   it('reads the same facts in zh and ms', async () => {
@@ -155,7 +157,7 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     const tz: Translate = (key, values) => get(_)(key, { values, locale: 'zh' });
     const w = boxOf(wallet())[0];
     expect(boxTitle(w, tz)).toBe('Visa（Google Pay）');
-    expect(boxMuted(w, tz, 'zh')).toBe('3 次充值 · 12月19日 · 2027年6月14日前可退回卡，之后转 PayNow');
+    expect(boxMuted(w, tz, 'zh', 'Asia/Singapore')).toBe('3 次充值 12月19日 2027年6月14日前可退回卡，之后转 PayNow');
     await locale.set('ms');
     await waitLocale('ms');
     const tm: Translate = (key, values) => get(_)(key, { values, locale: 'ms' });

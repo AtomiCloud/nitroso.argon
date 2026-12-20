@@ -12,7 +12,7 @@ import {
   payoutStage,
   validatePayeeName,
 } from './payout';
-import { formatDateTime } from '$lib/i18n/format';
+import { formatEventDateTime } from '$lib/i18n/format';
 
 type W = Parameters<typeof payoutStage>[0];
 const w = (status: string, payout: W['payout'] = null, method = 'PayNow'): W => ({
@@ -221,7 +221,7 @@ describe('payoutReceiptUrl / payoutError', () => {
 
 describe('last-checked time renders in SGT', () => {
   it('shows 2026-12-17T16:30:00Z as 18 Dec 00:30 SGT', () => {
-    const out = formatDateTime('2026-12-17T16:30:00Z', 'en');
+    const out = formatEventDateTime('2026-12-17T16:30:00Z', 'en', 'Asia/Singapore');
     expect(out).toMatch(/18/);
     expect(out).toMatch(/12:30|00:30/);
   });

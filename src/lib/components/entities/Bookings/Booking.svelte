@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     import type {BookingRes} from "$lib/api/core/data-contracts";
@@ -22,7 +24,7 @@
     import moment from "moment-timezone";
     import {page} from "$app/stores";
     import {_} from "svelte-i18n";
-    import {lang, formatCalendarDate, formatClockTime, formatDateTime} from "$lib/i18n";
+    import {lang, formatCalendarDate, formatClockTime, formatEventDateTime} from "$lib/i18n";
 
     export let booking: BookingRes;
 
@@ -83,7 +85,8 @@
                                     {formatClockTime(b.time, $lang)}
                                 </div>
                             </Badge>
-                            <div>{$_('bookingActions.card.started', { locale: $lang, values: { datetime: formatDateTime(new Date(b.createdAt), $lang) } })}</div>
+                            <span class="text-xs text-muted-foreground">{$_("time.singapore", {locale: $lang})}</span>
+                            <div><EventTime value={new Date(b.createdAt)}>{$_('bookingActions.card.started', { locale: $lang, values: { datetime: formatEventDateTime(new Date(b.createdAt), $lang, $viewerTz) } })}</EventTime></div>
                         </div>
                     </Card.Description>
                 </div>
@@ -185,7 +188,7 @@
                         {$_('bookingActions.card.viewTicket', { locale: $lang })}
                     </Button>
                     <div class="text-muted-foreground text-sm">
-                        {$_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatDateTime(new Date(booking.principal.completedAt), $lang) } })}
+                        <EventTime value={new Date(booking.principal.completedAt)}>{$_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
                     </div>
                 </div>
 
@@ -194,7 +197,7 @@
     {:else if ["Cancelled", "Refunded", "Terminated", "Duplicate"].includes(booking.principal.status)}
         <Card.Root class="flex-1 flex justify-center items-center min-w-fit p-8">
             <Card.Title class="text-center">
-                {$_('bookingActions.card.statusOn', { locale: $lang, values: { status: $_(`status.booking.${booking.principal.status}`, { locale: $lang }), datetime: formatDateTime(new Date(booking.principal.completedAt), $lang) } })}
+                <EventTime value={new Date(booking.principal.completedAt)}>{$_('bookingActions.card.statusOn', { locale: $lang, values: { status: $_(`status.booking.${booking.principal.status}`, { locale: $lang }), datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
             </Card.Title>
         </Card.Root>
     {/if}

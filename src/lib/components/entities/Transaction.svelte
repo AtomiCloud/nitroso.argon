@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -7,7 +9,7 @@
     import {ArrowRight} from "lucide-svelte";
     import {Button} from "$lib/components/ui/button";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDate, formatTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDate, formatEventTime} from "$lib/i18n";
 
     export let transaction: TransactionRes
 
@@ -63,8 +65,8 @@
     </Card.Root>
     <Card.Root class="flex-1 flex justify-center items-center">
         <Card.Header>
-            <Card.Title class="text-3xl">{formatDate(transaction.principal.createdAt, $lang)}</Card.Title>
-            <Card.Description class="text-center">{formatTime(transaction.principal.createdAt, $lang)}</Card.Description>
+            <Card.Title class="text-3xl"><EventTime value={transaction.principal.createdAt}>{formatEventDate(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Title>
+            <Card.Description class="text-center"><EventTime value={transaction.principal.createdAt}>{formatEventTime(transaction.principal.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
         </Card.Header>
     </Card.Root>
     <Card.Root class="flex-1">

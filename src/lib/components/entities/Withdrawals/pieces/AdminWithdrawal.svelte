@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * The ADMIN view of one Pieces withdrawal: who asked and how much, ONE lead action (Approve, or the calm
      * in-flight note), the legs with their status and gateway status, and (owners) the activity from the audit
@@ -14,7 +16,7 @@
     import {isOwner} from "$lib/roles/roles";
     import {maskPayNow} from "../payout";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import AdminLegRow from "./AdminLegRow.svelte";
     import AdminActivity from "./AdminActivity.svelte";
     import LegActions from "./LegActions.svelte";
@@ -91,7 +93,8 @@
                             <div class="truncate text-sm text-muted-foreground">{withdrawal.user.email ?? ''}</div>
                         </div>
                     </div>
-                    <div class="break-all text-xs text-muted-foreground">{p.id} · {formatDateTime(p.createAt, $lang)}</div>
+                    <div class="break-all text-xs text-muted-foreground">{p.id}</div>
+                    <div class="text-xs text-muted-foreground"><EventTime value={p.createAt}>{formatEventDateTime(p.createAt, $lang, $viewerTz)}</EventTime></div>
                 </Card.Header>
                 <Card.Content class="flex flex-col gap-3 text-sm">
                     {#if totals}

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import {Res} from "$lib/core/result";
     import type {AdminWalletPiecesRes} from "$lib/api/core/data-contracts";
@@ -11,7 +13,7 @@
     import * as Table from "$lib/components/ui/table";
     import type {PageData} from "./$types";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {adminPiecesView} from "$lib/components/entities/Withdrawals/pieces/admin-pieces";
 
     export let data: PageData;
@@ -63,7 +65,7 @@
                             {#each v.pieces as p (p.id)}
                                 <Table.Row>
                                     <Table.Cell>{$_(`withdrawals.pieces.source.${p.source}`, {locale: $lang, default: p.source})}<div class="font-mono text-xs text-muted-foreground">{p.id.slice(0, 8)}…</div></Table.Cell>
-                                    <Table.Cell>{formatDateTime(p.createdAt, $lang)}</Table.Cell>
+                                    <Table.Cell><EventTime value={p.createdAt}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.original, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.usable, $lang)}</Table.Cell>
                                     <Table.Cell class="text-right tabular-nums">{formatMoney(p.bookingReserve, $lang)}</Table.Cell>
@@ -88,7 +90,7 @@
                         <Table.Body>
                             {#each v.movements as m (m.id)}
                                 <Table.Row>
-                                    <Table.Cell>{formatDateTime(m.createdAt, $lang)}</Table.Cell>
+                                    <Table.Cell><EventTime value={m.createdAt}>{formatEventDateTime(m.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                     <Table.Cell class="font-mono text-xs">{m.lotId.slice(0, 8)}…</Table.Cell>
                                     <Table.Cell>{$_(`withdrawals.pieces.container.${m.from}`, {locale: $lang, default: m.from})}</Table.Cell>
                                     <Table.Cell>{$_(`withdrawals.pieces.container.${m.to}`, {locale: $lang, default: m.to})}</Table.Cell>

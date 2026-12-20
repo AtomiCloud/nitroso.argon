@@ -1,10 +1,12 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /** The live quote: card lines, PayNow line, fee, "You receive". Display only; all numbers come from the server quote. */
     import {createEventDispatcher} from "svelte";
     import {Button} from "$lib/components/ui/button";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventTime} from "$lib/i18n";
     import {quoteExpired, quoteView, type QuoteState} from "./quote";
     import {describeProblem} from "./problem";
     import {CARD_UNKNOWN_KEY} from "./badges";
@@ -81,7 +83,7 @@
         {#if expired}
             <p class="text-xs text-destructive" data-testid="quote-expired">{$_('withdrawals.pieces.quote.expired', {locale: $lang})}</p>
         {:else}
-            <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.quote.validUntil', {locale: $lang, values: {time: formatTime(view.expiresAt, $lang)}})}</p>
+            <p class="text-xs text-muted-foreground"><EventTime value={view.expiresAt}>{$_('withdrawals.pieces.quote.validUntil', {locale: $lang, values: {time: formatEventTime(view.expiresAt, $lang, $viewerTz)}})}</EventTime></p>
         {/if}
     {/if}
 </div>

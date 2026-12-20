@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {CostPolicyPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -27,7 +29,7 @@
     import {invalidateAll} from "$app/navigation";
     import {parse} from "date-fns";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatNumber, formatDateTime, formatCalendarDate, formatClockTime} from "$lib/i18n";
+    import {lang, formatMoney, formatNumber, formatEventDateTime, formatCalendarDate, formatClockTime} from "$lib/i18n";
 
     export let data: PageData;
 
@@ -122,10 +124,10 @@
         return parts.length === 0 ? $_('admin.costs.policies.matchesAll', {locale: $lang}) : parts.join(" · ");
     }
 
-    function windowText(p: CostPolicyPrincipalRes): string {
+    function windowText(p: CostPolicyPrincipalRes, zone: string | null): string {
         if (p.effectiveAt == null && p.expiresAt == null) return $_('admin.costs.policies.always', {locale: $lang});
-        const from = p.effectiveAt == null ? "" : formatDateTime(p.effectiveAt, $lang);
-        const to = p.expiresAt == null ? "" : formatDateTime(p.expiresAt, $lang);
+        const from = p.effectiveAt == null ? "" : formatEventDateTime(p.effectiveAt, $lang, zone);
+        const to = p.expiresAt == null ? "" : formatEventDateTime(p.expiresAt, $lang, zone);
         if (from !== "" && to !== "") return `${from} → ${to}`;
         if (from !== "") return $_('admin.costs.policies.fromDate', {locale: $lang, values: {date: from}});
         return $_('admin.costs.policies.untilDate', {locale: $lang, values: {date: to}});
@@ -251,7 +253,7 @@
                                                         {adjustmentText(p)}
                                                     </Badge>
                                                 </Table.Cell>
-                                                <Table.Cell class="whitespace-nowrap text-sm text-muted-foreground">{windowText(p)}</Table.Cell>
+                                                <Table.Cell class="whitespace-nowrap text-sm text-muted-foreground">{#if p.effectiveAt || p.expiresAt}<EventTime value={p.effectiveAt ?? p.expiresAt}>{windowText(p, $viewerTz)}</EventTime>{:else}{windowText(p, $viewerTz)}{/if}</Table.Cell>
                                                 <Table.Cell>
                                                     <Switch checked={p.enabled}
                                                             disabled={togglingId != null}
@@ -290,7 +292,7 @@
                             <Card.Header>
                                 <Card.Title>{formatMoney(c.cost, $lang)}</Card.Title>
                                 <div class="flex justify-between py-2">
-                                    <Card.Description>{formatDateTime(c.createdAt, $lang)}</Card.Description>
+                                    <Card.Description><EventTime value={c.createdAt}>{formatEventDateTime(c.createdAt, $lang, $viewerTz)}</EventTime></Card.Description>
                                 </div>
                             </Card.Header>
                         </Card.Root>

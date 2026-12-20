@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * "Activity" of one withdrawal for OWNERS: the existing owner-only audit trail (#415: GET admin/audit via
      * $api.vAdminAuditList, the same query builder as the Audit page) filtered by this withdrawal id. No new
@@ -12,7 +14,7 @@
     import {Button} from "$lib/components/ui/button";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {EMPTY_FILTERS, actorOf, auditHref, buildQuery, moneyOf, shortId, typeLabelKey} from "../../../../../routes/audit/audit";
 
     export let withdrawalId: string;
@@ -114,7 +116,7 @@
                             {label(e)}{#if money.amount != null} · {money.sign}{formatMoney(money.amount, $lang)}{/if}
                         </div>
                         <div class="break-words text-sm text-muted-foreground">
-                            {$_('audit.by', {locale: $lang})} {who(e, names)} · {formatDateTime(e.occurredAt, $lang)}
+                            {$_('audit.by', {locale: $lang})} {who(e, names)} <EventTime value={e.occurredAt}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>
                         </div>
                         {#if e.reason}
                             <div class="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">{e.reason}</div>
@@ -129,7 +131,7 @@
                     </span>
                     <div class="min-w-0">
                         <div class="break-words font-medium leading-snug">{$_('withdrawals.admin.requestedBy', {locale: $lang, values: {name: requester ? (requester.username ? `@${requester.username}` : shortId(requester.id)) : ''}})}</div>
-                        <div class="text-sm text-muted-foreground">{formatDateTime(requestedAt, $lang)}</div>
+                        <div class="text-sm text-muted-foreground"><EventTime value={requestedAt}>{formatEventDateTime(requestedAt, $lang, $viewerTz)}</EventTime></div>
                     </div>
                 </li>
             {/if}

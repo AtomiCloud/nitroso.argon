@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * Admin tools for a leg Airwallex DEFINITIVELY failed: "Switch to PayNow"
      * (card legs) and "Mark paid" (receipt upload). Both only enable when
@@ -17,7 +19,7 @@
     import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import {isReturningToWallet, isSingleSource, legActionGate, legsOf, manualLegActionGate, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
     import {Textarea} from "$lib/components/ui/textarea";
@@ -318,7 +320,7 @@
             <p class="text-xs text-muted-foreground" data-testid="claim-required">{$_('withdrawals.pieces.leg.claimRequired', {locale: $lang})}</p>
         {/if}
         {#if leg.manualClaimed === true}
-            <p class="text-xs text-muted-foreground" data-testid="claimed-by">{$_('withdrawals.pieces.leg.claimedBy', {locale: $lang, values: {by: leg.manualClaimedBy ?? '-', at: leg.manualClaimedAt ? formatDateTime(leg.manualClaimedAt, $lang) : '-', note: leg.manualClaimNote ?? '-'}})}</p>
+            <p class="text-xs text-muted-foreground" data-testid="claimed-by"><EventTime value={leg.manualClaimedAt}>{$_('withdrawals.pieces.leg.claimedBy', {locale: $lang, values: {by: leg.manualClaimedBy ?? '-', at: leg.manualClaimedAt ? formatEventDateTime(leg.manualClaimedAt, $lang, $viewerTz) : '-', note: leg.manualClaimNote ?? '-'}})}</EventTime></p>
         {/if}
         {#if returning && failedHere}
             <p class="text-xs text-muted-foreground" data-testid="markpaid-returning">{$_('withdrawals.sources.markPaidReturning', {locale: $lang})}</p>

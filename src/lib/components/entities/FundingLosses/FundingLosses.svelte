@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * Admin: refunds and disputes on deposits that zinc did not make (zinc #109). An unresolved one freezes the
      * withdrawals of its wallet; resolving needs a note saying how it was handled and moves no money.
@@ -16,7 +18,7 @@
     import {AlertTriangle, LucideLoader} from "lucide-svelte";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {api} from "../../../../store";
     import {callPieces} from "../Withdrawals/pieces/call";
     import {describeProblem} from "../Withdrawals/pieces/problem";
@@ -137,10 +139,10 @@
                         {:else}
                             <div>{$_('fundingLosses.walletUnknown', {locale: $lang})}</div>
                         {/if}
-                        <div>{$_('fundingLosses.lastEvent', {locale: $lang})}: {l.lastEventName} · {formatDateTime(l.lastSeenAt, $lang)}</div>
-                        <div>{$_('fundingLosses.firstSeen', {locale: $lang})}: {formatDateTime(l.firstSeenAt, $lang)}</div>
+                        <div>{$_('fundingLosses.lastEvent', {locale: $lang})}: {l.lastEventName} <EventTime value={l.lastSeenAt}>{formatEventDateTime(l.lastSeenAt, $lang, $viewerTz)}</EventTime></div>
+                        <div>{$_('fundingLosses.firstSeen', {locale: $lang})}: <EventTime value={l.firstSeenAt}>{formatEventDateTime(l.firstSeenAt, $lang, $viewerTz)}</EventTime></div>
                         {#if l.resolvedAt}
-                            <div data-testid="resolution">{$_('fundingLosses.resolution', {locale: $lang, values: {by: l.resolvedBy ?? '-', at: formatDateTime(l.resolvedAt, $lang), note: l.resolutionNote ?? '-'}})}</div>
+                            <div data-testid="resolution"><EventTime value={l.resolvedAt}>{$_('fundingLosses.resolution', {locale: $lang, values: {by: l.resolvedBy ?? '-', at: formatEventDateTime(l.resolvedAt, $lang, $viewerTz), note: l.resolutionNote ?? '-'}})}</EventTime></div>
                         {/if}
                     </div>
                 </div>

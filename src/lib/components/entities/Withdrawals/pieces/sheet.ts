@@ -8,7 +8,7 @@ import type {
   WithdrawalSourceRes,
   WithdrawalSourcesRes,
 } from '$lib/api/core/data-contracts';
-import { formatDate, formatDateRange } from '$lib/i18n/format';
+import { formatEventDate, formatEventDateRange } from '$lib/i18n/format';
 import type { SupportedLocale } from '$lib/i18n/resolve';
 import { CARD_UNKNOWN_KEY, cardBrand, cardLast4 } from './badges';
 import { ALL_CARDS_SOURCE, type SourceRow } from './sources';
@@ -113,16 +113,18 @@ export function boxMuted(
   b: Pick<SourceBox, 'kind' | 'topUpCount' | 'firstTopUpAt' | 'lastTopUpAt' | 'availableUntil'> & { all?: boolean },
   t: Translate,
   locale: SupportedLocale,
+  zone: string | null,
 ): string {
   if (b.kind === 'paynow') return t('withdrawals.sheet.toBank');
   if (b.all) return t('withdrawals.sheet.toCards');
   const parts: string[] = [];
   if (b.topUpCount != null && b.topUpCount > 0) parts.push(t('withdrawals.sheet.topUps', { count: b.topUpCount }));
-  if (b.firstTopUpAt && b.lastTopUpAt) parts.push(formatDateRange(b.firstTopUpAt, b.lastTopUpAt, locale));
-  if (b.availableUntil) parts.push(t('withdrawals.sheet.refundUntil', { date: formatDate(b.availableUntil, locale) }));
+  if (b.firstTopUpAt && b.lastTopUpAt) parts.push(formatEventDateRange(b.firstTopUpAt, b.lastTopUpAt, locale, zone));
+  if (b.availableUntil)
+    parts.push(t('withdrawals.sheet.refundUntil', { date: formatEventDate(b.availableUntil, locale, zone) }));
   if (parts.length === 0) return t('withdrawals.sheet.toCard');
   // older zinc may start the line with the deadline part: keep it a sentence
-  const line = parts.join(' · ');
+  const line = parts.join(' ');
   return line.charAt(0).toLocaleUpperCase(locale) + line.slice(1);
 }
 

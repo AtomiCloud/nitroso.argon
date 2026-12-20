@@ -5,9 +5,11 @@ declare global {
     // interface Error {}
     interface Locals {
       locale: string;
+      viewerTimeZone: string | null;
     }
     interface PageData {
       locale: string;
+      viewerTimeZone: string | null;
     }
     // interface Platform {}
   }

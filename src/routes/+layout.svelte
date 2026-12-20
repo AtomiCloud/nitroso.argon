@@ -2,6 +2,7 @@
     import "../app.pcss";
     import {signIn} from "@auth/sveltekit/client";
     import {page} from "$app/stores";
+    import {detectViewerTimeZone} from "$lib/time/viewer-store";
     import {onMount} from "svelte";
     import {Account} from "../lib/components/custom/account";
     import logo from "$lib/assets/nitroso-logo-fs8.png"
@@ -39,6 +40,7 @@
         loading.set(false);
     });
     onMount(() => {
+        detectViewerTimeZone();
         if ($page.data.auth.signIn) {
             signIn("descope");
         }

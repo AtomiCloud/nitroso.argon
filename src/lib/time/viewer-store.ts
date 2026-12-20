@@ -1,0 +1,25 @@
+import { browser } from '$app/environment';
+import { page } from '$app/stores';
+import { derived, writable } from 'svelte/store';
+import { TIME_ZONE_COOKIE, validTimeZone } from './viewer-zone';
+
+// Only written after mount, in the browser. SSR always reads request-scoped page data.
+const clientZone = writable<string | null>(null);
+export const viewerTz = derived(
+  [page, clientZone],
+  ([$page, $client]) => (browser ? $client : null) ?? validTimeZone($page.data.viewerTimeZone),
+);
+
+export function detectViewerTimeZone(): void {
+  if (!browser) return;
+  const zone = validTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  if (!zone) return;
+  const cookie = document.cookie
+    .split(';')
+    .map(v => v.trim())
+    .find(v => v.startsWith(`${TIME_ZONE_COOKIE}=`));
+  if (cookie !== `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}`) {
+    document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)};path=/;max-age=31536000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`;
+  }
+  clientZone.set(zone);
+}

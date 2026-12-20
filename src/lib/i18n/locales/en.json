@@ -3147,7 +3147,6 @@
     "empty": "No audit events yet.",
     "emptyFiltered": "No audit events match these filters.",
     "by": "By",
-    "sgt": "Singapore time",
     "fee": "Fee {amount}",
     "reason": "Reason / note",
     "details": "Details",
@@ -3174,9 +3173,9 @@
       "withdrawalId": "Withdrawal ID",
       "walletId": "Wallet ID",
       "clear": "Clear filters",
-      "sgtHint": "Dates are Singapore days.",
       "badId": "Withdrawal and wallet IDs look like 00000000-0000-0000-0000-000000000000.",
-      "badRange": "The From date must not be after the To date."
+      "badRange": "The From date must not be after the To date.",
+      "viewerHint": "Dates use your time zone."
     },
     "group": {
       "wallet": "Wallet changes",
@@ -3248,5 +3247,9 @@
       "role_revoke": "Revoked a staff role"
     },
     "linkBy": "Audit trail: this user's actions"
+  },
+  "time": {
+    "singapore": "Singapore time",
+    "businessSingapore": "Days are Singapore time"
   }
 }

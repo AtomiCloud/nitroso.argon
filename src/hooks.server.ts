@@ -6,6 +6,7 @@ import type { Session } from '@auth/core/types';
 import type { Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { negotiateLocale, LOCALE_COOKIE } from '$lib/i18n/resolve';
+import { TIME_ZONE_COOKIE, validTimeZone } from '$lib/time/viewer-zone';
 import { config as shared } from './config/shared';
 import { sessionRoles, zincRolesFetcher } from '$lib/server/effective-roles';
 
@@ -19,14 +20,15 @@ function expired(token?: string, now?: Date): boolean {
   return d.exp * 1000 < now.getTime();
 }
 
-// Request-scoped locale negotiation. Stores the resolved locale on
+// Request-scoped locale and viewer-zone negotiation. Stores preferences on
 // `event.locals` (consumed by +layout.server.ts) and rewrites the `%lang%`
 // placeholder in app.html. Never touches any process-global locale state.
-const handleLocale: Handle = async ({ event, resolve }) => {
+const handlePreferences: Handle = async ({ event, resolve }) => {
   const cookie = event.cookies.get(LOCALE_COOKIE);
   const acceptLanguage = event.request.headers.get('accept-language');
   const locale = negotiateLocale({ cookie, acceptLanguage });
   event.locals.locale = locale;
+  event.locals.viewerTimeZone = validTimeZone(event.cookies.get(TIME_ZONE_COOKIE));
 
   return resolve(event, {
     transformPageChunk: ({ html }) => html.replace('%lang%', locale),
@@ -97,4 +99,4 @@ const authHandle = SvelteKitAuth({
   secret: config.auth.secret,
 });
 
-export const handle = sequence(handleLocale, authHandle);
+export const handle = sequence(handlePreferences, authHandle);

@@ -1,11 +1,13 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     import type {WithdrawalRefundRes} from "$lib/api/core/data-contracts";
     import {Badge} from "$lib/components/ui/badge";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {
         REFUND_SLOW_DAYS,
         REFUND_STATUS_BADGE,
@@ -76,7 +78,7 @@
                             {/if}
                             {#if r.settledAt}
                                 <div class="text-xs text-muted-foreground">
-                                    {$_('withdrawals.refunds.settledAt', { locale: $lang, values: { at: formatDateTime(r.settledAt, $lang) } })}
+                                    <EventTime value={r.settledAt}>{$_('withdrawals.refunds.settledAt', { locale: $lang, values: { at: formatEventDateTime(r.settledAt, $lang, $viewerTz) } })}</EventTime>
                                 </div>
                             {/if}
                         </div>
@@ -132,7 +134,7 @@
                             {/if}
                             <p class="text-muted-foreground">
                                 {#if r.gatewayCheckedAt}
-                                    {$_('withdrawals.refunds.progress.checkedAt', { locale: $lang, values: { at: formatDateTime(r.gatewayCheckedAt, $lang) } })}
+                                    <EventTime value={r.gatewayCheckedAt}>{$_('withdrawals.refunds.progress.checkedAt', { locale: $lang, values: { at: formatEventDateTime(r.gatewayCheckedAt, $lang, $viewerTz) } })}</EventTime>
                                 {:else}
                                     {$_('withdrawals.refunds.progress.notChecked', { locale: $lang })}
                                 {/if}

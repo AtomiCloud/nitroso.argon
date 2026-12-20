@@ -3147,7 +3147,6 @@
     "empty": "暂无审计记录。",
     "emptyFiltered": "没有符合筛选条件的审计记录。",
     "by": "操作人",
-    "sgt": "新加坡时间",
     "fee": "手续费 {amount}",
     "reason": "原因 / 备注",
     "details": "详情",
@@ -3174,9 +3173,9 @@
       "withdrawalId": "提现 ID",
       "walletId": "钱包 ID",
       "clear": "清除筛选",
-      "sgtHint": "日期按新加坡时间的日期计算。",
       "badId": "提现和钱包 ID 的格式类似 00000000-0000-0000-0000-000000000000。",
-      "badRange": "起始日期不能晚于截止日期。"
+      "badRange": "起始日期不能晚于截止日期。",
+      "viewerHint": "日期使用您的时区。"
     },
     "group": {
       "wallet": "钱包变动",
@@ -3248,5 +3247,9 @@
       "role_revoke": "撤销员工角色"
     },
     "linkBy": "审计记录：此用户的操作"
+  },
+  "time": {
+    "singapore": "新加坡时间",
+    "businessSingapore": "日期按新加坡时间计算"
   }
 }

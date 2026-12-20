@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     //@ts-ignore
@@ -10,7 +12,7 @@
     import {toResult} from "$lib/utility";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {shortenId} from "../Withdrawals/withdrawal";
     import {LucideLoader} from "lucide-svelte";
     import {onMount} from "svelte";
@@ -98,7 +100,7 @@
                     <Table.Body>
                         {#each payments as p (p.id)}
                             <Table.Row>
-                                <Table.Cell class="whitespace-nowrap">{formatDateTime(p.createdAt, $lang)}</Table.Cell>
+                                <Table.Cell class="whitespace-nowrap"><EventTime value={p.createdAt}>{formatEventDateTime(p.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                 <Table.Cell>
                                     <button type="button"
                                             class="font-mono text-xs hover:underline underline-offset-4"
