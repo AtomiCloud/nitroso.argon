@@ -10,9 +10,7 @@
     import {problem} from "../../../store";
     import Loader from "$lib/components/complex/loader.svelte";
     import {page} from "$app/stores";
-    import WalletHeader from "$lib/components/entities/Wallets/WalletHeader.svelte";
-    import AdminWalletTools from "$lib/components/entities/Wallets/AdminWalletTools.svelte";
-    import WalletHome from "$lib/components/entities/Wallets/WalletHome.svelte";
+    import WalletPanel from "$lib/components/entities/Wallets/WalletPanel.svelte";
     import type {PageData} from "./$types";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
@@ -55,18 +53,8 @@
             {#await wallet}
                 <Loader/>
             {:then w}
-                <div class="flex w-full max-w-lg flex-col gap-4">
-                    {#if isOwn(w)}
-                        <!-- one's own wallet: the wallet home (balance, Top up, Withdraw) -->
-                        <WalletHome wallet={w.principal} userId={w.user.id}/>
-                    {:else}
-                        <!-- someone else's wallet (staff): their balance, read-only: no Top up / Withdraw for them -->
-                        <WalletHeader wallet={w.principal} showActions={false}/>
-                    {/if}
-                    {#if isAdmin}
-                        <AdminWalletTools user={w.user} open={!isOwn(w)}/>
-                    {/if}
-                </div>
+                <!-- own wallet: the wallet home (balance, Top up, Withdraw); someone else's (staff): read-only balance -->
+                <WalletPanel wallet={w.principal} user={w.user} own={isOwn(w)} admin={isAdmin}/>
             {/await}
         </div>
     </div>

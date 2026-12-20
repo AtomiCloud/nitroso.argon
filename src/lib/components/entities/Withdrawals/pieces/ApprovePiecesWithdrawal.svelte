@@ -280,7 +280,7 @@
                                     {#if redriveIds.has(v.id)}
                                         <span class="text-xs text-muted-foreground" data-testid="redrive-note">{$_('withdrawals.pieces.approve.redriveNote', {locale: $lang})}</span>
                                     {/if}
-                                    <span class="tabular-nums">
+                                    <span class="shrink-0 font-semibold tabular-nums">
                                         {#if v.absorbedByFee}{$_('withdrawals.pieces.quote.absorbed', {locale: $lang})}{:else}{formatMoney(v.net, $lang)}{/if}
                                     </span>
                                 </li>

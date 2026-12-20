@@ -26,6 +26,7 @@
     import {withdrawalInFlight} from "../live-status";
     import {shortId} from "../../../../../routes/audit/audit";
     import * as Card from "$lib/components/ui/card";
+    import {CARD as CARD_RADIUS, CHOICE_AMOUNT, LINE_AMOUNT} from "../../Wallets/money-type";
 
     export let withdrawal: WithdrawalRes;
     /** the signed-in user: Cancel is the owner's own action (zinc cancels for the caller only), admin or not */
@@ -62,7 +63,7 @@
         bad: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
         mut: 'bg-muted text-muted-foreground',
     };
-    const CARD = 'rounded-2xl';
+    const CARD = CARD_RADIUS;
     const H3 = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';
 </script>
 
@@ -72,8 +73,12 @@
         <div class="contents min-[900px]:flex min-[900px]:min-w-0 min-[900px]:flex-col min-[900px]:gap-4">
             <Card.Root class="order-1 {CARD}" data-testid="admin-header">
                 <Card.Header class="gap-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <h3 class={H3}>{$_('withdrawals.pieces.detail.title', {locale: $lang, values: {amount: formatMoney(p.record.amount, $lang)}})}</h3>
+                    <!-- the amount is the hero: a small label over the big figure, the status beside it -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <h3 class={H3}>{$_('withdrawals.admin.amountLabel', {locale: $lang})}</h3>
+                            <p class="mt-1 {CHOICE_AMOUNT}" data-testid="admin-amount">{formatMoney(p.record.amount, $lang)}</p>
+                        </div>
                         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold {PILL[tone]}" data-testid="status-pill" data-tone={tone}>
                             {#if live}<span class="h-2 w-2 animate-pulse rounded-full bg-current" aria-hidden="true"></span>{/if}
                             {$_(`withdrawals.status.${status}`, {locale: $lang})}
@@ -96,7 +101,7 @@
                             <dt class="text-muted-foreground">{$_('withdrawals.pieces.quote.fee', {locale: $lang})}</dt>
                             <dd class="text-right">−{formatMoney(totals.fee, $lang)}</dd>
                             <dt class="font-semibold">{$_('withdrawals.admin.userReceives', {locale: $lang})}</dt>
-                            <dd class="text-right text-base font-semibold">{formatMoney(totals.receives, $lang)}</dd>
+                            <dd class="text-right {LINE_AMOUNT}">{formatMoney(totals.receives, $lang)}</dd>
                         </dl>
                     {/if}
                     {#if source}

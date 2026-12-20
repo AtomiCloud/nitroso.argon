@@ -20,7 +20,7 @@
     export let open = false;
 
     const small =
-        "inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto";
+        "inline-flex min-h-10 w-full items-center justify-center rounded-2xl border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto";
 
     let copied = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,7 +45,7 @@
         <span class="ml-auto truncate text-sm text-muted-foreground">{user.username}</span>
         <ChevronDown class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true"/>
     </summary>
-    <div class="flex flex-col gap-4 border-t border-border px-5 pb-5 pt-4">
+    <div class="flex flex-col gap-4 border-t border-border px-5 pb-5 pt-4 lg:flex-row lg:items-center lg:justify-between">
         <div class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <span class="shrink-0">{$_('wallets.adminTools.userId', { locale: $lang })}</span>
             <code class="min-w-0 truncate font-mono" data-testid="admin-wallet-user-id">{user.id}</code>
@@ -62,7 +62,7 @@
             </button>
             <span class="sr-only" aria-live="polite">{copied ? $_('wallets.adminTools.copied', { locale: $lang }) : ''}</span>
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap lg:shrink-0 lg:justify-end">
             <AdminIn {user} triggerClass={small}/>
             <AdminOut {user} triggerClass={small}/>
             <Promo {user} triggerClass={small}/>
