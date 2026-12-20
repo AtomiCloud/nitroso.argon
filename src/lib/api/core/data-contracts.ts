@@ -1715,6 +1715,12 @@ export interface WithdrawalQuoteCardLegRes {
   net: number;
   absorbedByFee: boolean;
   verified: boolean;
+  /** zinc #125 (Back to card breakdown): "googlepay" | "applepay" for a wallet payment (card.last4 is then null); null for a plain card; absent on older zinc */
+  via?: string | null;
+  /** @format date-time — zinc #125: the last moment this payment can still be refunded to its card */
+  refundUntil?: string | null;
+  /** zinc #125: short reference of the ONE payment this leg refunds (never the gateway id) */
+  paymentRef?: string | null;
 }
 
 export interface WithdrawalQuotePayNowPartRes {
@@ -1876,6 +1882,12 @@ export interface WithdrawalLegRes {
   lateResolvedAt?: string | null;
   /** admin-only */
   lateResolutionNote?: string | null;
+  /** zinc #125, card legs: "googlepay" | "applepay" when the refunded payment came through a wallet (card.last4 is then null for customers) */
+  via?: string | null;
+  /** @format date-time — zinc #125, card legs: when the refunded payment topped the wallet up */
+  topUpAt?: string | null;
+  /** zinc #125, card legs: short reference of the ONE payment this leg refunds */
+  paymentRef?: string | null;
 }
 
 /** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */
@@ -1973,7 +1985,7 @@ export interface AdminWalletPiecesRes {
 export type WithdrawalSourceKind = 'card' | 'paynow';
 
 export interface WithdrawalSourceRes {
-  /** `card:<fingerprint>` | `wallet:<googlepay|applepay>:<brand>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `paynow` (opaque to argon) */
+  /** `card:<fingerprint>` | `wallet:<googlepay|applepay>:<brand>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `card` (every card, zinc #125) | `paynow` (opaque to argon) */
   key: string;
   kind: WithdrawalSourceKind;
   /** card sources only */
@@ -2009,6 +2021,12 @@ export interface WithdrawalSourcesRes {
   minWithdrawalAmount?: number | null;
   /** card sources ordered by their oldest piece, then the PayNow row (always present) */
   sources: WithdrawalSourceRes[];
+  /**
+   * zinc #125 "Back to card": every card source together (key `card`, card brand/last4 null). Quote / create
+   * with source `card` split the amount over every card payment (oldest first, one refund per payment, each to
+   * its own payment). Kept out of `sources`. Absent on older zinc: argon then shows one box per card.
+   */
+  allCards?: WithdrawalSourceRes | null;
 }
 
 export interface WithdrawalSourceQuoteReq {

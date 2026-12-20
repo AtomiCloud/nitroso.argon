@@ -30,6 +30,7 @@ import {
   samplePrincipal,
   sampleWithdrawal,
   cardSourceKey,
+  pieceVia,
   sourcesOf,
   type PiecesScenario,
 } from './fixtures';
@@ -211,8 +212,12 @@ export function computeSourceQuote(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1),
   );
   const isPayNow = input.source === 'paynow';
+  // zinc #125: source "card" is every card piece together (oldest first, one leg per payment)
+  const allCards = input.source === 'card';
   const inSource = ordered.filter(p =>
-    isPayNow ? p.payNowAmount > 0 : p.source === 'Card' && p.cardAmount > 0 && cardSourceKey(p) === input.source,
+    isPayNow
+      ? p.payNowAmount > 0
+      : p.source === 'Card' && p.cardAmount > 0 && (allCards || cardSourceKey(p) === input.source),
   );
   if (!isPayNow && inSource.length === 0) return { problem: 'source_not_found' };
   const part = (p: WithdrawalPieceRes) => cents(isPayNow ? p.payNowAmount : p.cardAmount);
@@ -266,6 +271,9 @@ export function computeSourceQuote(
         net: (t.amount - f) / 100,
         absorbedByFee: t.amount - f === 0,
         verified: t.piece.verified,
+        via: pieceVia(t.piece),
+        refundUntil: t.piece.cardRailUntil ?? null,
+        paymentRef: t.piece.id.slice(0, 8).toUpperCase(),
       };
     });
   }
@@ -286,7 +294,9 @@ export function computeSourceQuote(
       // zinc echoes the source as WithdrawalSourceRes {key, kind, card}
       source: isPayNow
         ? { key: 'paynow', kind: 'paynow', card: null }
-        : { key: input.source, kind: 'card', card: cardLegs[0]?.card ?? null },
+        : allCards
+          ? { key: 'card', kind: 'card', card: { brand: null, last4: null } }
+          : { key: input.source, kind: 'card', card: cardLegs[0]?.card ?? null },
     },
   };
 }
@@ -353,7 +363,9 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       if (opts.scenario === 'serverError')
         return json(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 });
       const pr = piecesRes();
-      return pr ? json(200, sourcesOf(pr)) : json(400, problemBody('pieces_not_enabled'));
+      return pr
+        ? json(200, sourcesOf(pr, { allCards: opts.scenario === 'twoChoices' }))
+        : json(400, problemBody('pieces_not_enabled'));
     }
     if (method === 'POST' && path === '/Withdrawal/quote' && typeof (body as Json | null)?.source === 'string') {
       const f = forced('quote');
@@ -405,7 +417,9 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       const first = r.quote.cardLegs[0];
       const source: WithdrawalSourceRefRes = isPayNow
         ? { key: 'paynow', kind: 'paynow', card: null }
-        : { key: req.source, kind: 'card', card: first?.card ?? null };
+        : req.source === 'card'
+          ? { key: 'card', kind: 'card', card: { brand: null, last4: null } }
+          : { key: req.source, kind: 'card', card: first?.card ?? null };
       const legs: WithdrawalLegRes[] = isPayNow
         ? [
             samplePayNowLeg({
@@ -430,8 +444,11 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
               net: l.net,
               absorbedByFee: l.absorbedByFee,
               executable: !l.absorbedByFee,
-              card: l.card,
+              card: l.via ? { brand: l.card.brand, last4: null } : l.card,
               verified: l.verified,
+              via: l.via ?? null,
+              topUpAt: l.pieceCreatedAt,
+              paymentRef: l.paymentRef ?? null,
               slices: [{ lotId: l.lotId, amount: l.gross, source: 'Card', pieceCreatedAt: l.pieceCreatedAt }],
             }),
           );

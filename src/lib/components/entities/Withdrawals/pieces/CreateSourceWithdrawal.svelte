@@ -1,6 +1,10 @@
 <script lang="ts">
     /**
-     * The withdraw screen (contract v2.0, single-source withdrawals): one row per card the
+     * The withdraw screen. With zinc #125 it is TWO choices: "Back to card" (zinc splits the amount over every card
+     * payment, one refund per payment, each to its own payment; the breakdown is shown BEFORE confirm) and PayNow.
+     * An older zinc without `allCards` gets the screen below unchanged.
+     *
+     * Contract v2.0, single-source withdrawals: one row per card the
      * customer paid with ("up to S$X back to this card") and one PayNow row. The customer picks
      * ONE row, enters an amount up to that row's available, sees the quote (fee and net) and
      * confirms. PayNow needs the legal name registered with PayNow and the PayNow mobile number.
@@ -37,12 +41,12 @@
     import {classifyCreateCall} from "./create-send";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {
-        PAYNOW_SOURCE, STALE_SOURCE_CODES, buildSourceCreateReq, checkSourceAmount, defaultSource, parseSourceQuote,
+        ALL_CARDS_SOURCE, PAYNOW_SOURCE, STALE_SOURCE_CODES, hasAllCards, buildSourceCreateReq, checkSourceAmount, defaultSource, parseSourceQuote,
         parseSources, quoteMatchesRequest, confirmAction, sourceRequestKey, sourceRows, type SourceRequest,
     } from "./sources";
     import UnresolvedCreate from "./UnresolvedCreate.svelte";
     import QuotePanel from "./QuotePanel.svelte";
-    import {boxMuted, boxTitle, quoteCard, sourceBoxes, withdrawChips, type SourceBox, type Translate} from "./sheet";
+    import {boxMuted, boxTitle, quoteCard, refundCardTitle, sourceBoxes, splitLines, withdrawChips, type SourceBox, type Translate} from "./sheet";
     import {quoteView} from "./quote";
 
     export let initial: WithdrawalSourcesRes;
@@ -65,6 +69,8 @@
     }
     let data: WithdrawalSourcesRes = initial;
     $: rows = sourceRows(data);
+    // zinc #125: two choices (Back to card, PayNow) instead of one box per card
+    $: twoChoices = hasAllCards(data);
     // the listing must be freshly loaded and valid before anything can be picked or sent
     let listingReady = false;
     let loadingSources = false;
@@ -153,6 +159,13 @@
     function confirmLabel(a: ReturnType<typeof confirmAction>, q: WithdrawalQuoteRes, locale: typeof $lang): string {
         if (a.rail === 'paynow') return $_('withdrawals.sheet.confirmPayNow', {locale, values: {amount: formatSgd(a.gross, locale)}});
         const src = q.source as {key?: string} | null | undefined;
+        if (src?.key === ALL_CARDS_SOURCE) {
+            // Back to card: one card named outright, several = "your cards" (the breakdown above says which)
+            const lines = splitLines(q);
+            return lines.length === 1
+                ? $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: refundCardTitle(lines[0], tr(locale))}})
+                : $_('withdrawals.sheet.confirmCards', {locale, values: {amount: formatSgd(a.net, locale)}});
+        }
         const named = boxes.find(b => b.key === src?.key);
         return $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: named ? boxName(named, locale) : cardName(quoteCard(q), locale)}});
     }
@@ -181,6 +194,8 @@
     })) : [];
     // the short live quote under the amount: only while it prices exactly what is typed
     $: lineView = quote && quoteMatchesRequest(quote, request) ? quoteView(quote) : null;
+    // Back to card: where each part goes, from the quote that prices exactly what is typed (shown before confirm)
+    $: split = lineView && quote && row?.key === ALL_CARDS_SOURCE ? splitLines(quote) : [];
 
     // PayNow details: always asked on the PayNow row ---------------------------
     let payName = "";
@@ -400,15 +415,17 @@
         <!-- nothing can be picked until a fresh, valid listing is in -->
     {:else if picking || !row}
         <!-- "Withdraw from": one box per card the customer paid with, then PayNow -->
-        <p class="text-sm text-muted-foreground" data-testid="sources-explainer">{$_('withdrawals.sheet.boxesExplainer', {locale: $lang})}</p>
+        {#if !twoChoices}
+            <p class="text-sm text-muted-foreground" data-testid="sources-explainer">{$_('withdrawals.sheet.boxesExplainer', {locale: $lang})}</p>
+        {/if}
         {#if !anyAvailable}
             <p class="text-sm" data-testid="sources-none">{$_('withdrawals.pieces.none', {locale: $lang})}</p>
         {/if}
-        <div class="flex flex-col gap-2" role="radiogroup" aria-label={$_('withdrawals.sources.pick', {locale: $lang})} data-testid="sources">
+        <div class="flex flex-col {twoChoices ? 'gap-3' : 'gap-2'}" role="radiogroup" aria-label={$_('withdrawals.sources.pick', {locale: $lang})} data-testid="sources" data-choices={twoChoices ? 'two' : 'boxes'}>
             {#each boxes as b (b.key)}
                 <button type="button" role="radio" aria-checked={selected === b.key} disabled={b.disabled || !editable}
                         data-testid="source-{b.key}"
-                        class="flex min-h-20 w-full items-center gap-3 rounded-2xl border-[1.5px] p-3 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {b.disabled
+                        class="flex {twoChoices ? 'min-h-24 p-4' : 'min-h-20 p-3'} w-full items-center gap-3 rounded-2xl border-[1.5px] text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {b.disabled
                             ? 'cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground'
                             : selected === b.key ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted/60'}"
                         on:click={() => choose(b.key)}>
@@ -416,8 +433,8 @@
                         {#if b.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="text-2xl font-semibold leading-tight tabular-nums {b.disabled ? 'text-muted-foreground' : ''}" data-testid="source-amount-{b.key}">{formatSgd(b.available, $lang)}</span>
-                        <span class="text-sm font-medium" data-testid="source-name-{b.key}">{boxName(b, $lang)}</span>
+                        <span class="{twoChoices ? 'text-3xl' : 'text-2xl'} font-semibold leading-tight tabular-nums {b.disabled ? 'text-muted-foreground' : ''}" data-testid="source-amount-{b.key}">{formatSgd(b.available, $lang)}</span>
+                        <span class="{twoChoices ? 'text-base font-semibold' : 'text-sm font-medium'}" data-testid="source-name-{b.key}">{boxName(b, $lang)}</span>
                         {#if b.disabled}
                             <span class="text-xs text-amber-700 dark:text-amber-400" data-testid="source-disabled-{b.key}">
                                 {$_(b.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
@@ -548,6 +565,31 @@
                     </label>
                 </Alert.Description>
             </Alert.Root>
+        {/if}
+
+        {#if split.length > 0 && lineView}
+            <!-- Back to card: BEFORE confirm, exactly where each part goes (one refund per payment, each to its own card) -->
+            <div class="flex flex-col gap-2 rounded-2xl border border-border p-3" data-testid="split">
+                <p class="text-sm font-semibold text-foreground">{$_('withdrawals.sheet.splitTitle', {locale: $lang})}</p>
+                <ul class="flex flex-col gap-2">
+                    {#each split as l (l.lotId)}
+                        <li class="flex flex-col" data-testid="split-line">
+                            <span class="flex flex-wrap items-baseline gap-x-2">
+                                <span class="text-lg font-semibold tabular-nums text-foreground">{formatSgd(l.net, $lang)}</span>
+                                <span class="text-muted-foreground" aria-hidden="true">→</span>
+                                <span class="sr-only">{$_('withdrawals.sheet.splitTo', {locale: $lang})}</span>
+                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · {formatDate(l.topUpAt, $lang)}</span>
+                            </span>
+                            {#if l.fee > 0}
+                                <span class="text-xs text-muted-foreground" data-testid="split-fee">{$_('withdrawals.sheet.splitFee', {locale: $lang, values: {gross: formatSgd(l.gross, $lang), fee: formatSgd(l.fee, $lang)}})}</span>
+                            {/if}
+                        </li>
+                    {/each}
+                </ul>
+                <p class="text-xs text-muted-foreground" data-testid="split-total">
+                    {$_('withdrawals.sheet.quoteLine', {locale: $lang, values: {fee: formatSgd(lineView.totalFee, $lang), net: formatSgd(lineView.totalNet, $lang)}})}
+                </p>
+            </div>
         {/if}
 
         <Button class="h-14 w-full rounded-2xl text-base font-semibold [@media(max-height:640px)]:h-12" on:click={confirm} disabled={blocker != null && blocker !== 'quoteExpired'} data-testid="confirm">

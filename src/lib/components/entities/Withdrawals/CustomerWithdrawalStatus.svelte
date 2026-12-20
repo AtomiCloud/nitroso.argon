@@ -11,9 +11,10 @@
     import {Button, buttonVariants} from "$lib/components/ui/button";
     import {AlertTriangle, Check, Clock, Loader2, Wallet, X} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatDateTime} from "$lib/i18n";
+    import {lang, formatDate, formatDateTime} from "$lib/i18n";
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
-    import {buildStatusView, type Msg, type StepState, type Tone} from "./status-view";
+    import {buildStatusView, type Msg, type RefundState, type StepState, type Tone} from "./status-view";
+    import {refundCardTitle} from "./pieces/sheet";
     import {formatSgd} from "../Wallets/keypad/amount";
     import {sgdNumber} from "./status-money";
     import PayoutReceiptLink from "./PayoutReceiptLink.svelte";
@@ -49,6 +50,17 @@
     $: showCancel = pieces
         ? canCancelPieces(withdrawal, currentUserId)
         : status === 'Pending' && pendingNonPaymentActionsAllowed(p, approvalStateFor(p.id, $approvalStates));
+
+    // "Back to card" over several payments: each refund's own card and state
+    $: cardTitle = (l: Parameters<typeof refundCardTitle>[0]): string =>
+        refundCardTitle(l, (key, values) => $_(key, {locale: $lang, values}));
+    const REFUND_TEXT: Record<RefundState, string> = {
+        pending: 'text-muted-foreground',
+        sending: 'text-blue-600 dark:text-blue-300',
+        done: 'text-green-700 dark:text-green-400',
+        failed: 'text-red-600 dark:text-red-400',
+        back: 'text-amber-700 dark:text-amber-300',
+    };
 
     const TONE_ICON: Record<Tone, string> = {
         info: 'bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-300',
@@ -151,6 +163,30 @@
             </li>
         {/each}
     </ol>
+
+    {#if view.refunds.length > 0}
+        <section class="flex flex-col gap-2 border-t border-border pt-5" data-testid="status-refunds" aria-labelledby="status-refunds-title">
+            <h3 id="status-refunds-title" class="text-base font-semibold text-foreground">
+                {$_('withdrawals.timeline.refunds.title', {locale: $lang, values: {count: view.refunds.length}})}
+            </h3>
+            <ul class="flex flex-col gap-3">
+                {#each view.refunds as r (r.id)}
+                    <li class="flex items-start justify-between gap-3" data-testid="status-refund" data-state={r.state}>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-lg font-semibold tabular-nums text-foreground">{formatSgd(r.amount, $lang)}</p>
+                            <p class="break-words text-sm text-foreground">{cardTitle(r)}{r.topUpAt ? " · " + formatDate(r.topUpAt, $lang) : ""}</p>
+                            {#if r.paymentRef}
+                                <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
+                            {/if}
+                        </div>
+                        <span class="shrink-0 pt-1 text-sm font-semibold {REFUND_TEXT[r.state]}" data-testid="status-refund-state">
+                            {$_(`withdrawals.timeline.refunds.state.${r.state}`, {locale: $lang})}
+                        </span>
+                    </li>
+                {/each}
+            </ul>
+        </section>
+    {/if}
 
     <div class="flex flex-col gap-3 border-t border-border pt-5">
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-base" data-testid="status-rows">

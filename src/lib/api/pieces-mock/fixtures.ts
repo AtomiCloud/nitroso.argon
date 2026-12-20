@@ -184,6 +184,7 @@ export type PiecesScenario =
   | 'payNowOnly'
   | 'mixed'
   | 'wallet'
+  | 'twoChoices'
   | 'feeBiggerThanPayNow'
   | 'absorbedByFee'
   | 'restricted'
@@ -201,6 +202,8 @@ export const SCENARIOS: Record<
   mixed: piecesRes([PIECES.card, PIECES.payNow]),
   /** Google Pay x3 (one wallet source, S$15), a plain card and PayNow */
   wallet: piecesRes([PIECES.gpay1, PIECES.gpay2, PIECES.gpay3, PIECES.card, PIECES.payNow]),
+  /** zinc #125: the same money, offered as TWO choices (Back to card = every card, PayNow) */
+  twoChoices: piecesRes([PIECES.card, PIECES.gpay1, PIECES.gpay2, PIECES.gpay3, PIECES.payNow]),
   /** fee (2.5% of 46 = 1.15) is bigger than the tiny PayNow leg */
   feeBiggerThanPayNow: piecesRes([PIECES.card, PIECES.tiny], { feeSpec: { percentage: 0, flatAmount: 1, cap: null } }),
   /** the PayNow leg is smaller than the fee, so the fee eats it whole */
@@ -221,7 +224,34 @@ export const SCENARIOS: Record<
 export const cardSourceKey = (p: Pick<WithdrawalPieceRes, 'card' | 'id'>): string =>
   WALLET_LOTS.has(p.id) ? WALLET_SOURCE_KEY : p.card ? `card:${p.card.brand}-${p.card.last4}` : `intent:pi_${p.id}`;
 
-export function sourcesOf(res: WithdrawalPiecesRes): WithdrawalSourcesRes {
+/** the phone wallet a mock card piece was paid with (zinc #125 leg `via`) */
+export const pieceVia = (p: Pick<WithdrawalPieceRes, 'id'>): string | null =>
+  WALLET_LOTS.has(p.id) ? 'googlepay' : null;
+
+/** zinc #125 "Back to card": every card piece with card money, as ONE row (key `card`) */
+export function allCardsOf(res: WithdrawalPiecesRes): WithdrawalSourceRes {
+  const cents = (n: number) => Math.round(n * 100);
+  const cards = [...res.pieces]
+    .filter(p => p.source === 'Card' && p.cardAmount > 0)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1));
+  const untils = cards.flatMap(p => (p.cardRailUntil ? [p.cardRailUntil] : [])).sort();
+  return {
+    key: 'card',
+    kind: 'card',
+    card: { brand: null, last4: null },
+    available: cards.reduce((a, p) => a + cents(p.cardAmount), 0) / 100,
+    verified: cards.every(p => p.verified),
+    availableUntil: untils[0] ?? null,
+    reasons: null,
+    firstTopUpAt: cards[0]?.createdAt ?? null,
+    lastTopUpAt: cards.at(-1)?.createdAt ?? null,
+    via: null,
+    topUpCount: cards.length,
+    afterAvailableUntil: 'paynow',
+  };
+}
+
+export function sourcesOf(res: WithdrawalPiecesRes, opts: { allCards?: boolean } = {}): WithdrawalSourcesRes {
   const cents = (n: number) => Math.round(n * 100);
   const ordered = [...res.pieces].sort(
     (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || (a.id < b.id ? -1 : 1),
@@ -272,6 +302,7 @@ export function sourcesOf(res: WithdrawalPiecesRes): WithdrawalSourcesRes {
         reasons: [...new Set(payNow.map(p => p.payNowReason ?? 'paynow_deposit'))],
       },
     ],
+    ...(opts.allCards ? { allCards: allCardsOf(res) } : {}),
   };
 }
 
