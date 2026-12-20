@@ -639,7 +639,8 @@
       "pageOf": "Halaman {page} daripada {total}",
       "totalResults": "{count} hasil",
       "pickPage": "Lompat ke halaman",
-      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu."
+      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu.",
+      "active": "Tempahan aktif"
     },
     "detail": {
       "title": "Tempahan",
@@ -1403,13 +1404,14 @@
       "errorToast": "Gagal mencipta pemindahan promosi"
     },
     "home": {
-      "balance": "Baki dompet",
-      "usable": "Boleh guna",
-      "held": "Ditahan",
-      "heldHint": "Wang ditahan untuk pengeluaran",
-      "inBookings": "Dalam tempahan",
+      "balance": "Baki",
+      "inBookings": "{amount} dalam tempahan",
       "topUp": "Tambah nilai",
-      "withdraw": "Keluarkan"
+      "withdraw": "Keluarkan",
+      "outgoing": "{amount} sedang dihantar kepada anda",
+      "inProgress": "Pengeluaran sedang diproses",
+      "allWithdrawals": "Semua pengeluaran",
+      "outgoingStaff": "{amount} sedang dikeluarkan"
     },
     "topup": {
       "title": "Tambah nilai dompet",
@@ -2010,7 +2012,7 @@
       "transferId": "ID pemindahan:",
       "reference": "Rujukan:",
       "gatewayStatus": "Status Airwallex:",
-      "checkedAt": "Disemak kali terakhir {at} (SGT)",
+      "checkedAt": "Disemak kali terakhir {at}",
       "notChecked": "Belum disemak dengan Airwallex",
       "lastError": "Ralat terakhir: {message}",
       "refresh": "Muat semula status",
@@ -3138,7 +3140,7 @@
   },
   "audit": {
     "title": "Jejak audit",
-    "intro": "Setiap tindakan pentadbir dan automasi yang menggerakkan atau melabel semula wang, terbaharu dahulu. Rekod tidak boleh diubah atau dipadam. Masa ialah waktu Singapura.",
+    "intro": "Setiap tindakan pentadbir dan automasi yang menggerakkan atau melabel semula wang, terbaharu dahulu. Rekod tidak boleh diubah atau dipadam. Masa dipaparkan mengikut zon waktu anda.",
     "loadError": "Tidak dapat memuatkan jejak audit.",
     "reload": "Muat semula",
     "loading": "Memuatkan…",
@@ -3147,7 +3149,6 @@
     "empty": "Belum ada peristiwa audit.",
     "emptyFiltered": "Tiada peristiwa audit sepadan dengan penapis ini.",
     "by": "Oleh",
-    "sgt": "Waktu Singapura",
     "fee": "Yuran {amount}",
     "reason": "Sebab / catatan",
     "details": "Butiran",
@@ -3174,9 +3175,9 @@
       "withdrawalId": "ID pengeluaran",
       "walletId": "ID dompet",
       "clear": "Kosongkan penapis",
-      "sgtHint": "Tarikh ialah hari mengikut waktu Singapura.",
       "badId": "ID pengeluaran dan dompet berbentuk seperti 00000000-0000-0000-0000-000000000000.",
-      "badRange": "Tarikh Dari tidak boleh selepas tarikh Hingga."
+      "badRange": "Tarikh Dari tidak boleh selepas tarikh Hingga.",
+      "viewerHint": "Tarikh mengikut zon waktu anda."
     },
     "group": {
       "wallet": "Perubahan dompet",
@@ -3248,5 +3249,10 @@
       "role_revoke": "Menarik balik peranan kakitangan"
     },
     "linkBy": "Jejak audit: tindakan pengguna ini"
+  },
+  "time": {
+    "singapore": "Waktu Singapura",
+    "businessSingapore": "Hari mengikut waktu Singapura",
+    "singaporeDates": "Tarikh Singapura"
   }
 }

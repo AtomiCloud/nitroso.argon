@@ -332,6 +332,8 @@
     });
 </script>
 
+<p class="mx-auto my-2 w-11/12 max-w-[1200px] text-xs text-muted-foreground">{$_("time.businessSingapore", {locale: $lang})}</p>
+
 <div class="flex flex-col">
     <div class="border-b bg-muted">
         <div class="flex justify-center sm:justify-between gap-4 flex-wrap py-8 items-center text-foreground max-w-[1200px] w-11/12 mx-auto">

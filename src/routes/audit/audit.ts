@@ -2,6 +2,8 @@
 // The API (zinc GET /api/v1/admin/audit) is an open set of event types: every
 // KNOWN type maps to a friendly i18n label and a filter group; an unknown type
 // (a newer zinc) renders by its raw name and is never dropped.
+import { parseDate } from '@internationalized/date';
+import { validTimeZone } from '$lib/time/viewer-zone';
 import type { AdminAuditEventRes } from '$lib/api/core/data-contracts';
 
 export const GROUPS = ['wallet', 'withdrawals', 'fees', 'bookings', 'pricing', 'roles'] as const;
@@ -133,9 +135,9 @@ export type AuditFilters = {
   actorId: string;
   withdrawalId: string;
   walletId: string;
-  /** SGT calendar day yyyy-MM-dd, inclusive */
+  /** viewer calendar day yyyy-MM-dd, inclusive */
   from: string;
-  /** SGT calendar day yyyy-MM-dd, inclusive */
+  /** viewer calendar day yyyy-MM-dd, inclusive */
   to: string;
 };
 
@@ -150,16 +152,16 @@ function validDay(v: string): boolean {
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
 }
 
-/** Start of an SGT (UTC+8, no DST) calendar day as a UTC ISO instant; undefined if not a date. */
-export function sgtDayStartIso(day: string): string | undefined {
-  return validDay(day) ? new Date(`${day}T00:00:00+08:00`).toISOString() : undefined;
+/** Start of a viewer calendar day as UTC. Invalid days or zones are ignored. */
+export function viewerDayStartIso(day: string, zone: string | null): string | undefined {
+  if (!validDay(day) || !validTimeZone(zone)) return undefined;
+  return parseDate(day).toDate(zone!).toISOString();
 }
 
-/** Exclusive end of an inclusive SGT day: the start of the NEXT SGT day, in UTC. */
-export function sgtDayEndExclusiveIso(day: string): string | undefined {
-  if (!validDay(day)) return undefined;
-  const next = new Date(new Date(`${day}T00:00:00+08:00`).getTime() + 24 * 3600 * 1000);
-  return next.toISOString();
+/** Exclusive end = next calendar midnight, including 23/25-hour daylight saving days. */
+export function viewerDayEndExclusiveIso(day: string, zone: string | null): string | undefined {
+  if (!validDay(day) || !validTimeZone(zone)) return undefined;
+  return parseDate(day).add({ days: 1 }).toDate(zone!).toISOString();
 }
 
 /** Filters ← query string (deep links: ?withdrawalId=&walletId=&actorId=&group=&from=&to=). */
@@ -202,15 +204,20 @@ export type AuditQuery = {
 export const PAGE_SIZE = 50;
 
 /** The zinc query for these filters; cursor is the previous page's nextCursor. */
-export function buildQuery(f: AuditFilters, cursor?: number | null, limit = PAGE_SIZE): AuditQuery {
+export function buildQuery(
+  f: AuditFilters,
+  zone: string | null,
+  cursor?: number | null,
+  limit = PAGE_SIZE,
+): AuditQuery {
   const q: AuditQuery = { limit };
   if (f.walletId) q.walletId = f.walletId;
   if (f.withdrawalId) q.withdrawalId = f.withdrawalId;
   if (f.actorId) q.actorId = f.actorId;
   if (f.group) q.types = groupTypes(f.group).join(',');
-  const from = sgtDayStartIso(f.from);
+  const from = viewerDayStartIso(f.from, zone);
   if (from) q.from = from;
-  const to = sgtDayEndExclusiveIso(f.to);
+  const to = viewerDayEndExclusiveIso(f.to, zone);
   if (to) q.to = to;
   if (cursor != null) q.cursor = cursor;
   return q;

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     // "Admins & owners" (owner decision !A174), OWNER only (server guard + every
     // zinc roles route is OnlyOwner). Lists every admin / owner zinc knows of:
     // zinc grants (revocable here) and roles seen on the Descope sign-in token
@@ -20,7 +22,7 @@
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
-    import {formatDateTime} from "$lib/i18n/format";
+    import {formatEventDateTime} from "$lib/i18n/format";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     //@ts-ignore
@@ -233,7 +235,7 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2 border rounded-md px-3 py-2">
                                     <div class="flex flex-col">
                                         <span>
-                                            {$_("roles.grantLine", {locale: $lang, values: {role: roleName(g.role), by: who(g.grantedBy), at: formatDateTime(g.grantedAt, $lang)}})}
+                                            <EventTime value={g.grantedAt} reserve={reserveEventTime($_("roles.grantLine", {locale: $lang, values: {role: roleName(g.role), by: who(g.grantedBy), at: formatEventDateTime(g.grantedAt, $lang, null)}}))}>{$_("roles.grantLine", {locale: $lang, values: {role: roleName(g.role), by: who(g.grantedBy), at: formatEventDateTime(g.grantedAt, $lang, $viewerTz)}})}</EventTime>
                                         </span>
                                         {#if g.reason}
                                             <span class="text-xs text-muted-foreground">{g.reason}</span>
@@ -246,7 +248,7 @@
                             {/each}
                             {#each m.jwtRoles as s}
                                 <div class="flex flex-wrap items-center justify-between gap-2 border border-dashed rounded-md px-3 py-2 text-muted-foreground">
-                                    <span>{$_("roles.descopeLine", {locale: $lang, values: {role: roleName(s.role), at: formatDateTime(s.lastSeenAt, $lang)}})}</span>
+                                    <span><EventTime value={s.lastSeenAt} reserve={reserveEventTime($_("roles.descopeLine", {locale: $lang, values: {role: roleName(s.role), at: formatEventDateTime(s.lastSeenAt, $lang, null)}}))}>{$_("roles.descopeLine", {locale: $lang, values: {role: roleName(s.role), at: formatEventDateTime(s.lastSeenAt, $lang, $viewerTz)}})}</EventTime></span>
                                     <span class="text-xs">{$_("roles.descopeOnly", {locale: $lang})}</span>
                                 </div>
                             {/each}

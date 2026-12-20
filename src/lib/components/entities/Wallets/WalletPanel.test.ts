@@ -31,6 +31,9 @@ describe('wallet panel (the wallet block of /wallets/[id] and /users/[id])', () 
   it("someone else's wallet: read-only header (no Top up / Withdraw) and the Admin tools open", () => {
     const html = render({ wallet, user, admin: true });
     expect(html).toContain('data-testid="wallet-header"');
+    expect(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain('Balance S$ 170.00');
+    expect(html).toContain('S$12.50 being withdrawn');
+    expect(html).toContain('/withdrawals?userId=u-1&amp;inProgress=true');
     expect(html).not.toContain('data-testid="wallet-topup"');
     expect(html).toMatch(
       /<details[^>]*open[^>]*data-testid="admin-wallet-tools"|<details[^>]*data-testid="admin-wallet-tools"[^>]*open/,

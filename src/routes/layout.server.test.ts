@@ -121,3 +121,33 @@ describe('root layout loader — a real user is unchanged', () => {
     expect(await outcome('/register')).toEqual({ kind: 'redirect', status: 307, location: '/' });
   });
 });
+
+describe('root layout viewer zone data', () => {
+  it('returns request-specific zones on signed-out and public early paths', async () => {
+    for (const route of ['/', '/terms', '/privacy']) {
+      for (const zone of ['America/Los_Angeles', 'Asia/Singapore', null]) {
+        const data = await load({
+          locals: { getSession: async () => (route === '/' ? null : session), locale: 'en', viewerTimeZone: zone },
+          route: { id: route },
+        } as never);
+        expect(data).toMatchObject({ viewerTimeZone: zone });
+      }
+    }
+  });
+  it('returns the zone on registration and authenticated paths too', async () => {
+    userGet = () => json(200, null);
+    expect(
+      await load({
+        locals: { getSession: async () => session, locale: 'en', viewerTimeZone: 'America/Los_Angeles' },
+        route: { id: '/register' },
+      } as never),
+    ).toMatchObject({ viewerTimeZone: 'America/Los_Angeles' });
+    userGet = () => json(200, validUser);
+    expect(
+      await load({
+        locals: { getSession: async () => session, locale: 'en', viewerTimeZone: 'Asia/Singapore' },
+        route: { id: '/' },
+      } as never),
+    ).toMatchObject({ viewerTimeZone: 'Asia/Singapore' });
+  });
+});

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {TransactionPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -9,7 +11,7 @@
     import {page} from "$app/stores";
     import {goto} from "$app/navigation";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -121,6 +123,8 @@
         {/if}
         <div class="flex flex-wrap gap-4 w-full">
             <DateRangePicker
+                    id="transaction-date-range"
+                    zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
                     placeholder={$_('transactions.list.dateRangePlaceholder', { locale: $lang })}
@@ -166,7 +170,7 @@
                                 <Table.Row on:click={() => goto(`/transactions/${tx.id}`)}>
                                     <Table.Cell>{tx.name}</Table.Cell>
                                     <Table.Cell>{$_(`status.transactionType.${tx.transactionType}`, { locale: $lang })}</Table.Cell>
-                                    <Table.Cell>{formatDateTime(tx.createdAt, $lang)}</Table.Cell>
+                                    <Table.Cell><EventTime value={tx.createdAt} reserve={reserveEventTime(formatEventDateTime(tx.createdAt, $lang, null))}>{formatEventDateTime(tx.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                     <Table.Cell>{formatMoney(tx.amount, $lang)}</Table.Cell>
                                     <Table.Cell>{tx.from}</Table.Cell>
                                     <Table.Cell>{tx.to}</Table.Cell>

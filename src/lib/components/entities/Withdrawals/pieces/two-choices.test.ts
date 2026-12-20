@@ -62,9 +62,9 @@ describe('the sources listing with Back to card', () => {
     const [card, payNow] = sourceBoxes(rows, parsed);
     expect(card.all).toBe(true);
     expect(boxTitle(card, t)).toBe('Back to card');
-    expect(boxMuted(card, t, 'en')).toBe('Goes back to the cards you paid with');
+    expect(boxMuted(card, t, 'en', 'Asia/Singapore')).toBe('Goes back to the cards you paid with');
     expect(boxTitle(payNow, t)).toBe('PayNow');
-    expect(boxMuted(payNow, t, 'en')).toBe('Paid to your bank');
+    expect(boxMuted(payNow, t, 'en', 'Asia/Singapore')).toBe('Paid to your bank');
   });
 
   it('falls back to one box per card on an older zinc (no allCards)', () => {

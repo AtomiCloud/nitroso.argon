@@ -25,7 +25,7 @@
         <WalletHome {wallet} userId={user.id}/>
     {:else}
         <!-- someone else's wallet (staff): their balance, read-only: no Top up / Withdraw for them -->
-        <WalletHeader {wallet} showActions={false}/>
+        <WalletHeader {wallet} userId={user.id} showActions={false}/>
     {/if}
     {#if admin}
         <AdminWalletTools {user} open={toolsOpen}/>

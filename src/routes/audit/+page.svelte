@@ -3,6 +3,7 @@
     // owner-only). Newest first, keyset paged ("Load more" → nextCursor).
     // Filters live in the query string so other pages can deep-link here
     // (?withdrawalId= / ?walletId= / ?actorId= / ?group= / ?from= / ?to=).
+    import {viewerTz} from "$lib/time/viewer-store";
     import {onMount} from "svelte";
     import {page} from "$app/stores";
     import {goto} from "$app/navigation";
@@ -37,7 +38,7 @@
     const requested = new Set<string>();
 
     async function fetchPage(f: AuditFilters, c: number | null): Promise<AdminAuditPageRes> {
-        const q = buildQuery(f, c);
+        const q = buildQuery(f, $viewerTz, c);
         const r = await toResult(() => $api.vAdminAuditList("1", q), $_("audit.loadError", {locale: $lang}))
             .match({
                 ok: (p: AdminAuditPageRes) => ({page: p, failure: null as unknown}),
@@ -157,8 +158,10 @@
     onMount(() => {
         mounted = true;
         loadStaff();
-        reload();
     });
+    // The root layout detects the browser zone after mount. In particular, do
+    // not send an unbounded first query when a new visitor has no tz cookie.
+    $: if (mounted && $viewerTz) reload();
 
     // a link to /audit?... while already here (menu item, another deep link) follows the URL. Only the URL
     // is a dependency: our own filter edits update `filters` first, then the URL, and then match.
@@ -227,7 +230,7 @@
                 {#if hasFilters(filters)}
                     <Button variant="outline" on:click={clear}>{$_("audit.filter.clear", {locale: $lang})}</Button>
                 {/if}
-                <span class="text-xs text-muted-foreground">{$_("audit.filter.sgtHint", {locale: $lang})}</span>
+                <span class="text-xs text-muted-foreground">{$_("audit.filter.viewerHint", {locale: $lang})}</span>
             </div>
         </div>
 
