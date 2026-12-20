@@ -237,7 +237,7 @@ describe('source rows', () => {
     expect(visa.textContent).toContain(`Visa ending 4242`);
     // an older zinc sends no count and no dates: the line is built from what exists, never "undefined"
     expect(visa.textContent).toContain(sgd(30));
-    expect(visa.textContent).toContain('card refund until 27 Mar 2027');
+    expect(visa.textContent).toContain('Card refund until 27 Mar 2027, then PayNow');
     expect(visa.textContent).not.toMatch(/undefined|null|NaN/);
     expect(row('paynow')!.textContent).toContain(`PayNow`);
     expect(row('paynow')!.textContent).toContain(sgd(26));
@@ -674,7 +674,7 @@ describe('wallet redesign B: the withdraw sheet', () => {
         s.key === VISA ? { ...s, firstTopUpAt: '2026-12-19T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' } : s,
       ),
     });
-    expect(row(VISA)!.textContent).toContain('19 Dec · card refund until 27 Mar 2027');
+    expect(row(VISA)!.textContent).toContain('19 Dec · card refund until 27 Mar 2027, then PayNow');
     expect(row(VISA)!.textContent).toContain(sgd(30));
   });
 
@@ -683,11 +683,11 @@ describe('wallet redesign B: the withdraw sheet', () => {
       ...LISTING,
       sources: LISTING.sources.map(s =>
         s.key === VISA
-          ? { ...s, topUpCount: 1, firstTopUpAt: '2026-12-17T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' }
+          ? { ...s, topUpCount: 3, firstTopUpAt: '2026-12-17T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' }
           : s,
       ),
     });
-    expect(row(VISA)!.textContent).toContain('1 top-up · 17–19 Dec · card refund until 27 Mar 2027');
+    expect(row(VISA)!.textContent).toContain('3 top-ups · 17–19 Dec · card refund until 27 Mar 2027, then PayNow');
   });
 
   it('choosing a box shows it with Change, the keypad and S$10/20/50/Max chips (above-the-box chips off)', async () => {
@@ -781,7 +781,7 @@ describe('amount first: the withdraw boxes', () => {
     const wallet = row(WKEY)!;
     expect(wallet.textContent).toContain('Visa via Google Pay');
     expect(wallet.textContent).toContain(sgd(15));
-    expect(wallet.textContent).toContain('3 top-ups · 19 Dec · card refund until 14 Jun 2027');
+    expect(wallet.textContent).toContain('3 top-ups · 19 Dec · card refund until 14 Jun 2027, then PayNow');
     for (const last4 of ['2267', '1041', '2246']) expect(text()).not.toContain(last4);
     // a grouped wallet box says where each refund goes; a plain card and PayNow do not
     const note = 'Refunds go back to the card used for each payment';
@@ -826,7 +826,7 @@ describe('amount first: the withdraw boxes', () => {
       }),
     };
     await open(old);
-    expect(row('card:visa-4242')!.textContent).toContain('card refund until');
+    expect(row('card:visa-4242')!.textContent).toContain('Card refund until');
     expect(row('paynow')!.textContent).toContain('Paid to your bank');
     expect(text()).not.toMatch(/undefined|null|NaN/);
   });

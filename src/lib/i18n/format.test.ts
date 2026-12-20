@@ -162,6 +162,9 @@ describe('formatDateRange', () => {
   it('shows one date when both ends fall on the same day in Singapore', () => {
     expect(formatDateRange('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z', 'en')).toBe('19 Dec');
     expect(formatDateRange(a, a, 'zh')).toBe('12月17日');
+    // 00:30 SGT on 19 Dec is still 18 Dec in UTC: the Singapore day wins
+    expect(formatDateRange('2026-12-18T16:30:00Z', '2026-12-19T05:00:00Z', 'en')).toBe('19 Dec');
+    expect(formatDateRange('2026-12-18T15:30:00Z', '2026-12-19T05:00:00Z', 'en')).toBe('18–19 Dec');
   });
   it('shares the month when it can, and spells both when it cannot', () => {
     expect(formatDateRange(a, b, 'en')).toBe('17–19 Dec');

@@ -68,12 +68,6 @@ export function withdrawChips(availableCents: number): { dollars: number | 'max'
   ];
 }
 
-/** Same calendar day in Singapore time? (top-up dates are shown as one day when they are) */
-export function sameSgDay(a: string, b: string): boolean {
-  const day = (v: string) => new Date(Date.parse(v) + 8 * 3600 * 1000).toISOString().slice(0, 10);
-  return day(a) === day(b);
-}
-
 /** The card a quote refunds to, as brand + last4 (for "Refund S$9.60 to Visa ending 0008"). */
 export function quoteCard(quote: { source?: unknown } | null | undefined): { brand: string; last4: string } {
   const src = quote?.source as { card?: PieceCardRes | null } | null | undefined;
@@ -109,5 +103,8 @@ export function boxMuted(
   if (b.topUpCount != null && b.topUpCount > 0) parts.push(t('withdrawals.sheet.topUps', { count: b.topUpCount }));
   if (b.firstTopUpAt && b.lastTopUpAt) parts.push(formatDateRange(b.firstTopUpAt, b.lastTopUpAt, locale));
   if (b.availableUntil) parts.push(t('withdrawals.sheet.refundUntil', { date: formatDate(b.availableUntil, locale) }));
-  return parts.length > 0 ? parts.join(' · ') : t('withdrawals.sheet.toCard');
+  if (parts.length === 0) return t('withdrawals.sheet.toCard');
+  // older zinc may start the line with the deadline part: keep it a sentence
+  const line = parts.join(' · ');
+  return line.charAt(0).toLocaleUpperCase(locale) + line.slice(1);
 }

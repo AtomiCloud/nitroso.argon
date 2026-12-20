@@ -3,16 +3,7 @@ import { get } from 'svelte/store';
 import { _, locale, waitLocale } from 'svelte-i18n';
 import '$lib/i18n';
 import type { WithdrawalSourcesRes } from '$lib/api/core/data-contracts';
-import {
-  boxMuted,
-  boxTitle,
-  quoteCard,
-  sameSgDay,
-  sourceBoxes,
-  withdrawChips,
-  WITHDRAW_CHIPS,
-  type Translate,
-} from './sheet';
+import { boxMuted, boxTitle, quoteCard, sourceBoxes, withdrawChips, WITHDRAW_CHIPS, type Translate } from './sheet';
 import { sourceRows } from './sources';
 
 const listing = (extra: Record<string, unknown> = {}): Pick<WithdrawalSourcesRes, 'sources'> => ({
@@ -82,13 +73,6 @@ describe('withdrawChips', () => {
   });
 });
 
-describe('sameSgDay', () => {
-  it('compares calendar days in Singapore time', () => {
-    expect(sameSgDay('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z')).toBe(true);
-    expect(sameSgDay('2026-12-18T15:59:00Z', '2026-12-18T16:00:00Z')).toBe(false);
-  });
-});
-
 describe('quoteCard', () => {
   it('takes brand + last4 from the quote source', () => {
     expect(quoteCard({ source: { key: 'x', kind: 'card', card: { brand: 'mastercard', last4: '5100' } } })).toEqual({
@@ -139,20 +123,22 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
   });
 
   it('the muted line: count (singular/plural) · day · card refund deadline', () => {
-    expect(boxMuted(boxOf(wallet())[0], t, 'en')).toBe('3 top-ups · 19 Dec · card refund until 14 Jun 2027');
+    expect(boxMuted(boxOf(wallet())[0], t, 'en')).toBe(
+      '3 top-ups · 19 Dec · card refund until 14 Jun 2027, then PayNow',
+    );
     expect(boxMuted(boxOf(wallet({ topUpCount: 1 }))[0], t, 'en')).toBe(
-      '1 top-up · 19 Dec · card refund until 14 Jun 2027',
+      '1 top-up · 19 Dec · card refund until 14 Jun 2027, then PayNow',
     );
   });
 
   it('first and last on different days read as a range', () => {
     const b = boxOf(wallet({ firstTopUpAt: '2026-12-17T03:00:00Z', lastTopUpAt: '2026-12-19T03:00:00Z' }))[0];
-    expect(boxMuted(b, t, 'en')).toBe('3 top-ups · 17–19 Dec · card refund until 14 Jun 2027');
+    expect(boxMuted(b, t, 'en')).toBe('3 top-ups · 17–19 Dec · card refund until 14 Jun 2027, then PayNow');
   });
 
   it('older zinc (no via / count / dates): builds the line from what exists, never "undefined"', () => {
     const old = boxOf(listing({ availableUntil: '2027-03-27T09:30:00Z' }))[0];
-    expect(boxMuted(old, t, 'en')).toBe('card refund until 27 Mar 2027');
+    expect(boxMuted(old, t, 'en')).toBe('Card refund until 27 Mar 2027, then PayNow');
     expect(boxMuted(boxOf(listing())[0], t, 'en')).toBe('Refund to this card');
     expect(boxMuted(boxOf(listing({ topUpCount: null }))[0], t, 'en')).toBe('Refund to this card');
     for (const b of [old, boxOf(listing())[0]])
@@ -168,8 +154,8 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     await waitLocale('zh');
     const tz: Translate = (key, values) => get(_)(key, { values, locale: 'zh' });
     const w = boxOf(wallet())[0];
-    expect(boxTitle(w, tz)).toBe('通过 Google Pay 的 Visa');
-    expect(boxMuted(w, tz, 'zh')).toBe('3 次充值 · 12月19日 · 2027年6月14日 前可退回卡');
+    expect(boxTitle(w, tz)).toBe('Visa（Google Pay）');
+    expect(boxMuted(w, tz, 'zh')).toBe('3 次充值 · 12月19日 · 2027年6月14日前可退回卡，之后转 PayNow');
     await locale.set('ms');
     await waitLocale('ms');
     const tm: Translate = (key, values) => get(_)(key, { values, locale: 'ms' });

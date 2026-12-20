@@ -2437,7 +2437,7 @@
       "boxesExplainer": "Wang kad dikembalikan ke kad asalnya.",
       "cardVia": "{brand} melalui {wallet}",
       "topUps": "{count, plural, one {# tambah nilai} other {# tambah nilai}}",
-      "refundUntil": "bayaran balik ke kad sehingga {date}",
+      "refundUntil": "bayaran balik ke kad sehingga {date}, kemudian PayNow",
       "walletRefundNote": "Bayaran balik dikembalikan ke kad yang digunakan bagi setiap pembayaran",
       "cardName": "{brand} berakhir {last4}",
       "payNow": "PayNow",

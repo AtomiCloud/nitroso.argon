@@ -2437,7 +2437,7 @@
       "boxesExplainer": "Card money goes back to the card it came from.",
       "cardVia": "{brand} via {wallet}",
       "topUps": "{count, plural, one {# top-up} other {# top-ups}}",
-      "refundUntil": "card refund until {date}",
+      "refundUntil": "card refund until {date}, then PayNow",
       "walletRefundNote": "Refunds go back to the card used for each payment",
       "cardName": "{brand} ending {last4}",
       "payNow": "PayNow",
