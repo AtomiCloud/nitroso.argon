@@ -156,7 +156,6 @@ describe('Top up sheet', () => {
       intent_id: 'int_1',
       client_secret: 'sec_1',
       currency: 'SGD',
-      methods: ['card', 'googlepay', 'applepay', 'pay_now'],
       successUrl: `${config.baseUrl}/wallets/deposit/success`,
       failUrl: `${config.baseUrl}/wallets/deposit/failed`,
       cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
@@ -267,6 +266,10 @@ describe('Top up sheet: server minimum', () => {
     submit().click();
     await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
     expect(vPaymentCreate).toHaveBeenCalledWith('w-1', '1.0', { amount: 1, currency: 'SGD' }, { userId: 'u-1' });
+    expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({ methods: ['pay_now'] }));
+    expect(q('[data-testid="topup-method-minimums"]').textContent?.trim()).toBe(
+      'Cards from S$5.00. Under S$5.00, pay by PayNow.',
+    );
   });
 
   it('min S$5 (production): the usual chips and S$5 minimum', async () => {
@@ -319,15 +322,27 @@ describe('Top up sheet: method minimums', () => {
     expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({ methods: ['pay_now'] }));
   });
 
-  it.each(['5', '5.01', '10'])('S$%s restores cards and both card wallets', async amount => {
+  it.each(['5', '5.01', '10'])('S$%s leaves enabled merchant methods and ordering unchanged', async amount => {
     await staging();
     await tap(...amount.split(''));
     expect(q('[data-testid="topup-pay-with"]').textContent?.trim()).toContain('any card');
     submit().click();
     await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
-    expect(redirectToCheckout).toHaveBeenCalledWith(
-      expect.objectContaining({ methods: ['card', 'googlepay', 'applepay', 'pay_now'] }),
-    );
+    expect(redirectToCheckout.mock.calls[0][0]).not.toHaveProperty('methods');
+  });
+
+  it('an older zinc with a higher hard minimum keeps that minimum for cards', async () => {
+    vPaymentLimitsList.mockResolvedValue({ ok: true, status: 200, data: { minDepositAmount: 10, currency: 'SGD' } });
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await vi.waitFor(() => expect(q('[data-testid="topup-hint"]').textContent).toContain('S$10.00'));
+    await tap('5');
+    expect(submit().disabled).toBe(true);
+    await tap('backspace', '1', '0');
+    expect(submit().disabled).toBe(false);
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout.mock.calls[0][0]).not.toHaveProperty('methods');
   });
 
   it('changing S$5 back to S$4.99 removes the card options again', async () => {

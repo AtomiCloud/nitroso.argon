@@ -56,7 +56,9 @@
         await toResult(() => $api.vPaymentLimitsList("1.0"), "limits").match({
             ok: l => {
                 const hardMinimum = resolveTopUpMin(l?.minDepositAmount);
-                cardMinimum = Math.max(hardMinimum, resolveTopUpMin(l?.minDepositAmountCard ?? hardMinimum));
+                // An older zinc can advertise S$1 without a card-specific field.
+                // Keep cards at least S$5 until it supplies an explicit minimum.
+                cardMinimum = Math.max(hardMinimum, resolveTopUpMin(l?.minDepositAmountCard));
                 payNowMinimum = Math.max(hardMinimum, resolveTopUpMin(l?.minDepositAmountPayNow ?? hardMinimum));
                 minimum = Math.min(cardMinimum, payNowMinimum);
             },
@@ -131,10 +133,14 @@
                         intent_id: o.externalReference,
                         client_secret: o.secret,
                         currency: "SGD",
-                        methods: [
-                            ...(cardAllowed ? ['card', 'googlepay', 'applepay'] as const : []),
-                            ...(payNowAllowed ? ['pay_now'] as const : []),
-                        ],
+                        // Leave the merchant's enabled methods and ordering alone
+                        // whenever the amount meets both advertised minimums.
+                        ...(cardAllowed && payNowAllowed ? {} : {
+                            methods: [
+                                ...(cardAllowed ? ['card', 'googlepay', 'applepay'] as const : []),
+                                ...(payNowAllowed ? ['pay_now'] as const : []),
+                            ],
+                        }),
                         successUrl: `${config.baseUrl}/wallets/deposit/success`,
                         failUrl: `${config.baseUrl}/wallets/deposit/failed`,
                         cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
