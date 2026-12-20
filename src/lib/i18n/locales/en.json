@@ -2452,7 +2452,7 @@
       "walletRefundNote": "Refunds go back to the card used for each payment",
       "cardName": "{brand} ending {last4}",
       "payNow": "PayNow",
-      "upTo": "up to {amount}",
+      "available": "available",
       "toBank": "Paid to your bank",
       "toCard": "Refund to this card",
       "continue": "Continue",
@@ -2478,6 +2478,7 @@
       "splitAbsorbed": "{gross} pays the fee, nothing is sent to this card"
     },
     "admin": {
+      "amountLabel": "Withdrawal",
       "action": "Action",
       "legs": "Legs · {count}",
       "requested": "Requested",

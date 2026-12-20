@@ -16,6 +16,7 @@
     import {buildStatusView, type Msg, type RefundState, type StepState, type Tone} from "./status-view";
     import {refundCardTitle} from "./pieces/sheet";
     import {formatSgd} from "../Wallets/keypad/amount";
+    import {LINE_AMOUNT} from "../Wallets/money-type";
     import {sgdNumber} from "./status-money";
     import PayoutReceiptLink from "./PayoutReceiptLink.svelte";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
@@ -173,7 +174,7 @@
                 {#each view.refunds as r (r.id)}
                     <li class="flex items-start justify-between gap-3" data-testid="status-refund" data-state={r.state}>
                         <div class="min-w-0 flex-1">
-                            <p class="text-lg font-semibold tabular-nums text-foreground">{formatSgd(r.amount, $lang)}</p>
+                            <p class="{LINE_AMOUNT} text-foreground">{formatSgd(r.amount, $lang)}</p>
                             <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" · "}<span class="whitespace-nowrap">{formatDate(r.topUpAt, $lang)}</span>{/if}</p>
                             {#if r.paymentRef}
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
@@ -192,7 +193,7 @@
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-base" data-testid="status-rows">
             {#each view.rows as r}
                 <dt class={r.total ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{$_(r.label, {locale: $lang})}</dt>
-                <dd class="text-right tabular-nums {r.total ? 'font-semibold text-foreground' : 'text-foreground'}">
+                <dd class="text-right tabular-nums text-foreground {r.total ? (r.money != null ? LINE_AMOUNT : 'font-semibold') : ''}">
                     {#if r.money != null}{r.negative ? '−' : ''}{formatSgd(r.money, $lang)}{:else if r.textKey}{$_(r.textKey, {locale: $lang})}{/if}
                 </dd>
             {/each}

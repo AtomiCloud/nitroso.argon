@@ -14,6 +14,7 @@
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {legTone, type Tone} from "./admin-panel";
     import {REFUND_SLOW_DAYS, REFUND_TYPICAL_DAYS} from "../withdrawal";
+    import {LINE_AMOUNT} from "../../Wallets/money-type";
 
     export let withdrawal: WithdrawalRes;
     export let leg: WithdrawalLegRes;
@@ -41,7 +42,7 @@
     };
 </script>
 
-<div class="flex flex-col gap-3 rounded-xl border bg-card p-3.5 text-card-foreground" data-testid="leg-{leg.id}">
+<div class="flex flex-col gap-3 rounded-2xl border bg-card p-3.5 text-card-foreground" data-testid="leg-{leg.id}">
     <div class="flex items-start gap-3">
         <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {v.rail === 'Card' ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300' : 'bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300'}" aria-hidden="true">
             {#if v.rail === 'Card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
@@ -63,7 +64,7 @@
                     {/if}
                 </div>
                 <div class="flex shrink-0 flex-col items-end gap-1.5">
-                    <span class="font-semibold tabular-nums">{v.absorbedByFee ? $_('withdrawals.pieces.quote.absorbed', {locale: $lang}) : formatMoney(v.net, $lang)}</span>
+                    <span class={v.absorbedByFee ? 'text-sm font-semibold' : LINE_AMOUNT}>{v.absorbedByFee ? $_('withdrawals.pieces.quote.absorbed', {locale: $lang}) : formatMoney(v.net, $lang)}</span>
                     <span class="rounded-full px-2.5 py-1 text-xs font-semibold {CHIP[tone]}" data-testid="leg-chip" data-tone={tone}>{$_(v.statusKey, {locale: $lang})}</span>
                 </div>
             </div>

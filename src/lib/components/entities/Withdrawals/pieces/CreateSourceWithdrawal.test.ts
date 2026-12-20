@@ -795,7 +795,7 @@ describe('amount first: the withdraw boxes', () => {
     const amount = document.querySelector<HTMLElement>(`[data-testid="source-amount-${WKEY}"]`)!;
     expect(amount.textContent).toBe(sgd(15));
     expect(amount.className).toMatch(/text-2xl/);
-    expect(amount.className).toMatch(/font-semibold/);
+    expect(amount.className).toMatch(/font-bold/);
     const bigText = [...wallet.querySelectorAll<HTMLElement>('*')].filter(e => /text-(2|3|4)xl/.test(e.className));
     expect(bigText).toEqual([amount]);
     const firstText = [...wallet.querySelectorAll<HTMLElement>('span')].find(e => e.textContent?.trim());
@@ -849,7 +849,10 @@ describe('amount first: the withdraw boxes', () => {
     await choose(WKEY);
     const summary = document.querySelector('[data-testid="source-summary"]')!;
     expect(summary.textContent).toContain('Visa via Google Pay');
-    expect(summary.textContent).toContain(`up to ${sgd(15)}`);
+    expect(summary.textContent).toContain(sgd(15));
+    expect(summary.querySelector('[data-testid="source-summary-available"]')!.textContent).toContain(
+      `${sgd(15)} available`,
+    );
     await type(amountInput(), '5');
     await settleQuote();
     expect(confirmButton().textContent).toContain('to Visa via Google Pay');

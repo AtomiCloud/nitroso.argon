@@ -2452,7 +2452,7 @@
       "walletRefundNote": "退款会退回每次付款所用的卡",
       "cardName": "{brand} 尾号 {last4}",
       "payNow": "PayNow",
-      "upTo": "最多 {amount}",
+      "available": "可提取",
       "toBank": "转入您的银行账户",
       "toCard": "退回这张卡",
       "continue": "继续",
@@ -2478,6 +2478,7 @@
       "splitAbsorbed": "{gross} 用于支付手续费，不会退到这张卡"
     },
     "admin": {
+      "amountLabel": "提现",
       "action": "操作",
       "legs": "分笔 · {count}",
       "requested": "申请金额",
