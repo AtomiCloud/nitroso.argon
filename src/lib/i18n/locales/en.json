@@ -2428,7 +2428,18 @@
         "stop": "Stopped",
         "warn": "Needs a look"
       },
-      "stepsLabel": "Steps of this withdrawal"
+      "stepsLabel": "Steps of this withdrawal",
+      "refunds": {
+        "title": "{count, plural, one {# card refund} other {# card refunds}}",
+        "ref": "Payment {ref}",
+        "state": {
+          "pending": "Pending",
+          "sending": "Sending",
+          "done": "Done",
+          "failed": "Failed",
+          "back": "Back in wallet"
+        }
+      }
     },
     "sheet": {
       "title": "Withdraw",
@@ -2457,7 +2468,14 @@
       "breakdown": "See the breakdown",
       "legacyConfirmCard": "Refund {amount} to your card",
       "blocked": "A withdrawal you started is still being checked. Please settle it on this page first.",
-      "legacyWithdrawCard": "Withdraw {amount} to your card"
+      "legacyWithdrawCard": "Withdraw {amount} to your card",
+      "backToCard": "Back to card",
+      "toCards": "Goes back to the cards you paid with",
+      "confirmCards": "Refund {amount} to your cards",
+      "splitTitle": "Where your money goes",
+      "splitTo": "to",
+      "splitFee": "{gross} minus {fee} fee",
+      "splitAbsorbed": "{gross} pays the fee, nothing is sent to this card"
     },
     "admin": {
       "action": "Action",

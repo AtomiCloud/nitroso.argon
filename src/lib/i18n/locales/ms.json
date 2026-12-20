@@ -2428,7 +2428,18 @@
         "stop": "Dihentikan",
         "warn": "Perlu disemak"
       },
-      "stepsLabel": "Langkah pengeluaran ini"
+      "stepsLabel": "Langkah pengeluaran ini",
+      "refunds": {
+        "title": "{count, plural, one {# bayaran balik kad} other {# bayaran balik kad}}",
+        "ref": "Bayaran {ref}",
+        "state": {
+          "pending": "Belum diproses",
+          "sending": "Sedang dihantar",
+          "done": "Selesai",
+          "failed": "Gagal",
+          "back": "Kembali ke dompet"
+        }
+      }
     },
     "sheet": {
       "title": "Keluarkan",
@@ -2457,7 +2468,14 @@
       "breakdown": "Lihat pecahan",
       "legacyConfirmCard": "Bayar balik {amount} ke kad anda",
       "blocked": "Pengeluaran yang anda mulakan masih sedang disemak. Sila selesaikannya di halaman ini dahulu.",
-      "legacyWithdrawCard": "Keluarkan {amount} ke kad anda"
+      "legacyWithdrawCard": "Keluarkan {amount} ke kad anda",
+      "backToCard": "Kembali ke kad",
+      "toCards": "Dikembalikan ke kad yang anda guna untuk membayar",
+      "confirmCards": "Bayar balik {amount} ke kad anda",
+      "splitTitle": "Ke mana wang anda pergi",
+      "splitTo": "ke",
+      "splitFee": "{gross} tolak caj {fee}",
+      "splitAbsorbed": "{gross} untuk caj, tiada wang dihantar ke kad ini"
     },
     "admin": {
       "action": "Tindakan",
