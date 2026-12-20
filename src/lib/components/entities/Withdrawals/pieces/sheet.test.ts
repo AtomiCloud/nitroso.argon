@@ -1,6 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { get } from 'svelte/store';
+import { _, locale, waitLocale } from 'svelte-i18n';
+import '$lib/i18n';
 import type { WithdrawalSourcesRes } from '$lib/api/core/data-contracts';
-import { quoteCard, sameSgDay, sourceBoxes, withdrawChips, WITHDRAW_CHIPS } from './sheet';
+import {
+  boxMuted,
+  boxTitle,
+  quoteCard,
+  sameSgDay,
+  sourceBoxes,
+  withdrawChips,
+  WITHDRAW_CHIPS,
+  type Translate,
+} from './sheet';
 import { sourceRows } from './sources';
 
 const listing = (extra: Record<string, unknown> = {}): Pick<WithdrawalSourcesRes, 'sources'> => ({
@@ -85,5 +97,83 @@ describe('quoteCard', () => {
     });
     expect(quoteCard({ source: { key: 'paynow', kind: 'paynow' } })).toEqual({ brand: '', last4: '' });
     expect(quoteCard(null)).toEqual({ brand: '', last4: '' });
+  });
+});
+
+describe('box labels: the amount is the hero, the name is medium, ONE muted line', () => {
+  const wallet = (extra: Record<string, unknown> = {}) =>
+    listing({
+      key: 'wallet:googlepay:visa',
+      card: { brand: 'visa', last4: null },
+      via: 'googlepay',
+      topUpCount: 3,
+      firstTopUpAt: '2026-12-19T03:00:00Z',
+      lastTopUpAt: '2026-12-19T09:00:00Z',
+      availableUntil: '2027-06-14T03:00:00Z',
+      ...extra,
+    });
+  const boxOf = (l: ReturnType<typeof listing>) => sourceBoxes(sourceRows(l), l);
+  let t: Translate;
+  beforeAll(async () => {
+    await locale.set('en');
+    await waitLocale('en');
+    t = (key, values) => get(_)(key, { values, locale: 'en' });
+  });
+
+  it('a Google Pay / Apple Pay source is named by brand + wallet, never by a device-token last4', () => {
+    const [w] = boxOf(wallet());
+    expect(w).toMatchObject({ via: 'googlepay', topUpCount: 3, last4: '' });
+    expect(boxTitle(w, t)).toBe('Visa via Google Pay');
+    expect(boxTitle(boxOf(wallet({ via: 'applepay' }))[0], t)).toBe('Visa via Apple Pay');
+    // a wallet with no brand is just the wallet; an unknown wallet is a plain card
+    expect(boxTitle(boxOf(wallet({ card: null }))[0], t)).toBe('Google Pay');
+    expect(boxTitle(boxOf(wallet({ via: 'samsungpay' }))[0], t)).toBe('Visa');
+  });
+
+  it('a plain card keeps "Visa ending 0008"; PayNow is "PayNow"; no brand falls back to "your card"', () => {
+    const l = listing();
+    const [visa, paynow] = boxOf(l);
+    expect(boxTitle(visa, t)).toBe('Visa ending 0008');
+    expect(boxTitle(paynow, t)).toBe('PayNow');
+    expect(boxTitle(boxOf(listing({ card: null }))[0], t)).toBe('your card');
+  });
+
+  it('the muted line: count (singular/plural) · day · card refund deadline', () => {
+    expect(boxMuted(boxOf(wallet())[0], t, 'en')).toBe('3 top-ups · 19 Dec · card refund until 14 Jun 2027');
+    expect(boxMuted(boxOf(wallet({ topUpCount: 1 }))[0], t, 'en')).toBe(
+      '1 top-up · 19 Dec · card refund until 14 Jun 2027',
+    );
+  });
+
+  it('first and last on different days read as a range', () => {
+    const b = boxOf(wallet({ firstTopUpAt: '2026-12-17T03:00:00Z', lastTopUpAt: '2026-12-19T03:00:00Z' }))[0];
+    expect(boxMuted(b, t, 'en')).toBe('3 top-ups · 17–19 Dec · card refund until 14 Jun 2027');
+  });
+
+  it('older zinc (no via / count / dates): builds the line from what exists, never "undefined"', () => {
+    const old = boxOf(listing({ availableUntil: '2027-03-27T09:30:00Z' }))[0];
+    expect(boxMuted(old, t, 'en')).toBe('card refund until 27 Mar 2027');
+    expect(boxMuted(boxOf(listing())[0], t, 'en')).toBe('Refund to this card');
+    expect(boxMuted(boxOf(listing({ topUpCount: null }))[0], t, 'en')).toBe('Refund to this card');
+    for (const b of [old, boxOf(listing())[0]])
+      expect(boxMuted(b, t, 'en') + boxTitle(b, t)).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it('PayNow keeps one short line', () => {
+    expect(boxMuted(boxOf(listing())[1], t, 'en')).toBe('Paid to your bank');
+  });
+
+  it('reads the same facts in zh and ms', async () => {
+    await locale.set('zh');
+    await waitLocale('zh');
+    const tz: Translate = (key, values) => get(_)(key, { values, locale: 'zh' });
+    const w = boxOf(wallet())[0];
+    expect(boxTitle(w, tz)).toBe('通过 Google Pay 的 Visa');
+    expect(boxMuted(w, tz, 'zh')).toBe('3 次充值 · 12月19日 · 2027年6月14日 前可退回卡');
+    await locale.set('ms');
+    await waitLocale('ms');
+    const tm: Translate = (key, values) => get(_)(key, { values, locale: 'ms' });
+    expect(boxTitle(w, tm)).toBe('Visa melalui Google Pay');
+    await locale.set('en');
   });
 });

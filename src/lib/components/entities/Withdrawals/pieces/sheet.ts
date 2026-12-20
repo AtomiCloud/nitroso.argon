@@ -3,11 +3,20 @@
  * sources listing and the quote already say. No amount, rule or request is decided here.
  */
 import type { PieceCardRes, WithdrawalSourceRes, WithdrawalSourcesRes } from '$lib/api/core/data-contracts';
-import { cardBrand, cardLast4 } from './badges';
+import { formatDate, formatDateRange } from '$lib/i18n/format';
+import type { SupportedLocale } from '$lib/i18n/resolve';
+import { CARD_UNKNOWN_KEY, cardBrand, cardLast4 } from './badges';
 import type { SourceRow } from './sources';
 
 /** Quick amounts on the withdraw keypad (dollars); "Max" is added per source. */
 export const WITHDRAW_CHIPS: readonly number[] = [10, 20, 50];
+
+/** The wallets zinc folds into one source (each payment carries its own device token and last4). */
+export type WalletVia = 'googlepay' | 'applepay';
+const WALLET_NAMES: Record<WalletVia, string> = { googlepay: 'Google Pay', applepay: 'Apple Pay' };
+
+/** `via` as zinc sends it; null for a plain card, PayNow, an older zinc or a wallet argon does not know. */
+export const walletVia = (v: unknown): WalletVia | null => (v === 'googlepay' || v === 'applepay' ? v : null);
 
 export interface SourceBox extends SourceRow {
   /** card boxes: "Visa", '' when unknown */
@@ -17,6 +26,10 @@ export interface SourceBox extends SourceRow {
   /** card boxes: earliest / latest top-up still in this source, when zinc sends them (null until it does) */
   firstTopUpAt: string | null;
   lastTopUpAt: string | null;
+  /** card boxes paid through Google Pay / Apple Pay: one box for every payment, brand only */
+  via: WalletVia | null;
+  /** card boxes: how many top-ups hold this box's money, when zinc sends it */
+  topUpCount: number | null;
 }
 
 const dateOrNull = (v: unknown): string | null =>
@@ -38,6 +51,11 @@ export function sourceBoxes(rows: readonly SourceRow[], data: Pick<WithdrawalSou
       last4: r.kind === 'card' ? cardLast4(card) : '',
       firstTopUpAt: first ?? last,
       lastTopUpAt: last ?? first,
+      via: r.kind === 'card' ? walletVia(s?.via) : null,
+      topUpCount:
+        r.kind === 'card' && typeof s?.topUpCount === 'number' && Number.isInteger(s.topUpCount) && s.topUpCount >= 0
+          ? s.topUpCount
+          : null,
     };
   });
 }
@@ -61,4 +79,35 @@ export function quoteCard(quote: { source?: unknown } | null | undefined): { bra
   const src = quote?.source as { card?: PieceCardRes | null } | null | undefined;
   const card = src && typeof src === 'object' ? (src.card ?? null) : null;
   return { brand: cardBrand(card), last4: cardLast4(card) };
+}
+
+/** i18n lookup, so the labels below stay pure and testable. */
+export type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** "Visa via Google Pay" / "Visa ending 0008" / "Visa" / "PayNow": the box's name, medium weight under the amount. */
+export function boxTitle(b: Pick<SourceBox, 'kind' | 'brand' | 'last4' | 'via'>, t: Translate): string {
+  if (b.kind === 'paynow') return t('withdrawals.sheet.payNow');
+  if (b.via) {
+    const wallet = WALLET_NAMES[b.via];
+    return b.brand ? t('withdrawals.sheet.cardVia', { brand: b.brand, wallet }) : wallet;
+  }
+  const brand = b.brand || t(CARD_UNKNOWN_KEY);
+  return b.last4 ? t('withdrawals.sheet.cardName', { brand, last4: b.last4 }) : brand;
+}
+
+/**
+ * The ONE small muted line under a box: "3 top-ups · 19 Dec · card refund until 14 Jun 2027". Every part is
+ * optional (older zinc sends no count, no dates); what is missing is left out, never printed as "undefined".
+ */
+export function boxMuted(
+  b: Pick<SourceBox, 'kind' | 'topUpCount' | 'firstTopUpAt' | 'lastTopUpAt' | 'availableUntil'>,
+  t: Translate,
+  locale: SupportedLocale,
+): string {
+  if (b.kind === 'paynow') return t('withdrawals.sheet.toBank');
+  const parts: string[] = [];
+  if (b.topUpCount != null && b.topUpCount > 0) parts.push(t('withdrawals.sheet.topUps', { count: b.topUpCount }));
+  if (b.firstTopUpAt && b.lastTopUpAt) parts.push(formatDateRange(b.firstTopUpAt, b.lastTopUpAt, locale));
+  if (b.availableUntil) parts.push(t('withdrawals.sheet.refundUntil', { date: formatDate(b.availableUntil, locale) }));
+  return parts.length > 0 ? parts.join(' · ') : t('withdrawals.sheet.toCard');
 }

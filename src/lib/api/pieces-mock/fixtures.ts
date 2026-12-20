@@ -30,7 +30,28 @@ export const LOT = {
   old: '0d100000-0000-4000-8000-000000000006',
   room: '2a200000-0000-4000-8000-000000000007',
   admin: '3b300000-0000-4000-8000-000000000008',
+  /** three Google Pay top-ups: one card, but each payment carries its own device token (own last4) */
+  gpay1: '6a700000-0000-4000-8000-000000000009',
+  gpay2: '6a700000-0000-4000-8000-00000000000a',
+  gpay3: '6a700000-0000-4000-8000-00000000000b',
 } as const;
+
+/** The key zinc gives every Google Pay Visa payment, whatever its device token: one source. */
+export const WALLET_SOURCE_KEY = 'wallet:googlepay:visa';
+/** pieces paid through Google Pay (zinc groups them into WALLET_SOURCE_KEY) */
+const WALLET_LOTS: ReadonlySet<string> = new Set([LOT.gpay1, LOT.gpay2, LOT.gpay3]);
+
+const gpay = (id: string, last4: string) =>
+  base({
+    id,
+    source: 'Card',
+    createdAt: '2026-12-19T03:00:00Z',
+    original: 5,
+    available: 5,
+    cardAmount: 5,
+    card: { brand: 'visa', last4 },
+    cardRailUntil: '2027-06-14T03:00:00Z',
+  });
 
 const base = (
   over: Partial<WithdrawalPieceRes> & Pick<WithdrawalPieceRes, 'id' | 'source' | 'createdAt'>,
@@ -124,6 +145,9 @@ export const PIECES = {
     card: { brand: 'amex', last4: '0005' },
     cardRailUntil: '2027-02-26T09:30:00Z',
   }),
+  gpay1: gpay(LOT.gpay1, '2267'),
+  gpay2: gpay(LOT.gpay2, '1041'),
+  gpay3: gpay(LOT.gpay3, '2246'),
   admin: base({
     id: LOT.admin,
     source: 'AdminCredit',
@@ -159,6 +183,7 @@ export type PiecesScenario =
   | 'cardOnly'
   | 'payNowOnly'
   | 'mixed'
+  | 'wallet'
   | 'feeBiggerThanPayNow'
   | 'absorbedByFee'
   | 'restricted'
@@ -174,6 +199,8 @@ export const SCENARIOS: Record<
   cardOnly: piecesRes([PIECES.card, PIECES.cardNew]),
   payNowOnly: piecesRes([PIECES.payNow, PIECES.admin]),
   mixed: piecesRes([PIECES.card, PIECES.payNow]),
+  /** Google Pay x3 (one wallet source, S$15), a plain card and PayNow */
+  wallet: piecesRes([PIECES.gpay1, PIECES.gpay2, PIECES.gpay3, PIECES.card, PIECES.payNow]),
   /** fee (2.5% of 46 = 1.15) is bigger than the tiny PayNow leg */
   feeBiggerThanPayNow: piecesRes([PIECES.card, PIECES.tiny], { feeSpec: { percentage: 0, flatAmount: 1, cap: null } }),
   /** the PayNow leg is smaller than the fee, so the fee eats it whole */
@@ -192,7 +219,7 @@ export const SCENARIOS: Record<
 
 /** The source key of a card piece, as the contract builds it when there is no fingerprint. */
 export const cardSourceKey = (p: Pick<WithdrawalPieceRes, 'card' | 'id'>): string =>
-  p.card ? `card:${p.card.brand}-${p.card.last4}` : `intent:pi_${p.id}`;
+  WALLET_LOTS.has(p.id) ? WALLET_SOURCE_KEY : p.card ? `card:${p.card.brand}-${p.card.last4}` : `intent:pi_${p.id}`;
 
 export function sourcesOf(res: WithdrawalPiecesRes): WithdrawalSourcesRes {
   const cents = (n: number) => Math.round(n * 100);
@@ -206,15 +233,24 @@ export function sourcesOf(res: WithdrawalPiecesRes): WithdrawalSourcesRes {
     const cur = cards.get(key);
     const until = p.cardRailUntil ?? null;
     if (!cur) {
+      const wallet = WALLET_LOTS.has(p.id);
       cards.set(key, {
         key,
         kind: 'card',
-        card: p.card ?? null,
+        // a wallet source is the brand only: the last4 belongs to one device token
+        card: wallet && p.card ? { brand: p.card.brand, last4: null } : (p.card ?? null),
         available: p.cardAmount,
         verified: p.verified,
         availableUntil: until,
+        firstTopUpAt: p.createdAt,
+        lastTopUpAt: p.createdAt,
+        via: wallet ? 'googlepay' : null,
+        topUpCount: 1,
+        afterAvailableUntil: 'paynow',
       });
     } else {
+      cur.topUpCount = (cur.topUpCount ?? 0) + 1;
+      cur.lastTopUpAt = p.createdAt;
       cur.available = (cents(cur.available) + cents(p.cardAmount)) / 100;
       cur.verified = cur.verified && p.verified;
       if (until && (!cur.availableUntil || Date.parse(until) < Date.parse(cur.availableUntil)))

@@ -120,6 +120,7 @@ export {
   formatSgd,
   formatNumber,
   formatDate,
+  formatDateRange,
   formatDateTime,
   formatTime,
   formatClockTime,

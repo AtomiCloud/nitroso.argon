@@ -4,6 +4,7 @@ import {
   formatSgd,
   formatNumber,
   formatDate,
+  formatDateRange,
   formatDateTime,
   formatTime,
   formatClockTime,
@@ -152,5 +153,25 @@ describe('formatCalendarDate — floating calendar day (FR12, TZ-safe)', () => {
         year: '2-digit',
       }),
     ).toBe('15 Jan 24');
+  });
+});
+
+describe('formatDateRange', () => {
+  const a = '2026-12-17T02:00:00Z';
+  const b = '2026-12-19T02:00:00Z';
+  it('shows one date when both ends fall on the same day in Singapore', () => {
+    expect(formatDateRange('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z', 'en')).toBe('19 Dec');
+    expect(formatDateRange(a, a, 'zh')).toBe('12月17日');
+  });
+  it('shares the month when it can, and spells both when it cannot', () => {
+    expect(formatDateRange(a, b, 'en')).toBe('17–19 Dec');
+    // Intl puts thin spaces around the dash
+    expect(formatDateRange('2026-11-28T02:00:00Z', '2026-12-02T02:00:00Z', 'en').replace(/\s/g, ' ')).toBe(
+      '28 Nov – 2 Dec',
+    );
+    expect(formatDateRange(a, b, 'ms')).toBe('17–19 Dis');
+  });
+  it('zh joins two full dates', () => {
+    expect(formatDateRange(a, b, 'zh')).toBe('12月17日–12月19日');
   });
 });
