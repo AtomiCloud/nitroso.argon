@@ -67,3 +67,43 @@ describe('wallet withdrawal lookup scope', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('withdrawal lookup races', () => {
+  it('ignores an older response when the header changes A → B → A', async () => {
+    type Response = { ok: boolean; data: Array<{ id: string }> };
+    let finishOld!: (value: Response) => void;
+    let finishNew!: (value: Response) => void;
+    const oldA = new Promise<Response>(resolve => {
+      finishOld = resolve;
+    });
+    const newA = new Promise<Response>(resolve => {
+      finishNew = resolve;
+    });
+    let readsA = 0;
+    request.mockImplementation(async (_version, query) => {
+      if (query.Status !== 'Pending') return { ok: true, data: [] };
+      if (query.UserId === 'a') return ++readsA === 1 ? oldA : newA;
+      return { ok: true, data: [{ id: 'b' }] };
+    });
+    const header = new WalletHeader({ target: document.body, props: { wallet, userId: 'a' } });
+    component = header;
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    header.$set({ userId: 'b' });
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="wallet-outgoing"]')?.getAttribute('href')).toBe('/withdrawals/b'),
+    );
+    header.$set({ userId: 'a' });
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(9));
+    finishNew({ ok: true, data: [{ id: 'a-new' }] });
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="wallet-outgoing"]')?.getAttribute('href')).toBe(
+        '/withdrawals/a-new',
+      ),
+    );
+    finishOld({ ok: true, data: [{ id: 'a-old' }] });
+    await oldA;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await tick();
+    expect(document.querySelector('[data-testid="wallet-outgoing"]')?.getAttribute('href')).toBe('/withdrawals/a-new');
+  });
+});

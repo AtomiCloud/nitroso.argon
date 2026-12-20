@@ -32,6 +32,7 @@
     $: big = formatNumber(t.usable, $lang, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     let mounted = false;
     let lookupKey = '';
+    let lookupGeneration = 0;
     let resolvedWithdrawals: OpenWithdrawal[] | null = null;
     onMount(() => { mounted = true; });
     $: if (mounted) void resolveWithdrawals(userId, t.held, resolveSingleWithdrawal);
@@ -39,11 +40,12 @@
         const key = JSON.stringify([id, held, enabled]);
         if (lookupKey === key) return;
         lookupKey = key;
+        const generation = ++lookupGeneration;
         resolvedWithdrawals = null;
         if (!enabled || !id || held <= 0 || openWithdrawals !== null) return;
         try {
             const rows = await loadOpenWithdrawals($api, id);
-            if (lookupKey === key) resolvedWithdrawals = rows;
+            if (lookupGeneration === generation) resolvedWithdrawals = rows;
         } catch {
             // The filtered list remains a useful destination if the lookup fails.
         }

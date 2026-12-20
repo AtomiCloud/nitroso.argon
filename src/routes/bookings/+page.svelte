@@ -419,7 +419,7 @@
                 </Select.Root>
             {/if}
         </div>
-        {#if isAdmin}
+        {#if isAdmin && !active}
             <p class="text-sm text-muted-foreground">
                 {$_('bookings.list.queueHint', { locale: $lang })}
             </p>
