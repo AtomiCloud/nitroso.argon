@@ -3,8 +3,13 @@ import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
 import { NewApi } from '../../store';
 import { toResult } from '$lib/utility';
 import { loadError } from '$lib/i18n';
-import { WITHDRAWAL_FETCH_LIMIT, WITHDRAWAL_FETCH_PAGE } from '$lib/components/entities/Withdrawals/withdrawal-list';
+import {
+  mergeWithdrawals,
+  WITHDRAWAL_FETCH_LIMIT,
+  WITHDRAWAL_FETCH_PAGE,
+} from '$lib/components/entities/Withdrawals/withdrawal-list';
 import { withdrawalFiltersFromUrl } from '$lib/components/entities/Withdrawals/withdrawal-export';
+import { OPEN_WITHDRAWAL_STATUSES } from '$lib/components/entities/Wallets/wallet-home';
 import type { PageLoad } from './$types';
 
 export const load = (async ({
@@ -29,28 +34,33 @@ export const load = (async ({
   // filter, and zinc caps Limit at 100 per call — so assemble the history
   // through Limit/Skip chunks until a short page (bounded by the cap).
   const err = await loadError(locale, 'errors.load.withdrawals');
+  const inProgress = url.searchParams.get('inProgress') === 'true';
+  const statuses = inProgress ? OPEN_WITHDRAWAL_STATUSES : [filters.Status];
   const all: WithdrawalPrincipalRes[] = [];
   let r: ['err', ProblemDetails] | ['ok', WithdrawalPrincipalRes[]] = ['ok', all];
-  for (let skip = 0; skip < WITHDRAWAL_FETCH_LIMIT; skip += WITHDRAWAL_FETCH_PAGE) {
-    const page = await toResult(
-      () =>
-        api.vWithdrawalDetail('1', {
-          ...filters,
-          Min: filters.Min.length == 0 ? undefined : parseFloat(filters.Min),
-          Max: filters.Max.length == 0 ? undefined : parseFloat(filters.Max),
-          Limit: WITHDRAWAL_FETCH_PAGE,
-          Skip: skip,
-        }),
-      err,
-    ).serial();
-    if (page[0] === 'err') {
-      r = page;
-      break;
+  statusPages: for (const Status of statuses) {
+    for (let skip = 0; skip < WITHDRAWAL_FETCH_LIMIT; skip += WITHDRAWAL_FETCH_PAGE) {
+      const page = await toResult(
+        () =>
+          api.vWithdrawalDetail('1', {
+            ...filters,
+            Status,
+            Min: filters.Min.length == 0 ? undefined : parseFloat(filters.Min),
+            Max: filters.Max.length == 0 ? undefined : parseFloat(filters.Max),
+            Limit: WITHDRAWAL_FETCH_PAGE,
+            Skip: skip,
+          }),
+        err,
+      ).serial();
+      if (page[0] === 'err') {
+        r = page;
+        break statusPages;
+      }
+      all.push(...page[1]);
+      if (page[1].length < WITHDRAWAL_FETCH_PAGE) break;
     }
-    all.push(...page[1]);
-    if (page[1].length < WITHDRAWAL_FETCH_PAGE) break;
   }
   return {
-    result: r,
+    result: r[0] === 'ok' && inProgress ? ['ok', mergeWithdrawals(r[1]).slice(0, WITHDRAWAL_FETCH_LIMIT)] : r,
   };
 }) satisfies PageLoad;

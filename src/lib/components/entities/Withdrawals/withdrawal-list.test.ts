@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
 import {
+  updateWithdrawalRows,
+  withdrawalStatusQuery,
   WITHDRAWAL_FETCH_LIMIT,
   WITHDRAWAL_PAGE_SIZE,
   pageFromParam,
@@ -180,5 +182,40 @@ describe('totalPages', () => {
 
   it('degrades to 1 on non-positive page sizes', () => {
     expect(totalPages(Array.from({ length: 25 }), 0)).toBe(1);
+  });
+});
+
+describe('open withdrawal view updates', () => {
+  it.each(['Completed', 'Cancel', 'Rejected'])('removes a polled %s row from an open-only list', status => {
+    const processing = makeRow({ status: { status: 'Processing' } });
+    const other = makeRow({ id: 'other', status: { status: 'Pending' } });
+    expect(updateWithdrawalRows([processing, other], { ...processing, status: { status } }, true)).toEqual([other]);
+    expect(updateWithdrawalRows([processing], { ...processing, status: { status } }, false)).toEqual([
+      { ...processing, status: { status } },
+    ]);
+  });
+  it('keeps open manual-intervention rows after a live update', () => {
+    const row = makeRow({ status: { status: 'Processing' } });
+    const fresh = { ...row, status: { status: 'RequireManualIntervention' } };
+    expect(updateWithdrawalRows([row], fresh, true)).toEqual([fresh]);
+  });
+});
+
+describe('exclusive withdrawal status filters', () => {
+  it('clears a single status when enabling the open filter, including a conflicting deep link', () => {
+    const query = withdrawalStatusQuery(new URLSearchParams('userId=u&status=Completed&inProgress=true'), true);
+    expect(query.get('userId')).toBe('u');
+    expect(query.get('inProgress')).toBe('true');
+    expect(query.has('status')).toBe(false);
+  });
+  it('clears the open flag when choosing a status and clears both for All withdrawals', () => {
+    const params = new URLSearchParams('status=Completed&inProgress=true&search=bank');
+    const selected = withdrawalStatusQuery(params, false, 'Processing');
+    expect(selected.get('status')).toBe('Processing');
+    expect(selected.has('inProgress')).toBe(false);
+    const all = withdrawalStatusQuery(params, false);
+    expect(all.has('status')).toBe(false);
+    expect(all.has('inProgress')).toBe(false);
+    expect(all.get('search')).toBe('bank');
   });
 });

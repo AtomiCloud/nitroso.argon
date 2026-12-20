@@ -639,7 +639,8 @@
       "pageOf": "第 {page} 页，共 {total} 页",
       "totalResults": "{count} 条结果",
       "pickPage": "跳至页码",
-      "queueHint": "提示：按方向、日期和出发时间筛选，再按购买时间排序，列表即为该时段的排队顺序。"
+      "queueHint": "提示：按方向、日期和出发时间筛选，再按购买时间排序，列表即为该时段的排队顺序。",
+      "active": "进行中的预订"
     },
     "detail": {
       "title": "预订",
@@ -1403,13 +1404,14 @@
       "errorToast": "创建促销转账失败"
     },
     "home": {
-      "balance": "钱包余额",
-      "usable": "可用",
-      "held": "提款中",
-      "heldHint": "为提款冻结的金额",
-      "inBookings": "预订中",
+      "balance": "可用余额",
+      "inBookings": "{amount} 用于预订",
       "topUp": "充值",
-      "withdraw": "提款"
+      "withdraw": "提款",
+      "outgoing": "{amount} 正在转给您",
+      "inProgress": "进行中的提现",
+      "allWithdrawals": "全部提现",
+      "outgoingStaff": "{amount} 正在提现"
     },
     "topup": {
       "title": "钱包充值",

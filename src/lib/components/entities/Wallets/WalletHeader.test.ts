@@ -17,24 +17,40 @@ beforeAll(async () => {
 });
 
 describe('wallet header', () => {
-  it('shows the big balance with Usable and Held that add up to it', () => {
-    const t = text(
-      render({
-        wallet: { usable: 170, withdrawReserve: 12.5, bookingReserve: 0 },
-        withdrawHref: '/withdrawals?userId=u',
-      }),
-    );
-    expect(t).toContain('Wallet balance');
-    expect(t).toContain('S$ 182.50');
-    expect(t).toContain('Usable S$170.00');
-    expect(t).toContain('Held (Money held for a withdrawal) S$12.50');
-    expect(t).not.toContain('In bookings');
+  it('shows usable alone as balance and links one outgoing withdrawal to its status', () => {
+    const html = render({
+      wallet: { usable: 0, withdrawReserve: 25, bookingReserve: 0 },
+      userId: 'u',
+      openWithdrawals: [{ id: 'withdrawal-1' }],
+    });
+    const t = text(html);
+    expect(t).toContain('Balance S$ 0.00');
+    expect(t).toContain('S$25.00 on its way to you');
+    expect(t).not.toContain('Held');
+    expect(html).toContain('href="/withdrawals/withdrawal-1"');
+    expect(html).not.toContain('data-testid="wallet-in-bookings"');
   });
 
-  it('shows money held for bookings only when there is some', () => {
-    const t = text(render({ wallet: { usable: 10, withdrawReserve: 0, bookingReserve: 4.6 } }));
-    expect(t).toContain('S$ 14.60');
-    expect(t).toContain('In bookings S$4.60');
+  it('links several open withdrawals to the user’s in-progress list', () => {
+    const html = render({
+      wallet: { usable: 2, withdrawReserve: 15, bookingReserve: 2 },
+      userId: 'u',
+      openWithdrawals: [{ id: 'one' }, { id: 'two' }],
+    });
+    expect(text(html)).toContain('Balance S$ 2.00');
+    expect(text(html)).toContain('S$15.00 on its way to you');
+    expect(text(html)).toContain('S$2.00 in bookings');
+    expect(html).toContain('href="/withdrawals?userId=u&amp;inProgress=true"');
+    expect(html).toContain('href="/bookings?userId=u&amp;active=true"');
+  });
+
+  it('hides both reserve links when zero and keeps the filtered fallback before lookup', () => {
+    const empty = render({ wallet: { usable: 0, withdrawReserve: 0, bookingReserve: 0 }, userId: 'u' });
+    expect(text(empty)).toContain('Balance S$ 0.00');
+    expect(empty).not.toContain('data-testid="wallet-outgoing"');
+    expect(empty).not.toContain('data-testid="wallet-in-bookings"');
+    const loading = render({ wallet: { usable: 0, withdrawReserve: 25, bookingReserve: 0 }, userId: 'u' });
+    expect(loading).toContain('href="/withdrawals?userId=u&amp;inProgress=true"');
   });
 
   it('has Top up and Withdraw, each at least 44px tall', () => {
@@ -53,8 +69,16 @@ describe('wallet header', () => {
 
 describe('wallet header, read-only (staff viewing someone else)', () => {
   it('shows the balance but no Top up / Withdraw', () => {
-    const html = render({ wallet: { usable: 5, withdrawReserve: 0, bookingReserve: 0 }, showActions: false });
-    expect(text(html)).toContain('S$ 5.00');
+    const html = render({
+      wallet: { usable: 5, withdrawReserve: 25, bookingReserve: 2 },
+      userId: 'other',
+      showActions: false,
+    });
+    expect(text(html)).toContain('Balance S$ 5.00');
+    expect(text(html)).toContain('S$25.00 being withdrawn');
+    expect(text(html)).toContain('S$2.00 in bookings');
+    expect(html).toContain('/withdrawals?userId=other&amp;inProgress=true');
+    expect(html).toContain('/bookings?userId=other&amp;active=true');
     expect(html).not.toContain('data-testid="wallet-topup"');
     expect(html).not.toContain('data-testid="wallet-withdraw"');
   });

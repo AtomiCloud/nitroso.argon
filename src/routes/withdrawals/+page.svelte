@@ -47,6 +47,9 @@
     import {isCardRefund, cardRefundTitleI18nKey} from "$lib/components/entities/Withdrawals/withdrawal";
     import {
         WITHDRAWAL_PAGE_SIZE,
+        isOpenWithdrawal,
+        updateWithdrawalRows,
+        withdrawalStatusQuery,
         pageFromParam,
         paginateWithdrawals,
         totalPages as computeTotalPages,
@@ -94,14 +97,14 @@
             }) satisfies Promise<WithdrawalPrincipalRes[] | null>);
         if (seq !== loadSeq) return;
         // a failed load must not leave the previous rows (and their admin actions) on screen
-        rows = a ?? [];
+        rows = $page.url.searchParams.get('inProgress') === 'true' ? (a ?? []).filter(isOpenWithdrawal) : a ?? [];
         loaded = true;
     }
 
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        rows = rows.map(row => row.id === fresh.id ? fresh : row);
+        rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true');
     }
 
     // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
@@ -159,9 +162,9 @@
     let searchTerm = $page.url.searchParams.get("search") ?? "";
     let currentPage: number = pageFromParam($page.url.searchParams.get("page"));
 
-    let status = $page.url.searchParams.get("status") ?? "";
+    let status = $page.url.searchParams.get('inProgress') === 'true' ? '' : $page.url.searchParams.get("status") ?? "";
 
-    let withdrawStatus: Selected<string> | undefined = WITHDRAWAL_STATUS[status];
+    let withdrawStatus: Selected<string> = WITHDRAWAL_STATUS[status] ?? {value:'',label:''};
 
     // Browser back/forward navigates but never remounts this component, so
     // the init-time state above goes stale: the inputs/select/date-range
@@ -174,6 +177,11 @@
     // (same treatment as /partners, #300).
     afterNavigate(() => {
         const q = $page.url.searchParams;
+        if (q.get('inProgress') === 'true' && q.has('status')) {
+            const canonical = withdrawalStatusQuery(q, true);
+            goto(`?${canonical.toString()}`, {replaceState: true, keepFocus: true, noScroll: true});
+            return;
+        }
         // A pending debounce means the user is mid-keystroke and the URL is
         // knowingly BEHIND the text inputs — re-seeding them from it would
         // silently retype the old value under the cursor. Now that a page
@@ -201,7 +209,7 @@
         }
         const urlPage = pageFromParam(q.get("page"));
         if (urlPage !== currentPage) currentPage = urlPage;
-        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus];
+        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus] ?? {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
         const curAfter = toZincDate(dateFilter.start);
         const curBefore = toZincDate(dateFilter.end);
         if (urlAfter !== curAfter || urlBefore !== curBefore) {
@@ -228,19 +236,19 @@
     }
 
     function statusChange(s: Selected<string> | undefined) {
-        withdrawStatus = s;
+        withdrawStatus = s ?? {value:'', label:''};
 
-        triggerSearch();
+        triggerSearch(false);
     }
 
 
     // Every filter funnels through here, so the URL is the single source of
     // truth for the whole view and Back restores a coherent one.
     //
-    // Only a change to one of the eight SERVER-side filter params re-runs the
+    // Only a change to one of the server-side filter params re-runs the
     // chunked load (re-downloading the history) — SvelteKit re-runs `load`
     // only for the params it actually read, and `+page.ts` reads exactly
-    // those eight through `withdrawalFiltersFromUrl`. Changing `search` or
+    // the export filters plus `inProgress`. Changing `search` or
     // `page` alone therefore navigates without refetching a single row.
     // Text-input filters still funnel through the debounced wrapper so a
     // keystroke burst costs one navigation, not one per key.
@@ -256,7 +264,7 @@
         }, 400);
     }
 
-    function triggerSearch() {
+    function triggerSearch(onlyOpen = $page.url.searchParams.get('inProgress') === 'true') {
         clearTimeout(searchDebounce);
         searchDebounce = undefined;
         currentPage = 1;
@@ -276,11 +284,17 @@
             search: searchTerm,
             page: "1",
         });
-        goto(`?${q.toString()}`,
+        const query = withdrawalStatusQuery(q, onlyOpen, withdrawStatus?.value ?? '');
+        goto(`?${query.toString()}`,
             {
                 keepFocus: true,
                 noScroll: true,
             });
+    }
+
+    function allWithdrawals() {
+        withdrawStatus = {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
+        triggerSearch(false);
     }
 
     // Page clicks navigate, so the page lands in the URL and Back returns to
@@ -288,8 +302,8 @@
     //
     // This does NOT re-download the history, even though the load is the
     // expensive chunked one. `+page.ts` reads the URL only through
-    // `withdrawalFiltersFromUrl(url)`, which touches exactly the eight
-    // server-side filter params via `searchParams.get()`. SvelteKit tracks
+    // `withdrawalFiltersFromUrl(url)`, plus `inProgress`, which read server-side
+    // filter params via `searchParams.get()`. SvelteKit tracks
     // `load`'s param reads individually and re-runs it only when a param it
     // actually read has changed, so a navigation that moves `page` alone
     // reuses the loaded rows and re-runs nothing. That fine-grained tracking
@@ -350,6 +364,12 @@
 
     </div>
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
+        {#if $page.url.searchParams.get('inProgress') === 'true'}
+            <div class="flex flex-wrap items-center gap-3 text-sm" data-testid="withdrawals-in-progress">
+                <span>{$_('wallets.home.inProgress', { locale: $lang })}</span>
+                <button class="min-h-11 underline underline-offset-4" on:click={allWithdrawals}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
+            </div>
+        {/if}
         <!-- Free-text client search across the rows the load returned:
              matches withdrawal id, PayNow number, payout confirmation
              number, or the row's amount as a string. Username / email
@@ -371,7 +391,7 @@
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={withdrawStatus} onSelectedChange={statusChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full lg:max-w-60" data-testid="withdrawal-status-filter">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
@@ -397,7 +417,8 @@
                  exact match would silently hide the button from a legitimate
                  owner carrying "Owner", and nobody reports a button they cannot
                  see. -->
-            {#if isOwner}
+            <!-- The CSV API accepts one status only; do not export a wider ledger than this open-only view. -->
+            {#if isOwner && $page.url.searchParams.get('inProgress') !== 'true'}
                 <div class="flex flex-col gap-1 w-full lg:max-w-60">
                     <ExportWithdrawals filters={exportFilters}/>
                     {#if searchTerm.trim() !== ""}

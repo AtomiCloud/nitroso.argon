@@ -639,7 +639,8 @@
       "pageOf": "Page {page} of {total}",
       "totalResults": "{count} results",
       "pickPage": "Jump to page",
-      "queueHint": "Tip: filter by direction, date and departure time, then sort by buy time — the list shows the queue order for that timeslot."
+      "queueHint": "Tip: filter by direction, date and departure time, then sort by buy time — the list shows the queue order for that timeslot.",
+      "active": "Active bookings"
     },
     "detail": {
       "title": "Booking",
@@ -1403,13 +1404,14 @@
       "errorToast": "Failed to create promo transfer"
     },
     "home": {
-      "balance": "Wallet balance",
-      "usable": "Usable",
-      "held": "Held",
-      "heldHint": "Money held for a withdrawal",
-      "inBookings": "In bookings",
+      "balance": "Balance",
+      "inBookings": "{amount} in bookings",
       "topUp": "Top up",
-      "withdraw": "Withdraw"
+      "withdraw": "Withdraw",
+      "outgoing": "{amount} on its way to you",
+      "inProgress": "Withdrawals in progress",
+      "allWithdrawals": "All withdrawals",
+      "outgoingStaff": "{amount} being withdrawn"
     },
     "topup": {
       "title": "Top up wallet",

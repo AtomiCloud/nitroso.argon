@@ -639,7 +639,8 @@
       "pageOf": "Halaman {page} daripada {total}",
       "totalResults": "{count} hasil",
       "pickPage": "Lompat ke halaman",
-      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu."
+      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu.",
+      "active": "Tempahan aktif"
     },
     "detail": {
       "title": "Tempahan",
@@ -1403,13 +1404,14 @@
       "errorToast": "Gagal mencipta pemindahan promosi"
     },
     "home": {
-      "balance": "Baki dompet",
-      "usable": "Boleh guna",
-      "held": "Ditahan",
-      "heldHint": "Wang ditahan untuk pengeluaran",
-      "inBookings": "Dalam tempahan",
+      "balance": "Baki",
+      "inBookings": "{amount} dalam tempahan",
       "topUp": "Tambah nilai",
-      "withdraw": "Keluarkan"
+      "withdraw": "Keluarkan",
+      "outgoing": "{amount} sedang dihantar kepada anda",
+      "inProgress": "Pengeluaran sedang diproses",
+      "allWithdrawals": "Semua pengeluaran",
+      "outgoingStaff": "{amount} sedang dikeluarkan"
     },
     "topup": {
       "title": "Tambah nilai dompet",
