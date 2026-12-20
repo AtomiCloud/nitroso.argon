@@ -12,6 +12,8 @@
     import {ChevronDown, Copy, Check, Wrench} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
+    import {toast} from "svelte-sonner";
+    import {onDestroy} from "svelte";
 
     export let user: UserPrincipalRes;
     /** start open (someone else's wallet) or collapsed (one's own) */
@@ -21,15 +23,19 @@
         "inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-input bg-background px-3 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto";
 
     let copied = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     async function copyId() {
         try {
             await navigator.clipboard.writeText(user.id ?? "");
             copied = true;
-            setTimeout(() => (copied = false), 1500);
+            clearTimeout(timer);
+            timer = setTimeout(() => (copied = false), 1500);
         } catch {
             copied = false;
+            toast.error($_('wallets.adminTools.copyFailed', { locale: $lang }));
         }
     }
+    onDestroy(() => clearTimeout(timer));
 </script>
 
 <details class="group rounded-3xl border border-border bg-card text-card-foreground shadow-sm" bind:open data-testid="admin-wallet-tools">
@@ -44,7 +50,7 @@
             <span class="shrink-0">{$_('wallets.adminTools.userId', { locale: $lang })}</span>
             <code class="min-w-0 truncate font-mono" data-testid="admin-wallet-user-id">{user.id}</code>
             <button type="button"
-                    class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={$_(copied ? 'wallets.adminTools.copied' : 'wallets.adminTools.copy', { locale: $lang })}
                     data-testid="admin-wallet-copy-id"
                     on:click={copyId}>
@@ -54,6 +60,7 @@
                     <Copy class="h-4 w-4" aria-hidden="true"/>
                 {/if}
             </button>
+            <span class="sr-only" aria-live="polite">{copied ? $_('wallets.adminTools.copied', { locale: $lang }) : ''}</span>
         </div>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <AdminIn {user} triggerClass={small}/>

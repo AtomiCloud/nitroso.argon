@@ -1431,7 +1431,8 @@
       "title": "Admin tools",
       "userId": "User ID",
       "copy": "Copy user ID",
-      "copied": "Copied"
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy the user ID"
     }
   },
   "partners": {
