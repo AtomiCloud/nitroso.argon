@@ -128,15 +128,15 @@ describe('Top up sheet', () => {
     expect(submit().textContent?.trim()).toBe('Top up S$50.00');
   });
 
-  it('below S$5 and above S$2,000 are refused with a clear line', async () => {
+  it('below S$5 and above S$999.99 are refused with a clear line', async () => {
     await open();
     await tap('4');
     expect(submit().disabled).toBe(true);
     expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$5.00');
-    await tap('backspace', '2', '0', '0', '1');
+    await tap('backspace', '1', '0', '0', '0');
     expect(submit().disabled).toBe(true);
-    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Maximum top up is S$2,000.00');
-    await tap('backspace', '0');
+    expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Maximum top up is S$999.99');
+    await tap('backspace');
     expect(submit().disabled).toBe(false);
   });
 
