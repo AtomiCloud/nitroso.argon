@@ -4,31 +4,46 @@
     <meta charset="utf-8" />
     <!-- Match the device before any event text can paint, including a stale tz cookie. -->
     <script id="viewer-time-zone">
+      // The server's text must remain readable if the application cannot hydrate.
+      window.__viewerTzFailsafe = window.setTimeout(() => {
+        document.documentElement.classList.remove('viewer-tz-pending');
+        document.documentElement.classList.add('viewer-tz-fallback');
+      }, 3000);
       try {
         const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const entry = document.cookie
-          .split(';')
-          .map(v => v.trim())
-          .find(v => v.startsWith('tz='));
         let previous = '';
         try {
+          const entry = document.cookie
+            .split(';')
+            .map(v => v.trim())
+            .find(v => v.startsWith('tz='));
           previous = decodeURIComponent(entry?.slice(3) ?? '');
         } catch {
-          /* invalid cookie */
+          /* invalid or inaccessible cookie */
         }
         if (zone && previous !== zone) {
           document.documentElement.classList.add('viewer-tz-pending');
           document.cookie = `tz=${encodeURIComponent(zone)};path=/;max-age=31536000;samesite=lax${location.protocol === 'https:' ? ';secure' : ''}`;
         }
       } catch {
-        /* EventTime stays hidden if browser detection is unavailable. */
+        /* The failsafe reveals the server's text if browser detection is unavailable. */
       }
     </script>
     <style id="viewer-time-zone-mask">
       .viewer-tz-pending [data-event-time] {
         visibility: hidden !important;
       }
+      .viewer-tz-fallback [data-event-time] {
+        visibility: visible !important;
+      }
     </style>
+    <noscript>
+      <style>
+        [data-event-time] {
+          visibility: visible !important;
+        }
+      </style>
+    </noscript>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

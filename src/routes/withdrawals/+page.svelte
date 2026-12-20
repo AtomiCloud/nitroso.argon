@@ -364,7 +364,7 @@
         <div class="flex flex-wrap gap-4 w-full">
             <DateRangePicker
                     id="withdrawal-date-range"
-                    label={$_('time.singaporeDates', {locale: $lang})}
+                    zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
                     placeholder={$_('withdrawals.list.filterByDateRange', { locale: $lang })}

@@ -99,6 +99,14 @@ before removing that mask after a Svelte tick. Existing CSP settings are
 unchanged; the script and critical style follow the app's existing inline policy
 and their static contents can be authorized with CSP hashes. No template nonce
 placeholder is introduced: Cloudflare's static 404 fallback must remain renderable.
+Mount cancels the bootstrap's three-second failsafe. If modules are blocked or
+hydration never finishes, the deadline reveals the server-rendered text instead
+of leaving every event hidden. A mount-time detection error also releases the
+mask, and a `noscript` rule makes server text readable with JavaScript disabled.
+In these degraded cases the text keeps the zone used for that server request
+(the request's cookie, or Singapore if no valid zone was known). In particular,
+JavaScript disabled plus a stale Singapore cookie on a Pacific device shows
+Singapore times; browser-zone correction requires the application to mount.
 The mutable override is browser-only; SSR never writes shared zone state.
 Do not initialize it from `Intl` before hydration or write to it on the server.
 
@@ -108,6 +116,9 @@ pickers already submit the admin browser's local wall-clock as a UTC instant;
 their payload conversion stays unchanged and their event labels now agree.
 The transaction and withdrawal list date filters keep their existing Singapore
 calendar-date wire contract and visibly label their pickers "Singapore dates".
+The picker accepts a `zoneNote` description, associated with `aria-describedby`;
+the selected range remains its accessible name. Its optional `id` belongs to
+`Popover.Trigger`, allowing Escape to return focus to the same trigger.
 
 ## SSR-safety rule
 

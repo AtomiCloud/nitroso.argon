@@ -8,7 +8,8 @@
 </script>
 
 <!-- Both cells share one grid area. The hidden reservation remains after mount,
-     so gaining a zone label cannot wrap the row and move the content below it. -->
+     so gaining a zone label cannot wrap the row and move the content below it.
+     data-event-time also lets the bootstrap/failsafe/noscript rules reveal SSR text. -->
 <span class="event-time">
     <time data-event-time {datetime} style:visibility={$viewerTz ? 'visible' : 'hidden'}><slot/></time>
     <span class="reservation" aria-hidden="true">{reserve}</span>

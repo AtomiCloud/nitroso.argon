@@ -1,6 +1,10 @@
 // See https://kit.svelte.dev/docs/types#app
 // for information about these interfaces
 declare global {
+  interface Window {
+    /** Deadline for revealing server-rendered event text if hydration cannot finish. */
+    __viewerTzFailsafe?: number;
+  }
   namespace App {
     // interface Error {}
     interface Locals {
