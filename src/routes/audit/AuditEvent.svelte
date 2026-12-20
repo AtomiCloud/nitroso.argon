@@ -1,8 +1,10 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     // One audit-trail row, mobile-first (a card, never a table). Ids / amounts /
     // enum words only come from zinc; `reason` is the admin's own note.
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {formatRelativeDate} from "$lib/utility";
     import {Badge} from "$lib/components/ui/badge";
     import type {AdminAuditEventRes} from "$lib/api/core/data-contracts";
@@ -53,7 +55,7 @@
 
     <div class="text-sm text-muted-foreground flex flex-col">
         <span>{formatRelativeDate(event.occurredAt, $lang)}</span>
-        <span class="text-xs">{formatDateTime(event.occurredAt, $lang, {timeStyle: "medium"})} · {$_("audit.sgt", {locale: $lang})}</span>
+        <span class="text-xs"><EventTime value={event.occurredAt} reserve={reserveEventTime(formatEventDateTime(event.occurredAt, $lang, null, {timeStyle: "medium"}))}>{formatEventDateTime(event.occurredAt, $lang, $viewerTz, {timeStyle: "medium"})}</EventTime></span>
     </div>
 
     <div class="text-sm flex flex-wrap gap-x-2 gap-y-1 items-baseline min-w-0">

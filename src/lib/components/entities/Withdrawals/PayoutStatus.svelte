@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import {Button} from "$lib/components/ui/button";
     import {Badge} from "$lib/components/ui/badge";
     import {toResult} from "$lib/utility";
@@ -10,7 +12,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {noteAction} from "./live-status";
-    import {lang, formatDateTime} from "$lib/i18n";
+    import {lang, formatEventDateTime} from "$lib/i18n";
     import {
         canRefreshPayout,
         PAYOUT_STAGE_BADGE,
@@ -91,7 +93,7 @@
         {/if}
         <div>
             {#if payout?.gatewayCheckedAt}
-                {$_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatDateTime(payout.gatewayCheckedAt, $lang)}})}
+                <EventTime value={payout.gatewayCheckedAt} reserve={reserveEventTime($_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatEventDateTime(payout.gatewayCheckedAt, $lang, null)}}))}>{$_('withdrawals.payout.checkedAt', {locale: $lang, values: {at: formatEventDateTime(payout.gatewayCheckedAt, $lang, $viewerTz)}})}</EventTime>
             {:else if stage !== 'paid'}
                 {$_('withdrawals.payout.notChecked', {locale: $lang})}
             {/if}

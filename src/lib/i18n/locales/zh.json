@@ -2010,7 +2010,7 @@
       "transferId": "转账编号：",
       "reference": "参考编号：",
       "gatewayStatus": "Airwallex 状态：",
-      "checkedAt": "上次检查时间 {at}（新加坡时间）",
+      "checkedAt": "上次检查时间 {at}",
       "notChecked": "尚未与 Airwallex 核对",
       "lastError": "最近错误：{message}",
       "refresh": "刷新状态",
@@ -3138,7 +3138,7 @@
   },
   "audit": {
     "title": "审计记录",
-    "intro": "所有涉及资金变动或标记变更的管理员与自动化操作，最新的在前。记录无法修改或删除。时间为新加坡时间。",
+    "intro": "所有涉及资金变动或标记变更的管理员与自动化操作，最新的在前。记录无法修改或删除。时间按您的时区显示。",
     "loadError": "无法加载审计记录。",
     "reload": "重新加载",
     "loading": "加载中…",
@@ -3147,7 +3147,6 @@
     "empty": "暂无审计记录。",
     "emptyFiltered": "没有符合筛选条件的审计记录。",
     "by": "操作人",
-    "sgt": "新加坡时间",
     "fee": "手续费 {amount}",
     "reason": "原因 / 备注",
     "details": "详情",
@@ -3174,9 +3173,9 @@
       "withdrawalId": "提现 ID",
       "walletId": "钱包 ID",
       "clear": "清除筛选",
-      "sgtHint": "日期按新加坡时间的日期计算。",
       "badId": "提现和钱包 ID 的格式类似 00000000-0000-0000-0000-000000000000。",
-      "badRange": "起始日期不能晚于截止日期。"
+      "badRange": "起始日期不能晚于截止日期。",
+      "viewerHint": "日期使用您的时区。"
     },
     "group": {
       "wallet": "钱包变动",
@@ -3248,5 +3247,10 @@
       "role_revoke": "撤销员工角色"
     },
     "linkBy": "审计记录：此用户的操作"
+  },
+  "time": {
+    "singapore": "新加坡时间",
+    "businessSingapore": "日期按新加坡时间计算",
+    "singaporeDates": "新加坡日期"
   }
 }

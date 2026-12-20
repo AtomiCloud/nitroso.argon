@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /** One leg of a Pieces withdrawal: where the money goes and how far along it is. */
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -7,7 +9,7 @@
     import {CreditCard, Smartphone} from "lucide-svelte";
     import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDate, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDate, formatEventDateTime} from "$lib/i18n";
     import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N} from "../payout";
     import {legReceiptUrl, legView} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
@@ -78,7 +80,7 @@
             <p class="text-xs text-destructive" data-testid="leg-rail-changed">{$_('withdrawals.pieces.leg.railChanged', {locale: $lang, values: {reason: $_(`withdrawals.pieces.reason.${leg.railChangedReason ?? 'unknown'}`, {locale: $lang})}})}</p>
         {/if}
         {#if v.completedAt}
-            <p class="text-xs text-muted-foreground">{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatDateTime(v.completedAt, $lang)}})}</p>
+            <p class="text-xs text-muted-foreground"><EventTime value={v.completedAt} reserve={reserveEventTime($_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, null)}}))}>{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, $viewerTz)}})}</EventTime></p>
         {/if}
         {#if receipt}
             <a href={receipt} target="_blank" rel="noopener noreferrer" class="w-full lg:max-w-64 {buttonVariants({ variant: 'outline' })}" data-testid="leg-receipt">
@@ -90,7 +92,7 @@
                 <summary class="cursor-pointer">{$_('withdrawals.pieces.leg.slices', {locale: $lang})}</summary>
                 <ul class="mt-1 flex flex-col gap-0.5">
                     {#each v.slices as s}
-                        <li>{formatMoney(s.amount, $lang)} · {$_(`withdrawals.pieces.source.${s.source}`, {locale: $lang, default: s.source})} · {formatDate(s.pieceCreatedAt, $lang)}</li>
+                        <li>{formatMoney(s.amount, $lang)} · {$_(`withdrawals.pieces.source.${s.source}`, {locale: $lang, default: s.source})} <EventTime value={s.pieceCreatedAt} reserve={formatEventDate(s.pieceCreatedAt, $lang, null)}>{formatEventDate(s.pieceCreatedAt, $lang, $viewerTz)}</EventTime></li>
                     {/each}
                 </ul>
             </details>

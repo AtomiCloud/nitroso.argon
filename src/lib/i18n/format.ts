@@ -11,6 +11,10 @@
  * `toLocaleString()`/`toFixed()` calls.
  */
 import type { SupportedLocale } from './resolve';
+import { SINGAPORE_ZONE, eventZoneLabel } from '$lib/time/viewer-zone';
+
+/** The helper's semantic name chooses the zone; callers may only choose the display style. */
+type ZonedDateOptions = Omit<Intl.DateTimeFormatOptions, 'timeZone' | 'timeZoneName'>;
 
 /**
  * Map an app locale to the richest BCP-47 tag we want `Intl` to use. We pin a
@@ -24,9 +28,6 @@ const INTL_LOCALE: Record<SupportedLocale, string> = {
   zh: 'zh-SG',
   ms: 'ms-MY',
 };
-
-/** The app operates out of Singapore; timestamps are presented in SGT. */
-const APP_TIME_ZONE = 'Asia/Singapore';
 
 function tag(locale: SupportedLocale): string {
   return INTL_LOCALE[locale] ?? INTL_LOCALE.en;
@@ -71,61 +72,71 @@ export function formatNumber(value: number, locale: SupportedLocale, options: In
   return new Intl.NumberFormat(tag(locale), options).format(value);
 }
 
-/** Format a calendar date (no time component) in locale-appropriate form. */
-export function formatDate(
+/** Event instant as a date in the viewer zone. Null is only a hidden first-visit placeholder. */
+export function formatEventDate(
   value: Date | string | number,
   locale: SupportedLocale,
-  options: Intl.DateTimeFormatOptions = {},
+  zone: string | null,
+  options: ZonedDateOptions = {},
 ): string {
   return new Intl.DateTimeFormat(tag(locale), {
     dateStyle: 'medium',
-    timeZone: APP_TIME_ZONE,
     ...options,
+    timeZone: zone ?? SINGAPORE_ZONE,
   }).format(toDate(value));
 }
 
 /**
- * Format two dates as one compact range in SGT ("17–19 Dec", "28 Nov – 2 Dec"); the same day collapses to one
+ * Format two event dates as one compact range in the viewer zone ("17–19 Dec", "28 Nov – 2 Dec"); the same day collapses to one
  * date. zh joins two full dates ("12月17日–12月19日"): its native range form ("12-17至12-19") reads as numbers.
  */
-export function formatDateRange(
+export function formatEventDateRange(
   from: Date | string | number,
   to: Date | string | number,
   locale: SupportedLocale,
-  options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
+  zone: string | null,
+  options: ZonedDateOptions = { day: 'numeric', month: 'short' },
 ): string {
-  const f = new Intl.DateTimeFormat(tag(locale), { timeZone: APP_TIME_ZONE, ...options });
+  const f = new Intl.DateTimeFormat(tag(locale), { ...options, timeZone: zone ?? SINGAPORE_ZONE });
   const a = toDate(from);
   const b = toDate(to);
   if (f.format(a) === f.format(b)) return f.format(a);
   return locale === 'zh' ? `${f.format(a)}–${f.format(b)}` : f.formatRange(a, b);
 }
 
-/** Format a date with time in locale-appropriate form. */
-export function formatDateTime(
+/** Event instant in the viewer zone, with a zone label when its offset differs from Singapore. */
+export function formatEventDateTime(
   value: Date | string | number,
   locale: SupportedLocale,
-  options: Intl.DateTimeFormatOptions = {},
+  zone: string | null,
+  options: ZonedDateOptions = {},
 ): string {
-  return new Intl.DateTimeFormat(tag(locale), {
+  const date = toDate(value);
+  const label = zone ? eventZoneLabel(date, zone) : '';
+  const text = new Intl.DateTimeFormat(tag(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: APP_TIME_ZONE,
     ...options,
-  }).format(toDate(value));
+    timeZone: zone ?? SINGAPORE_ZONE,
+  }).format(date);
+  return label ? `${text} ${label}` : text;
 }
 
-/** Format a clock time only in locale-appropriate form. */
-export function formatTime(
+/** Event clock time in the viewer zone, with a zone label when needed. */
+export function formatEventTime(
   value: Date | string | number,
   locale: SupportedLocale,
-  options: Intl.DateTimeFormatOptions = {},
+  zone: string | null,
+  options: ZonedDateOptions = {},
 ): string {
-  return new Intl.DateTimeFormat(tag(locale), {
+  const date = toDate(value);
+  const label = zone ? eventZoneLabel(date, zone) : '';
+  const text = new Intl.DateTimeFormat(tag(locale), {
     timeStyle: 'short',
-    timeZone: APP_TIME_ZONE,
     ...options,
-  }).format(toDate(value));
+    timeZone: zone ?? SINGAPORE_ZONE,
+  }).format(date);
+  return label ? `${text} ${label}` : text;
 }
 
 /**
@@ -134,10 +145,9 @@ export function formatTime(
  * wherever the page renders). The clock components are anchored to UTC and
  * formatted in UTC so the label survives ANY runtime timezone.
  *
- * Do NOT use `formatTime` for these: it parses the value as an instant in the
- * runtime's local zone and then pins the output to Asia/Singapore, which shifts
- * the displayed time for any non-SG runtime (e.g. a slot of 13:00 renders as
- * 04:30 on an America/Los_Angeles host). `formatTime` is correct only for real
+ * Do NOT use `formatEventTime` for these: that formats an absolute instant in
+ * the viewer zone, which would shift a train's wall-clock departure label.
+ * `formatEventTime` is correct only for real
  * instants (an ISO timestamp from the API). Accepts "HH:mm" or "HH:mm:ss".
  */
 export function formatClockTime(
@@ -158,9 +168,9 @@ export function formatClockTime(
  *
  * Pass a `Date` that already represents the intended day at local midnight —
  * which is exactly what `date-fns parse(…, new Date())` and
- * `DateValue.toDate(getLocalTimeZone())` produce. Use `formatDate` /
- * `formatDateTime` instead for real instants (an ISO timestamp), which SHOULD
- * be presented in SGT.
+ * `DateValue.toDate(getLocalTimeZone())` produce. Use `formatEventDate` /
+ * `formatEventDateTime` instead for real instants (an ISO timestamp), which SHOULD
+ * be presented in the viewer zone.
  */
 export function formatCalendarDate(
   value: Date,
@@ -177,4 +187,44 @@ export function formatCalendarDate(
     ? { timeZone: 'UTC', ...dateParts }
     : { dateStyle: dateStyle ?? 'medium', timeZone: 'UTC', ...dateParts };
   return new Intl.DateTimeFormat(tag(locale), resolved).format(utc);
+}
+
+/** Singapore accounting/bucket day. Never use for an event timestamp. */
+export function formatSingaporeBusinessDate(
+  value: Date | string | number,
+  locale: SupportedLocale,
+  options: ZonedDateOptions = {},
+): string {
+  return formatEventDate(value, locale, SINGAPORE_ZONE, options);
+}
+/** Singapore business-day range; its boundaries must also be computed in Singapore. */
+export function formatSingaporeBusinessDateRange(
+  from: Date | string | number,
+  to: Date | string | number,
+  locale: SupportedLocale,
+  options: ZonedDateOptions = { day: 'numeric', month: 'short' },
+): string {
+  return formatEventDateRange(from, to, locale, SINGAPORE_ZONE, options);
+}
+
+/**
+ * An invoice effective date is a Singapore business-day boundary. Preserve the
+ * day the admin entered; immediate changes can have a time, which must remain
+ * visible with an explicit translated Singapore label.
+ */
+export function formatSingaporeBusinessEffectiveAt(
+  value: Date | string | number,
+  locale: SupportedLocale,
+  singaporeLabel: string,
+): string {
+  const date = toDate(value);
+  const clock = new Intl.DateTimeFormat('en-US', {
+    timeZone: SINGAPORE_ZONE,
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(date);
+  if (clock === '00:00:00' && date.getUTCMilliseconds() === 0) return formatSingaporeBusinessDate(date, locale);
+  return `${formatEventDateTime(date, locale, SINGAPORE_ZONE)} ${singaporeLabel}`;
 }

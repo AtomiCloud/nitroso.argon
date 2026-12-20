@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {DiscountPrincipalRes, DiscountRecordRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -27,7 +29,7 @@
     import DeleteDiscounts from "$lib/components/entities/Discounts/DeleteDiscounts.svelte";
     import {parse} from "date-fns";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatNumber, formatCalendarDate, formatClockTime, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatNumber, formatCalendarDate, formatClockTime, formatEventDateTime} from "$lib/i18n";
 
     export let data: PageData;
 
@@ -99,8 +101,9 @@
 
     // compact chips for the slot matchers a discount carries, mirroring the
     // /costs policy rows; empty = the discount applies to every slot
-    function matcherChips(r: DiscountRecordRes): string[] {
+    function matcherChips(r: DiscountRecordRes, zone: string | null): {text: string; at?: string; reserve?: string}[] {
         const chips: string[] = [];
+        let eventChip: {text: string; at?: string; reserve?: string} | undefined;
         if (r.matchDate) chips.push(formatCalendarDate(parse(r.matchDate, "dd-MM-yyyy", new Date()), $lang));
         if (r.matchTime) chips.push(formatClockTime(r.matchTime, $lang));
         if (r.matchDayOfWeek) chips.push($_(`stats.days.${r.matchDayOfWeek.toLowerCase()}`, { locale: $lang }));
@@ -110,14 +113,22 @@
         if (r.leadTimeAtLeastHours != null) {
             chips.push($_('discounts.matchers.leadAtLeast', { locale: $lang, values: { hours: r.leadTimeAtLeastHours } }));
         }
+        const count = chips.length;
         if (r.effectiveAt != null || r.expiresAt != null) {
-            const from = r.effectiveAt == null ? "" : formatDateTime(r.effectiveAt, $lang);
-            const to = r.expiresAt == null ? "" : formatDateTime(r.expiresAt, $lang);
+            const from = r.effectiveAt == null ? "" : formatEventDateTime(r.effectiveAt, $lang, zone);
+            const to = r.expiresAt == null ? "" : formatEventDateTime(r.expiresAt, $lang, zone);
             if (from !== "" && to !== "") chips.push(`${from} → ${to}`);
             else if (from !== "") chips.push($_('admin.costs.policies.fromDate', { locale: $lang, values: { date: from } }));
             else chips.push($_('admin.costs.policies.untilDate', { locale: $lang, values: { date: to } }));
         }
-        return chips;
+        if (chips.length > count) eventChip = {
+            text: chips.pop()!, at: r.effectiveAt ?? r.expiresAt ?? undefined,
+            reserve: reserveEventTime([
+                r.effectiveAt ? formatEventDateTime(r.effectiveAt, $lang, null) : '',
+                r.expiresAt ? formatEventDateTime(r.expiresAt, $lang, null) : '',
+            ].filter(Boolean).join(' → '), 2),
+        };
+        return [...chips.map(text => ({text})), ...(eventChip ? [eventChip] : [])];
     }
 
     function displayDiscount(record: DiscountRecordRes): string {
@@ -229,10 +240,10 @@
                                             {$_('discounts.list.providesDiscount', { locale: $lang, values: { amount: displayDiscount(d.record) } })}
                                         </div>
 
-                                        {#if matcherChips(d.record).length > 0}
+                                        {#if matcherChips(d.record, $viewerTz).length > 0}
                                             <div class="flex gap-2 items-center flex-wrap my-2">
-                                                {#each matcherChips(d.record) as chip}
-                                                    <Badge variant="outline">{chip}</Badge>
+                                                {#each matcherChips(d.record, $viewerTz) as chip}
+                                                    <Badge variant="outline">{#if chip.at}<EventTime value={chip.at} reserve={chip.reserve ?? chip.text}>{chip.text}</EventTime>{:else}{chip.text}{/if}</Badge>
                                                 {/each}
                                             </div>
                                         {/if}

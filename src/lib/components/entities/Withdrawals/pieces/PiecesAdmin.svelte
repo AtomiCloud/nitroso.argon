@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /** Admin panel of a Pieces withdrawal: Approve, Re-sync, sync time + diff, link to the user's pieces ledger. */
     import {createEventDispatcher} from "svelte";
     import {Button} from "$lib/components/ui/button";
@@ -15,7 +17,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {noteAction} from "../live-status";
-    import {lang, formatDateTime, formatNumber} from "$lib/i18n";
+    import {lang, formatEventDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
     import RejectWithdrawal from "../RejectWithdrawal.svelte";
@@ -87,7 +89,7 @@
         <Card.Title class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{$_('withdrawals.admin.action', {locale: $lang})}</Card.Title>
         <Card.Description class="flex flex-wrap items-center gap-2">
             {#if view.sync?.syncedAt}
-                {$_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatDateTime(view.sync.syncedAt, $lang)}})}
+                <EventTime value={view.sync.syncedAt} reserve={reserveEventTime($_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatEventDateTime(view.sync.syncedAt, $lang, null)}}))}>{$_('withdrawals.pieces.admin.syncedAt', {locale: $lang, values: {at: formatEventDateTime(view.sync.syncedAt, $lang, $viewerTz)}})}</EventTime>
             {:else}
                 {$_('withdrawals.pieces.admin.neverSynced', {locale: $lang})}
             {/if}

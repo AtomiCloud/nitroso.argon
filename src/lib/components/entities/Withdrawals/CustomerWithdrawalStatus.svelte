@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     /**
      * The customer's full-page status of ONE withdrawal: the big amount, a vertical timeline, the money rows, the
      * receipt and (after a refused card refund) "Withdraw by PayNow". Everything it shows comes from
@@ -11,7 +13,7 @@
     import {Button, buttonVariants} from "$lib/components/ui/button";
     import {AlertTriangle, Check, Clock, Loader2, Wallet, X} from "lucide-svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatDate, formatDateTime} from "$lib/i18n";
+    import {lang, formatEventDate, formatEventDateTime} from "$lib/i18n";
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {buildStatusView, type Msg, type RefundState, type StepState, type Tone} from "./status-view";
     import {refundCardTitle} from "./pieces/sheet";
@@ -43,7 +45,7 @@
                 ...Object.fromEntries(Object.entries(msg.money ?? {}).map(([k, v]) => [k, formatSgd(v, $lang)])),
             },
         });
-    $: when = (at: string | null): string => (at ? formatDateTime(at, $lang) : '');
+    $: when = (at: string | null): string => (at ? formatEventDateTime(at, $lang, $viewerTz) : '');
 
     // the buttons below the timeline (the same gates as before the redesign)
     $: pieces = isPiecesFlow(p);
@@ -157,7 +159,8 @@
                     </p>
                     {#if s.at || s.detail}
                         <p class="mt-0.5 break-words text-sm leading-snug text-muted-foreground">
-                            {[s.at ? when(s.at) : "", s.detail ? tr(s.detail) : ""].filter(Boolean).join(" · ")}
+                            {#if s.at}<span class="block"><EventTime value={s.at} reserve={reserveEventTime(formatEventDateTime(s.at, $lang, null))}>{when(s.at)}</EventTime></span>{/if}
+                            {#if s.detail}<span class="block">{tr(s.detail)}</span>{/if}
                         </p>
                     {/if}
                 </div>
@@ -175,7 +178,7 @@
                     <li class="flex items-start justify-between gap-3" data-testid="status-refund" data-state={r.state}>
                         <div class="min-w-0 flex-1">
                             <p class="{LINE_AMOUNT} text-foreground">{formatSgd(r.amount, $lang)}</p>
-                            <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" · "}<span class="whitespace-nowrap">{formatDate(r.topUpAt, $lang)}</span>{/if}</p>
+                            <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" "}<span class="block"><EventTime value={r.topUpAt} reserve={formatEventDate(r.topUpAt, $lang, null)}>{formatEventDate(r.topUpAt, $lang, $viewerTz)}</EventTime></span>{/if}</p>
                             {#if r.paymentRef}
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
                             {/if}

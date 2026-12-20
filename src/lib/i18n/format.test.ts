@@ -3,10 +3,10 @@ import {
   formatMoney,
   formatSgd,
   formatNumber,
-  formatDate,
-  formatDateRange,
-  formatDateTime,
-  formatTime,
+  formatEventDate,
+  formatEventDateRange,
+  formatEventDateTime,
+  formatEventTime,
   formatClockTime,
   formatCalendarDate,
 } from './format';
@@ -55,11 +55,11 @@ describe('formatNumber (FR12)', () => {
   });
 });
 
-describe('formatDate (FR12)', () => {
+describe('formatEventDate (FR12)', () => {
   it('renders the same instant in distinct, locale-appropriate forms', () => {
-    const en = formatDate(INSTANT, 'en', { dateStyle: 'long' });
-    const zh = formatDate(INSTANT, 'zh', { dateStyle: 'long' });
-    const ms = formatDate(INSTANT, 'ms', { dateStyle: 'long' });
+    const en = formatEventDate(INSTANT, 'en', 'Asia/Singapore', { dateStyle: 'long' });
+    const zh = formatEventDate(INSTANT, 'zh', 'Asia/Singapore', { dateStyle: 'long' });
+    const ms = formatEventDate(INSTANT, 'ms', 'Asia/Singapore', { dateStyle: 'long' });
 
     expect(en).toBe('15 January 2024');
     expect(ms).toContain('Januari'); // Malay month name
@@ -70,31 +70,33 @@ describe('formatDate (FR12)', () => {
   });
 
   it('accepts ISO strings and numbers, not just Date objects', () => {
-    expect(formatDate('2024-01-15T04:00:00Z', 'en', { dateStyle: 'long' })).toBe('15 January 2024');
-    expect(formatDate(INSTANT.getTime(), 'en', { dateStyle: 'long' })).toBe('15 January 2024');
+    expect(formatEventDate('2024-01-15T04:00:00Z', 'en', 'Asia/Singapore', { dateStyle: 'long' })).toBe(
+      '15 January 2024',
+    );
+    expect(formatEventDate(INSTANT.getTime(), 'en', 'Asia/Singapore', { dateStyle: 'long' })).toBe('15 January 2024');
   });
 });
 
-describe('formatDateTime / formatTime (FR12)', () => {
+describe('formatEventDateTime / formatEventTime (FR12)', () => {
   it('renders date + time and differs across locales', () => {
-    const en = formatDateTime(INSTANT, 'en');
-    const zh = formatDateTime(INSTANT, 'zh');
-    const ms = formatDateTime(INSTANT, 'ms');
+    const en = formatEventDateTime(INSTANT, 'en', 'Asia/Singapore');
+    const zh = formatEventDateTime(INSTANT, 'zh', 'Asia/Singapore');
+    const ms = formatEventDateTime(INSTANT, 'ms', 'Asia/Singapore');
     // Noon SGT for all three (timezone is pinned to Asia/Singapore).
     expect(en).toContain('2024');
     expect(zh).toContain('年');
     expect(new Set([en, zh, ms]).size).toBe(3);
   });
 
-  it('formatTime renders a clock time in SGT', () => {
+  it('formatEventTime renders a clock time in SGT', () => {
     // 04:00Z -> 12:00 (noon) SGT
-    expect(formatTime(INSTANT, 'en')).toMatch(/12[:.]00/);
+    expect(formatEventTime(INSTANT, 'en', 'Asia/Singapore')).toMatch(/12[:.]00/);
   });
 });
 
 describe('formatClockTime — floating booking/schedule slot (FR12, TZ-safe)', () => {
   // A booking slot of "13:00:00" must read as 1pm in EVERY runtime timezone.
-  // The buggy predecessor (`formatTime(new Date('1970-01-01T13:00:00'))`) parses
+  // The buggy predecessor (`formatEventTime(new Date('1970-01-01T13:00:00'))`) parses
   // the value as a local instant and then pins output to Asia/Singapore, so a
   // non-SG host (e.g. this suite runs under America/Los_Angeles in CI) shifts it
   // to a different hour. These assertions are the same in any runtime zone.
@@ -131,7 +133,7 @@ describe('formatCalendarDate — floating calendar day (FR12, TZ-safe)', () => {
   // `date-fns parse(…, new Date())` and `DateValue.toDate(getLocalTimeZone())`
   // both yield a Date at LOCAL midnight of the intended day. formatCalendarDate
   // re-anchors that day to UTC midnight so the rendered day never shifts, unlike
-  // formatDate which pins to Asia/Singapore (correct only for real instants).
+  // formatEventDate which pins to Asia/Singapore (correct only for real instants).
   const localMidnight = new Date(2024, 0, 15); // 15 Jan 2024, local midnight
 
   it('renders the intended calendar day, not shifted by the runtime zone', () => {
@@ -156,25 +158,27 @@ describe('formatCalendarDate — floating calendar day (FR12, TZ-safe)', () => {
   });
 });
 
-describe('formatDateRange', () => {
+describe('formatEventDateRange', () => {
   const a = '2026-12-17T02:00:00Z';
   const b = '2026-12-19T02:00:00Z';
   it('shows one date when both ends fall on the same day in Singapore', () => {
-    expect(formatDateRange('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z', 'en')).toBe('19 Dec');
-    expect(formatDateRange(a, a, 'zh')).toBe('12月17日');
+    expect(formatEventDateRange('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z', 'en', 'Asia/Singapore')).toBe('19 Dec');
+    expect(formatEventDateRange(a, a, 'zh', 'Asia/Singapore')).toBe('12月17日');
     // 00:30 SGT on 19 Dec is still 18 Dec in UTC: the Singapore day wins
-    expect(formatDateRange('2026-12-18T16:30:00Z', '2026-12-19T05:00:00Z', 'en')).toBe('19 Dec');
-    expect(formatDateRange('2026-12-18T15:30:00Z', '2026-12-19T05:00:00Z', 'en')).toBe('18–19 Dec');
+    expect(formatEventDateRange('2026-12-18T16:30:00Z', '2026-12-19T05:00:00Z', 'en', 'Asia/Singapore')).toBe('19 Dec');
+    expect(formatEventDateRange('2026-12-18T15:30:00Z', '2026-12-19T05:00:00Z', 'en', 'Asia/Singapore')).toBe(
+      '18–19 Dec',
+    );
   });
   it('shares the month when it can, and spells both when it cannot', () => {
-    expect(formatDateRange(a, b, 'en')).toBe('17–19 Dec');
+    expect(formatEventDateRange(a, b, 'en', 'Asia/Singapore')).toBe('17–19 Dec');
     // Intl puts thin spaces around the dash
-    expect(formatDateRange('2026-11-28T02:00:00Z', '2026-12-02T02:00:00Z', 'en').replace(/\s/g, ' ')).toBe(
-      '28 Nov – 2 Dec',
-    );
-    expect(formatDateRange(a, b, 'ms')).toBe('17–19 Dis');
+    expect(
+      formatEventDateRange('2026-11-28T02:00:00Z', '2026-12-02T02:00:00Z', 'en', 'Asia/Singapore').replace(/\s/g, ' '),
+    ).toBe('28 Nov – 2 Dec');
+    expect(formatEventDateRange(a, b, 'ms', 'Asia/Singapore')).toBe('17–19 Dis');
   });
   it('zh joins two full dates', () => {
-    expect(formatDateRange(a, b, 'zh')).toBe('12月17日–12月19日');
+    expect(formatEventDateRange(a, b, 'zh', 'Asia/Singapore')).toBe('12月17日–12月19日');
   });
 });

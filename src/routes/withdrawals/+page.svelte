@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {WithdrawalPrincipalRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -53,7 +55,7 @@
     import type {PageData} from "./$types";
     import {format, parse} from "date-fns";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
 
     export let data: PageData;
 
@@ -361,6 +363,8 @@
         {/if}
         <div class="flex flex-wrap gap-4 w-full">
             <DateRangePicker
+                    id="withdrawal-date-range"
+                    zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
                     placeholder={$_('withdrawals.list.filterByDateRange', { locale: $lang })}
@@ -446,7 +450,7 @@
                                     {/if}
                                 </Card.Title>
                                 <div class="flex justify-between py-2">
-                                    <Card.Description>{formatDateTime(w.createAt, $lang)}</Card.Description>
+                                    <Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
                                     <Badge class="{WITHDRAWAL_STATUS_BADGE[w.status.status ?? ''].color}">{$_(`withdrawals.status.${w.status.status ?? ''}`, { locale: $lang })}</Badge>
                                 </div>
                                 {#if w.payout}

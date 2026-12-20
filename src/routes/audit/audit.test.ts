@@ -19,8 +19,8 @@ import {
   groupTypes,
   moneyOf,
   nextCursorOf,
-  sgtDayEndExclusiveIso,
-  sgtDayStartIso,
+  viewerDayEndExclusiveIso,
+  viewerDayStartIso,
   shortId,
   typeLabelKey,
 } from './audit';
@@ -100,14 +100,18 @@ describe('who / money', () => {
 
 describe('filters', () => {
   it('SGT day → UTC instants (to is exclusive: the next SGT midnight)', () => {
-    expect(sgtDayStartIso('2026-12-19')).toBe('2026-12-18T16:00:00.000Z');
-    expect(sgtDayEndExclusiveIso('2026-12-19')).toBe('2026-12-19T16:00:00.000Z');
-    expect(sgtDayStartIso('nope')).toBeUndefined();
-    expect(sgtDayEndExclusiveIso('2026-13-45')).toBeUndefined();
+    expect(viewerDayStartIso('2026-12-19', 'Asia/Singapore')).toBe('2026-12-18T16:00:00.000Z');
+    expect(viewerDayEndExclusiveIso('2026-12-19', 'Asia/Singapore')).toBe('2026-12-19T16:00:00.000Z');
+    expect(viewerDayStartIso('nope', 'Asia/Singapore')).toBeUndefined();
+    expect(viewerDayEndExclusiveIso('2026-13-45', 'Asia/Singapore')).toBeUndefined();
   });
   it('buildQuery sends only what is set; a group becomes exact types', () => {
-    expect(buildQuery(EMPTY_FILTERS)).toEqual({ limit: 50 });
-    const q = buildQuery({ ...EMPTY_FILTERS, group: 'roles', withdrawalId: 'w', actorId: 'a', from: '2026-12-19' }, 41);
+    expect(buildQuery(EMPTY_FILTERS, 'Asia/Singapore')).toEqual({ limit: 50 });
+    const q = buildQuery(
+      { ...EMPTY_FILTERS, group: 'roles', withdrawalId: 'w', actorId: 'a', from: '2026-12-19' },
+      'Asia/Singapore',
+      41,
+    );
     expect(q).toMatchObject({
       limit: 50,
       types: 'role.grant,role.revoke',
@@ -117,7 +121,13 @@ describe('filters', () => {
     });
     expect(q.from).toBe('2026-12-18T16:00:00.000Z');
     expect(q.to).toBeUndefined();
-    expect(buildQuery(EMPTY_FILTERS, 0).cursor).toBe(0);
+    expect(buildQuery(EMPTY_FILTERS, 'Asia/Singapore', 0).cursor).toBe(0);
+  });
+  it('the withdrawal activity first page uses its custom limit without a cursor', () => {
+    expect(buildQuery({ ...EMPTY_FILTERS, withdrawalId: 'withdrawal-1' }, 'America/Los_Angeles', null, 20)).toEqual({
+      withdrawalId: 'withdrawal-1',
+      limit: 20,
+    });
   });
   it('round-trips through the query string and ignores junk', () => {
     const f = { ...EMPTY_FILTERS, group: 'fees' as const, walletId: 'w1', from: '2026-12-01', to: '2026-12-19' };
@@ -174,5 +184,27 @@ describe('filterProblem (caught before zinc answers 400)', () => {
     expect(filterProblem({ ...EMPTY_FILTERS, withdrawalId: 'abc' })).toBe('badId');
     expect(filterProblem({ ...EMPTY_FILTERS, walletId: G + 'x' })).toBe('badId');
     expect(filterProblem({ ...EMPTY_FILTERS, from: '2026-12-02', to: '2026-12-01' })).toBe('badRange');
+  });
+});
+
+describe('viewer calendar-day filters', () => {
+  it('uses Pacific dates instead of Singapore dates', () => {
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19', to: '2026-12-19' }, 'America/Los_Angeles')).toEqual({
+      limit: 50,
+      from: '2026-12-19T08:00:00.000Z',
+      to: '2026-12-20T08:00:00.000Z',
+    });
+  });
+  it('spans 23 and 25 hours on daylight saving transition days', () => {
+    for (const [day, hours] of [
+      ['2026-03-08', 23],
+      ['2026-11-01', 25],
+    ] as const) {
+      const q = buildQuery({ ...EMPTY_FILTERS, from: day, to: day }, 'America/Los_Angeles');
+      expect((Date.parse(q.to!) - Date.parse(q.from!)) / 3_600_000).toBe(hours);
+    }
+  });
+  it('ignores invalid zones instead of throwing or sending an incorrect range', () => {
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19' }, 'Invalid/Zone')).toEqual({ limit: 50 });
   });
 });

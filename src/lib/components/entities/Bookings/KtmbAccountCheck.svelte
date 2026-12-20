@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import {onDestroy, onMount} from "svelte";
     import {LucideLoader, SearchCheck} from "lucide-svelte";
     // @ts-ignore
@@ -9,7 +11,7 @@
     import {_} from "svelte-i18n";
     import type {BookingKtmbCheckRes, BookingPrincipalRes} from "$lib/api/core/data-contracts";
     import {api} from "../../../../store";
-    import {formatDateTime, lang} from "$lib/i18n";
+    import {formatEventDateTime, lang} from "$lib/i18n";
     import {
         KTMB_CHECK_POLL_INTERVAL_MS,
         deriveKtmbCheckView,
@@ -205,7 +207,7 @@
 
             {#if check != null && check.checkedAt}
                 <div class="text-xs text-muted-foreground">
-                    {$_('bookingActions.ktmbCheck.checkedAt', {locale: $lang, values: {datetime: formatDateTime(check.checkedAt, $lang), ago: ago(check.checkedAt)}})}
+                    <EventTime value={check.checkedAt} reserve={reserveEventTime($_('bookingActions.ktmbCheck.checkedAt', {locale: $lang, values: {datetime: formatEventDateTime(check.checkedAt, $lang, null), ago: ago(check.checkedAt)}}))}>{$_('bookingActions.ktmbCheck.checkedAt', {locale: $lang, values: {datetime: formatEventDateTime(check.checkedAt, $lang, $viewerTz), ago: ago(check.checkedAt)}})}</EventTime>
                     {#if check.requestedBy}
                         · {$_('bookingActions.ktmbCheck.requestedBy', {locale: $lang, values: {user: check.requestedBy}})}
                     {/if}
@@ -225,7 +227,7 @@
                         <div>{$_('bookingActions.ktmbCheck.recoveryRetries', {locale: $lang, values: {count: booking.recoveryRetries}})}</div>
                     {/if}
                     {#if booking.firstRecoveringAt}
-                        <div>{$_('bookingActions.ktmbCheck.firstRecoveringAt', {locale: $lang, values: {datetime: formatDateTime(booking.firstRecoveringAt, $lang)}})}</div>
+                        <div><EventTime value={booking.firstRecoveringAt} reserve={reserveEventTime($_('bookingActions.ktmbCheck.firstRecoveringAt', {locale: $lang, values: {datetime: formatEventDateTime(booking.firstRecoveringAt, $lang, null)}}))}>{$_('bookingActions.ktmbCheck.firstRecoveringAt', {locale: $lang, values: {datetime: formatEventDateTime(booking.firstRecoveringAt, $lang, $viewerTz)}})}</EventTime></div>
                     {/if}
                 </div>
             {/if}
