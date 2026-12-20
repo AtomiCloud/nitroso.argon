@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/stores', async () => {
   const { readable } = await import('svelte/store');
@@ -41,6 +41,10 @@ import { config } from '../../../../config/client';
 
 beforeAll(async () => {
   await waitLocale('en');
+});
+
+beforeEach(() => {
+  vPaymentLimitsList.mockResolvedValue({ ok: true, status: 200, data: { minDepositAmount: 5, currency: 'SGD' } });
 });
 
 let mounted: { $destroy(): void } | null = null;
@@ -262,6 +266,10 @@ describe('Top up sheet: server minimum', () => {
     submit().click();
     await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
     expect(vPaymentCreate).toHaveBeenCalledWith('w-1', '1.0', { amount: 1, currency: 'SGD' }, { userId: 'u-1' });
+    expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({ methods: ['pay_now'] }));
+    expect(q('[data-testid="topup-method-minimums"]').textContent?.trim()).toBe(
+      'Cards from S$5.00. Under S$5.00, pay by PayNow.',
+    );
   });
 
   it('min S$5 (production): the usual chips and S$5 minimum', async () => {
@@ -286,5 +294,105 @@ describe('Top up sheet: server minimum', () => {
     expect(submit().disabled).toBe(true);
     expect(q('[data-testid="topup-hint"]').textContent?.trim()).toBe('Minimum top up is S$5.00');
     warn.mockRestore();
+  });
+});
+
+describe('Top up sheet: method minimums', () => {
+  async function staging(card = 5, payNow = 1) {
+    vPaymentLimitsList.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { minDepositAmount: 1, minDepositAmountCard: card, minDepositAmountPayNow: payNow, currency: 'SGD' },
+    });
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await vi.waitFor(() => expect(q('[data-testid="topup-chip-1"]')).not.toBeNull());
+  }
+
+  it.each(['1', '2', '4.99'])('S$%s offers only PayNow at hosted checkout', async amount => {
+    await staging();
+    expect(q('[data-testid="topup-method-minimums"]').textContent?.trim()).toBe(
+      'Cards from S$5.00. Under S$5.00, pay by PayNow.',
+    );
+    await tap(...amount.split(''));
+    expect(submit().disabled).toBe(false);
+    expect(q('[data-testid="topup-pay-with"]').textContent?.trim()).toBe('Pay by PayNow on the next screen');
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({ methods: ['pay_now'] }));
+  });
+
+  it.each(['5', '5.01', '10'])('S$%s leaves enabled merchant methods and ordering unchanged', async amount => {
+    await staging();
+    await tap(...amount.split(''));
+    expect(q('[data-testid="topup-pay-with"]').textContent?.trim()).toContain('any card');
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout.mock.calls[0][0]).not.toHaveProperty('methods');
+  });
+
+  it('an older zinc with a higher hard minimum keeps that minimum for cards', async () => {
+    vPaymentLimitsList.mockResolvedValue({ ok: true, status: 200, data: { minDepositAmount: 10, currency: 'SGD' } });
+    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    await open();
+    await vi.waitFor(() => expect(q('[data-testid="topup-hint"]').textContent).toContain('S$10.00'));
+    await tap('5');
+    expect(submit().disabled).toBe(true);
+    await tap('backspace', '1', '0');
+    expect(submit().disabled).toBe(false);
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout.mock.calls[0][0]).not.toHaveProperty('methods');
+  });
+
+  it('changing S$5 back to S$4.99 removes the card options again', async () => {
+    await staging();
+    await tap('5');
+    expect(q('[data-testid="topup-pay-with"]').textContent?.trim()).toContain('any card');
+    await tap('backspace', '4', '.', '9', '9');
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout).toHaveBeenCalledWith(expect.objectContaining({ methods: ['pay_now'] }));
+  });
+
+  it('below the PayNow minimum cannot create an intent by tap or Enter', async () => {
+    await staging();
+    await tap('0', '.', '9', '9');
+    expect(submit().disabled).toBe(true);
+    submit().click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await tick();
+    expect(vPaymentCreate).not.toHaveBeenCalled();
+  });
+
+  it('a higher PayNow minimum leaves only card methods below that minimum', async () => {
+    await staging(1, 5);
+    await tap('1');
+    expect(q('[data-testid="topup-pay-with"]').textContent?.trim()).toBe(
+      'Pay with a card, Google Pay or Apple Pay on the next screen',
+    );
+    expect(q('[data-testid="topup-method-minimums"]').textContent?.trim()).toBe(
+      'PayNow from S$5.00. Under S$5.00, pay by card.',
+    );
+    submit().click();
+    await vi.waitFor(() => expect(redirectToCheckout).toHaveBeenCalled());
+    expect(redirectToCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ methods: ['card', 'googlepay', 'applepay'] }),
+    );
+  });
+
+  it('method minimums cannot advertise amounts below the hard server minimum', async () => {
+    vPaymentLimitsList.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { minDepositAmount: 5, minDepositAmountCard: 1, minDepositAmountPayNow: 1, currency: 'SGD' },
+    });
+    await open();
+    await vi.waitFor(() => expect(vPaymentLimitsList).toHaveBeenCalled());
+    await tick();
+    await tap('1');
+    expect(submit().disabled).toBe(true);
+    expect(q('[data-testid="topup-hint"]').textContent).toContain('S$5.00');
+    expect(q('[data-testid="topup-method-minimums"]')).toBeNull();
   });
 });
