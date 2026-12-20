@@ -67,6 +67,41 @@ describe('parseSources', () => {
   });
 });
 
+describe('parseSources: the wallet fields (additive, all optional)', () => {
+  const wallet = {
+    key: 'wallet:googlepay:visa',
+    kind: 'card',
+    card: { brand: 'visa', last4: null as string | null },
+    available: 15,
+    verified: true,
+    availableUntil: '2027-06-14T03:00:00Z',
+    via: 'googlepay',
+    topUpCount: 3,
+    afterAvailableUntil: 'paynow',
+    firstTopUpAt: '2026-12-19T03:00:00Z',
+    lastTopUpAt: '2026-12-19T03:00:00Z',
+  };
+  it('accepts a wallet source (null last4, via, count, afterAvailableUntil) and keeps the fields', () => {
+    const r = parseSources(listing([wallet, payNowRow]));
+    expect(r).not.toBeNull();
+    expect(r!.sources[0]).toMatchObject({ via: 'googlepay', topUpCount: 3, afterAvailableUntil: 'paynow' });
+  });
+  it('accepts an older zinc row without any of them, and explicit nulls', () => {
+    expect(parseSources(listing([visaRow, payNowRow]))).not.toBeNull();
+    expect(
+      parseSources(listing([{ ...visaRow, via: null, topUpCount: null, afterAvailableUntil: null }, payNowRow])),
+    ).not.toBeNull();
+    expect(parseSources(listing([{ ...visaRow, topUpCount: 0 }, payNowRow]))).not.toBeNull();
+  });
+  it('refuses malformed wallet fields', () => {
+    expect(parseSources(listing([{ ...wallet, via: 7 }, payNowRow]))).toBeNull();
+    expect(parseSources(listing([{ ...wallet, topUpCount: -1 }, payNowRow]))).toBeNull();
+    expect(parseSources(listing([{ ...wallet, topUpCount: 1.5 }, payNowRow]))).toBeNull();
+    expect(parseSources(listing([{ ...wallet, topUpCount: '3' }, payNowRow]))).toBeNull();
+    expect(parseSources(listing([{ ...wallet, afterAvailableUntil: {} }, payNowRow]))).toBeNull();
+  });
+});
+
 describe('sourceRows', () => {
   it('card rows first (server order), then PayNow; 0 is disabled; availableUntil only on cards', () => {
     const res = parseSources(

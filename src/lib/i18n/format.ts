@@ -84,6 +84,23 @@ export function formatDate(
   }).format(toDate(value));
 }
 
+/**
+ * Format two dates as one compact range in SGT ("17–19 Dec", "28 Nov – 2 Dec"); the same day collapses to one
+ * date. zh joins two full dates ("12月17日–12月19日"): its native range form ("12-17至12-19") reads as numbers.
+ */
+export function formatDateRange(
+  from: Date | string | number,
+  to: Date | string | number,
+  locale: SupportedLocale,
+  options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
+): string {
+  const f = new Intl.DateTimeFormat(tag(locale), { timeZone: APP_TIME_ZONE, ...options });
+  const a = toDate(from);
+  const b = toDate(to);
+  if (f.format(a) === f.format(b)) return f.format(a);
+  return locale === 'zh' ? `${f.format(a)}–${f.format(b)}` : f.formatRange(a, b);
+}
+
 /** Format a date with time in locale-appropriate form. */
 export function formatDateTime(
   value: Date | string | number,

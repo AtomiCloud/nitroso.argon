@@ -37,6 +37,9 @@ function validSource(s: unknown): s is WithdrawalSourceRes {
   if (!isCents(s.available) || typeof s.verified !== 'boolean') return false;
   if (s.card != null && !(isObject(s.card) && nullableStr(s.card.brand) && nullableStr(s.card.last4))) return false;
   if (s.availableUntil != null && !validDate(s.availableUntil)) return false;
+  // additive wallet fields (zinc groups Google Pay / Apple Pay into one source): all optional, old zinc omits them
+  if (!nullableStr(s.via) || !nullableStr(s.afterAvailableUntil)) return false;
+  if (s.topUpCount != null && !(nonNeg(s.topUpCount) && Number.isInteger(s.topUpCount))) return false;
   if (s.reasons != null && !(Array.isArray(s.reasons) && s.reasons.every(str))) return false;
   return true;
 }
