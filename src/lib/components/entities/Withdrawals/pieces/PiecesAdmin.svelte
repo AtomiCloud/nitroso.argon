@@ -82,7 +82,7 @@
     }
 </script>
 
-<Card.Root data-testid="pieces-admin" class="rounded-2xl">
+<Card.Root data-testid="pieces-admin" class="rounded-3xl">
     <Card.Header class="pb-3">
         <Card.Title class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{$_('withdrawals.admin.action', {locale: $lang})}</Card.Title>
         <Card.Description class="flex flex-wrap items-center gap-2">

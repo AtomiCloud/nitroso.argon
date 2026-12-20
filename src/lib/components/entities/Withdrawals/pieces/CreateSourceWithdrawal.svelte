@@ -22,6 +22,7 @@
     import BottomSheet from "$lib/components/core/BottomSheet.svelte";
     import AmountKeypad from "../../Wallets/keypad/AmountKeypad.svelte";
     import {formatSgd} from "../../Wallets/keypad/amount";
+    import {CHOICE_AMOUNT, LINE_AMOUNT, ROW_AMOUNT} from "../../Wallets/money-type";
     //@ts-ignore
     import * as Alert from "$lib/components/ui/alert";
     import {Input} from "$lib/components/ui/input";
@@ -181,9 +182,6 @@
     }
     function boxMutedLine(b: SourceBox, locale: typeof $lang): string {
         return boxMuted(b, tr(locale), locale);
-    }
-    function boxUpTo(b: SourceBox, locale: typeof $lang): string {
-        return $_('withdrawals.sheet.upTo', {locale, values: {amount: formatSgd(b.available, locale)}});
     }
     // S$10 / 20 / 50 (off above what the box has) and Max = the whole box
     $: chips = row ? withdrawChips(row.availableCents).map(c => ({
@@ -433,8 +431,8 @@
                         {#if b.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="{twoChoices ? 'text-3xl' : 'text-2xl'} font-semibold leading-tight tabular-nums {b.disabled ? 'text-muted-foreground' : ''}" data-testid="source-amount-{b.key}">{formatSgd(b.available, $lang)}</span>
-                        <span class="{twoChoices ? 'text-base font-semibold' : 'text-sm font-medium'}" data-testid="source-name-{b.key}">{boxName(b, $lang)}</span>
+                        <span class="{twoChoices ? CHOICE_AMOUNT : ROW_AMOUNT} {b.disabled ? 'text-muted-foreground' : ''}" data-testid="source-amount-{b.key}">{formatSgd(b.available, $lang)}</span>
+                        <span class="text-sm font-semibold" data-testid="source-name-{b.key}">{boxName(b, $lang)}</span>
                         {#if b.disabled}
                             <span class="text-xs text-amber-700 dark:text-amber-400" data-testid="source-disabled-{b.key}">
                                 {$_(b.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
@@ -472,9 +470,13 @@
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {row.kind === 'card' ? 'bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-200' : 'bg-violet-50 text-violet-800 dark:bg-violet-950 dark:text-violet-200'}" aria-hidden="true">
                 {#if row.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
             </span>
+            <!-- the amount is the hero ("S$45.00 available"), the choice's name small under it, as on the choices -->
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="flex flex-wrap items-baseline gap-x-1.5" data-testid="source-summary-available">
+                    <span class={ROW_AMOUNT}>{box ? formatSgd(box.available, $lang) : ''}</span>
+                    <span class="text-sm text-muted-foreground">{$_('withdrawals.sheet.available', {locale: $lang})}</span>
+                </span>
                 <span class="text-sm font-semibold">{box ? boxName(box, $lang) : ''}</span>
-                <span class="text-xs text-muted-foreground">{box ? boxUpTo(box, $lang) : ''}</span>
             </span>
             {#if rows.length > 1}
                 <span class="flex shrink-0 items-center gap-1 text-sm font-semibold text-muted-foreground">
@@ -575,7 +577,7 @@
                     {#each split as l (l.lotId)}
                         <li class="flex flex-col" data-testid="split-line" data-absorbed={l.absorbed ? 'true' : undefined}>
                             <span class="flex flex-wrap items-baseline gap-x-2">
-                                <span class="text-lg font-semibold tabular-nums {l.absorbed ? 'text-muted-foreground' : 'text-foreground'}">{formatSgd(l.net, $lang)}</span>
+                                <span class="{LINE_AMOUNT} {l.absorbed ? 'text-muted-foreground' : 'text-foreground'}">{formatSgd(l.net, $lang)}</span>
                                 <span class="text-muted-foreground" aria-hidden="true">→</span>
                                 <span class="sr-only">{$_('withdrawals.sheet.splitTo', {locale: $lang})}</span>
                                 <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · <span class="whitespace-nowrap">{formatDate(l.topUpAt, $lang)}</span></span>
@@ -588,9 +590,6 @@
                         </li>
                     {/each}
                 </ul>
-                <p class="text-xs text-muted-foreground" data-testid="split-total">
-                    {$_('withdrawals.sheet.quoteLine', {locale: $lang, values: {fee: formatSgd(lineView.totalFee, $lang), net: formatSgd(lineView.totalNet, $lang)}})}
-                </p>
             </div>
         {/if}
 
@@ -614,7 +613,8 @@
             <p class="text-center text-xs text-muted-foreground" data-testid="card-statement-note">{$_('withdrawals.sheet.cardStatement', {locale: $lang})}</p>
         {/if}
 
-        {#if requestKey !== ''}
+        <!-- the per-card list above already is the breakdown; the collapsible is only for the views without that list -->
+        {#if requestKey !== '' && !(split.length > 0 && lineView)}
             <details class="group rounded-2xl border border-border text-sm" data-testid="quote-details">
                 <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 font-medium text-foreground">
                     {$_('withdrawals.sheet.breakdown', {locale: $lang})}

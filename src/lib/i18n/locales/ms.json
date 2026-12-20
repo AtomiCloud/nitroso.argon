@@ -2452,7 +2452,7 @@
       "walletRefundNote": "Bayaran balik dikembalikan ke kad yang digunakan bagi setiap pembayaran",
       "cardName": "{brand} berakhir {last4}",
       "payNow": "PayNow",
-      "upTo": "sehingga {amount}",
+      "available": "tersedia",
       "toBank": "Dibayar ke akaun bank anda",
       "toCard": "Bayaran balik ke kad ini",
       "continue": "Teruskan",
@@ -2478,6 +2478,7 @@
       "splitAbsorbed": "{gross} untuk caj, tiada wang dihantar ke kad ini"
     },
     "admin": {
+      "amountLabel": "Pengeluaran",
       "action": "Tindakan",
       "legs": "Bahagian · {count}",
       "requested": "Jumlah diminta",

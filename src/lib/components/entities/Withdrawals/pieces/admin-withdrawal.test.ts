@@ -112,6 +112,10 @@ describe('header and legs', () => {
     expect(text()).toContain('sample.user@example.com');
     expect(q('status-pill')!.getAttribute('data-tone')).toBe('info');
     expect(q('status-pill')!.textContent).toContain('Processing');
+    // the amount is the hero: a small "Withdrawal" label over the big figure
+    expect(q('admin-header')!.querySelector('h3')!.textContent).toBe('Withdrawal');
+    expect(q('admin-amount')!.textContent).toMatch(/^S\$[\d,]+\.\d{2}$/);
+    expect(q('admin-amount')!.className).toContain('text-3xl');
     expect(q('admin-totals')!.textContent).toContain('Requested');
     expect(q('admin-totals')!.textContent).toContain('User receives');
     const legs = q('legs')!;
