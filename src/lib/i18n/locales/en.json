@@ -1409,7 +1409,8 @@
       "withdraw": "Withdraw",
       "outgoing": "{amount} on its way to you",
       "inProgress": "Withdrawals in progress",
-      "allWithdrawals": "All withdrawals"
+      "allWithdrawals": "All withdrawals",
+      "outgoingStaff": "{amount} being withdrawn"
     },
     "topup": {
       "title": "Top up wallet",

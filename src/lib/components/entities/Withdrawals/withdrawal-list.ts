@@ -1,4 +1,46 @@
 import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
+import { OPEN_WITHDRAWAL_STATUSES } from '../Wallets/wallet-home';
+
+export function isOpenWithdrawal(row: Pick<WithdrawalPrincipalRes, 'status'>): boolean {
+  return OPEN_WITHDRAWAL_STATUSES.some(status => status === row.status?.status);
+}
+
+const timestamp = (value: string | null | undefined): number => {
+  const parsed = value ? Date.parse(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+/** Prefer the later observation, or the newer syncedAt when both have it. Merge before pagination. */
+export function mergeWithdrawals(rows: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] {
+  const byId = new Map<string, WithdrawalPrincipalRes>();
+  for (const row of rows) {
+    const before = byId.get(row.id);
+    if (!before || !before.syncedAt || !row.syncedAt || timestamp(row.syncedAt) >= timestamp(before.syncedAt)) {
+      byId.set(row.id, row);
+    }
+  }
+  return [...byId.values()].sort((a, b) => timestamp(b.createAt) - timestamp(a.createAt) || a.id.localeCompare(b.id));
+}
+
+/** Live polling must remove settled rows from an open-only view. */
+export function updateWithdrawalRows(
+  rows: WithdrawalPrincipalRes[],
+  fresh: WithdrawalPrincipalRes,
+  onlyOpen: boolean,
+): WithdrawalPrincipalRes[] {
+  const updated = rows.map(row => (row.id === fresh.id ? fresh : row));
+  return onlyOpen ? updated.filter(isOpenWithdrawal) : updated;
+}
+
+/** A combined open filter and a single status are mutually exclusive. */
+export function withdrawalStatusQuery(params: URLSearchParams, onlyOpen: boolean, status = ''): URLSearchParams {
+  const query = new URLSearchParams(params);
+  query.delete('status');
+  query.delete('inProgress');
+  if (onlyOpen) query.set('inProgress', 'true');
+  else if (status) query.set('status', status);
+  return query;
+}
 
 /**
  * Page size for the withdrawals list (admin + wallet owner views).
@@ -23,7 +65,9 @@ export const WITHDRAWAL_FETCH_PAGE = 100;
  * username/email/confirmation filter — so we pull the history in
  * WITHDRAWAL_FETCH_PAGE chunks and search client-side against fields
  * the row actually carries. 5000 is well above the realistic admin
- * volume and bounds the worst case to 50 requests.
+ * volume and bounds the ordinary history to 50 requests. The open-only
+ * view reads up to this many per status (150 requests across three statuses),
+ * then merges, sorts and caps the combined result at this limit.
  */
 export const WITHDRAWAL_FETCH_LIMIT = 5000;
 

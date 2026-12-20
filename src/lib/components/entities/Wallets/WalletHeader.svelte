@@ -12,13 +12,15 @@
     import {lang, formatNumber} from "$lib/i18n";
     import {formatSgd} from "./keypad/amount";
     import mascot from "$lib/assets/wallet-mascot-160.png";
-    import {loadOpenWithdrawals, openWithdrawalsHref, pendingBookingsHref, walletTotals, type OpenWithdrawal} from "./wallet-home";
+    import {loadOpenWithdrawals, openWithdrawalsHref, bookingsHref, walletTotals, type OpenWithdrawal} from "./wallet-home";
     import {api} from "../../../../store";
 
     export let wallet: Pick<WalletPrincipalRes, 'usable' | 'withdrawReserve' | 'bookingReserve'>;
     export let userId: string | null | undefined = undefined;
     /** Optional preloaded open withdrawals; null falls back to the filtered list until loaded. */
     export let openWithdrawals: OpenWithdrawal[] | null = null;
+    /** Wallet list cards link straight to the open list without per-wallet API calls. */
+    export let resolveSingleWithdrawal = true;
     /** where Withdraw goes when no sheet handles it (an href); otherwise fires `withdraw` */
     export let withdrawHref: string | null = null;
     /** false: read-only header (an admin looking at someone else's wallet): no Top up / Withdraw */
@@ -32,13 +34,13 @@
     let lookupKey = '';
     let resolvedWithdrawals: OpenWithdrawal[] | null = null;
     onMount(() => { mounted = true; });
-    $: if (mounted) void resolveWithdrawals(userId, t.held);
-    async function resolveWithdrawals(id: typeof userId, held: number) {
-        const key = JSON.stringify([id, held]);
+    $: if (mounted) void resolveWithdrawals(userId, t.held, resolveSingleWithdrawal);
+    async function resolveWithdrawals(id: typeof userId, held: number, enabled: boolean) {
+        const key = JSON.stringify([id, held, enabled]);
         if (lookupKey === key) return;
         lookupKey = key;
         resolvedWithdrawals = null;
-        if (!id || held <= 0 || openWithdrawals !== null) return;
+        if (!enabled || !id || held <= 0 || openWithdrawals !== null) return;
         try {
             const rows = await loadOpenWithdrawals($api, id);
             if (lookupKey === key) resolvedWithdrawals = rows;
@@ -46,7 +48,7 @@
             // The filtered list remains a useful destination if the lookup fails.
         }
     }
-    $: outgoingHref = openWithdrawalsHref(userId, openWithdrawals ?? resolvedWithdrawals);
+    $: outgoingHref = openWithdrawalsHref(userId, resolveSingleWithdrawal ? openWithdrawals ?? resolvedWithdrawals : null);
 </script>
 
 <section class="relative overflow-hidden rounded-3xl bg-[#0f172a] p-5 text-white max-[359px]:p-4 shadow-sm dark:border dark:border-white/10"
@@ -66,11 +68,11 @@
             <div class="mt-2 flex flex-col items-start text-sm text-white/80">
                 {#if t.held > 0}
                     <a href={outgoingHref} class="min-h-11 inline-flex items-center underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f5b324]" data-testid="wallet-outgoing">
-                        {$_('wallets.home.outgoing', { locale: $lang, values: { amount: formatSgd(t.held, $lang) } })}
+                        {$_(showActions ? 'wallets.home.outgoing' : 'wallets.home.outgoingStaff', { locale: $lang, values: { amount: formatSgd(t.held, $lang) } })}
                     </a>
                 {/if}
                 {#if t.inBookings > 0}
-                    <a href={pendingBookingsHref(userId)} class="min-h-11 inline-flex items-center underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f5b324]" data-testid="wallet-in-bookings">
+                    <a href={bookingsHref(userId)} class="min-h-11 inline-flex items-center underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f5b324]" data-testid="wallet-in-bookings">
                         {$_('wallets.home.inBookings', { locale: $lang, values: { amount: formatSgd(t.inBookings, $lang) } })}
                     </a>
                 {/if}

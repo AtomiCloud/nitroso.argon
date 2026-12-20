@@ -5,6 +5,8 @@ vi.mock('../../store', () => ({ NewApi: () => ({ vWithdrawalDetail: request }) }
 vi.mock('$lib/i18n', () => ({ loadError: async () => 'Could not load withdrawals' }));
 
 import { load } from './+page';
+import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
+import { paginateWithdrawals, WITHDRAWAL_PAGE_SIZE } from '$lib/components/entities/Withdrawals/withdrawal-list';
 import { OPEN_WITHDRAWAL_STATUSES } from '$lib/components/entities/Wallets/wallet-home';
 import { WITHDRAWAL_FETCH_PAGE } from '$lib/components/entities/Withdrawals/withdrawal-list';
 
@@ -54,5 +56,55 @@ describe('withdrawal list from the wallet outgoing link', () => {
     const result = await run('userId=someone&inProgress=true');
     expect(result.result[0]).toBe('err');
     expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('merged open withdrawal history', () => {
+  const row = (id: string, status: string, createAt: string, syncedAt?: string) => ({
+    id,
+    status: { status },
+    createAt,
+    syncedAt,
+  });
+  it('deduplicates a withdrawal moving from Pending to Processing between status requests', async () => {
+    request.mockImplementation(async (_version, query) => ({
+      ok: true,
+      data:
+        query.Status === 'Pending'
+          ? [row('moving', 'Pending', '2026-12-01T00:00:00Z')]
+          : query.Status === 'Processing'
+            ? [row('moving', 'Processing', '2026-12-01T00:00:00Z')]
+            : [],
+    }));
+    const result = await run('userId=u&inProgress=true');
+    expect(result.result).toEqual(['ok', [row('moving', 'Processing', '2026-12-01T00:00:00Z')]]);
+  });
+  it('merges newest first before client pagination, so newer Processing rows precede older Pending rows', async () => {
+    const pending = Array.from({ length: WITHDRAWAL_PAGE_SIZE }, (_, i) =>
+      row('old-' + i, 'Pending', '2026-01-01T00:00:00Z'),
+    );
+    const newest = row('newest', 'Processing', '2026-12-01T00:00:00Z');
+    request.mockImplementation(async (_version, query) => ({
+      ok: true,
+      data: query.Status === 'Pending' ? pending : query.Status === 'Processing' ? [newest] : [],
+    }));
+    const result = await run('userId=u&inProgress=true');
+    expect(result.result[0]).toBe('ok');
+    const rows = result.result[1] as WithdrawalPrincipalRes[];
+    expect(paginateWithdrawals(rows, 1, WITHDRAWAL_PAGE_SIZE)[0]).toEqual(newest);
+    expect(paginateWithdrawals(rows, 2, WITHDRAWAL_PAGE_SIZE)).toHaveLength(1);
+  });
+  it('retains the newer synced snapshot even if an older duplicate is returned later', async () => {
+    const newest = row('moving', 'Processing', '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z');
+    request.mockImplementation(async (_version, query) => ({
+      ok: true,
+      data:
+        query.Status === 'Pending'
+          ? [newest]
+          : query.Status === 'Processing'
+            ? [row('moving', 'Pending', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')]
+            : [],
+    }));
+    expect((await run('inProgress=true')).result).toEqual(['ok', [newest]]);
   });
 });

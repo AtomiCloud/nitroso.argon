@@ -47,6 +47,9 @@
     import {isCardRefund, cardRefundTitleI18nKey} from "$lib/components/entities/Withdrawals/withdrawal";
     import {
         WITHDRAWAL_PAGE_SIZE,
+        isOpenWithdrawal,
+        updateWithdrawalRows,
+        withdrawalStatusQuery,
         pageFromParam,
         paginateWithdrawals,
         totalPages as computeTotalPages,
@@ -94,14 +97,14 @@
             }) satisfies Promise<WithdrawalPrincipalRes[] | null>);
         if (seq !== loadSeq) return;
         // a failed load must not leave the previous rows (and their admin actions) on screen
-        rows = a ?? [];
+        rows = $page.url.searchParams.get('inProgress') === 'true' ? (a ?? []).filter(isOpenWithdrawal) : a ?? [];
         loaded = true;
     }
 
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        rows = rows.map(row => row.id === fresh.id ? fresh : row);
+        rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true');
     }
 
     // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
@@ -159,7 +162,7 @@
     let searchTerm = $page.url.searchParams.get("search") ?? "";
     let currentPage: number = pageFromParam($page.url.searchParams.get("page"));
 
-    let status = $page.url.searchParams.get("status") ?? "";
+    let status = $page.url.searchParams.get('inProgress') === 'true' ? '' : $page.url.searchParams.get("status") ?? "";
 
     let withdrawStatus: Selected<string> | undefined = WITHDRAWAL_STATUS[status];
 
@@ -174,6 +177,11 @@
     // (same treatment as /partners, #300).
     afterNavigate(() => {
         const q = $page.url.searchParams;
+        if (q.get('inProgress') === 'true' && q.has('status')) {
+            const canonical = withdrawalStatusQuery(q, true);
+            goto(`?${canonical.toString()}`, {replaceState: true, keepFocus: true, noScroll: true});
+            return;
+        }
         // A pending debounce means the user is mid-keystroke and the URL is
         // knowingly BEHIND the text inputs — re-seeding them from it would
         // silently retype the old value under the cursor. Now that a page
@@ -276,12 +284,17 @@
             search: searchTerm,
             page: "1",
         });
-        if (onlyOpen) q.set('inProgress', 'true');
-        goto(`?${q.toString()}`,
+        const query = withdrawalStatusQuery(q, onlyOpen, withdrawStatus?.value ?? '');
+        goto(`?${query.toString()}`,
             {
                 keepFocus: true,
                 noScroll: true,
             });
+    }
+
+    function allWithdrawals() {
+        withdrawStatus = undefined;
+        triggerSearch(false);
     }
 
     // Page clicks navigate, so the page lands in the URL and Back returns to
@@ -354,7 +367,7 @@
         {#if $page.url.searchParams.get('inProgress') === 'true'}
             <div class="flex flex-wrap items-center gap-3 text-sm" data-testid="withdrawals-in-progress">
                 <span>{$_('wallets.home.inProgress', { locale: $lang })}</span>
-                <button class="min-h-11 underline underline-offset-4" on:click={() => triggerSearch(false)}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
+                <button class="min-h-11 underline underline-offset-4" on:click={allWithdrawals}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
             </div>
         {/if}
         <!-- Free-text client search across the rows the load returned:

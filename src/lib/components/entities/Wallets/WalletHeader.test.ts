@@ -41,7 +41,7 @@ describe('wallet header', () => {
     expect(text(html)).toContain('S$15.00 on its way to you');
     expect(text(html)).toContain('S$2.00 in bookings');
     expect(html).toContain('href="/withdrawals?userId=u&amp;inProgress=true"');
-    expect(html).toContain('href="/bookings?userId=u&amp;status=Pending"');
+    expect(html).toContain('href="/bookings?userId=u"');
   });
 
   it('hides both reserve links when zero and keeps the filtered fallback before lookup', () => {
@@ -75,10 +75,10 @@ describe('wallet header, read-only (staff viewing someone else)', () => {
       showActions: false,
     });
     expect(text(html)).toContain('Balance S$ 5.00');
-    expect(text(html)).toContain('S$25.00 on its way to you');
+    expect(text(html)).toContain('S$25.00 being withdrawn');
     expect(text(html)).toContain('S$2.00 in bookings');
     expect(html).toContain('/withdrawals?userId=other&amp;inProgress=true');
-    expect(html).toContain('/bookings?userId=other&amp;status=Pending');
+    expect(html).toContain('/bookings?userId=other');
     expect(html).not.toContain('data-testid="wallet-topup"');
     expect(html).not.toContain('data-testid="wallet-withdraw"');
   });

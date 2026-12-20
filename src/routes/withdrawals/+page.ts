@@ -3,7 +3,11 @@ import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
 import { NewApi } from '../../store';
 import { toResult } from '$lib/utility';
 import { loadError } from '$lib/i18n';
-import { WITHDRAWAL_FETCH_LIMIT, WITHDRAWAL_FETCH_PAGE } from '$lib/components/entities/Withdrawals/withdrawal-list';
+import {
+  mergeWithdrawals,
+  WITHDRAWAL_FETCH_LIMIT,
+  WITHDRAWAL_FETCH_PAGE,
+} from '$lib/components/entities/Withdrawals/withdrawal-list';
 import { withdrawalFiltersFromUrl } from '$lib/components/entities/Withdrawals/withdrawal-export';
 import { OPEN_WITHDRAWAL_STATUSES } from '$lib/components/entities/Wallets/wallet-home';
 import type { PageLoad } from './$types';
@@ -57,6 +61,6 @@ export const load = (async ({
     }
   }
   return {
-    result: r,
+    result: r[0] === 'ok' && inProgress ? ['ok', mergeWithdrawals(r[1]).slice(0, WITHDRAWAL_FETCH_LIMIT)] : r,
   };
 }) satisfies PageLoad;

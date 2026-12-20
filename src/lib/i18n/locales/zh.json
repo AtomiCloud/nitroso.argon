@@ -1409,7 +1409,8 @@
       "withdraw": "提款",
       "outgoing": "{amount} 正在转给您",
       "inProgress": "进行中的提现",
-      "allWithdrawals": "全部提现"
+      "allWithdrawals": "全部提现",
+      "outgoingStaff": "{amount} 正在提现"
     },
     "topup": {
       "title": "钱包充值",

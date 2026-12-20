@@ -4,7 +4,7 @@ import {
   walletTotals,
   withdrawalsHref,
   openWithdrawalsHref,
-  pendingBookingsHref,
+  bookingsHref,
   loadOpenWithdrawals,
   OPEN_WITHDRAWAL_STATUSES,
 } from './wallet-home';
@@ -39,7 +39,9 @@ describe('wallet destinations', () => {
     for (const rows of [null, [], [{ id: 'one' }, { id: 'two' }]])
       expect(openWithdrawalsHref('u&1', rows)).toBe('/withdrawals?userId=u%261&inProgress=true');
     expect(openWithdrawalsHref(null, null)).toBe('/withdrawals?inProgress=true');
-    expect(pendingBookingsHref('u&1')).toBe('/bookings?userId=u%261&status=Pending');
+    // Buying bookings still reserve funds; a Pending-only filter would hide them.
+    expect(bookingsHref('u&1')).toBe('/bookings?userId=u%261');
+    expect(bookingsHref(null)).toBe('/bookings');
   });
   it('counts across every open status, not just the most recent or pending withdrawal', async () => {
     const request = vi.fn(async (_version, query) => ({

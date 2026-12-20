@@ -66,7 +66,7 @@
                                     <div class="flex gap-8 justify-between items-center flex-wrap">
 
                                         <div class="w-full">
-                                            <WalletHeader {wallet} userId={wallet.userId} showActions={false}/>
+                                            <WalletHeader {wallet} userId={wallet.userId} showActions={false} resolveSingleWithdrawal={false}/>
                                         </div>
                                         <Button href="/wallets/{wallet.id}"
                                                 class="max-w-80 lg:max-w-40 w-full">

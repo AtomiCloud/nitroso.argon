@@ -1409,7 +1409,8 @@
       "withdraw": "Keluarkan",
       "outgoing": "{amount} sedang dihantar kepada anda",
       "inProgress": "Pengeluaran sedang diproses",
-      "allWithdrawals": "Semua pengeluaran"
+      "allWithdrawals": "Semua pengeluaran",
+      "outgoingStaff": "{amount} sedang dikeluarkan"
     },
     "topup": {
       "title": "Tambah nilai dompet",
