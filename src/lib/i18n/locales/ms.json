@@ -1426,6 +1426,13 @@
       "label": "Papan kekunci jumlah",
       "backspace": "Padam digit terakhir",
       "decimal": "Titik perpuluhan"
+    },
+    "adminTools": {
+      "title": "Alat pentadbir",
+      "userId": "ID pengguna",
+      "copy": "Salin ID pengguna",
+      "copied": "Disalin",
+      "copyFailed": "Tidak dapat menyalin ID pengguna"
     }
   },
   "partners": {
