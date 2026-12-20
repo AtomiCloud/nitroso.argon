@@ -1105,6 +1105,19 @@ export interface PassengerRes {
   user: UserPrincipalRes;
 }
 
+/**
+ * HAND-ADDED (zinc Payment:MinDepositAmount PR) pending swagger regeneration —
+ * GET Payment/limits: the top-up limits in effect.
+ */
+export interface PaymentLimitsRes {
+  /**
+   * Payment:MinDepositAmount (SGD): the smallest top-up the server accepts (default 5.00, staging lower)
+   * @format double
+   */
+  minDepositAmount: number;
+  currency: string;
+}
+
 export interface PaymentPrincipalRes {
   /** @format uuid */
   id: string;
