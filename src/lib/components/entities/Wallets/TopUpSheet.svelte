@@ -23,7 +23,7 @@
     import {api} from "../../../../store";
     import {config} from "../../../../config/client";
     import AmountKeypad from "./keypad/AmountKeypad.svelte";
-    import {TOPUP_CHIPS, TOPUP_MAX, TOPUP_MIN, checkAmount, formatSgd, textToCents} from "./keypad/amount";
+    import {TOPUP_MAX, TOPUP_MIN, checkAmount, formatSgd, resolveTopUpMin, textToCents, topUpChips} from "./keypad/amount";
 
     export let open = false;
 
@@ -44,12 +44,25 @@
         })
     })
 
+    // The top-up minimum in effect (zinc Payment:MinDepositAmount via GET Payment/limits):
+    // S$5 on production, lower on staging. Until it is read, or if the read fails (an older
+    // zinc has no such endpoint), the S$5 default applies; zinc re-checks every top-up anyway.
+    let minimum = TOPUP_MIN;
+
+    async function loadMinimum() {
+        await toResult(() => $api.vPaymentLimitsList("1.0"), "limits").match({
+            ok: l => { minimum = resolveTopUpMin(l?.minDepositAmount); },
+            err: e => { console.warn("top-up limits unavailable, using the default minimum", e); },
+        });
+    }
+
     async function loadFees() {
         feesLoaded = true;
         const errorMessage = $_('wallets.deposit.feeLoadFailed', { locale: $lang });
         [depositFee, withdrawFee] = await Promise.all([
             loadFee($api, "Deposit", errorMessage),
             loadFee($api, "Withdrawal", errorMessage),
+            loadMinimum(),
         ]);
     }
 
@@ -71,9 +84,9 @@
     $: depositFeeIsZero = depositFee != null && isZeroFee(depositFee);
 
     $: cents = textToCents(value);
-    $: check = checkAmount(cents, {min: TOPUP_MIN, max: TOPUP_MAX});
+    $: check = checkAmount(cents, {min: minimum, max: TOPUP_MAX});
     $: amountText = formatSgd((cents ?? 0) / 100, $lang);
-    $: chips = TOPUP_CHIPS.map(d => ({
+    $: chips = topUpChips(minimum).map(d => ({
         label: formatSgd(d, $lang, {whole: true}),
         cents: d * 100,
         testid: `topup-chip-${d}`,
@@ -133,7 +146,7 @@
         <p slot="hint" class="min-h-5 text-center text-sm {check === 'below_min' || check === 'above_max' ? 'text-destructive' : 'text-muted-foreground'}"
            data-testid="topup-hint" aria-live="polite">
             {#if check === 'below_min'}
-                {$_('wallets.topup.min', { locale: $lang, values: { amount: formatSgd(TOPUP_MIN, $lang) } })}
+                {$_('wallets.topup.min', { locale: $lang, values: { amount: formatSgd(minimum, $lang) } })}
             {:else if check === 'above_max'}
                 {$_('wallets.topup.max', { locale: $lang, values: { amount: formatSgd(TOPUP_MAX, $lang) } })}
             {:else if depDesc != null}
@@ -141,7 +154,7 @@
             {:else if check === 'ok' && depositFeeIsZero}
                 {$_('wallets.topup.noFee', { locale: $lang, values: { amount: amountText } })}
             {:else}
-                {$_('wallets.topup.minHint', { locale: $lang, values: { amount: formatSgd(TOPUP_MIN, $lang) } })}
+                {$_('wallets.topup.minHint', { locale: $lang, values: { amount: formatSgd(minimum, $lang) } })}
             {/if}
         </p>
     </AmountKeypad>

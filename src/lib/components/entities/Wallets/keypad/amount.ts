@@ -21,12 +21,32 @@ export const MAX_WHOLE_DIGITS = 6;
 /** Keypad layout, row by row (3 per row). */
 export const KEYPAD_LAYOUT: readonly KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'backspace'];
 
-/** Top up: zinc's PaymentValidator minimum. */
+/**
+ * Top up: zinc's default minimum (Payment:MinDepositAmount, 5.00). zinc sends the minimum in effect on
+ * GET Payment/limits (staging lowers it so live tests cost cents); this is only the fallback for an older
+ * zinc or a failed read. zinc re-checks every top-up, so a stale hint costs a clean rejection, never money.
+ */
 export const TOPUP_MIN = 5;
 /** Top up: one place for the upper limit (placeholder until the owner sets the real one). */
 export const TOPUP_MAX = 2000;
 /** Top up quick amounts (set, never add). */
 export const TOPUP_CHIPS: readonly number[] = [10, 20, 50, 100];
+/** Top up quick amounts when the server minimum is below S$5 (staging: cheap live tests). */
+export const TOPUP_CHIPS_SMALL: readonly number[] = [1, 2, 5, 10];
+
+/** The server's top-up minimum when it sent a sane one (finite, > 0, whole cents), else the S$5 default. */
+export function resolveTopUpMin(fromApi: number | null | undefined): number {
+  return typeof fromApi === 'number' && Number.isFinite(fromApi) && fromApi > 0 ? toCents(fromApi) / 100 : TOPUP_MIN;
+}
+
+/**
+ * The quick amounts for a minimum: the usual 10/20/50/100 at the S$5 default or above (production),
+ * 1/2/5/10 below it (staging), never a chip under the minimum.
+ */
+export function topUpChips(min: number): readonly number[] {
+  const set = min < TOPUP_MIN ? TOPUP_CHIPS_SMALL : TOPUP_CHIPS;
+  return set.filter(c => toCents(c) >= toCents(min));
+}
 
 /**
  * Apply one key to the typed text. Invalid presses return the text unchanged:
