@@ -10,7 +10,8 @@
     import {problem} from "../../../store";
     import Loader from "$lib/components/complex/loader.svelte";
     import {page} from "$app/stores";
-    import Wallet from "$lib/components/entities/Wallets/Wallet.svelte";
+    import WalletHeader from "$lib/components/entities/Wallets/WalletHeader.svelte";
+    import AdminWalletTools from "$lib/components/entities/Wallets/AdminWalletTools.svelte";
     import WalletHome from "$lib/components/entities/Wallets/WalletHome.svelte";
     import type {PageData} from "./$types";
     import {_} from "svelte-i18n";
@@ -33,6 +34,7 @@
             }
         }) satisfies Promise<WalletRes>)
     const session: any = $page.data.session;
+    const isAdmin: boolean = session?.roles?.includes("admin") ?? false;
     // the signed-in person looking at their own wallet gets the wallet home (balance, Top up, Withdraw)
     const isOwn = (w: WalletRes): boolean => w.user?.id != null && w.user.id === $page.data.user?.principal?.id;
 </script>
@@ -53,18 +55,16 @@
             {#await wallet}
                 <Loader/>
             {:then w}
-                <div class="flex flex-col gap-4">
+                <div class="flex w-full max-w-lg flex-col gap-4">
                     {#if isOwn(w)}
-                        <div class="w-full max-w-lg">
-                            <WalletHome wallet={w.principal} userId={w.user.id}/>
-                        </div>
+                        <!-- one's own wallet: the wallet home (balance, Top up, Withdraw) -->
+                        <WalletHome wallet={w.principal} userId={w.user.id}/>
+                    {:else}
+                        <!-- someone else's wallet (staff): their balance, read-only: no Top up / Withdraw for them -->
+                        <WalletHeader wallet={w.principal} showActions={false}/>
                     {/if}
-                    {#if !isOwn(w) || session?.roles?.includes("admin")}
-                        <Wallet
-                                user={w.user}
-                                wallet={w.principal}
-                                admin={session?.roles?.includes("admin")}
-                        />
+                    {#if isAdmin}
+                        <AdminWalletTools user={w.user} open={!isOwn(w)}/>
                     {/if}
                 </div>
             {/await}

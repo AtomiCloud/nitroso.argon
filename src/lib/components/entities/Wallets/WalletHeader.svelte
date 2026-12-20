@@ -16,6 +16,8 @@
     export let wallet: Pick<WalletPrincipalRes, 'usable' | 'withdrawReserve' | 'bookingReserve'>;
     /** where Withdraw goes when no sheet handles it (an href); otherwise fires `withdraw` */
     export let withdrawHref: string | null = null;
+    /** false: read-only header (an admin looking at someone else's wallet): no Top up / Withdraw */
+    export let showActions = true;
 
     const dispatch = createEventDispatcher<{ topup: void; withdraw: void }>();
 
@@ -53,6 +55,7 @@
             {/if}
         </dl>
 
+        {#if showActions}
         <div class="mt-4 grid grid-cols-2 gap-2.5">
             <button type="button"
                     class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-[#0f172a] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
@@ -78,5 +81,6 @@
                 </button>
             {/if}
         </div>
+        {/if}
     </div>
 </section>

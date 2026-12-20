@@ -50,3 +50,12 @@ describe('wallet header', () => {
     }
   });
 });
+
+describe('wallet header, read-only (staff viewing someone else)', () => {
+  it('shows the balance but no Top up / Withdraw', () => {
+    const html = render({ wallet: { usable: 5, withdrawReserve: 0, bookingReserve: 0 }, showActions: false });
+    expect(text(html)).toContain('S$ 5.00');
+    expect(html).not.toContain('data-testid="wallet-topup"');
+    expect(html).not.toContain('data-testid="wallet-withdraw"');
+  });
+});

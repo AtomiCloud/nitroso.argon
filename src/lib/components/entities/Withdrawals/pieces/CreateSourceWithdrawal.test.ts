@@ -18,6 +18,7 @@ import {
   samplePrincipal,
   sampleWithdrawal,
   SOURCE_REF,
+  sourcesOf,
 } from '$lib/api/pieces-mock/fixtures';
 import { computeSourceQuote, problemBody } from '$lib/api/pieces-mock/server';
 
@@ -234,12 +235,15 @@ describe('source rows', () => {
     await open();
     const visa = row(VISA)!;
     expect(visa.textContent).toContain(`Visa ending 4242`);
-    expect(visa.textContent).toContain(`up to ${sgd(30)} · refund to this card`);
-    expect(visa.textContent).toContain('Card refunds possible until');
-    expect(visa.textContent).toContain('after that it moves to PayNow');
+    // an older zinc sends no count and no dates: the line is built from what exists, never "undefined"
+    expect(visa.textContent).toContain(sgd(30));
+    expect(visa.textContent).toContain('Card refund until 27 Mar 2027, then PayNow');
+    expect(visa.textContent).not.toMatch(/undefined|null|NaN/);
     expect(row('paynow')!.textContent).toContain(`PayNow`);
-    expect(row('paynow')!.textContent).toContain(`up to ${sgd(26)} · to your bank`);
-    expect(text()).toContain('Card money goes back to the card it came from');
+    expect(row('paynow')!.textContent).toContain(sgd(26));
+    expect(row('paynow')!.textContent).toContain('Paid to your bank');
+    expect(text()).toContain('Card money goes back to the card it came from.');
+    expect(text()).not.toContain('after that it moves to PayNow');
     expect(text()).not.toMatch(/promo/i);
   });
 
@@ -670,7 +674,20 @@ describe('wallet redesign B: the withdraw sheet', () => {
         s.key === VISA ? { ...s, firstTopUpAt: '2026-12-19T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' } : s,
       ),
     });
-    expect(row(VISA)!.textContent).toContain(`from top-ups on 19 Dec · up to ${sgd(30)}`);
+    expect(row(VISA)!.textContent).toContain('19 Dec · card refund until 27 Mar 2027, then PayNow');
+    expect(row(VISA)!.textContent).toContain(sgd(30));
+  });
+
+  it('a range of top-up days reads "17–19 Dec", with the count', async () => {
+    await open({
+      ...LISTING,
+      sources: LISTING.sources.map(s =>
+        s.key === VISA
+          ? { ...s, topUpCount: 3, firstTopUpAt: '2026-12-17T02:00:00Z', lastTopUpAt: '2026-12-19T05:00:00Z' }
+          : s,
+      ),
+    });
+    expect(row(VISA)!.textContent).toContain('3 top-ups · 17–19 Dec · card refund until 27 Mar 2027, then PayNow');
   });
 
   it('choosing a box shows it with Change, the keypad and S$10/20/50/Max chips (above-the-box chips off)', async () => {
@@ -749,5 +766,92 @@ describe('wallet redesign B: a lost or refused create is always explained in the
     document.querySelector<HTMLButtonElement>('[data-testid="source-summary"]')!.click();
     await settle();
     expect(document.activeElement?.getAttribute('data-testid')).toBe(`source-${VISA}`);
+  });
+});
+
+describe('amount first: the withdraw boxes', () => {
+  const WALLET = sourcesOf(SCENARIOS.wallet);
+  const WKEY = 'wallet:googlepay:visa';
+
+  it('Google Pay payments are ONE box (not one per device token), the amount is the biggest thing in it', async () => {
+    await open(WALLET);
+    const boxes = [...document.querySelectorAll('[role="radio"]')];
+    // the wallet source, the plain Visa 4242 card and PayNow: three boxes, never one per token
+    expect(boxes).toHaveLength(3);
+    const wallet = row(WKEY)!;
+    expect(wallet.textContent).toContain('Visa via Google Pay');
+    expect(wallet.textContent).toContain(sgd(15));
+    expect(wallet.textContent).toContain('3 top-ups · 19 Dec · card refund until 14 Jun 2027, then PayNow');
+    for (const last4 of ['2267', '1041', '2246']) expect(text()).not.toContain(last4);
+    // a grouped wallet box says where each refund goes; a plain card and PayNow do not
+    const note = 'Refunds go back to the card used for each payment';
+    expect(wallet.textContent).toContain(note);
+    expect(row('card:visa-4242')!.textContent).not.toContain(note);
+    expect(row('paynow')!.textContent).not.toContain(note);
+    expect(text()).not.toMatch(/undefined|null|NaN/);
+    // the plain card keeps its "ending" label
+    expect(row('card:visa-4242')!.textContent).toContain('Visa ending 4242');
+    // the amount is the only big text in the box and comes first
+    const amount = document.querySelector<HTMLElement>(`[data-testid="source-amount-${WKEY}"]`)!;
+    expect(amount.textContent).toBe(sgd(15));
+    expect(amount.className).toMatch(/text-2xl/);
+    expect(amount.className).toMatch(/font-semibold/);
+    const bigText = [...wallet.querySelectorAll<HTMLElement>('*')].filter(e => /text-(2|3|4)xl/.test(e.className));
+    expect(bigText).toEqual([amount]);
+    const firstText = [...wallet.querySelectorAll<HTMLElement>('span')].find(e => e.textContent?.trim());
+    expect(firstText === amount || firstText!.contains(amount)).toBe(true);
+    // the name is medium, the rest one small muted line
+    expect(document.querySelector(`[data-testid="source-name-${WKEY}"]`)!.className).toMatch(/text-sm/);
+    expect(document.querySelector(`[data-testid="source-sub-${WKEY}"]`)!.className).toMatch(
+      /text-xs.*text-muted-foreground/,
+    );
+  });
+
+  it('Apple Pay reads "Visa via Apple Pay"', async () => {
+    await open({
+      ...WALLET,
+      sources: WALLET.sources.map(s => (s.key === WKEY ? { ...s, via: 'applepay', topUpCount: 1 } : s)),
+    });
+    expect(row(WKEY)!.textContent).toContain('Visa via Apple Pay');
+    expect(row(WKEY)!.textContent).toContain('1 top-up ·');
+  });
+
+  it('older zinc (no via / count / dates) still renders the wallet-less listing; PayNow keeps a short line', async () => {
+    const old: WithdrawalSourcesRes = {
+      ...WALLET,
+      sources: WALLET.sources.map(s => {
+        const { via, topUpCount, afterAvailableUntil, firstTopUpAt, lastTopUpAt, ...rest } = s;
+        void [via, topUpCount, afterAvailableUntil, firstTopUpAt, lastTopUpAt];
+        return rest;
+      }),
+    };
+    await open(old);
+    expect(row('card:visa-4242')!.textContent).toContain('Card refund until');
+    expect(row('paynow')!.textContent).toContain('Paid to your bank');
+    expect(text()).not.toMatch(/undefined|null|NaN/);
+  });
+
+  it('choosing the wallet box shows its name with the available amount, and the confirm names it too', async () => {
+    mocks.quote = fn((_v: unknown, body: unknown) => {
+      const b = body as { source: string; amount: number };
+      const r = computeSourceQuote({
+        pieces: [...SCENARIOS.wallet.pieces],
+        feeSpec: FEE_SPEC,
+        source: b.source,
+        amount: b.amount,
+        verified: true,
+        salt: '',
+      });
+      if (!('quote' in r)) throw new Error(r.problem);
+      return ok(r.quote);
+    });
+    await open(WALLET);
+    await choose(WKEY);
+    const summary = document.querySelector('[data-testid="source-summary"]')!;
+    expect(summary.textContent).toContain('Visa via Google Pay');
+    expect(summary.textContent).toContain(`up to ${sgd(15)}`);
+    await type(amountInput(), '5');
+    await settleQuote();
+    expect(confirmButton().textContent).toContain('to Visa via Google Pay');
   });
 });

@@ -1426,6 +1426,13 @@
       "label": "Papan kekunci jumlah",
       "backspace": "Padam digit terakhir",
       "decimal": "Titik perpuluhan"
+    },
+    "adminTools": {
+      "title": "Alat pentadbir",
+      "userId": "ID pengguna",
+      "copy": "Salin ID pengguna",
+      "copied": "Disalin",
+      "copyFailed": "Tidak dapat menyalin ID pengguna"
     }
   },
   "partners": {
@@ -2298,7 +2305,6 @@
       "pick": "Ke mana wang anda pergi",
       "cardRow": "{card}: sehingga {amount} dikembalikan ke kad ini",
       "payNowRow": "Sehingga {amount} melalui PayNow",
-      "cardUntil": "Bayaran balik ke kad boleh dibuat sehingga {date}, selepas itu ia beralih ke PayNow",
       "emptyCard": "Tiada baki untuk dibayar balik ke kad ini sekarang",
       "emptyPayNow": "Tiada apa untuk dikeluarkan melalui PayNow sekarang",
       "exceedsAvailable": "Jumlah itu melebihi yang tersedia di sini",
@@ -2428,13 +2434,16 @@
       "title": "Keluarkan",
       "pickTitle": "Keluarkan daripada",
       "explainer": "Wang daripada kad dikembalikan ke kad asalnya. Selebihnya dihantar melalui PayNow.",
+      "boxesExplainer": "Wang kad dikembalikan ke kad asalnya.",
+      "cardVia": "{brand} melalui {wallet}",
+      "topUps": "{count, plural, one {# tambah nilai} other {# tambah nilai}}",
+      "refundUntil": "bayaran balik ke kad sehingga {date}, kemudian PayNow",
+      "walletRefundNote": "Bayaran balik dikembalikan ke kad yang digunakan bagi setiap pembayaran",
       "cardName": "{brand} berakhir {last4}",
       "payNow": "PayNow",
       "upTo": "sehingga {amount}",
-      "toBank": "ke akaun bank anda",
-      "toCard": "bayaran balik ke kad ini",
-      "topUpsOn": "daripada tambah nilai pada {date}",
-      "topUpsBetween": "daripada tambah nilai {from} – {to}",
+      "toBank": "Dibayar ke akaun bank anda",
+      "toCard": "Bayaran balik ke kad ini",
       "continue": "Teruskan",
       "change": "Tukar",
       "changeLabel": "Mengeluarkan daripada {source}. Tukar ke mana wang dihantar",

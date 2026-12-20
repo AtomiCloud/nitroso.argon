@@ -42,7 +42,7 @@
     } from "./sources";
     import UnresolvedCreate from "./UnresolvedCreate.svelte";
     import QuotePanel from "./QuotePanel.svelte";
-    import {quoteCard, sameSgDay, sourceBoxes, withdrawChips, type SourceBox} from "./sheet";
+    import {boxMuted, boxTitle, quoteCard, sourceBoxes, withdrawChips, type SourceBox, type Translate} from "./sheet";
     import {quoteView} from "./quote";
 
     export let initial: WithdrawalSourcesRes;
@@ -152,26 +152,25 @@
     // "Refund S$9.60 to Visa ending 0008" (what lands on the card). Both figures come from the quote.
     function confirmLabel(a: ReturnType<typeof confirmAction>, q: WithdrawalQuoteRes, locale: typeof $lang): string {
         if (a.rail === 'paynow') return $_('withdrawals.sheet.confirmPayNow', {locale, values: {amount: formatSgd(a.gross, locale)}});
-        return $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: cardName(quoteCard(q), locale)}});
+        const src = q.source as {key?: string} | null | undefined;
+        const named = boxes.find(b => b.key === src?.key);
+        return $_('withdrawals.sheet.confirmCard', {locale, values: {amount: formatSgd(a.net, locale), card: named ? boxName(named, locale) : cardName(quoteCard(q), locale)}});
     }
     function cardName(c: {brand: string; last4: string}, locale: typeof $lang): string {
         if (!c.last4) return c.brand || $_(CARD_UNKNOWN_KEY, {locale});
         return $_('withdrawals.sheet.cardName', {locale, values: {brand: c.brand || $_(CARD_UNKNOWN_KEY, {locale}), last4: c.last4}});
     }
 
-    // box labels: "Visa ending 0008" / "from top-ups on 19 Dec · up to S$30.00"; "PayNow" / "up to S$120.00 · to your bank"
+    // box labels: the amount is the hero; "Visa via Google Pay" / "Visa ending 0008" / "PayNow" is the name; one muted line
+    const tr = (locale: typeof $lang): Translate => (key, values) => $_(key, {locale, values});
     function boxName(b: SourceBox, locale: typeof $lang): string {
-        return b.kind === 'paynow' ? $_('withdrawals.sheet.payNow', {locale}) : cardName(b, locale);
+        return boxTitle(b, tr(locale));
     }
-    function boxSub(b: SourceBox, locale: typeof $lang): string {
-        const upTo = $_('withdrawals.sheet.upTo', {locale, values: {amount: formatSgd(b.available, locale)}});
-        if (b.kind === 'paynow') return `${upTo} · ${$_('withdrawals.sheet.toBank', {locale})}`;
-        const day = (v: string) => formatDate(v, locale, {dateStyle: undefined, day: 'numeric', month: 'short'});
-        if (!b.firstTopUpAt || !b.lastTopUpAt) return `${upTo} · ${$_('withdrawals.sheet.toCard', {locale})}`;
-        const when = sameSgDay(b.firstTopUpAt, b.lastTopUpAt)
-            ? $_('withdrawals.sheet.topUpsOn', {locale, values: {date: day(b.lastTopUpAt)}})
-            : $_('withdrawals.sheet.topUpsBetween', {locale, values: {from: day(b.firstTopUpAt), to: day(b.lastTopUpAt)}});
-        return `${when} · ${upTo}`;
+    function boxMutedLine(b: SourceBox, locale: typeof $lang): string {
+        return boxMuted(b, tr(locale), locale);
+    }
+    function boxUpTo(b: SourceBox, locale: typeof $lang): string {
+        return $_('withdrawals.sheet.upTo', {locale, values: {amount: formatSgd(b.available, locale)}});
     }
     // S$10 / 20 / 50 (off above what the box has) and Max = the whole box
     $: chips = row ? withdrawChips(row.availableCents).map(c => ({
@@ -401,7 +400,7 @@
         <!-- nothing can be picked until a fresh, valid listing is in -->
     {:else if picking || !row}
         <!-- "Withdraw from": one box per card the customer paid with, then PayNow -->
-        <p class="text-sm text-muted-foreground" data-testid="sources-explainer">{$_('withdrawals.sheet.explainer', {locale: $lang})}</p>
+        <p class="text-sm text-muted-foreground" data-testid="sources-explainer">{$_('withdrawals.sheet.boxesExplainer', {locale: $lang})}</p>
         {#if !anyAvailable}
             <p class="text-sm" data-testid="sources-none">{$_('withdrawals.pieces.none', {locale: $lang})}</p>
         {/if}
@@ -409,7 +408,7 @@
             {#each boxes as b (b.key)}
                 <button type="button" role="radio" aria-checked={selected === b.key} disabled={b.disabled || !editable}
                         data-testid="source-{b.key}"
-                        class="flex min-h-16 w-full items-center gap-3 rounded-2xl border-[1.5px] p-3 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {b.disabled
+                        class="flex min-h-20 w-full items-center gap-3 rounded-2xl border-[1.5px] p-3 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring {b.disabled
                             ? 'cursor-not-allowed border-dashed border-border bg-muted/40 text-muted-foreground'
                             : selected === b.key ? 'border-primary ring-1 ring-primary' : 'border-border hover:bg-muted/60'}"
                         on:click={() => choose(b.key)}>
@@ -417,17 +416,16 @@
                         {#if b.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="font-semibold">{boxName(b, $lang)}</span>
+                        <span class="text-2xl font-semibold leading-tight tabular-nums {b.disabled ? 'text-muted-foreground' : ''}" data-testid="source-amount-{b.key}">{formatSgd(b.available, $lang)}</span>
+                        <span class="text-sm font-medium" data-testid="source-name-{b.key}">{boxName(b, $lang)}</span>
                         {#if b.disabled}
                             <span class="text-xs text-amber-700 dark:text-amber-400" data-testid="source-disabled-{b.key}">
                                 {$_(b.kind === 'card' ? 'withdrawals.sources.emptyCard' : 'withdrawals.sources.emptyPayNow', {locale: $lang})}
                             </span>
                         {:else}
-                            <span class="text-xs text-muted-foreground" data-testid="source-sub-{b.key}">{boxSub(b, $lang)}</span>
-                            {#if b.availableUntil}
-                                <span class="text-xs text-muted-foreground" data-testid="source-until-{b.key}">
-                                    {$_('withdrawals.sources.cardUntil', {locale: $lang, values: {date: formatDate(b.availableUntil, $lang)}})}
-                                </span>
+                            <span class="text-xs text-muted-foreground" data-testid="source-sub-{b.key}">{boxMutedLine(b, $lang)}</span>
+                            {#if b.via}
+                                <span class="text-xs text-muted-foreground" data-testid="source-wallet-note-{b.key}">{$_('withdrawals.sheet.walletRefundNote', {locale: $lang})}</span>
                             {/if}
                         {/if}
                     </span>
@@ -458,8 +456,8 @@
                 {#if row.kind === 'card'}<CreditCard class="h-5 w-5"/>{:else}<Landmark class="h-5 w-5"/>{/if}
             </span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span class="font-semibold">{box ? boxName(box, $lang) : ''}</span>
-                <span class="text-xs text-muted-foreground">{box ? boxSub(box, $lang) : ''}</span>
+                <span class="text-sm font-semibold">{box ? boxName(box, $lang) : ''}</span>
+                <span class="text-xs text-muted-foreground">{box ? boxUpTo(box, $lang) : ''}</span>
             </span>
             {#if rows.length > 1}
                 <span class="flex shrink-0 items-center gap-1 text-sm font-semibold text-muted-foreground">

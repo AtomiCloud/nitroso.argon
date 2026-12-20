@@ -7,7 +7,8 @@
     import {problem} from "../../../store";
 
     import Loader from "$lib/components/complex/loader.svelte";
-    import Wallet from "$lib/components/entities/Wallets/Wallet.svelte";
+    import WalletHeader from "$lib/components/entities/Wallets/WalletHeader.svelte";
+    import AdminWalletTools from "$lib/components/entities/Wallets/AdminWalletTools.svelte";
     import UserPayments from "$lib/components/entities/Payments/UserPayments.svelte";
     import type {PageData} from "./$types";
     import {page} from "$app/stores";
@@ -371,11 +372,12 @@
                         </Dialog.Root>
                     {/if}
 
-                    <Wallet
-                            user={u.principal}
-                            wallet={u.wallet}
-                            admin={session?.roles?.includes("admin")}
-                    />
+                    <div class="flex w-full max-w-lg flex-col gap-4">
+                        <WalletHeader wallet={u.wallet} showActions={false}/>
+                        {#if session?.roles?.includes("admin")}
+                            <AdminWalletTools user={u.principal} open={true}/>
+                        {/if}
+                    </div>
 
                     {#if session?.roles?.includes("admin")}
                         <UserPayments walletId={u.wallet.id}/>

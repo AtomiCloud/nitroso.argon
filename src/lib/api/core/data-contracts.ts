@@ -1628,7 +1628,8 @@ export type BlockedReason =
 
 export interface PieceCardRes {
   brand: string;
-  last4: string;
+  /** null for a Google Pay / Apple Pay source: its payments carry different device-token last4s */
+  last4: string | null;
 }
 
 export interface WithdrawalFeeSpecRes {
@@ -1972,7 +1973,7 @@ export interface AdminWalletPiecesRes {
 export type WithdrawalSourceKind = 'card' | 'paynow';
 
 export interface WithdrawalSourceRes {
-  /** `card:<fingerprint>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `paynow` */
+  /** `card:<fingerprint>` | `wallet:<googlepay|applepay>:<brand>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `paynow` (opaque to argon) */
   key: string;
   kind: WithdrawalSourceKind;
   /** card sources only */
@@ -1988,6 +1989,15 @@ export interface WithdrawalSourceRes {
   firstTopUpAt?: string | null;
   /** @format date-time — card sources: latest top-up still in this source (zinc #122); null for PayNow / older zinc */
   lastTopUpAt?: string | null;
+  /**
+   * card sources: "googlepay" | "applepay" when the money came through a wallet (one source for every
+   * payment, its device tokens carry their own last4); null for a plain card. Absent on older zinc.
+   */
+  via?: string | null;
+  /** @format int32 — card sources: how many top-ups hold this source's money; null for PayNow / absent on older zinc */
+  topUpCount?: number | null;
+  /** card sources: where the money goes after `availableUntil` ("paynow"); absent on older zinc */
+  afterAvailableUntil?: string | null;
 }
 
 export interface WithdrawalSourcesRes {
