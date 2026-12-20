@@ -138,6 +138,12 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     );
   });
 
+  it('forwards the Pacific viewer zone to both the top-up range and refund deadline', () => {
+    expect(boxMuted(boxOf(wallet())[0], t, 'en', 'America/Los_Angeles')).toBe(
+      '3 top-ups 18–19 Dec card refund until 13 Jun 2027, then PayNow',
+    );
+  });
+
   it('older zinc (no via / count / dates): builds the line from what exists, never "undefined"', () => {
     const old = boxOf(listing({ availableUntil: '2027-03-27T09:30:00Z' }))[0];
     expect(boxMuted(old, t, 'en', 'Asia/Singapore')).toBe('Card refund until 27 Mar 2027, then PayNow');

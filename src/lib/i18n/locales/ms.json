@@ -3138,7 +3138,7 @@
   },
   "audit": {
     "title": "Jejak audit",
-    "intro": "Setiap tindakan pentadbir dan automasi yang menggerakkan atau melabel semula wang, terbaharu dahulu. Rekod tidak boleh diubah atau dipadam. Masa ialah waktu Singapura.",
+    "intro": "Setiap tindakan pentadbir dan automasi yang menggerakkan atau melabel semula wang, terbaharu dahulu. Rekod tidak boleh diubah atau dipadam. Masa dipaparkan mengikut zon waktu anda.",
     "loadError": "Tidak dapat memuatkan jejak audit.",
     "reload": "Muat semula",
     "loading": "Memuatkan…",

@@ -123,6 +123,12 @@ describe('filters', () => {
     expect(q.to).toBeUndefined();
     expect(buildQuery(EMPTY_FILTERS, 'Asia/Singapore', 0).cursor).toBe(0);
   });
+  it('the withdrawal activity first page uses its custom limit without a cursor', () => {
+    expect(buildQuery({ ...EMPTY_FILTERS, withdrawalId: 'withdrawal-1' }, 'America/Los_Angeles', null, 20)).toEqual({
+      withdrawalId: 'withdrawal-1',
+      limit: 20,
+    });
+  });
   it('round-trips through the query string and ignores junk', () => {
     const f = { ...EMPTY_FILTERS, group: 'fees' as const, walletId: 'w1', from: '2026-12-01', to: '2026-12-19' };
     expect(filtersFromSearch(new URLSearchParams(filtersToSearch(f)))).toEqual(f);

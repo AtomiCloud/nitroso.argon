@@ -39,7 +39,7 @@
         const my = ++gen;
         const id = withdrawalId;
         error = "";
-        const q = buildQuery({...EMPTY_FILTERS, withdrawalId: id}, null, LIMIT);
+        const q = buildQuery({...EMPTY_FILTERS, withdrawalId: id}, $viewerTz, null, LIMIT);
         const r = await toResult(() => $api.vAdminAuditList("1", q), $_("audit.loadError", {locale: $lang}))
             .match({
                 ok: (p: AdminAuditPageRes) => ({page: p, failure: null as unknown}),

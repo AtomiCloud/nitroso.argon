@@ -3138,7 +3138,7 @@
   },
   "audit": {
     "title": "Audit trail",
-    "intro": "Every admin and automation action that moves or relabels money, newest first. Rows cannot be edited or deleted. Times are Singapore time.",
+    "intro": "Every admin and automation action that moves or relabels money, newest first. Rows cannot be edited or deleted. Times use your time zone.",
     "loadError": "Could not load the audit trail.",
     "reload": "Reload",
     "loading": "Loading…",
