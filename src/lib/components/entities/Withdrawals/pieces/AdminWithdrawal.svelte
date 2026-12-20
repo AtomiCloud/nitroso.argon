@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {provideWaitingObservations} from "../waiting-clock";
+    provideWaitingObservations();
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     /**
@@ -82,7 +84,7 @@
                             <p class="mt-1 {CHOICE_AMOUNT}" data-testid="admin-amount">{formatMoney(p.record.amount, $lang)}</p>
                         </div>
                         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold {PILL[tone]}" data-testid="status-pill" data-tone={tone}>
-                            {#if live}<span class="h-2 w-2 animate-pulse rounded-full bg-current" aria-hidden="true"></span>{/if}
+                            {#if live}<span class="h-2 w-2 rounded-full bg-current" aria-hidden="true"></span>{/if}
                             {$_(`withdrawals.status.${status}`, {locale: $lang})}
                         </span>
                     </div>

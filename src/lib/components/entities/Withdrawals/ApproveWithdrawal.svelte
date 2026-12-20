@@ -10,7 +10,7 @@
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
-    import type {FeeRes, WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
+    import type {FeeRes, WithdrawalPrincipalRes, WithdrawalRefundRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
@@ -23,6 +23,7 @@
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
+    export let refunds: WithdrawalRefundRes[] = [];
 
     let dialogOpen = false;
 
@@ -210,7 +211,7 @@
     </Dialog.Trigger>
     <Dialog.Content>
         {#if needsStatusRefresh && notice}
-            <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
+            <ApprovalNotice {notice} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
         {/if}
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.approve.title', { locale: $lang })}</Dialog.Title>
@@ -280,5 +281,5 @@
     </Dialog.Content>
 </Dialog.Root>
 {#if !dialogOpen && needsStatusRefresh && notice}
-    <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
+    <ApprovalNotice {notice} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
 {/if}

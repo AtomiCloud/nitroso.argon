@@ -1,3 +1,4 @@
+import { CARD_REFUND_MAX_DAYS } from './waiting';
 import { z } from 'zod';
 import { formatSgd, formatStandalone, type SupportedLocale } from '$lib/i18n';
 import { roundToEvenCents } from '$lib/api/rounding';
@@ -273,13 +274,8 @@ export function shortenId(id: string, head = 10, tail = 4): string {
   return id.length <= head + tail + 1 ? id : `${id.slice(0, head)}…${id.slice(-tail)}`;
 }
 
-/**
- * Card refunds settle on the card network's clock, not ours. Across zinc's
- * history (258 settled refunds) the median is ~5 days and the slowest ~15,
- * so "pending for 3 days" is normal and only past ~15 days is it unusual.
- */
-export const REFUND_TYPICAL_DAYS = 5;
-export const REFUND_SLOW_DAYS = 15;
+// The waiting window is shared with the admin and customer status pages.
+export const REFUND_SLOW_DAYS = CARD_REFUND_MAX_DAYS;
 
 /**
  * Where one refund slice is on its way to the card:
@@ -314,7 +310,7 @@ export function refundProgress(r: WithdrawalRefundRes, now: Date = new Date()): 
   return {
     stage: accepted ? 'accepted' : 'requested',
     daysWaiting,
-    slow: daysWaiting > REFUND_SLOW_DAYS,
+    slow: Number.isFinite(created) && now.getTime() - created > REFUND_SLOW_DAYS * DAY_MS,
   };
 }
 

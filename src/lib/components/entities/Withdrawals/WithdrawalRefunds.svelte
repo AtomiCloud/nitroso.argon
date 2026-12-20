@@ -9,13 +9,14 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {
-        REFUND_SLOW_DAYS,
         REFUND_STATUS_BADGE,
-        REFUND_TYPICAL_DAYS,
         refundProgress,
         shortenId,
         sliceError,
     } from "./withdrawal";
+
+    import WaitingStatus from "./WaitingStatus.svelte";
+    import {refundWaiting} from "./waiting";
 
     // the three steps of a card refund's journey, in order; a step is done
     // when the slice has reached a later one, current when it sits on it
@@ -52,6 +53,7 @@
             {#each refunds as r}
                 {@const lastError = sliceError(r)}
                 {@const progress = refundProgress(r)}
+                {@const wait = refundWaiting(r)}
                 {@const at = STEPS.indexOf(progress.stage === 'failed' ? 'requested' : progress.stage)}
                 <li class="flex flex-col gap-2 py-3">
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -99,9 +101,6 @@
                                     <li class="flex items-center gap-1 {i < STEPS.length - 1 ? 'flex-1' : ''}"
                                         aria-current={i === at ? 'step' : undefined}>
                                         <span class="relative flex h-3 w-3 shrink-0 items-center justify-center">
-                                            {#if i === at}
-                                                <span class="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 motion-safe:animate-ping"></span>
-                                            {/if}
                                             <span class="relative inline-flex h-3 w-3 rounded-full
                                                 {i < at ? 'bg-green-500' : i === at ? 'bg-amber-500' : 'border border-muted-foreground/40 bg-background'}"></span>
                                         </span>
@@ -114,13 +113,7 @@
                                     </li>
                                 {/each}
                             </ol>
-                            <p class={progress.slow ? 'font-medium text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}>
-                                {#if progress.slow}
-                                    {$_(r.acquirerReferenceNumber ? 'withdrawals.refunds.progress.waitingSlow' : 'withdrawals.refunds.progress.waitingSlowNoArn', { locale: $lang, values: { days: progress.daysWaiting } })}
-                                {:else}
-                                    {$_('withdrawals.refunds.progress.waiting', { locale: $lang, values: { days: progress.daysWaiting + 1, typical: REFUND_TYPICAL_DAYS, slow: REFUND_SLOW_DAYS } })}
-                                {/if}
-                            </p>
+                            {#if wait}<WaitingStatus {wait} admin/>{/if}
                             {#if r.acquirerReferenceNumber}
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                                     <span class="text-muted-foreground">{$_('withdrawals.refunds.progress.arn', { locale: $lang })}</span>

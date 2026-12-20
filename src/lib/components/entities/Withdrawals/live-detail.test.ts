@@ -91,7 +91,7 @@ beforeAll(async () => {
   await waitLocale('en');
 });
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   m.detail = vi.fn();
   setVisibility('visible');
 });
@@ -108,7 +108,7 @@ describe('legacy withdrawal detail', () => {
     mount({ withdrawal: legacy('Processing'), admin: false });
     await flush();
     expect(q('live-hint')).not.toBeNull();
-    expect(text()).toContain('Updating automatically');
+    expect(text()).toContain('Usually arrives within a minute');
     const card = document.body.firstElementChild;
     expect(m.detail).not.toHaveBeenCalled();
 
@@ -228,7 +228,7 @@ describe('Approve stays locked; only the words change', () => {
     await flush();
     const n = q('approval-notice');
     expect(n?.getAttribute('data-tone')).toBe('calm');
-    expect(text()).toContain('Sending to the bank');
+    expect(text()).toContain('Usually arrives within a minute');
     expect(text()).not.toContain('Status unknown');
     expect(n?.querySelector('.text-destructive')).toBeNull();
     // still strictly locked: the trigger is disabled and there is no confirm button to press
@@ -256,8 +256,9 @@ describe('Approve stays locked; only the words change', () => {
     expect(text()).toContain('Status unknown');
   });
 
-  it('"Refresh now" is a small link and still re-reads the withdrawal', async () => {
+  it('an unclear outcome keeps the small refresh link and re-reads the withdrawal', async () => {
     const w = piecesProcessing();
+    w.principal.status.status = 'RequireManualIntervention';
     mountApprove(w);
     m.detail.mockResolvedValue({ ok: true, data: w });
     await flush();
@@ -293,7 +294,7 @@ describe('stale reads, refused reads, and the lock', () => {
     expect(q('status-title')?.textContent).toContain('Paid');
   });
 
-  it.each([401, 403, 404])('a %i stops the live updates and offers "Refresh now", which still works', async status => {
+  it.each([401, 403, 404])('a %i stops network polling without prompting early for a PayNow refresh', async status => {
     m.detail.mockRejectedValue(refused(status));
     mount({ withdrawal: legacy('Processing'), admin: false });
     await vi.advanceTimersByTimeAsync(3_000);
@@ -303,21 +304,14 @@ describe('stale reads, refused reads, and the lock', () => {
     // a stalled page is not updating by itself: it must not claim it is
     expect(q('live-hint')).toBeNull();
     expect(text()).not.toContain('Updating automatically');
-    expect(q('live-stalled-hint')?.textContent).toContain("We're checking on it");
-    // the customer's "Refresh now" is a comfortable tap target
-    expect((q('live-refresh') as HTMLButtonElement).className).toContain('min-h-11');
+    expect(q('waiting-hint')?.textContent).toContain('Usually arrives within a minute');
+    expect(q('live-refresh')).toBeNull();
     await vi.advanceTimersByTimeAsync(120_000);
     expect(m.detail).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
-
-    m.detail.mockReset();
-    m.detail.mockResolvedValue({ ok: true, data: legacy('Completed') });
-    (q('live-refresh') as HTMLButtonElement).click();
-    await flush();
-    await flush();
-    expect(q('live-stalled')).toBeNull();
-    expect(q('live-hint')).toBeNull();
-    expect(q('status-title')?.textContent).toContain('Paid');
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(m.detail).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Still not arrived? Contact us');
+    expect(q('live-refresh')).toBeNull();
   });
 
   it('a server error backs off instead of hammering: 3 s, then 6 s, then 12 s', async () => {

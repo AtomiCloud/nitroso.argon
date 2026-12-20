@@ -2396,15 +2396,15 @@
         "rejected": "我们无法发出这笔提款。",
         "cancelled": "这笔提款已取消。",
         "backInWalletUsable": "{amount} 已可再次使用",
-        "sendingToUsually": "转给 {to} · 通常几分钟内到账",
-        "sendingUsually": "通常几分钟内到账",
+        "sendingToUsually": "转账至 {to}。通常会在一分钟内到账",
+        "sendingUsually": "通常会在一分钟内到账",
         "paidBankApp": "您可在银行 App 中看到这笔款项",
         "paidTo": "转给 {to}",
         "detailsNeeded": "请填写您的 PayNow 登记姓名和手机号码。",
         "checking": "我们的团队正在查看，您无需做任何事。",
         "refundTo": "退至 {card}",
         "statement": "银行账单上显示为 AIRWALLEX",
-        "cardDays": "5–10 个工作日 · 银行账单上显示为 AIRWALLEX",
+        "cardDays": "通常需 {min} 至 {max} 天到账，具体取决于银行",
         "cardDaysDone": "可能需要 5–10 个工作日才会显示 · 银行账单上显示为 AIRWALLEX",
         "refundSending": "正在把退款发到您的银行卡",
         "cardRefused": "您的银行没有接受这笔退款",
@@ -2494,6 +2494,17 @@
       "activityEmpty": "暂无记录。",
       "activityMore": "查看完整审计记录",
       "requestedBy": "{name} 提交了申请"
+    },
+    "waiting": {
+      "card": "银行卡退款已发送。通常需 {min} 至 {max} 天到账，具体取决于银行。",
+      "cardAdmin": "银行卡退款已提交至 Airwallex。通常需 {min} 至 {max} 天到账，具体取决于银行。",
+      "payNow": "PayNow 正在转账，通常会在一分钟内到账。",
+      "payNowSlow": "PayNow 已发送。到账时间比平时长，可能需要一天。",
+      "sentOn": "发送日期：{date}",
+      "expectedBy": "预计 {date} 左右到账",
+      "contact": "还未到账？联系我们",
+      "checkAirwallex": "还未到账？请联系 Airwallex 查询",
+      "sent": "已发送"
     }
   },
   "status": {

@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {provideWaitingObservations} from "./waiting-clock";
+    provideWaitingObservations();
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
 
@@ -49,6 +51,9 @@
     // updates in place. A read that was overtaken by an action (or by a newer page load) is thrown away. A fresh,
     // validated read is also judged by the EXISTING approval policy when the Approve lock is waiting for one
     // (rejudgeLockFromPoll): the lock only opens when that policy says another payment is provably safe.
+    import WithdrawalWaiting from "./WithdrawalWaiting.svelte";
+    import {withdrawalWaiting} from "./waiting";
+    $: hasWaiting = withdrawalWaiting(withdrawal).length > 0;
     let stalled = false;
     let refreshingLive = false;
     const poller = createLivePoller<{before: WithdrawalRes; epoch: number; data: unknown}, WithdrawalRes>({
@@ -136,10 +141,12 @@
 {#if stalled && !(isPiecesFlow(withdrawal.principal) && admin)}
     <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
         {$_('withdrawals.approve.liveStalled', { locale: $lang })}
+        {#if !hasWaiting}
         <Button variant="link" size="sm" class="p-0 {admin ? 'h-auto' : 'min-h-11 px-2'}" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
             {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
             {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
         </Button>
+        {/if}
     </div>
 {/if}
 {#if !admin}
@@ -181,7 +188,7 @@
                 </div>
             {/if}
             {#if live}
-                <p class="pb-4 text-sm text-muted-foreground" data-testid="live-hint">{$_('withdrawals.approve.sendingToBank', { locale: $lang })}</p>
+                <div class="pb-4" data-testid="live-hint"><WithdrawalWaiting {withdrawal} admin summary/></div>
             {/if}
             {#if !isCardRefund(withdrawal.principal.record)}
                 <div class="pb-4 flex flex-col gap-3">
@@ -191,7 +198,7 @@
                     </div>
                 </div>
             {/if}
-            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
+            {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal) && (!hasWaiting || withdrawalWaiting(withdrawal).some(w => w.overdue))}
                 <div class="pb-4">
                     <!-- a fallback: the server re-checks by itself and this page updates on its own -->
                     <Button variant="link" size="sm" class="h-auto p-0" on:click={reconcile} disabled={reconciling} data-testid="reconcile-now">
@@ -254,7 +261,7 @@
                     <!-- Approve pays NOW: a PayNow withdrawal is sent through
                          Airwallex the moment the admin confirms the payee name -->
                     {#key withdrawal.principal.id}
-                        <ApproveWithdrawal withdrawal={withdrawal.principal} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
+                        <ApproveWithdrawal withdrawal={withdrawal.principal} refunds={withdrawal.refunds} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
                     {/key}
                     {#if pendingActions}
                         <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>

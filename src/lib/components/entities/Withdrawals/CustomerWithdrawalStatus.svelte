@@ -26,6 +26,17 @@
     import {approvalStateFor, approvalStates, isPiecesFlow, pendingNonPaymentActionsAllowed} from "./approval";
     import {canCancelPieces, needsPayNowDetailsForm} from "./pieces/legs";
 
+    import {createWaitingClock} from "./waiting-clock";
+    import WaitingStatus from "./WaitingStatus.svelte";
+    import {createWaitingObserver} from "./waiting";
+    const clock = createWaitingClock();
+    const now = clock.now;
+    $: clock.active(withdrawal.principal.status.status === 'Processing');
+    const observe = createWaitingObserver(clock.observations);
+    $: waits = observe(withdrawal, $now);
+    $: summaryWaits = [...new Set(waits.map(w => w.rail))].map(rail => waits.find(w => w.rail === rail && w.overdue) ?? waits.find(w => w.rail === rail)!);
+    $: calm = view.outcome === 'inFlight' && waits.length > 0 && !waits.some(w => w.spinning);
+
     export let withdrawal: WithdrawalRes;
     /** the signed-in user: Cancel is the owner's own action */
     export let currentUserId: string | null = null;
@@ -104,7 +115,9 @@
 <div class="flex flex-col gap-6" data-testid="withdrawal-status" data-outcome={view.outcome} data-rail={view.rail}>
     <div class="flex flex-col items-center gap-2 text-center">
         <div class="flex h-16 w-16 items-center justify-center rounded-full {TONE_ICON[view.tone]}" aria-hidden="true">
-            {#if view.live || view.outcome === 'inFlight'}
+            {#if calm}
+                <Clock class="h-7 w-7"/>
+            {:else if view.live || view.outcome === 'inFlight'}
                 <Loader2 class="h-7 w-7 animate-spin motion-reduce:animate-none"/>
             {:else if view.tone === 'ok'}
                 <Check class="h-8 w-8"/>
@@ -124,9 +137,13 @@
             <span class="text-5xl sm:text-6xl" aria-hidden="true">{sgdNumber(view.hero, $lang)}</span>
         </p>
         <h2 class="mt-1 text-lg font-semibold text-foreground" data-testid="status-title">{tr(view.title)}</h2>
-        <p class="min-h-6 text-sm font-medium {LINE_TEXT[view.line]}" role="status" aria-live="polite" data-testid="status-line"
+        <div class="min-h-6 text-sm font-medium {LINE_TEXT[view.line]}" role="status" aria-live="polite" data-testid="status-line"
            data-line={view.line}>
-            {#if view.line === 'live' && stalled}
+            {#if view.outcome === 'inFlight' && waits.length > 0}
+                <div data-testid={stalled ? "waiting-hint" : "live-hint"}>
+                    {#each summaryWaits as wait (wait.id)}<WaitingStatus {wait} dates={false} prompt={false}/>{/each}
+                </div>
+            {:else if view.line === 'live' && stalled}
                 <span data-testid="live-stalled-hint">{$_('withdrawals.timeline.line.stalled', {locale: $lang})}</span>
             {:else if view.line === 'live'}
                 <span class="inline-flex items-center gap-2" data-testid="live-hint">
@@ -136,7 +153,7 @@
             {:else}
                 {$_(`withdrawals.timeline.line.${view.line}`, {locale: $lang})}
             {/if}
-        </p>
+        </div>
     </div>
 
     <ol class="flex flex-col" aria-label={$_('withdrawals.timeline.stepsLabel', {locale: $lang})} data-testid="status-timeline">
@@ -147,6 +164,7 @@
                 {/if}
                 <span class="relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full {MARK[s.state]}" aria-hidden="true">
                     {#if s.state === 'done'}<Check class="h-4 w-4"/>
+                    {:else if s.state === 'now' && (calm || (view.outcome === 'inFlight' && (s.id === 'back' || waits.some(w => w.id === s.id.slice(4) && !w.spinning))))}<Clock class="h-3.5 w-3.5"/>
                     {:else if s.state === 'now'}<Loader2 class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"/>
                     {:else if s.state === 'fail' || s.state === 'stop'}<X class="h-4 w-4"/>
                     {:else if s.state === 'back'}<Wallet class="h-4 w-4"/>
@@ -160,13 +178,17 @@
                     {#if s.at || s.detail}
                         <p class="mt-0.5 break-words text-sm leading-snug text-muted-foreground">
                             {#if s.at}<span class="block"><EventTime value={s.at} reserve={reserveEventTime(formatEventDateTime(s.at, $lang, null))}>{when(s.at)}</EventTime></span>{/if}
-                            {#if s.detail}<span class="block">{tr(s.detail)}</span>{/if}
+                            {#if s.detail && !(view.outcome === 'inFlight' && waits.length > 0 && (s.id === 'back' || s.id === 'sending'))}<span class="block">{tr(s.detail)}</span>{/if}
                         </p>
                     {/if}
                 </div>
             </li>
         {/each}
     </ol>
+
+    {#if view.outcome === 'inFlight' && waits.length > 0 && view.refunds.length === 0}
+        {#each waits as wait (wait.id)}<WaitingStatus {wait} message={false}/>{/each}
+    {/if}
 
     {#if view.refunds.length > 0}
         <section class="flex flex-col gap-2 border-t border-border pt-5" data-testid="status-refunds" aria-labelledby="status-refunds-title">
@@ -175,16 +197,18 @@
             </h3>
             <ul class="flex flex-col gap-3">
                 {#each view.refunds as r (r.id)}
+                    {@const wait = waits.find(w => w.id === r.id)}
                     <li class="flex items-start justify-between gap-3" data-testid="status-refund" data-state={r.state}>
                         <div class="min-w-0 flex-1">
                             <p class="{LINE_AMOUNT} text-foreground">{formatSgd(r.amount, $lang)}</p>
                             <p class="break-words text-sm text-foreground">{cardTitle(r)}{#if r.topUpAt}{" "}<span class="block"><EventTime value={r.topUpAt} reserve={formatEventDate(r.topUpAt, $lang, null)}>{formatEventDate(r.topUpAt, $lang, $viewerTz)}</EventTime></span>{/if}</p>
+                            {#if wait}<div class="mt-2"><WaitingStatus {wait} message={false}/></div>{/if}
                             {#if r.paymentRef}
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.refunds.ref', {locale: $lang, values: {ref: r.paymentRef}})}</p>
                             {/if}
                         </div>
                         <span class="shrink-0 pt-1 text-sm font-semibold {REFUND_TEXT[r.state]}" data-testid="status-refund-state">
-                            {$_(`withdrawals.timeline.refunds.state.${r.state}`, {locale: $lang})}
+                            {$_(wait ? 'withdrawals.waiting.sent' : `withdrawals.timeline.refunds.state.${r.state}`, {locale: $lang})}
                         </span>
                     </li>
                 {/each}

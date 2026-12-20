@@ -109,7 +109,7 @@
         {#if plan.showLiveNotice && onRefreshLive}
             <!-- the notice and live polling of #416, drawn by the same ApprovalNotice that locks Approve -->
             <div data-testid="live-hint" data-lead={plan.primary === 'sending'} class={plan.primary === 'approve' ? 'order-2' : 'order-1'}>
-                <ApprovalNotice notice={SENDING_NOTICE} refreshing={refreshingLive} on:refresh={() => onRefreshLive?.()}/>
+                <ApprovalNotice notice={SENDING_NOTICE} {withdrawal} refreshing={refreshingLive} on:refresh={() => onRefreshLive?.()}/>
             </div>
         {/if}
         {#if showApprove}

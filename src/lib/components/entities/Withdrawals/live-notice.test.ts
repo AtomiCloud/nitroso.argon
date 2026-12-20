@@ -183,7 +183,7 @@ describe('Pieces: the calm note never hides an Approve whose outcome we do not k
     mount(ApprovePieces, { withdrawal: w });
     await settle();
     expect(q('approval-notice')?.getAttribute('data-tone')).toBe('calm');
-    expect(text()).toContain('Sending to the bank');
+    expect(text()).toContain('Usually arrives within a minute');
   });
 
   it('releasing an attempt shows a spinner + label while it works, and a result toast', async () => {
