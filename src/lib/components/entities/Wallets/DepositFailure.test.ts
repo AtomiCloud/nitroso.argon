@@ -47,33 +47,36 @@ const reasons = {
   BankDeclined: 'Your bank declined this payment.',
   AuthenticationFailed: 'The bank’s verification step didn’t finish.',
   Cancelled: 'The payment was cancelled.',
-  Unknown: 'The payment didn’t go through.',
+  Unknown: 'We couldn’t confirm this payment yet.',
 };
 
 describe('deposit failure', () => {
-  it.each(failureReasons)('explains %s with the next action and verified no-charge message', async reason => {
-    request.mockResolvedValue({ data: { reason, nothingCharged: true } });
-    await mount();
-    await vi.waitFor(() => expect(text()).toContain(reasons[reason]));
-    await vi.waitFor(() => expect(text()).toContain('Nothing was charged.'));
-    expect(document.querySelector('[data-testid="failure-next"]')?.textContent?.trim()).toBeTruthy();
-    expect(document.querySelector('a[href="/wallets/deposit"]')?.textContent).toContain('Try again');
-    expect(document.querySelector('a[href="/wallets/w-1"]')?.textContent).toContain('Back to wallet');
-    expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: `/api/v1.0/Payment/id/${id}/failure`,
-        method: 'GET',
-        secure: true,
-      }),
-    );
-  });
+  it.each(failureReasons.filter(reason => reason !== 'Unknown'))(
+    'explains %s with the next action and verified no-charge message',
+    async reason => {
+      request.mockResolvedValue({ data: { reason, nothingCharged: true } });
+      await mount();
+      await vi.waitFor(() => expect(text()).toContain(reasons[reason]));
+      await vi.waitFor(() => expect(text()).toContain('Nothing was charged.'));
+      expect(document.querySelector('[data-testid="failure-next"]')?.textContent?.trim()).toBeTruthy();
+      expect(document.querySelector('a[href="/wallets/deposit"]')?.textContent).toContain('Try again');
+      expect(document.querySelector('a[href="/wallets/w-1"]')?.textContent).toContain('Back to wallet');
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: `/api/v1.0/Payment/id/${id}/failure`,
+          method: 'GET',
+          secure: true,
+        }),
+      );
+    },
+  );
 
   it('shows the fallback immediately while lookup is pending, and keeps actions available', async () => {
     request.mockReturnValue(new Promise(() => {}));
     await mount();
     expect(text()).toContain(reasons.Unknown);
     expect(text()).not.toContain('Nothing was charged.');
-    expect(document.querySelectorAll('a')).toHaveLength(2);
+    expect(document.querySelectorAll('a')).toHaveLength(1);
   });
 
   it('keeps the generic fallback when lookup fails', async () => {
@@ -98,7 +101,7 @@ describe('deposit failure', () => {
     expect(request.mock.calls[0][0].signal.aborted).toBe(true);
     expect(text()).toContain(reasons.Unknown);
     expect(text()).not.toContain('Nothing was charged.');
-    expect(document.querySelectorAll('a')).toHaveLength(2);
+    expect(document.querySelectorAll('a')).toHaveLength(1);
   });
 
   it.each([
@@ -116,8 +119,11 @@ describe('deposit failure', () => {
   it('omits the no-charge claim when it is not verified', async () => {
     request.mockResolvedValue({ data: { reason: 'RiskBlocked', nothingCharged: false } });
     await mount();
-    await vi.waitFor(() => expect(text()).toContain(reasons.RiskBlocked));
+    await vi.waitFor(() => expect(request).toHaveBeenCalled());
     expect(text()).not.toContain('Nothing was charged.');
+    expect(text()).toContain(reasons.Unknown);
+    expect(document.querySelector('a')?.textContent).toContain('Check my wallet');
+    expect(document.querySelector('a[href="/wallets/deposit"]')).toBeNull();
   });
 
   it.each(['', 'not-an-id'])('does no lookup for missing or invalid payment id %s', async paymentId => {
@@ -133,20 +139,20 @@ describe('deposit failure', () => {
         resolveFirst = resolve;
       }),
     );
-    request.mockResolvedValue({ data: { reason: 'BankDeclined', nothingCharged: false } });
+    request.mockResolvedValue({ data: { reason: 'BankDeclined', nothingCharged: true } });
     await mount();
     mounted!.$set({ paymentId: '00000000-0000-0000-0000-000000000002' });
     await vi.waitFor(() => expect(text()).toContain(reasons.BankDeclined));
     resolveFirst({ data: { reason: 'RiskBlocked', nothingCharged: true } });
     await tick();
     expect(text()).toContain(reasons.BankDeclined);
-    expect(text()).not.toContain('Nothing was charged.');
+    expect(text()).toContain('Nothing was charged.');
   });
 
   it.each(['zh', 'ms'] as SupportedLocale[])('translates every category and action in %s', async locale => {
     await waitLocale(locale);
     await setLocale(locale);
-    for (const reason of failureReasons) {
+    for (const reason of failureReasons.filter(reason => reason !== 'Unknown')) {
       request.mockResolvedValue({ data: { reason, nothingCharged: true } });
       await mount();
       await vi.waitFor(() => expect(document.querySelector('[data-testid="nothing-charged"]')).not.toBeNull());
@@ -156,4 +162,36 @@ describe('deposit failure', () => {
       document.body.innerHTML = '';
     }
   });
+  it.each([true, false])('Unknown with no-charge flag %s stays unverified and wallet-first', async nothingCharged => {
+    request.mockResolvedValue({ data: { reason: 'Unknown', nothingCharged } });
+    await mount();
+    await vi.waitFor(() => expect(request).toHaveBeenCalled());
+    expect(text()).toContain(reasons.Unknown);
+    expect(text()).toContain('Check your wallet before trying again');
+    expect(document.querySelector('a')?.textContent).toContain('Check my wallet');
+    expect(document.querySelector('a[href="/wallets/deposit"]')).toBeNull();
+    expect(text()).not.toContain('Nothing was charged.');
+  });
+
+  it('uses the customer home when no wallet id is available', async () => {
+    request.mockRejectedValue(new Error('unavailable'));
+    mounted = new DepositFailure({ target: document.body, props: { paymentId: id } });
+    await tick();
+    expect(document.querySelector('a')?.getAttribute('href')).toBe('/');
+    expect(document.querySelector('a[href="/wallets"]')).toBeNull();
+  });
+
+  it.each(['en', 'zh', 'ms'] as SupportedLocale[])(
+    'risk advice in %s never suggests changing the amount',
+    async locale => {
+      await setLocale(locale);
+      request.mockResolvedValue({ data: { reason: 'RiskBlocked', nothingCharged: true } });
+      await mount();
+      await vi.waitFor(() => expect(document.querySelector('[data-testid="nothing-charged"]')).not.toBeNull());
+      const next = document.querySelector('[data-testid="failure-next"]')?.textContent ?? '';
+      expect(next).toContain('Google Pay');
+      expect(next).toContain('PayNow');
+      expect(next).not.toMatch(/larger amount|较大的金额|amaun yang lebih besar/);
+    },
+  );
 });

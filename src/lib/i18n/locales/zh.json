@@ -1372,15 +1372,17 @@
           "BankDeclined": "您的银行拒绝了这笔付款。",
           "AuthenticationFailed": "银行的身份验证步骤未完成。",
           "Cancelled": "付款已取消。",
-          "Unknown": "付款未成功。"
+          "Unknown": "我们暂时无法确认这笔付款的状态。"
         },
         "next": {
-          "RiskBlocked": "请尝试较大的金额、另一张银行卡或 Google Pay。立即使用同一张卡重试可能会再次被拦截。",
+          "RiskBlocked": "请尝试另一张银行卡、Google Pay 或 PayNow。请勿立即使用同一张卡重试，以免再次被拦截。",
           "BankDeclined": "请尝试另一张银行卡或联系您的银行。",
           "AuthenticationFailed": "请重试，并在银行应用中完成验证。",
           "Cancelled": "准备好后，您可以再次尝试。",
-          "Unknown": "请重试或使用另一张银行卡。"
-        }
+          "Unknown": "请先查看钱包，再决定是否重试。如果付款已成功，几分钟后就会显示在钱包中。"
+        },
+        "unconfirmedTitle": "确认付款状态",
+        "checkWallet": "查看我的钱包"
       },
       "success": {
         "title": "成功！",
