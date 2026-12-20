@@ -40,8 +40,8 @@ describe('wallet destinations', () => {
       expect(openWithdrawalsHref('u&1', rows)).toBe('/withdrawals?userId=u%261&inProgress=true');
     expect(openWithdrawalsHref(null, null)).toBe('/withdrawals?inProgress=true');
     // Buying bookings still reserve funds; a Pending-only filter would hide them.
-    expect(bookingsHref('u&1')).toBe('/bookings?userId=u%261');
-    expect(bookingsHref(null)).toBe('/bookings');
+    expect(bookingsHref('u&1')).toBe('/bookings?userId=u%261&active=true');
+    expect(bookingsHref(null)).toBe('/bookings?active=true');
   });
   it('counts across every open status, not just the most recent or pending withdrawal', async () => {
     const request = vi.fn(async (_version, query) => ({

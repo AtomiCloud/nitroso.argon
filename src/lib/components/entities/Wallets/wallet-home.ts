@@ -6,7 +6,7 @@ export interface WalletTotals {
   usable: number;
   /** separate from balance: money on its way out */
   held: number;
-  /** separate from balance: money committed to Pending or Buying bookings */
+  /** separate from balance: money committed to active bookings */
   inBookings: number;
 }
 
@@ -50,6 +50,5 @@ export async function loadOpenWithdrawals(
 }
 
 export function bookingsHref(userId: string | null | undefined): string {
-  // The API accepts one status; both Pending and Buying can hold money.
-  return userId ? `/bookings?userId=${encodeURIComponent(userId)}` : '/bookings';
+  return `/bookings?${userId ? `userId=${encodeURIComponent(userId)}&` : ''}active=true`;
 }

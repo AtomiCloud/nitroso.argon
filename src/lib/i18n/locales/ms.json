@@ -639,7 +639,8 @@
       "pageOf": "Halaman {page} daripada {total}",
       "totalResults": "{count} hasil",
       "pickPage": "Lompat ke halaman",
-      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu."
+      "queueHint": "Petua: tapis mengikut arah, tarikh dan masa berlepas, kemudian susun mengikut masa belian — senarai menunjukkan susunan giliran untuk slot masa itu.",
+      "active": "Tempahan aktif"
     },
     "detail": {
       "title": "Tempahan",

@@ -11,15 +11,22 @@ const timestamp = (value: string | null | undefined): number => {
 };
 
 /** Prefer the later observation, or the newer syncedAt when both have it. Merge before pagination. */
-export function mergeWithdrawals(rows: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] {
-  const byId = new Map<string, WithdrawalPrincipalRes>();
+export function mergeStatusRows<T extends { id: string; syncedAt?: string | null }>(
+  rows: T[],
+  compare: (a: T, b: T) => number,
+): T[] {
+  const byId = new Map<string, T>();
   for (const row of rows) {
     const before = byId.get(row.id);
     if (!before || !before.syncedAt || !row.syncedAt || timestamp(row.syncedAt) >= timestamp(before.syncedAt)) {
       byId.set(row.id, row);
     }
   }
-  return [...byId.values()].sort((a, b) => timestamp(b.createAt) - timestamp(a.createAt) || a.id.localeCompare(b.id));
+  return [...byId.values()].sort(compare);
+}
+
+export function mergeWithdrawals(rows: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] {
+  return mergeStatusRows(rows, (a, b) => timestamp(b.createAt) - timestamp(a.createAt) || a.id.localeCompare(b.id));
 }
 
 /** Live polling must remove settled rows from an open-only view. */

@@ -639,7 +639,8 @@
       "pageOf": "Page {page} of {total}",
       "totalResults": "{count} results",
       "pickPage": "Jump to page",
-      "queueHint": "Tip: filter by direction, date and departure time, then sort by buy time — the list shows the queue order for that timeslot."
+      "queueHint": "Tip: filter by direction, date and departure time, then sort by buy time — the list shows the queue order for that timeslot.",
+      "active": "Active bookings"
     },
     "detail": {
       "title": "Booking",

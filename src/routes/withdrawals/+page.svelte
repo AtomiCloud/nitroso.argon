@@ -164,7 +164,7 @@
 
     let status = $page.url.searchParams.get('inProgress') === 'true' ? '' : $page.url.searchParams.get("status") ?? "";
 
-    let withdrawStatus: Selected<string> | undefined = WITHDRAWAL_STATUS[status];
+    let withdrawStatus: Selected<string> = WITHDRAWAL_STATUS[status] ?? {value:'',label:''};
 
     // Browser back/forward navigates but never remounts this component, so
     // the init-time state above goes stale: the inputs/select/date-range
@@ -209,7 +209,7 @@
         }
         const urlPage = pageFromParam(q.get("page"));
         if (urlPage !== currentPage) currentPage = urlPage;
-        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus];
+        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus] ?? {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
         const curAfter = toZincDate(dateFilter.start);
         const curBefore = toZincDate(dateFilter.end);
         if (urlAfter !== curAfter || urlBefore !== curBefore) {
@@ -236,7 +236,7 @@
     }
 
     function statusChange(s: Selected<string> | undefined) {
-        withdrawStatus = s;
+        withdrawStatus = s ?? {value:'', label:''};
 
         triggerSearch(false);
     }
@@ -293,7 +293,7 @@
     }
 
     function allWithdrawals() {
-        withdrawStatus = undefined;
+        withdrawStatus = {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
         triggerSearch(false);
     }
 
@@ -391,7 +391,7 @@
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={withdrawStatus} onSelectedChange={statusChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full lg:max-w-60" data-testid="withdrawal-status-filter">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
