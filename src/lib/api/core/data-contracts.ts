@@ -1221,6 +1221,13 @@ export interface TransactionPrincipalRes {
   amount: number;
   from?: string | null;
   to?: string | null;
+  /** Additive zinc 1.104.0 display metadata; absent on older servers. */
+  sourceKind?: string | null;
+  /** @format uuid */
+  sourceId?: string | null;
+  paymentMethod?: string | null;
+  cardBrand?: string | null;
+  cardLast4?: string | null;
 }
 
 export interface TransactionRes {
