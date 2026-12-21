@@ -46,6 +46,64 @@ const movement = {
 };
 
 describe('recent activity card', () => {
+  it.each([
+    ['en', 'Top up · Visa ending 5624'],
+    ['zh', '充值 · Visa 尾号 5624'],
+    ['ms', 'Tambah nilai · Visa berakhir dengan 5624'],
+  ])('renders payment facts and their icon in %s', async (locale, label) => {
+    await waitLocale(locale);
+    const { page } = await import('$app/stores');
+    (page as unknown as { set(value: unknown): void }).set({ data: { locale, viewerTimeZone: 'America/Los_Angeles' } });
+    request.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          ...movement,
+          sourceKind: 'Payment',
+          sourceId: 'p',
+          paymentMethod: 'card',
+          cardBrand: 'visa',
+          cardLast4: '5624',
+        },
+      ],
+    });
+    mount();
+    await vi.waitFor(() => expect(document.querySelector('[data-testid="activity-label"]')?.textContent).toBe(label));
+    expect(document.querySelector('[data-activity-icon="card"] svg')).not.toBeNull();
+  });
+  it.each([false, true])(
+    'links withdrawals to their status page (admin=%s), without inventing a status',
+    async admin => {
+      await waitLocale('en');
+      const { page } = await import('$app/stores');
+      (page as unknown as { set(value: unknown): void }).set({
+        data: { locale: 'en', viewerTimeZone: 'America/Los_Angeles' },
+      });
+      request.mockResolvedValue({
+        ok: true,
+        data: [
+          {
+            ...movement,
+            transactionType: 'WithdrawRequest',
+            sourceKind: 'Withdrawal',
+            sourceId: 'withdrawal',
+            from: 'Usable Wallet',
+            to: 'Withdraw Reserve',
+          },
+        ],
+      });
+      component = new RecentActivity({
+        target: document.body,
+        props: { userId: 'own-user', walletId: 'own-wallet', admin },
+      });
+      await vi.waitFor(() => expect(document.querySelector('[data-testid="activity-row"]')).not.toBeNull());
+      const row = document.querySelector('[data-testid="activity-row"]')!;
+      expect(row.getAttribute('href')).toBe(`/withdrawals/withdrawal${admin ? '' : '?view=customer'}`);
+      expect(row.querySelector('[data-activity-icon="withdrawal"] svg')).not.toBeNull();
+      expect(row.textContent).toContain('-S$5.00');
+      expect(row.textContent).not.toContain('Pending');
+    },
+  );
   it('reserves eight skeleton rows until the request completes', async () => {
     request.mockReturnValue(new Promise(() => {}));
     mount();

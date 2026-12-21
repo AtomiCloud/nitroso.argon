@@ -27,7 +27,7 @@
     {:else}
         <!-- someone else's wallet (staff): their balance, read-only: no Top up / Withdraw for them -->
         <WalletHeader {wallet} userId={user.id} showActions={false}/>
-        <RecentActivity userId={user.id} walletId={wallet.id} refreshKey={JSON.stringify([wallet.usable, wallet.withdrawReserve, wallet.bookingReserve])}/>
+        <RecentActivity {admin} userId={user.id} walletId={wallet.id} refreshKey={JSON.stringify([wallet.usable, wallet.withdrawReserve, wallet.bookingReserve])}/>
     {/if}
     {#if admin}
         <AdminWalletTools {user} open={toolsOpen}/>

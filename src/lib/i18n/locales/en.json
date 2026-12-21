@@ -1460,7 +1460,10 @@
       "feeRefunded": "Fee refunded",
       "promotionalCredit": "Promotional credit",
       "transfer": "Wallet transfer",
-      "movement": "Wallet movement"
+      "movement": "Wallet movement",
+      "card": "Card",
+      "cardEnding": "{brand} ending {last4}",
+      "walletCard": "{wallet} ({card})"
     },
     "topup": {
       "title": "Top up wallet",

@@ -1460,7 +1460,10 @@
       "feeRefunded": "Fi dibayar balik",
       "promotionalCredit": "Kredit promosi",
       "transfer": "Pindahan dompet",
-      "movement": "Pergerakan dompet"
+      "movement": "Pergerakan dompet",
+      "card": "Kad",
+      "cardEnding": "{brand} berakhir dengan {last4}",
+      "walletCard": "{wallet} ({card})"
     },
     "topup": {
       "title": "Tambah nilai dompet",

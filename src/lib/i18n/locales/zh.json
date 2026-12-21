@@ -1460,7 +1460,10 @@
       "feeRefunded": "手续费已退还",
       "promotionalCredit": "优惠余额",
       "transfer": "钱包转账",
-      "movement": "钱包资金变动"
+      "movement": "钱包资金变动",
+      "card": "银行卡",
+      "cardEnding": "{brand} 尾号 {last4}",
+      "walletCard": "{wallet}（{card}）"
     },
     "topup": {
       "title": "钱包充值",
