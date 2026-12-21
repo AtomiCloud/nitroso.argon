@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {BookingPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -344,23 +345,23 @@
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
 
         {#if isAdmin}
-            <Input class="w-full"
+            <Input class="h-11 w-full"
                    placeholder={$_('bookings.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
             <div class="flex gap-4 flex-wrap">
-                <Input class="w-full lg:flex-1"
+                <Input class="h-11 w-full lg:flex-1"
                        placeholder={$_('bookings.list.filterByPassengerName', { locale: $lang })} bind:value={passengerName} on:input={triggerSearch}/>
-                <Input class="w-full lg:flex-1"
+                <Input class="h-11 w-full lg:flex-1"
                        placeholder={$_('bookings.list.filterByPassportNumber', { locale: $lang })} bind:value={passportNumber} on:input={triggerSearch}/>
             </div>
         {/if}
-        <div class="flex gap-4 flex-wrap justify-start">
+        <FilterBar wrap>
             <Popover.Root>
                 <Popover.Trigger asChild let:builder>
                     <Button variant="outline"
-                            class={cn("w-full lg:max-w-60 justify-start text-left font-normal",!bindDate && "text-muted-foreground")}
+                            class={cn("h-11 w-full justify-start text-left font-normal",!bindDate && "text-muted-foreground")}
                             builders={[builder]}>
-                        <CalendarIcon class="mr-2 h-4 w-4"/>
-                        {bindDate ? formatCalendarDate(bindDate.toDate(getLocalTimeZone()), $lang, {dateStyle: "long"}) : $_('bookings.list.selectDate', { locale: $lang })}
+                        <CalendarIcon class="mr-2 h-4 w-4 shrink-0"/>
+                        {bindDate ? formatCalendarDate(bindDate.toDate(getLocalTimeZone()), $lang, {day: "numeric", month: "short", year: "numeric"}) : $_('bookings.list.selectDate', { locale: $lang })}
                     </Button>
                 </Popover.Trigger>
                 <Popover.Content class="w-auto p-0" align="start">
@@ -368,7 +369,7 @@
                 </Popover.Content>
             </Popover.Root>
             <Select.Root bind:selected={bookingStatus} onSelectedChange={bookingStatusChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <FilePieChart class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
@@ -381,10 +382,10 @@
                 </Select.Content>
             </Select.Root>
             {#if active}
-                <div class="flex min-h-10 items-center text-sm text-muted-foreground" data-testid="active-bookings-sort">{$_('bookings.list.sortTiming', {locale:$lang})}</div>
+                <div class="flex min-h-11 items-center text-sm text-muted-foreground" data-filter-long data-testid="active-bookings-sort">{$_('bookings.list.sortTiming', {locale:$lang})}</div>
             {:else}
             <Select.Root bind:selected={bookingSort} onSelectedChange={bookingSortChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full" data-filter-long>
                     <ArrowUpDown class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('bookings.list.sortNewest', { locale: $lang })}/>
                 </Select.Trigger>
@@ -395,18 +396,18 @@
                 </Select.Content>
             </Select.Root>
             {/if}
-            <ToggleGroup.Root type="single" bind:value={bindDirection} class="w-full lg:max-w-80"
+            <ToggleGroup.Root type="single" bind:value={bindDirection} class="w-full" data-filter-wide
                               onValueChange={directionChange}>
-                <ToggleGroup.Item value="WToJ" aria-label={$_('bookings.list.woodlandsToJbSentral', { locale: $lang })}>
+                <ToggleGroup.Item class="h-11 min-w-0 flex-1 px-1 text-xs" value="WToJ" aria-label={$_('bookings.list.woodlandsToJbSentral', { locale: $lang })}>
                     {$_('bookings.list.woodlandsToJb', { locale: $lang })}
                 </ToggleGroup.Item>
-                <ToggleGroup.Item value="JToW" aria-label={$_('bookings.list.jbSentralToWoodlands', { locale: $lang })}>
+                <ToggleGroup.Item class="h-11 min-w-0 flex-1 px-1 text-xs" value="JToW" aria-label={$_('bookings.list.jbSentralToWoodlands', { locale: $lang })}>
                     {$_('bookings.list.jbToWoodlands', { locale: $lang })}
                 </ToggleGroup.Item>
             </ToggleGroup.Root>
             {#if bindDirection}
                 <Select.Root bind:selected={bookingTime} onSelectedChange={bookingTimeChange}>
-                    <Select.Trigger class="w-full lg:max-w-60">
+                    <Select.Trigger class="w-full">
                         <Clock class="mr-2 h-4 w-4"/>
                         <Select.Value placeholder={$_('bookings.list.selectTime', { locale: $lang })}/>
                     </Select.Trigger>
@@ -418,7 +419,7 @@
                     </Select.Content>
                 </Select.Root>
             {/if}
-        </div>
+        </FilterBar>
         {#if isAdmin && !active}
             <p class="text-sm text-muted-foreground">
                 {$_('bookings.list.queueHint', { locale: $lang })}

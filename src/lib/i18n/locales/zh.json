@@ -3320,6 +3320,7 @@
   "time": {
     "singapore": "新加坡时间",
     "businessSingapore": "日期按新加坡时间计算",
-    "singaporeDates": "新加坡日期"
+    "singaporeDates": "新加坡日期",
+    "singaporeDatePlaceholder": "日期（新加坡）"
   }
 }

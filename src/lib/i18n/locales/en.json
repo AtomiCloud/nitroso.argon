@@ -3320,6 +3320,7 @@
   "time": {
     "singapore": "Singapore time",
     "businessSingapore": "Days are Singapore time",
-    "singaporeDates": "Singapore dates"
+    "singaporeDates": "Singapore dates",
+    "singaporeDatePlaceholder": "Dates (Singapore)"
   }
 }

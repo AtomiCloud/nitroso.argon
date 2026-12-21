@@ -19,31 +19,34 @@
 
 </script>
 
-<div class="w-full lg:max-w-60">
-    {#if zoneNote}<span id={id ? `${id}-zone` : undefined} class="mb-1 block text-xs text-muted-foreground">{zoneNote}</span>{/if}
+<div class="w-full min-w-0">
+    {#if zoneNote}<span id={id ? `${id}-zone` : undefined} class="sr-only">{zoneNote}</span>{/if}
     <Popover.Root openFocus>
         <Popover.Trigger {id} asChild let:builder>
             <Button
                     aria-describedby={zoneNote && id ? `${id}-zone` : undefined}
                     variant="outline"
                     class={cn(
-          "w-full  justify-start text-left font-normal",
+          "h-11 w-full min-w-0 justify-start px-3 text-left font-normal",
           !value && "text-muted-foreground"
         )}
                     builders={[builder]}
             >
-                <CalendarIcon class="mr-2 h-4 w-4"/>
+                <CalendarIcon class="mr-2 h-4 w-4 shrink-0"/>
+                <span class="truncate">
                 {#if value && value.start}
                     {#if value.end}
-                        {formatCalendarDate(value.start.toDate(getLocalTimeZone()), $lang)} - {formatCalendarDate(
-                        value.end.toDate(getLocalTimeZone()), $lang
+                        {formatCalendarDate(value.start.toDate(getLocalTimeZone()), $lang, {day: "numeric", month: "short", year: "2-digit"})} - {formatCalendarDate(
+                        value.end.toDate(getLocalTimeZone()), $lang, {day: "numeric", month: "short", year: "2-digit"}
                     )}
                     {:else}
-                        {formatCalendarDate(value.start.toDate(getLocalTimeZone()), $lang)}
+                        {formatCalendarDate(value.start.toDate(getLocalTimeZone()), $lang, {day: "numeric", month: "short", year: "2-digit"})}
                     {/if}
                 {:else}
                     {placeholder}
                 {/if}
+                {#if zoneNote && value?.start} (SGT){/if}
+                </span>
             </Button>
         </Popover.Trigger>
         <Popover.Content class="w-auto p-0" align="start">

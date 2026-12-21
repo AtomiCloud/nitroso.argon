@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {onMount} from "svelte";
@@ -639,10 +640,10 @@
     <div class="flex flex-col gap-4 w-full px-2 sm:px-0 sm:w-11/12 max-w-[1200px] mx-auto my-4 sm:my-8">
 
         <!-- month picker -->
-        <div class="-mx-2 px-2 py-2 sm:mx-0 sm:px-3 bg-background border-y sm:border sm:rounded-lg flex flex-wrap gap-2 items-center">
-            <span class="text-sm font-medium">{$_('invoices.month', { locale: $lang })}</span>
+        <label for="invoice-month" class="sr-only">{$_('invoices.month', { locale: $lang })}</label>
+        <FilterBar>
             <Select.Root selected={selected} onSelectedChange={monthChange}>
-                <Select.Trigger class="h-8 w-48 text-xs">
+                <Select.Trigger id="invoice-month" class="w-full">
                     <Select.Value/>
                 </Select.Trigger>
                 <Select.Content>
@@ -651,8 +652,8 @@
                     {/each}
                 </Select.Content>
             </Select.Root>
-            <span class="text-xs text-muted-foreground">{$_('invoices.monthHint', { locale: $lang })}</span>
-        </div>
+            <span slot="helper" class="text-xs text-muted-foreground">{$_('invoices.monthHint', { locale: $lang })}</span>
+        </FilterBar>
 
         {#if blocked.length > 0 && !loading}
             <!-- Every reason at once, not one per round trip. Each of these

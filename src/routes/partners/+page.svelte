@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import { onMount, tick } from "svelte";
     import { page } from "$app/stores";
     import { afterNavigate, goto } from "$app/navigation";
@@ -619,62 +620,63 @@
                         </Card.Header>
                         <Card.Content class="px-2 sm:px-6">
                             <!-- date-range picker; same convention as /analysis -->
-                            <div
-                                class="-mx-2 px-2 py-2 sm:mx-0 sm:px-3 bg-background border-y sm:border sm:rounded-lg flex flex-wrap gap-2 items-center mb-4"
-                            >
+                            <div class="mb-4"><FilterBar>
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
+                                            data-testid="partner-range-from"
                                             variant="outline"
                                             class={cn(
-                                                "h-8 px-2 text-xs justify-start font-normal shrink-0",
+                                                "h-11 w-full px-3 text-sm justify-start font-normal",
                                                 !after && "text-muted-foreground",
                                             )}
                                             builders={[builder]}
                                         >
                                             <CalendarIcon class="mr-1.5 h-3.5 w-3.5" />
-                                            {after
-                                                ? formatCalendarDate(after.toDate(getLocalTimeZone()), $lang, {
+                                            <span class="mr-1">{$_("partners.range.after", { locale: $lang })}</span>
+                                            {#if after}
+                                                {formatCalendarDate(after.toDate(getLocalTimeZone()), $lang, {
                                                       day: "numeric",
                                                       month: "short",
                                                       year: "2-digit",
-                                                  })
-                                                : $_("partners.range.after", { locale: $lang })}
+                                                  })}
+                                            {/if}
                                         </Button>
                                     </Popover.Trigger>
                                     <Popover.Content class="w-auto p-0" align="start">
                                         <Calendar bind:value={after} onValueChange={rangeChange} />
                                     </Popover.Content>
                                 </Popover.Root>
-                                <span class="text-muted-foreground text-xs">→</span>
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
+                                            data-testid="partner-range-to"
                                             variant="outline"
                                             class={cn(
-                                                "h-8 px-2 text-xs justify-start font-normal shrink-0",
+                                                "h-11 w-full px-3 text-sm justify-start font-normal",
                                                 !before && "text-muted-foreground",
                                             )}
                                             builders={[builder]}
                                         >
                                             <CalendarIcon class="mr-1.5 h-3.5 w-3.5" />
-                                            {before
-                                                ? formatCalendarDate(before.toDate(getLocalTimeZone()), $lang, {
+                                            <span class="mr-1">{$_("partners.range.before", { locale: $lang })}</span>
+                                            {#if before}
+                                                {formatCalendarDate(before.toDate(getLocalTimeZone()), $lang, {
                                                       day: "numeric",
                                                       month: "short",
                                                       year: "2-digit",
-                                                  })
-                                                : $_("partners.range.before", { locale: $lang })}
+                                                  })}
+                                            {/if}
                                         </Button>
                                     </Popover.Trigger>
                                     <Popover.Content class="w-auto p-0" align="start">
                                         <Calendar bind:value={before} onValueChange={rangeChange} />
                                     </Popover.Content>
                                 </Popover.Root>
-                                <span class="text-xs text-muted-foreground">
+                                <span slot="helper" class="text-xs text-muted-foreground">
                                     {$_("partners.range.hint", { locale: $lang })}
                                 </span>
-                            </div>
+                            </FilterBar></div>
                             {#if selectedId === ""}
                                 <p class="text-sm text-muted-foreground px-2 py-8 text-center">
                                     {$_("partners.pnl.noSelection", { locale: $lang })}
