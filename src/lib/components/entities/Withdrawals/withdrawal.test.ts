@@ -650,8 +650,9 @@ describe('refundProgress', () => {
   });
 
   it('flags slow only past the slowest refund we have seen', () => {
-    const at = (days: number) => new Date(Date.parse('2026-11-10T18:20:33Z') + days * 86400000 + 1000);
+    const at = (days: number) => new Date(Date.parse('2026-11-10T18:20:33Z') + days * 86400000);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS)).slow).toBe(false);
+    expect(refundProgress(slice(), new Date(at(REFUND_SLOW_DAYS).getTime() + 1000)).slow).toBe(true);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS + 1)).slow).toBe(true);
   });
 

@@ -35,6 +35,8 @@ describe('wallet panel (the wallet block of /wallets/[id] and /users/[id])', () 
     expect(html).toContain('S$12.50 being withdrawn');
     expect(html).toContain('/withdrawals?userId=u-1&amp;inProgress=true');
     expect(html).not.toContain('data-testid="wallet-topup"');
+    expect(html.match(/data-testid="recent-activity"/g)).toHaveLength(1);
+    expect(html).toContain('/transactions?userId=u-1');
     expect(html).toMatch(
       /<details[^>]*open[^>]*data-testid="admin-wallet-tools"|<details[^>]*data-testid="admin-wallet-tools"[^>]*open/,
     );
@@ -44,6 +46,8 @@ describe('wallet panel (the wallet block of /wallets/[id] and /users/[id])', () 
     const html = render({ wallet, user, own: true, admin: true });
     expect(html).toContain('data-testid="wallet-topup"');
     expect(html).toContain('data-testid="wallet-withdraw"');
+    expect(html.match(/data-testid="recent-activity"/g)).toHaveLength(1);
+    expect(html).toContain('/transactions?userId=u-1');
     const tools = html.match(/<details[^>]*data-testid="admin-wallet-tools"[^>]*>/)?.[0] ?? '';
     expect(tools).not.toBe('');
     expect(tools).not.toMatch(/\sopen/);

@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "Halaman transaksi",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya",
+      "pageLabel": "Halaman {page}",
       "title": "Transaksi",
       "searchPlaceholder": "Cari transaksi...",
       "userIdPlaceholder": "Tapis mengikut ID pengguna...",
@@ -1361,9 +1365,28 @@
         "message": "Deposit ke BunnyBooker telah dibatalkan."
       },
       "failed": {
-        "title": "Deposit Gagal",
+        "title": "Tambah nilai gagal",
         "message": "Gagal membuat deposit ke BunnyBooker",
-        "tryAgain": "Cuba Lagi"
+        "tryAgain": "Cuba lagi",
+        "backToWallet": "Kembali ke dompet",
+        "nothingCharged": "Tiada caj dikenakan.",
+        "nextTitle": "Langkah seterusnya",
+        "reasons": {
+          "RiskBlocked": "Penyedia pembayaran kami menyekat bayaran ini sebagai langkah keselamatan.",
+          "BankDeclined": "Bank anda menolak bayaran ini.",
+          "AuthenticationFailed": "Pengesahan bank tidak selesai.",
+          "Cancelled": "Bayaran telah dibatalkan.",
+          "Unknown": "Kami belum dapat mengesahkan bayaran ini."
+        },
+        "next": {
+          "RiskBlocked": "Cuba kad lain, Google Pay atau PayNow. Jangan cuba kad yang sama semula dengan segera kerana ia mungkin disekat lagi.",
+          "BankDeclined": "Cuba kad lain atau hubungi bank anda.",
+          "AuthenticationFailed": "Cuba lagi dan lengkapkan pengesahan dalam aplikasi bank anda.",
+          "Cancelled": "Anda boleh cuba lagi apabila bersedia.",
+          "Unknown": "Semak dompet anda sebelum membuat bayaran lagi. Jika bayaran tidak dipaparkan dan anda tidak pasti, hubungi kami supaya anda tidak membayar dua kali."
+        },
+        "unconfirmedTitle": "Semak bayaran anda",
+        "checkWallet": "Semak dompet saya"
       },
       "success": {
         "title": "Berjaya!",
@@ -1413,10 +1436,40 @@
       "allWithdrawals": "Semua pengeluaran",
       "outgoingStaff": "{amount} sedang dikeluarkan"
     },
+    "activity": {
+      "title": "Aktiviti terkini",
+      "seeAll": "Lihat semua transaksi",
+      "loading": "Memuatkan aktiviti terkini",
+      "empty": "Belum ada aktiviti",
+      "error": "Aktiviti terkini tidak dapat dimuatkan.",
+      "retry": "Cuba lagi",
+      "topUp": "Tambah nilai",
+      "bookingHeld": "Tempahan perjalanan (wang ditahan)",
+      "ticketBought": "Tiket dibeli",
+      "bookingCancelled": "Tempahan dibatalkan",
+      "bookingRefunded": "Bayaran balik tempahan",
+      "bookingEnded": "Tempahan ditamatkan",
+      "withdrawalRequested": "Pengeluaran dimohon",
+      "withdrawalCompleted": "Pengeluaran selesai",
+      "withdrawalCancelled": "Pengeluaran dibatalkan",
+      "withdrawalRejected": "Pengeluaran ditolak",
+      "withdrawalReturned": "Pengeluaran dipulangkan",
+      "withdrawalFee": "Fi pengeluaran",
+      "topUpFee": "Fi tambah nilai",
+      "priorityFee": "Fi keutamaan",
+      "feeRefunded": "Fi dibayar balik",
+      "promotionalCredit": "Kredit promosi",
+      "transfer": "Pindahan dompet",
+      "movement": "Pergerakan dompet"
+    },
     "topup": {
       "title": "Tambah nilai dompet",
       "amountLabel": "Jumlah tambah nilai",
       "payWith": "Bayar dengan mana-mana kad, Google Pay, Apple Pay atau PayNow di skrin seterusnya",
+      "payNowOnly": "Bayar melalui PayNow di skrin seterusnya",
+      "cardsOnly": "Bayar dengan kad, Google Pay atau Apple Pay di skrin seterusnya",
+      "cardMinimum": "Kad mulai {amount}. Di bawah {amount}, bayar melalui PayNow.",
+      "payNowMinimum": "PayNow mulai {amount}. Di bawah {amount}, bayar dengan kad.",
       "noFee": "Tiada caj · {amount} masuk ke dompet anda",
       "minHint": "Minimum {amount}",
       "min": "Tambah nilai minimum ialah {amount}",
@@ -2392,15 +2445,15 @@
         "rejected": "Kami tidak dapat menghantar pengeluaran ini.",
         "cancelled": "Pengeluaran ini telah dibatalkan.",
         "backInWalletUsable": "{amount} boleh digunakan semula",
-        "sendingToUsually": "Kepada {to} · biasanya beberapa minit",
-        "sendingUsually": "Biasanya beberapa minit",
+        "sendingToUsually": "Kepada {to}. Biasanya tiba dalam seminit",
+        "sendingUsually": "Biasanya tiba dalam seminit",
         "paidBankApp": "Anda akan nampak dalam apl bank anda",
         "paidTo": "Kepada {to}",
         "detailsNeeded": "Masukkan nama dan nombor telefon yang didaftarkan dengan PayNow anda.",
         "checking": "Pasukan kami sedang menyemaknya. Anda tidak perlu buat apa-apa.",
         "refundTo": "ke {card}",
         "statement": "Pada penyata anda sebagai AIRWALLEX",
-        "cardDays": "5–10 hari bekerja · pada penyata anda sebagai AIRWALLEX",
+        "cardDays": "Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank. Tertera sebagai AIRWALLEX pada penyata anda.",
         "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
         "refundSending": "Menghantar bayaran balik ke kad anda",
         "cardRefused": "Bank anda tidak menerima bayaran balik",
@@ -2490,6 +2543,20 @@
       "activityEmpty": "Belum ada aktiviti direkodkan.",
       "activityMore": "Lihat jejak audit penuh",
       "requestedBy": "Diminta oleh {name}"
+    },
+    "waiting": {
+      "card": "Bayaran balik kad telah dihantar. Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank.",
+      "cardAdmin": "Bayaran balik kad dihantar ke Airwallex. Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank.",
+      "payNow": "PayNow sedang dihantar. Biasanya tiba dalam seminit.",
+      "payNowSlow": "PayNow telah dihantar. Ia mengambil masa lebih lama daripada biasa, sehingga sehari.",
+      "sentOn": "Dihantar pada {date}",
+      "expectedBy": "Dijangka tiba sekitar {date}",
+      "contact": "Masih belum tiba? Hubungi kami",
+      "checkAirwallex": "Masih belum tiba? Semak dengan Airwallex",
+      "sent": "Telah dihantar",
+      "payNowPreparing": "Pindahan PayNow anda sedang disediakan.",
+      "payNowApproval": "PayNow menunggu kelulusan sebelum boleh dihantar.",
+      "payNowPreparingTitle": "Menyediakan pindahan PayNow anda"
     }
   },
   "status": {

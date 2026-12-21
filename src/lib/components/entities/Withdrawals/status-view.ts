@@ -1,4 +1,4 @@
-import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
+import type { WithdrawalLegRes, WithdrawalRefundRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from './approval';
 import { withdrawalInFlight } from './live-status';
 import { payoutReceiptUrl } from './payout';
@@ -7,6 +7,7 @@ import { walletVia, type RefundCard } from './pieces/sheet';
 import { ALL_CARDS_SOURCE } from './pieces/sources';
 import { isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
 import { isCardRefund, withdrawalNet } from './withdrawal';
+import { CARD_REFUND_MIN_DAYS, CARD_REFUND_MAX_DAYS, refundWasSent } from './waiting';
 
 /**
  * What the CUSTOMER sees on the full-page withdrawal status: one pure mapping from a withdrawal (legacy or
@@ -228,11 +229,17 @@ function railOf(w: WithdrawalRes): Rail {
   return rails.has('Card') ? 'card' : 'paynow';
 }
 
-/** the card refund slices that were created, legacy (`refunds`) or Pieces (`leg.refund`) */
-function refundCreatedAt(w: WithdrawalRes): string | null {
-  const times = isPiecesFlow(w.principal)
-    ? legsOf(w).flatMap(l => (l.rail === 'Card' && l.refund ? [l.refund.createdAt] : []))
-    : (w.refunds ?? []).map(r => r.createdAt);
+function cardRefundsOf(w: WithdrawalRes): WithdrawalRefundRes[] {
+  return isPiecesFlow(w.principal)
+    ? legsOf(w).flatMap(l => (l.rail === 'Card' && l.refund ? [l.refund] : []))
+    : (w.refunds ?? []);
+}
+
+/** A timestamp is optional evidence about when, never evidence that a refund reached the gateway. */
+function refundSentAt(w: WithdrawalRes): string | null {
+  const times = cardRefundsOf(w)
+    .filter(refundWasSent)
+    .map(r => r.createdAt);
   const valid = times.filter(t => Number.isFinite(Date.parse(t))).sort((a, b) => Date.parse(a) - Date.parse(b));
   return valid[0] ?? null;
 }
@@ -330,6 +337,7 @@ function titleOf(outcome: Outcome, rail: Rail): Msg {
 function lineOf(outcome: Outcome, live: boolean, canWithdraw: boolean): StatusLine {
   // asking for the customer's details matters more than "updating"
   if (outcome === 'needsDetails') return 'details';
+  if (outcome === 'review' && live) return 'checking';
   if (live) return 'live';
   switch (outcome) {
     case 'pending':
@@ -400,7 +408,7 @@ function payNowSteps(w: WithdrawalRes, outcome: Outcome, requestedAt: string): T
       return [
         requested,
         approved('done'),
-        step('sending', 'now', m(T('sendingPayNow')), to ? m(D('sendingToUsually'), { to }) : m(D('sendingUsually'))),
+        step('sending', 'now', m(T('sendingPayNow')), to ? m(D('paidTo'), { to }) : null),
         step('paid', 'todo', m(T('paid')), m(D('paidBankApp'))),
       ];
     case 'paid':
@@ -433,7 +441,8 @@ function payNowSteps(w: WithdrawalRes, outcome: Outcome, requestedAt: string): T
 
 function cardSteps(w: WithdrawalRes, outcome: Outcome, t: Totals, requestedAt: string): TimelineStep[] {
   const card = cardLabelOf(w);
-  const sentAt = refundCreatedAt(w);
+  const sent = cardRefundsOf(w).some(refundWasSent);
+  const sentAt = refundSentAt(w);
   const done = completedAt(w);
   const requested = step('requested', 'done', m(T('requested')), null, requestedAt);
   const sentTo = card ? m(D('refundTo'), { card }) : null;
@@ -442,16 +451,26 @@ function cardSteps(w: WithdrawalRes, outcome: Outcome, t: Totals, requestedAt: s
     case 'pending':
       return [requested, step('sent', 'todo', m(T('refundSent'))), step('back', 'todo', m(T('backOnCard')), statement)];
     case 'inFlight':
-      return sentAt
+      return sent
         ? [
             requested,
             step('sent', 'done', m(T('refundSent')), sentTo, sentAt),
-            step('back', 'now', m(T('backOnCard')), m(D('cardDays'))),
+            step(
+              'back',
+              'now',
+              m(T('backOnCard')),
+              m(D('cardDays'), { min: String(CARD_REFUND_MIN_DAYS), max: String(CARD_REFUND_MAX_DAYS) }),
+            ),
           ]
         : [
             requested,
             step('sent', 'now', m(T('refundSending')), m(D('refundSending'))),
-            step('back', 'todo', m(T('backOnCard')), m(D('cardDays'))),
+            step(
+              'back',
+              'todo',
+              m(T('backOnCard')),
+              m(D('cardDays'), { min: String(CARD_REFUND_MIN_DAYS), max: String(CARD_REFUND_MAX_DAYS) }),
+            ),
           ];
     case 'refunded':
     case 'completed':
@@ -494,7 +513,7 @@ function cardSteps(w: WithdrawalRes, outcome: Outcome, t: Totals, requestedAt: s
     default:
       return [
         requested,
-        step('sent', sentAt ? 'done' : 'todo', m(T('refundSent')), sentAt ? sentTo : null, sentAt),
+        step('sent', sent ? 'done' : 'todo', m(T('refundSent')), sent ? sentTo : null, sentAt),
         step('checking', 'warn', m(T('checking')), m(D('checking'))),
       ];
   }

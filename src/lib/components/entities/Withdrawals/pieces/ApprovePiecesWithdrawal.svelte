@@ -231,7 +231,7 @@
         </Dialog.Trigger>
         <Dialog.Content class="max-h-full overflow-y-auto">
             {#if needsStatusRefresh && notice}
-                <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
+                <ApprovalNotice {notice} {withdrawal} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
                     {#if attemptOpen}
                         <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
                             {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
@@ -313,7 +313,7 @@
     {#if needsStatusRefresh && notice && !dialogOpen}
         <!-- in the admin panel the note leads the Action card, above the (locked) button -->
         <div class={wide ? 'order-first' : ''}>
-            <ApprovalNotice {notice} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
+            <ApprovalNotice {notice} {withdrawal} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}>
                 {#if attemptOpen}
                     <Button variant="outline" size="sm" on:click={releaseAttempt} disabled={releasing} data-testid="release-approve">
                         {#if releasing}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}

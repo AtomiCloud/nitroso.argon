@@ -1115,6 +1115,10 @@ export interface PaymentLimitsRes {
    * @format double
    */
   minDepositAmount: number;
+  /** Hosted checkout minimum for cards, Google Pay and Apple Pay; older zinc omits it. */
+  minDepositAmountCard?: number | null;
+  /** Hosted checkout minimum for PayNow; older zinc omits it. */
+  minDepositAmountPayNow?: number | null;
   currency: string;
 }
 

@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "Transaction pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageLabel": "Page {page}",
       "title": "Transactions",
       "searchPlaceholder": "Search for transactions...",
       "userIdPlaceholder": "Filter by user ID...",
@@ -1361,9 +1365,28 @@
         "message": "Deposit to BunnyBooker has been cancelled."
       },
       "failed": {
-        "title": "Deposit Failed",
+        "title": "Top-up unsuccessful",
         "message": "Failed to deposit into BunnyBooker",
-        "tryAgain": "Try Again"
+        "tryAgain": "Try again",
+        "backToWallet": "Back to wallet",
+        "nothingCharged": "Nothing was charged.",
+        "nextTitle": "What to do next",
+        "reasons": {
+          "RiskBlocked": "Our payment provider blocked this payment as a safety check.",
+          "BankDeclined": "Your bank declined this payment.",
+          "AuthenticationFailed": "The bank’s verification step didn’t finish.",
+          "Cancelled": "The payment was cancelled.",
+          "Unknown": "We couldn’t confirm this payment yet."
+        },
+        "next": {
+          "RiskBlocked": "Try another card, Google Pay or PayNow. Don’t retry the same card right away, as it may be blocked again.",
+          "BankDeclined": "Try another card or contact your bank.",
+          "AuthenticationFailed": "Try again and complete the check in your bank app.",
+          "Cancelled": "You can try again whenever you’re ready.",
+          "Unknown": "Check your wallet before paying again. If it isn’t there and you’re unsure, contact us instead of paying twice."
+        },
+        "unconfirmedTitle": "Check your payment",
+        "checkWallet": "Check my wallet"
       },
       "success": {
         "title": "Success!",
@@ -1413,10 +1436,40 @@
       "allWithdrawals": "All withdrawals",
       "outgoingStaff": "{amount} being withdrawn"
     },
+    "activity": {
+      "title": "Recent activity",
+      "seeAll": "See all transactions",
+      "loading": "Loading recent activity",
+      "empty": "No activity yet",
+      "error": "Recent activity could not be loaded.",
+      "retry": "Try again",
+      "topUp": "Top up",
+      "bookingHeld": "Trip booking (money held)",
+      "ticketBought": "Ticket bought",
+      "bookingCancelled": "Booking cancelled",
+      "bookingRefunded": "Booking refund",
+      "bookingEnded": "Booking ended",
+      "withdrawalRequested": "Withdrawal requested",
+      "withdrawalCompleted": "Withdrawal completed",
+      "withdrawalCancelled": "Withdrawal cancelled",
+      "withdrawalRejected": "Withdrawal rejected",
+      "withdrawalReturned": "Withdrawal returned",
+      "withdrawalFee": "Withdrawal fee",
+      "topUpFee": "Top up fee",
+      "priorityFee": "Priority fee",
+      "feeRefunded": "Fee refunded",
+      "promotionalCredit": "Promotional credit",
+      "transfer": "Wallet transfer",
+      "movement": "Wallet movement"
+    },
     "topup": {
       "title": "Top up wallet",
       "amountLabel": "Top up amount",
       "payWith": "Pay with any card, Google Pay, Apple Pay or PayNow on the next screen",
+      "payNowOnly": "Pay by PayNow on the next screen",
+      "cardsOnly": "Pay with a card, Google Pay or Apple Pay on the next screen",
+      "cardMinimum": "Cards from {amount}. Under {amount}, pay by PayNow.",
+      "payNowMinimum": "PayNow from {amount}. Under {amount}, pay by card.",
       "noFee": "No fee · {amount} lands in your wallet",
       "minHint": "Minimum {amount}",
       "min": "Minimum top up is {amount}",
@@ -2392,15 +2445,15 @@
         "rejected": "We couldn't send this withdrawal.",
         "cancelled": "This withdrawal was cancelled.",
         "backInWalletUsable": "{amount} is usable again",
-        "sendingToUsually": "To {to} · usually a few minutes",
-        "sendingUsually": "Usually a few minutes",
+        "sendingToUsually": "To {to}. Usually arrives within a minute",
+        "sendingUsually": "Usually arrives within a minute",
         "paidBankApp": "You'll see it in your bank app",
         "paidTo": "To {to}",
         "detailsNeeded": "Add the name and mobile number your PayNow is registered to.",
         "checking": "Our team is taking a quick look. You don't need to do anything.",
         "refundTo": "to {card}",
         "statement": "On your statement as AIRWALLEX",
-        "cardDays": "5–10 working days · on your statement as AIRWALLEX",
+        "cardDays": "Usually arrives in {min} to {max} days, depending on the bank. On your statement as AIRWALLEX.",
         "cardDaysDone": "It can take 5–10 working days to show · on your statement as AIRWALLEX",
         "refundSending": "Sending the refund to your card",
         "cardRefused": "Your bank didn't accept the refund",
@@ -2490,6 +2543,20 @@
       "activityEmpty": "No activity recorded yet.",
       "activityMore": "See the full audit trail",
       "requestedBy": "Requested by {name}"
+    },
+    "waiting": {
+      "card": "Card refund sent. Usually arrives in {min} to {max} days, depending on the bank.",
+      "cardAdmin": "Card refund sent to Airwallex. Usually arrives in {min} to {max} days, depending on the bank.",
+      "payNow": "PayNow is sending. Usually arrives within a minute.",
+      "payNowSlow": "PayNow sent. It’s taking longer than usual; it can take up to a day.",
+      "sentOn": "Sent on {date}",
+      "expectedBy": "Expected by about {date}",
+      "contact": "Still not arrived? Contact us",
+      "checkAirwallex": "Still not arrived? Check with Airwallex",
+      "sent": "Sent",
+      "payNowPreparing": "Your PayNow transfer is being prepared.",
+      "payNowApproval": "PayNow is waiting for approval before it can be sent.",
+      "payNowPreparingTitle": "Preparing your PayNow transfer"
     }
   },
   "status": {

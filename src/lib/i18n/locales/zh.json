@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "交易分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageLabel": "第 {page} 页",
       "title": "交易记录",
       "searchPlaceholder": "搜索交易...",
       "userIdPlaceholder": "按用户 ID 筛选...",
@@ -1361,9 +1365,28 @@
         "message": "已取消向 BunnyBooker 充值。"
       },
       "failed": {
-        "title": "充值失败",
+        "title": "充值未成功",
         "message": "向 BunnyBooker 充值失败",
-        "tryAgain": "重试"
+        "tryAgain": "重试",
+        "backToWallet": "返回钱包",
+        "nothingCharged": "未扣款。",
+        "nextTitle": "接下来怎么做",
+        "reasons": {
+          "RiskBlocked": "支付服务商出于安全考虑拦截了这笔付款。",
+          "BankDeclined": "您的银行拒绝了这笔付款。",
+          "AuthenticationFailed": "银行的身份验证步骤未完成。",
+          "Cancelled": "付款已取消。",
+          "Unknown": "我们暂时无法确认这笔付款的状态。"
+        },
+        "next": {
+          "RiskBlocked": "请尝试另一张银行卡、Google Pay 或 PayNow。请勿立即使用同一张卡重试，以免再次被拦截。",
+          "BankDeclined": "请尝试另一张银行卡或联系您的银行。",
+          "AuthenticationFailed": "请重试，并在银行应用中完成验证。",
+          "Cancelled": "准备好后，您可以再次尝试。",
+          "Unknown": "再次付款前，请先查看钱包。如果没有显示且您不确定是否付款成功，请联系我们，以免重复付款。"
+        },
+        "unconfirmedTitle": "确认付款状态",
+        "checkWallet": "查看我的钱包"
       },
       "success": {
         "title": "成功！",
@@ -1413,10 +1436,40 @@
       "allWithdrawals": "全部提现",
       "outgoingStaff": "{amount} 正在提现"
     },
+    "activity": {
+      "title": "近期活动",
+      "seeAll": "查看全部交易",
+      "loading": "正在加载近期活动",
+      "empty": "暂无活动",
+      "error": "无法加载近期活动。",
+      "retry": "重试",
+      "topUp": "充值",
+      "bookingHeld": "行程预订（款项已预留）",
+      "ticketBought": "车票已购买",
+      "bookingCancelled": "预订已取消",
+      "bookingRefunded": "预订退款",
+      "bookingEnded": "预订已结束",
+      "withdrawalRequested": "已申请提现",
+      "withdrawalCompleted": "提现已完成",
+      "withdrawalCancelled": "提现已取消",
+      "withdrawalRejected": "提现已拒绝",
+      "withdrawalReturned": "提现款项已退回",
+      "withdrawalFee": "提现手续费",
+      "topUpFee": "充值手续费",
+      "priorityFee": "优先服务费",
+      "feeRefunded": "手续费已退还",
+      "promotionalCredit": "优惠余额",
+      "transfer": "钱包转账",
+      "movement": "钱包资金变动"
+    },
     "topup": {
       "title": "钱包充值",
       "amountLabel": "充值金额",
       "payWith": "下一步可用任意银行卡、Google Pay、Apple Pay 或 PayNow 付款",
+      "payNowOnly": "下一步使用 PayNow 付款",
+      "cardsOnly": "下一步使用银行卡、Google Pay 或 Apple Pay 付款",
+      "cardMinimum": "银行卡付款最低 {amount}。低于 {amount}，请使用 PayNow。",
+      "payNowMinimum": "PayNow 付款最低 {amount}。低于 {amount}，请使用银行卡。",
       "noFee": "免手续费 · {amount} 将存入您的钱包",
       "minHint": "最低 {amount}",
       "min": "最低充值金额为 {amount}",
@@ -2392,15 +2445,15 @@
         "rejected": "我们无法发出这笔提款。",
         "cancelled": "这笔提款已取消。",
         "backInWalletUsable": "{amount} 已可再次使用",
-        "sendingToUsually": "转给 {to} · 通常几分钟内到账",
-        "sendingUsually": "通常几分钟内到账",
+        "sendingToUsually": "转账至 {to}。通常会在一分钟内到账",
+        "sendingUsually": "通常会在一分钟内到账",
         "paidBankApp": "您可在银行 App 中看到这笔款项",
         "paidTo": "转给 {to}",
         "detailsNeeded": "请填写您的 PayNow 登记姓名和手机号码。",
         "checking": "我们的团队正在查看，您无需做任何事。",
         "refundTo": "退至 {card}",
         "statement": "银行账单上显示为 AIRWALLEX",
-        "cardDays": "5–10 个工作日 · 银行账单上显示为 AIRWALLEX",
+        "cardDays": "通常需 {min} 至 {max} 天到账，具体取决于银行。账单上显示为 AIRWALLEX。",
         "cardDaysDone": "可能需要 5–10 个工作日才会显示 · 银行账单上显示为 AIRWALLEX",
         "refundSending": "正在把退款发到您的银行卡",
         "cardRefused": "您的银行没有接受这笔退款",
@@ -2490,6 +2543,20 @@
       "activityEmpty": "暂无记录。",
       "activityMore": "查看完整审计记录",
       "requestedBy": "{name} 提交了申请"
+    },
+    "waiting": {
+      "card": "银行卡退款已发送。通常需 {min} 至 {max} 天到账，具体取决于银行。",
+      "cardAdmin": "银行卡退款已提交至 Airwallex。通常需 {min} 至 {max} 天到账，具体取决于银行。",
+      "payNow": "PayNow 正在转账，通常会在一分钟内到账。",
+      "payNowSlow": "PayNow 已发送。到账时间比平时长，可能需要一天。",
+      "sentOn": "发送日期：{date}",
+      "expectedBy": "预计 {date} 左右到账",
+      "contact": "还未到账？联系我们",
+      "checkAirwallex": "还未到账？请联系 Airwallex 查询",
+      "sent": "已发送",
+      "payNowPreparing": "正在准备您的 PayNow 转账。",
+      "payNowApproval": "PayNow 转账正在等待批准，批准后才能发送。",
+      "payNowPreparingTitle": "正在准备 PayNow 转账"
     }
   },
   "status": {

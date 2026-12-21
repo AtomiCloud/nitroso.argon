@@ -4,7 +4,8 @@
      * changed: the button runs the SAME payment-intent call and the SAME
      * Airwallex hosted-checkout redirect (and return URLs) as the old
      * /wallets/deposit page. No card is ever saved or picked here: the hosted
-     * page offers any card, Google Pay, Apple Pay or PayNow.
+     * page offers the methods whose advertised minimum the amount meets.
+     * The HPP methods parameter is browser-controlled, not a server guarantee.
      */
     import {createEventDispatcher, onMount} from "svelte";
     import {page} from "$app/stores";
@@ -48,10 +49,19 @@
     // S$5 on production, lower on staging. Until it is read, or if the read fails (an older
     // zinc has no such endpoint), the S$5 default applies; zinc re-checks every top-up anyway.
     let minimum = TOPUP_MIN;
+    let cardMinimum = TOPUP_MIN;
+    let payNowMinimum = TOPUP_MIN;
 
     async function loadMinimum() {
         await toResult(() => $api.vPaymentLimitsList("1.0"), "limits").match({
-            ok: l => { minimum = resolveTopUpMin(l?.minDepositAmount); },
+            ok: l => {
+                const hardMinimum = resolveTopUpMin(l?.minDepositAmount);
+                // An older zinc can advertise S$1 without a card-specific field.
+                // Keep cards at least S$5 until it supplies an explicit minimum.
+                cardMinimum = Math.max(hardMinimum, resolveTopUpMin(l?.minDepositAmountCard));
+                payNowMinimum = Math.max(hardMinimum, resolveTopUpMin(l?.minDepositAmountPayNow ?? hardMinimum));
+                minimum = Math.min(cardMinimum, payNowMinimum);
+            },
             err: e => { console.warn("top-up limits unavailable, using the default minimum", e); },
         });
     }
@@ -86,6 +96,8 @@
     $: cents = textToCents(value);
     $: check = checkAmount(cents, {min: minimum, max: TOPUP_MAX});
     $: amountText = formatSgd((cents ?? 0) / 100, $lang);
+    $: cardAllowed = cents != null && cents >= Math.round(cardMinimum * 100);
+    $: payNowAllowed = cents != null && cents >= Math.round(payNowMinimum * 100);
     $: chips = topUpChips(minimum).map(d => ({
         label: formatSgd(d, $lang, {whole: true}),
         cents: d * 100,
@@ -121,8 +133,16 @@
                         intent_id: o.externalReference,
                         client_secret: o.secret,
                         currency: "SGD",
+                        // Leave the merchant's enabled methods and ordering alone
+                        // whenever the amount meets both advertised minimums.
+                        ...(cardAllowed && payNowAllowed ? {} : {
+                            methods: [
+                                ...(cardAllowed ? ['card', 'googlepay', 'applepay'] as const : []),
+                                ...(payNowAllowed ? ['pay_now'] as const : []),
+                            ],
+                        }),
                         successUrl: `${config.baseUrl}/wallets/deposit/success`,
-                        failUrl: `${config.baseUrl}/wallets/deposit/failed`,
+                        failUrl: `${config.baseUrl}/wallets/deposit/failed?paymentId=${encodeURIComponent(o.id)}`,
                         cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
                     })
                     // stay "submitting" while the browser leaves for the hosted page: a second tap must not make a second payment intent
@@ -174,7 +194,24 @@
     </Button>
 
     <div class="flex flex-col items-center gap-1 text-center text-xs text-muted-foreground">
-        <p data-testid="topup-pay-with">{$_('wallets.topup.payWith', { locale: $lang })}</p>
+        <p data-testid="topup-pay-with" aria-live="polite">
+            {#if check === 'ok' && !cardAllowed}
+                {$_('wallets.topup.payNowOnly', { locale: $lang })}
+            {:else if check === 'ok' && !payNowAllowed}
+                {$_('wallets.topup.cardsOnly', { locale: $lang })}
+            {:else}
+                {$_('wallets.topup.payWith', { locale: $lang })}
+            {/if}
+        </p>
+        {#if cardMinimum > payNowMinimum}
+            <p data-testid="topup-method-minimums">
+                {$_('wallets.topup.cardMinimum', { locale: $lang, values: { amount: formatSgd(cardMinimum, $lang) } })}
+            </p>
+        {:else if payNowMinimum > cardMinimum}
+            <p data-testid="topup-method-minimums">
+                {$_('wallets.topup.payNowMinimum', { locale: $lang, values: { amount: formatSgd(payNowMinimum, $lang) } })}
+            </p>
+        {/if}
         {#if showWithdrawLine}
             <p class="flex items-center gap-1">
                 {#if wdDesc != null && depDesc != null}
