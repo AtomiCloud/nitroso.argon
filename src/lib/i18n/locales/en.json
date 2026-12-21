@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "Transaction pages",
+      "previous": "Previous",
+      "next": "Next",
+      "pageLabel": "Page {page}",
       "title": "Transactions",
       "searchPlaceholder": "Search for transactions...",
       "userIdPlaceholder": "Filter by user ID...",
@@ -1431,6 +1435,32 @@
       "inProgress": "Withdrawals in progress",
       "allWithdrawals": "All withdrawals",
       "outgoingStaff": "{amount} being withdrawn"
+    },
+    "activity": {
+      "title": "Recent activity",
+      "seeAll": "See all transactions",
+      "loading": "Loading recent activity",
+      "empty": "No activity yet",
+      "error": "Recent activity could not be loaded.",
+      "retry": "Try again",
+      "topUp": "Top up",
+      "bookingHeld": "Trip booking (money held)",
+      "ticketBought": "Ticket bought",
+      "bookingCancelled": "Booking cancelled",
+      "bookingRefunded": "Booking refund",
+      "bookingEnded": "Booking ended",
+      "withdrawalRequested": "Withdrawal requested",
+      "withdrawalCompleted": "Withdrawal completed",
+      "withdrawalCancelled": "Withdrawal cancelled",
+      "withdrawalRejected": "Withdrawal rejected",
+      "withdrawalReturned": "Withdrawal returned",
+      "withdrawalFee": "Withdrawal fee",
+      "topUpFee": "Top up fee",
+      "priorityFee": "Priority fee",
+      "feeRefunded": "Fee refunded",
+      "promotionalCredit": "Promotional credit",
+      "transfer": "Wallet transfer",
+      "movement": "Wallet movement"
     },
     "topup": {
       "title": "Top up wallet",

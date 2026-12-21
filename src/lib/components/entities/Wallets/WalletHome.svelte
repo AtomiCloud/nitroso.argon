@@ -6,6 +6,7 @@
      */
     import type {WalletPrincipalRes} from "$lib/api/core/data-contracts";
     import WalletHeader from "./WalletHeader.svelte";
+    import RecentActivity from "./RecentActivity.svelte";
     import TopUpSheet from "./TopUpSheet.svelte";
     import CreateWithdrawalEntry from "../Withdrawals/CreateWithdrawalEntry.svelte";
     import {withdrawalsHref} from "./wallet-home";
@@ -21,6 +22,8 @@
               withdrawHref={userId ? null : withdrawalsHref(userId)}
               on:topup={() => topUpOpen = true}
               on:withdraw={() => withdrawOpen = true}/>
+
+<RecentActivity {userId} walletId={wallet.id} refreshKey={JSON.stringify([wallet.usable, wallet.withdrawReserve, wallet.bookingReserve])}/>
 
 <TopUpSheet open={topUpOpen} on:close={() => topUpOpen = false}/>
 

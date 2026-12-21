@@ -30,6 +30,7 @@
     import {ArrowLeftRight} from "lucide-svelte";
     import type {PageData} from "./$types";
     import {format, parse} from "date-fns";
+    import {transactionPageHref} from './pagination';
 
     export let data: PageData;
     const session: any = $page.data.session;
@@ -60,15 +61,17 @@
             }
         }) satisfies Promise<TransactionPrincipalRes[]>)
 
-    let searchTerm = $page.url.searchParams.get('search') || "";
-    let userId = $page.url.searchParams.get('userId') || "";
+    $: searchTerm = $page.url.searchParams.get('search') || "";
+    $: userId = $page.url.searchParams.get('userId') || "";
+    // Staff history can be another person's wallet or all users. Only show a balance for its owner.
+    $: showOwnBalance = userId === $page.data.user?.principal?.id || (!userId && !session?.roles?.some((role: string) => role === 'admin' || role === 'field'));
 
-    let dateFilter: DateRange = {
+    $: dateFilter = {
         start: toCalDate($page.url.searchParams.get("after") || ""),
         end: toCalDate($page.url.searchParams.get("before") || ""),
-    }
+    } satisfies DateRange;
 
-    let transactionType: Selected<string> | undefined = TRANSACTION_TYPES[$page.url.searchParams.get('transactionType') || ""];
+    $: transactionType = TRANSACTION_TYPES[$page.url.searchParams.get('transactionType') || ""] as Selected<string> | undefined;
 
     // Keep the closed-trigger label localized for deep-linked / language-switched
     // state; the menu items are already translated but `Selected.label` defaults
@@ -90,8 +93,13 @@
 
 
     function triggerSearch() {
-        const v = transactionType?.value ?? ""
-        goto(`?transactionType=${v}&search=${searchTerm}&userId=${userId}&before=${toZincDate(dateFilter.end)}&after=${toZincDate(dateFilter.start)}`,
+        const params = new URLSearchParams($page.url.searchParams);
+        params.delete('page');
+        for (const [key, value] of Object.entries({transactionType: transactionType?.value ?? '', search: searchTerm, userId, before: toZincDate(dateFilter.end), after: toZincDate(dateFilter.start)})) {
+            if (value) params.set(key, value);
+            else params.delete(key);
+        }
+        goto(`${$page.url.pathname}?${params}`,
             {
                 keepFocus: true,
                 noScroll: true,
@@ -109,10 +117,12 @@
                 {$_('transactions.list.title', { locale: $lang })}
 
             </div>
-            <div class="flex flex-col justify-center items-center font-light">
+            {#if showOwnBalance}
+            <div class="flex flex-col justify-center items-center font-light" data-testid="transaction-balance">
                 <div class="text-2xl">{formatMoney($page.data.user?.wallet?.usable ?? 0, $lang)}</div>
                 <div>{$_('fields.balance', { locale: $lang })}</div>
             </div>
+            {/if}
         </div>
 
     </div>
@@ -181,6 +191,21 @@
                     </Table.Root>
                 </div>
             </Page>
+            {#if data.pageNumber > 1 || data.hasMore}
+                <nav class="my-6 flex flex-wrap items-center justify-center gap-3" aria-label={$_('transactions.list.pagination', {locale: $lang})} data-testid="transaction-pagination">
+                    {#if data.pageNumber > 1}
+                        <a class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-medium hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500" href={transactionPageHref($page.url, data.pageNumber - 1)} rel="prev">{$_('transactions.list.previous', {locale: $lang})}</a>
+                    {:else}
+                        <span class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm text-muted-foreground" aria-disabled="true">{$_('transactions.list.previous', {locale: $lang})}</span>
+                    {/if}
+                    <span class="text-sm text-muted-foreground">{$_('transactions.list.pageLabel', {locale: $lang, values: {page: data.pageNumber}})}</span>
+                    {#if data.hasMore}
+                        <a class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-medium hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500" href={transactionPageHref($page.url, data.pageNumber + 1)} rel="next">{$_('transactions.list.next', {locale: $lang})}</a>
+                    {:else}
+                        <span class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm text-muted-foreground" aria-disabled="true">{$_('transactions.list.next', {locale: $lang})}</span>
+                    {/if}
+                </nav>
+            {/if}
         {/await}
     </div>
 </div>

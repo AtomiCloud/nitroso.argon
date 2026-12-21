@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "交易分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageLabel": "第 {page} 页",
       "title": "交易记录",
       "searchPlaceholder": "搜索交易...",
       "userIdPlaceholder": "按用户 ID 筛选...",
@@ -1431,6 +1435,32 @@
       "inProgress": "进行中的提现",
       "allWithdrawals": "全部提现",
       "outgoingStaff": "{amount} 正在提现"
+    },
+    "activity": {
+      "title": "近期活动",
+      "seeAll": "查看全部交易",
+      "loading": "正在加载近期活动",
+      "empty": "暂无活动",
+      "error": "无法加载近期活动。",
+      "retry": "重试",
+      "topUp": "充值",
+      "bookingHeld": "行程预订（款项已预留）",
+      "ticketBought": "车票已购买",
+      "bookingCancelled": "预订已取消",
+      "bookingRefunded": "预订退款",
+      "bookingEnded": "预订已结束",
+      "withdrawalRequested": "已申请提现",
+      "withdrawalCompleted": "提现已完成",
+      "withdrawalCancelled": "提现已取消",
+      "withdrawalRejected": "提现已拒绝",
+      "withdrawalReturned": "提现款项已退回",
+      "withdrawalFee": "提现手续费",
+      "topUpFee": "充值手续费",
+      "priorityFee": "优先服务费",
+      "feeRefunded": "手续费已退还",
+      "promotionalCredit": "优惠余额",
+      "transfer": "钱包转账",
+      "movement": "钱包资金变动"
     },
     "topup": {
       "title": "钱包充值",

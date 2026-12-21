@@ -1313,6 +1313,10 @@
   },
   "transactions": {
     "list": {
+      "pagination": "Halaman transaksi",
+      "previous": "Sebelumnya",
+      "next": "Seterusnya",
+      "pageLabel": "Halaman {page}",
       "title": "Transaksi",
       "searchPlaceholder": "Cari transaksi...",
       "userIdPlaceholder": "Tapis mengikut ID pengguna...",
@@ -1431,6 +1435,32 @@
       "inProgress": "Pengeluaran sedang diproses",
       "allWithdrawals": "Semua pengeluaran",
       "outgoingStaff": "{amount} sedang dikeluarkan"
+    },
+    "activity": {
+      "title": "Aktiviti terkini",
+      "seeAll": "Lihat semua transaksi",
+      "loading": "Memuatkan aktiviti terkini",
+      "empty": "Belum ada aktiviti",
+      "error": "Aktiviti terkini tidak dapat dimuatkan.",
+      "retry": "Cuba lagi",
+      "topUp": "Tambah nilai",
+      "bookingHeld": "Tempahan perjalanan (wang ditahan)",
+      "ticketBought": "Tiket dibeli",
+      "bookingCancelled": "Tempahan dibatalkan",
+      "bookingRefunded": "Bayaran balik tempahan",
+      "bookingEnded": "Tempahan ditamatkan",
+      "withdrawalRequested": "Pengeluaran dimohon",
+      "withdrawalCompleted": "Pengeluaran selesai",
+      "withdrawalCancelled": "Pengeluaran dibatalkan",
+      "withdrawalRejected": "Pengeluaran ditolak",
+      "withdrawalReturned": "Pengeluaran dipulangkan",
+      "withdrawalFee": "Fi pengeluaran",
+      "topUpFee": "Fi tambah nilai",
+      "priorityFee": "Fi keutamaan",
+      "feeRefunded": "Fi dibayar balik",
+      "promotionalCredit": "Kredit promosi",
+      "transfer": "Pindahan dompet",
+      "movement": "Pergerakan dompet"
     },
     "topup": {
       "title": "Tambah nilai dompet",
