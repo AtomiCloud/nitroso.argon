@@ -344,6 +344,8 @@
                 break;
             case 'rejected':
                 rejected = outcome.problem;
+                // zinc #133: the handover to the classic form drops the typed amount: say nothing was withdrawn
+                if (isLegacyWithdrawalFallback(outcome.problem)) toast.info($_('withdrawals.sources.failedSafe', {locale: $lang}));
                 // the listing is out of date: reload it, keep the choice, require a new confirmation
                 if (STALE_SOURCE_CODES.includes(problemCode(outcome.problem) ?? '')) void loadSources({keep: true});
                 break;
