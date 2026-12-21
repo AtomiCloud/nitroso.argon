@@ -354,7 +354,7 @@
                        placeholder={$_('bookings.list.filterByPassportNumber', { locale: $lang })} bind:value={passportNumber} on:input={triggerSearch}/>
             </div>
         {/if}
-        <FilterBar>
+        <FilterBar wrap>
             <Popover.Root>
                 <Popover.Trigger asChild let:builder>
                     <Button variant="outline"
@@ -382,10 +382,10 @@
                 </Select.Content>
             </Select.Root>
             {#if active}
-                <div class="flex min-h-10 items-center text-sm text-muted-foreground" data-testid="active-bookings-sort">{$_('bookings.list.sortTiming', {locale:$lang})}</div>
+                <div class="flex min-h-11 items-center text-sm text-muted-foreground" data-filter-long data-testid="active-bookings-sort">{$_('bookings.list.sortTiming', {locale:$lang})}</div>
             {:else}
             <Select.Root bind:selected={bookingSort} onSelectedChange={bookingSortChange}>
-                <Select.Trigger class="w-full">
+                <Select.Trigger class="w-full" data-filter-long>
                     <ArrowUpDown class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('bookings.list.sortNewest', { locale: $lang })}/>
                 </Select.Trigger>

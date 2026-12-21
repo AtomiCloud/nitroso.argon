@@ -1,6 +1,11 @@
 <!-- Search stays above the controls. Actions follow filters in DOM order,
      and sit at the right edge on desktop. Popover portals are unaffected. -->
-<div class="filter-bar" {...$$restProps}>
+<script lang="ts">
+    // Dense bars can wrap before their labels become too narrow to read.
+    export let wrap = false;
+</script>
+
+<div class="filter-bar" class:wrap {...$$restProps}>
     {#if $$slots.search}<div class="search"><slot name="search"/></div>{/if}
     <div class="row">
         {#if $$slots.default}<div class="fields"><slot/></div>{/if}
@@ -24,6 +29,10 @@
         .row, .fields, .actions { flex-direction: row; align-items: flex-start; }
         .fields { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
         .fields > :global([data-filter-wide]) { grid-column: span 2; }
+        .wrap .fields { display: flex; flex-wrap: wrap; }
+        .wrap .fields > :global(*) { flex: 1 1 11rem; min-width: min(100%, 11rem); width: auto; }
+        .wrap .fields > :global([data-filter-long]) { flex-basis: 15rem; min-width: min(100%, 15rem); }
+        .wrap .fields > :global([data-filter-wide]) { flex: 2 1 20rem; min-width: min(100%, 20rem); }
         .actions { width: auto; flex-shrink: 0; margin-left: auto; }
         .actions > :global(*) { width: auto; }
     }

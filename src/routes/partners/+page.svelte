@@ -624,6 +624,7 @@
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
+                                            data-testid="partner-range-from"
                                             variant="outline"
                                             class={cn(
                                                 "h-11 w-full px-3 text-sm justify-start font-normal",
@@ -632,13 +633,14 @@
                                             builders={[builder]}
                                         >
                                             <CalendarIcon class="mr-1.5 h-3.5 w-3.5" />
-                                            {after
-                                                ? formatCalendarDate(after.toDate(getLocalTimeZone()), $lang, {
+                                            <span class="mr-1">{$_("partners.range.after", { locale: $lang })}</span>
+                                            {#if after}
+                                                {formatCalendarDate(after.toDate(getLocalTimeZone()), $lang, {
                                                       day: "numeric",
                                                       month: "short",
                                                       year: "2-digit",
-                                                  })
-                                                : $_("partners.range.after", { locale: $lang })}
+                                                  })}
+                                            {/if}
                                         </Button>
                                     </Popover.Trigger>
                                     <Popover.Content class="w-auto p-0" align="start">
@@ -648,6 +650,7 @@
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
+                                            data-testid="partner-range-to"
                                             variant="outline"
                                             class={cn(
                                                 "h-11 w-full px-3 text-sm justify-start font-normal",
@@ -656,13 +659,14 @@
                                             builders={[builder]}
                                         >
                                             <CalendarIcon class="mr-1.5 h-3.5 w-3.5" />
-                                            {before
-                                                ? formatCalendarDate(before.toDate(getLocalTimeZone()), $lang, {
+                                            <span class="mr-1">{$_("partners.range.before", { locale: $lang })}</span>
+                                            {#if before}
+                                                {formatCalendarDate(before.toDate(getLocalTimeZone()), $lang, {
                                                       day: "numeric",
                                                       month: "short",
                                                       year: "2-digit",
-                                                  })
-                                                : $_("partners.range.before", { locale: $lang })}
+                                                  })}
+                                            {/if}
                                         </Button>
                                     </Popover.Trigger>
                                     <Popover.Content class="w-auto p-0" align="start">
