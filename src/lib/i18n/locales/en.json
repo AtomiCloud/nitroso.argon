@@ -1379,7 +1379,7 @@
           "BankDeclined": "Try another card or contact your bank.",
           "AuthenticationFailed": "Try again and complete the check in your bank app.",
           "Cancelled": "You can try again whenever you’re ready.",
-          "Unknown": "Check your wallet before trying again: if it went through, it shows there in a few minutes."
+          "Unknown": "Check your wallet before paying again. If it isn’t there and you’re unsure, contact us instead of paying twice."
         },
         "unconfirmedTitle": "Check your payment",
         "checkWallet": "Check my wallet"

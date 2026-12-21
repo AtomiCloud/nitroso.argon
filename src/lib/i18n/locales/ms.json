@@ -1379,7 +1379,7 @@
           "BankDeclined": "Cuba kad lain atau hubungi bank anda.",
           "AuthenticationFailed": "Cuba lagi dan lengkapkan pengesahan dalam aplikasi bank anda.",
           "Cancelled": "Anda boleh cuba lagi apabila bersedia.",
-          "Unknown": "Semak dompet anda sebelum mencuba lagi. Jika bayaran berjaya, ia akan dipaparkan di situ dalam beberapa minit."
+          "Unknown": "Semak dompet anda sebelum membuat bayaran lagi. Jika bayaran tidak dipaparkan dan anda tidak pasti, hubungi kami supaya anda tidak membayar dua kali."
         },
         "unconfirmedTitle": "Semak bayaran anda",
         "checkWallet": "Semak dompet saya"

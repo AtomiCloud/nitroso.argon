@@ -167,7 +167,7 @@ describe('deposit failure', () => {
     await mount();
     await vi.waitFor(() => expect(request).toHaveBeenCalled());
     expect(text()).toContain(reasons.Unknown);
-    expect(text()).toContain('Check your wallet before trying again');
+    expect(text()).toContain('Check your wallet before paying again');
     expect(document.querySelector('a')?.textContent).toContain('Check my wallet');
     expect(document.querySelector('a[href="/wallets/deposit"]')).toBeNull();
     expect(text()).not.toContain('Nothing was charged.');
@@ -192,6 +192,23 @@ describe('deposit failure', () => {
       expect(next).toContain('Google Pay');
       expect(next).toContain('PayNow');
       expect(next).not.toMatch(/larger amount|较大的金额|amaun yang lebih besar/);
+    },
+  );
+  it.each([
+    ['en', 'contact us', /few minutes/],
+    ['zh', '联系我们', /几分钟/],
+    ['ms', 'hubungi kami', /beberapa minit/],
+  ] as const)(
+    'uncertain guidance in %s avoids a timing promise and offers contact',
+    async (locale, contact, timing) => {
+      await setLocale(locale);
+      request.mockRejectedValue(new Error('unverified'));
+      await mount();
+      await vi.waitFor(() => expect(request).toHaveBeenCalled());
+      const next = document.querySelector('[data-testid="failure-next"]')?.textContent ?? '';
+      expect(next).toContain(contact);
+      expect(next).not.toMatch(timing);
+      expect(document.querySelector('a[href="/wallets/deposit"]')).toBeNull();
     },
   );
 });
