@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitLocale } from 'svelte-i18n';
 import { tick } from 'svelte';
+import { walletLifecycles } from '../../../../../tests/fixtures/wallet-movements';
 const request = vi.hoisted(() => vi.fn());
 vi.mock('svelte', async () => {
   const actual = await vi.importActual<typeof import('svelte')>('svelte');
@@ -46,6 +47,22 @@ const movement = {
 };
 
 describe('recent activity card', () => {
+  it.each(walletLifecycles)(
+    '$name avoids duplicate balance debits in Recent activity',
+    async ({ rows, amounts, effects }) => {
+      request.mockResolvedValue({ ok: true, data: rows });
+      mount();
+      await vi.waitFor(() =>
+        expect(document.querySelectorAll('[data-testid="activity-row"]')).toHaveLength(rows.length),
+      );
+      const rendered = [...document.querySelectorAll('[data-testid="activity-amount"]')];
+      expect(rendered.map(element => element.textContent)).toEqual(amounts);
+      effects.forEach((effect, i) => {
+        expect(rendered[i].className.includes('emerald')).toBe(effect === 'in');
+        expect(rendered[i].className.includes('text-muted-foreground')).toBe(effect === 'info');
+      });
+    },
+  );
   it.each([
     ['en', 'Top up · Visa ending 5624'],
     ['zh', '充值 · Visa 尾号 5624'],

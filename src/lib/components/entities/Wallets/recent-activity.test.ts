@@ -7,6 +7,7 @@ vi.mock('$app/stores', async () => {
 import { activityAmount, activityLabel, activityRow, loadRecentActivity, transactionsHref } from './recent-activity';
 import type { Api } from '$lib/api/core/Api';
 import type { TransactionPrincipalRes } from '$lib/api/core/data-contracts';
+import { walletLifecycles } from '../../../../../tests/fixtures/wallet-movements';
 
 const tx = (transactionType: string, incoming = false, amount = 2): TransactionPrincipalRes => ({
   id: 'transaction/one',
@@ -53,9 +54,14 @@ describe('ledger activity mapping', () => {
     expect(activityAmount(row, 'en')).toBe('S$0.00');
     expect(row.labelKey).toBe('wallets.activity.bookingEnded');
   });
-  it('preserves actual reserve settlement amounts and directions', () => {
+  it('shows reserve settlements as neutral information without another debit', () => {
     const row = activityRow({ ...tx('WithdrawComplete'), amount: 4.85, from: 'Withdraw Reserve', to: 'Bunny Booker' });
-    expect(activityAmount(row, 'en')).toBe('-S$4.85');
+    expect(activityAmount(row, 'en')).toBe('S$4.85');
+    expect(row.amountClass).toBe('text-muted-foreground');
+  });
+  it.each(walletLifecycles)('$name changes the usable balance only once', ({ rows, amounts, effects }) => {
+    expect(rows.map(row => activityAmount(activityRow(row), 'en'))).toEqual(amounts);
+    expect(rows.map(row => activityRow(row).balanceEffect)).toEqual(effects);
   });
   it('links See all to this user with an encoded filter', () => {
     expect(transactionsHref('owner&other')).toBe('/transactions?userId=owner%26other');
@@ -102,8 +108,7 @@ describe('bounded and scoped activity request', () => {
 describe('movement sources and icons', () => {
   it.each([
     ['card', '5624', 'Top up · Visa ending 5624', 'card'],
-    ['googlepay', '2246', 'Top up · Google Pay (Visa ending 2246)', 'wallet'],
-    ['applepay', '2246', 'Top up · Apple Pay (Visa ending 2246)', 'wallet'],
+    ['googlepay', '2246', 'Top up · Google Pay (Visa)', 'wallet'],
     ['pay_now', null, 'Top up · PayNow', 'paynow'],
     ['unknown', null, 'Top up', 'topup'],
   ])('describes stored %s payment facts', async (paymentMethod, cardLast4, label, icon) => {
@@ -123,7 +128,7 @@ describe('movement sources and icons', () => {
   it.each([
     [null, null, 'Top up · Google Pay'],
     ['visa', null, 'Top up · Google Pay (Visa)'],
-    [null, '0008', 'Top up · Google Pay (Card ending 0008)'],
+    [null, '0008', 'Top up · Google Pay'],
   ])('does not invent missing card details (%s / %s)', async (cardBrand, cardLast4, label) => {
     await waitLocale('en');
     expect(
@@ -139,6 +144,24 @@ describe('movement sources and icons', () => {
       ),
     ).toBe(label);
   });
+  it('uses the stored card method for Apple Pay payments normalized by zinc', async () => {
+    await waitLocale('en');
+    const row = activityRow({
+      ...tx('Deposit', true),
+      sourceKind: 'Payment',
+      paymentMethod: 'card',
+      cardBrand: 'visa',
+      cardLast4: '5624',
+    });
+    expect(activityLabel(row, 'en')).toBe('Top up · Visa ending 5624');
+    expect(row.icon).toBe('card');
+  });
+  it.each(['WithdrawCancelled', 'WithdrawRejected', 'WithdrawReturned'])(
+    '%s uses the return icon for money restored to usable',
+    type => {
+      expect(activityRow({ ...tx(type, true), from: 'Withdraw Reserve' }).icon).toBe('refund');
+    },
+  );
   it.each([
     ['en', 'Top up · Visa ending 5624'],
     ['zh', '充值 · Visa 尾号 5624'],

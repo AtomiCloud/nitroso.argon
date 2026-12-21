@@ -26,9 +26,12 @@ const labels: Record<string, string> = {
   Transfer: 'transfer',
 };
 
-/** Ledger amounts are unsigned. Accounts, including reserves, determine direction. */
+/** Only movements into/out of Usable change the displayed Balance. Reserve settlement is information. */
 export function activityRow(transaction: TransactionPrincipalRes, admin = false) {
-  const incoming = transaction.to === 'Usable Wallet';
+  const fromUsable = transaction.from === 'Usable Wallet';
+  const toUsable = transaction.to === 'Usable Wallet';
+  const balanceEffect = transaction.amount === 0 || fromUsable === toUsable ? 'info' : toUsable ? 'in' : 'out';
+  const incoming = balanceEffect === 'in';
   const label =
     transaction.transactionType === 'BookingTerminated' && transaction.amount === 0
       ? 'bookingEnded'
@@ -42,10 +45,16 @@ export function activityRow(transaction: TransactionPrincipalRes, admin = false)
   return {
     id: transaction.id,
     createdAt: transaction.createdAt,
+    name: transaction.name?.trim() || null,
     labelKey: `wallets.activity.${label}`,
     amount: Math.abs(transaction.amount),
     incoming,
-    amountClass: incoming ? 'text-emerald-700 dark:text-emerald-400' : 'text-foreground',
+    balanceEffect,
+    amountClass: incoming
+      ? 'text-emerald-700 dark:text-emerald-400'
+      : balanceEffect === 'info'
+        ? 'text-muted-foreground'
+        : 'text-foreground',
     href: activityHref(transaction, admin),
     paymentMethod,
     cardBrand: transaction.cardBrand,
@@ -83,6 +92,7 @@ export type ActivityIcon =
 function activityIcon(type: string | null | undefined, method: string | null | undefined, label: string): ActivityIcon {
   if (['WithdrawFee', 'DepositFee'].includes(type ?? '') || label === 'priorityFee') return 'fee';
   if (['bookingRefunded', 'bookingCancelled', 'feeRefunded'].includes(label)) return 'refund';
+  if (['withdrawalCancelled', 'withdrawalRejected', 'withdrawalReturned'].includes(label)) return 'refund';
   if (type && labels[type] && type.startsWith('Withdraw')) return 'withdrawal';
   if (type === 'BookingRequest') return 'train';
   if (type && labels[type] && type.startsWith('Booking')) return 'ticket';
@@ -104,7 +114,9 @@ export function activityLabel(row: ActivityRow, locale: SupportedLocale): string
   const method = row.paymentMethod;
   if (!['card', 'googlepay', 'applepay', 'pay_now'].includes(method ?? '')) return label;
   const brand = cardBrand({ brand: row.cardBrand ?? '', last4: row.cardLast4 ?? '' });
-  const last4 = row.cardLast4?.trim();
+  // Digital wallets expose device-token digits, not the physical card's last4.
+  // Only an ordinary stored card method may display those digits.
+  const last4 = method === 'card' ? row.cardLast4?.trim() : null;
   const card = last4
     ? t('wallets.activity.cardEnding', {
         brand: brand || t('wallets.activity.card'),
@@ -125,7 +137,7 @@ export function activityLabel(row: ActivityRow, locale: SupportedLocale): string
 }
 
 export function activityAmount(row: ActivityRow, locale: SupportedLocale): string {
-  return `${row.amount === 0 ? '' : row.incoming ? '+' : '-'}${formatMoney(row.amount, locale)}`;
+  return `${row.balanceEffect === 'info' ? '' : row.incoming ? '+' : '-'}${formatMoney(row.amount, locale)}`;
 }
 
 export function transactionsHref(userId: string): string {

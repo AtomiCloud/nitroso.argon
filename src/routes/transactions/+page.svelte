@@ -156,7 +156,7 @@
 
                 <ul class="my-2 overflow-hidden rounded-3xl border bg-card text-card-foreground shadow-sm" aria-label={$_('transactions.list.title', {locale: $lang})} data-testid="transaction-history">
                     {#each txs as tx (tx.id)}
-                        <li><MovementRow row={activityRow(tx, adminView)} rowTestId="transaction-row"/></li>
+                        <li><MovementRow row={activityRow(tx, adminView)} rowTestId="transaction-row" showName/></li>
                     {/each}
                 </ul>
             </Page>

@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitLocale } from 'svelte-i18n';
 import { tick } from 'svelte';
+import { walletLifecycles } from '../../../tests/fixtures/wallet-movements';
 vi.mock('$app/stores', async () => {
   const { writable, readable } = await import('svelte/store');
   return { page: writable({}), navigating: readable(null), updated: readable(false) };
@@ -98,6 +99,7 @@ describe('transaction scope and page controls', () => {
         transactionType: 'WithdrawRequest',
         sourceKind: 'Withdrawal',
         sourceId: 'w',
+        from: 'Usable Wallet',
         to: 'Withdraw Reserve',
       },
       { ...rows[2], transactionType: 'BookingRefund', sourceKind: 'Booking', sourceId: 'b' },
@@ -105,7 +107,8 @@ describe('transaction scope and page controls', () => {
     component = new TransactionPage({ target: document.body, props: { data: data(1, false, rich) } });
     await vi.waitFor(() => expect(document.querySelectorAll('[data-testid="transaction-row"]')).toHaveLength(3));
     const links = document.querySelectorAll<HTMLAnchorElement>('[data-testid="transaction-row"]');
-    expect(links[0].textContent).toContain('Top up · Google Pay (Visa ending 2246)');
+    expect(links[0].textContent).toContain('Top up · Google Pay (Visa)');
+    expect(links[0].textContent).not.toContain('2246');
     expect(links[0].querySelector('[data-activity-icon="wallet"] svg')).not.toBeNull();
     expect(links[0].querySelector('[data-testid="activity-amount"]')?.className).toContain('text-2xl');
     expect(links[0].querySelector('[data-testid="activity-amount"]')?.textContent).toBe('+S$2.00');
@@ -115,6 +118,32 @@ describe('transaction scope and page controls', () => {
     expect(links[1].querySelector('[data-testid="activity-amount"]')?.textContent).toBe('-S$2.00');
     expect(links[1].querySelector('[data-testid="activity-amount"]')?.className).not.toContain('emerald');
     expect(links[2].getAttribute('href')).toBe('/bookings/b');
+  });
+  it.each(walletLifecycles)(
+    '$name avoids duplicate balance debits in the full list',
+    async ({ rows, amounts, effects }) => {
+      component = new TransactionPage({ target: document.body, props: { data: data(1, false, rows as never) } });
+      await vi.waitFor(() =>
+        expect(document.querySelectorAll('[data-testid="transaction-row"]')).toHaveLength(rows.length),
+      );
+      const rendered = [...document.querySelectorAll('[data-testid="activity-amount"]')];
+      expect(rendered.map(element => element.textContent)).toEqual(amounts);
+      effects.forEach((effect, i) => {
+        expect(rendered[i].className.includes('emerald')).toBe(effect === 'in');
+        expect(rendered[i].className.includes('text-muted-foreground')).toBe(effect === 'info');
+      });
+    },
+  );
+  it('keeps the raw searchable name visible below the movement label, with a tap cue', async () => {
+    setPage('search=Deposit%20via%20Airwallex');
+    component = new TransactionPage({
+      target: document.body,
+      props: { data: data(1, false, [{ ...rows[0], name: 'Deposit via Airwallex' }]) },
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="activity-raw-name"]')?.textContent).toBe('Deposit via Airwallex'),
+    );
+    expect(document.querySelector('[data-testid="activity-tap-cue"]')).not.toBeNull();
   });
   it('takes a customer withdrawal directly to its status timeline', async () => {
     setPage('userId=signed-in-admin', []);

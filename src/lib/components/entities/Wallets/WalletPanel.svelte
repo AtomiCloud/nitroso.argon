@@ -23,7 +23,7 @@
 
 <div class="flex w-full min-w-0 flex-col gap-4" data-testid="wallet-panel">
     {#if own}
-        <WalletHome {wallet} userId={user.id}/>
+        <WalletHome {wallet} {admin} userId={user.id}/>
     {:else}
         <!-- someone else's wallet (staff): their balance, read-only: no Top up / Withdraw for them -->
         <WalletHeader {wallet} userId={user.id} showActions={false}/>
