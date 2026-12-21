@@ -19,7 +19,7 @@
      * nothing was withdrawn and can try again, which re-sends the SAME request (same
      * clientRequestId), so the server answers with the original withdrawal or makes it once.
      */
-    import {onDestroy, tick} from "svelte";
+    import {createEventDispatcher, onDestroy, tick} from "svelte";
     import {Button} from "$lib/components/ui/button";
     import BottomSheet from "$lib/components/core/BottomSheet.svelte";
     import AmountKeypad from "../../Wallets/keypad/AmountKeypad.svelte";
@@ -37,7 +37,7 @@
     import {lang, formatMoney, formatEventDate} from "$lib/i18n";
     import {confirmBlocker, createQuoteController, type CreateOutcome, type QuoteOutcome} from "./quote";
     import {checkPayNowDetails} from "./validation";
-    import {describeProblem, isDefinitiveRejection, problemCode, problemI18nKey, type ProblemLike} from "./problem";
+    import {describeProblem, isDefinitiveRejection, isLegacyWithdrawalFallback, problemCode, problemI18nKey, type ProblemLike} from "./problem";
     import {resolveMinimum} from "../minimum";
     import {callPieces} from "./call";
     import {createLock, newClientRequestId, runCreate, syncCreateLock} from "./create-lock";
@@ -361,6 +361,9 @@
         return classifyCreateCall(r, req, totalGross, (v) => parseSourceQuote(v, {source: req.source, amount: req.amount}), failed);
     }
 
+    // zinc #133: the wallet's pieces cannot be built exactly: hand over to the classic form (same wallet)
+    const dispatch = createEventDispatcher<{legacy: void}>();
+    $: if (isLegacyWithdrawalFallback(sourcesFailed) || isLegacyWithdrawalFallback(rejected) || isLegacyWithdrawalFallback($quoteState.problem)) dispatch("legacy");
     $: problemText = rejected ? describeProblem(rejected, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.create.failed', {locale: $lang})) : null;
     // only a DEFINITIVE refusal (a contract 4xx with its exact status) proves nothing was withdrawn
     $: definitivelyRefused = rejected != null && isDefinitiveRejection(rejected) && problemCode(rejected) !== 'wallet_busy';
