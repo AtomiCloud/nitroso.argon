@@ -31,7 +31,8 @@
     "repairPayments": "Repair payments",
     "fundingLosses": "Funding losses",
     "roles": "Admins & owners",
-    "audit": "Audit trail"
+    "audit": "Audit trail",
+    "cashFloat": "Cash float"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -3325,5 +3326,59 @@
     "businessSingapore": "Days are Singapore time",
     "singaporeDates": "Singapore dates",
     "singaporeDatePlaceholder": "Dates (Singapore)"
+  },
+  "cashFloat": {
+    "title": "Cash float",
+    "reload": "Reload",
+    "cancel": "Cancel",
+    "loadError": "Could not load the cash float.",
+    "intro": "What customers hold in their wallets, without the wallets you excluded below. Usable and being-withdrawn money can be asked back; money in bookings is tied to open bookings.",
+    "customers": "Customer wallets",
+    "wallets": "{count} wallets",
+    "usable": "Usable",
+    "withdrawReserve": "Being withdrawn",
+    "bookingReserve": "In bookings",
+    "total": "Total",
+    "airwallex": "Airwallex balance",
+    "asOf": "As of {at} (refreshes every minute)",
+    "airwallexDown": "Could not read the Airwallex balance right now. The float above is still right.",
+    "available": "Available",
+    "pending": "Pending",
+    "cover": {
+      "yes": "Covered: Airwallex has {margin} to spare",
+      "no": "NOT covered: Airwallex is short by {short}",
+      "explain": "Airwallex available {available} vs usable + being withdrawn {owed}. Money in bookings is not counted.",
+      "unknown": "Cannot tell if Airwallex covers the float (no S$ balance read)."
+    },
+    "excludedTitle": "Left out of the float",
+    "excludedSummary": "{count} wallets, {total} in total, not counted above",
+    "excludedEmpty": "No wallets are excluded yet. Add your own and any test wallets.",
+    "addedLine": "Added by {by} on {at}",
+    "add": {
+      "open": "Exclude a wallet",
+      "title": "Exclude a wallet",
+      "description": "Enter the user ID or email of a wallet to leave out of the float, and say why.",
+      "identifier": "User ID or email",
+      "note": "Why (e.g. my own wallet, test)",
+      "confirm": "Exclude",
+      "success": "{name} is now left out of the float.",
+      "error": "Could not exclude that wallet."
+    },
+    "remove": {
+      "open": "Put back",
+      "title": "Put the wallet back?",
+      "description": "Count {name} in the float again?",
+      "confirm": "Put back",
+      "success": "{name} is counted again.",
+      "error": "Could not put the wallet back."
+    },
+    "errors": {
+      "userNotFound": "No user with that ID or email.",
+      "alreadyExcluded": "That wallet is already excluded.",
+      "notExcluded": "That wallet is not on the list.",
+      "noteRequired": "Please say why.",
+      "actorNotOwner": "You are no longer an owner."
+    },
+    "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown."
   }
 }

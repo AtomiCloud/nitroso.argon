@@ -31,7 +31,8 @@
     "repairPayments": "修复付款",
     "fundingLosses": "资金损失",
     "roles": "管理员与所有者",
-    "audit": "审计记录"
+    "audit": "审计记录",
+    "cashFloat": "现金池"
   },
   "theme": {
     "toggle": "切换主题"
@@ -3325,5 +3326,59 @@
     "businessSingapore": "日期按新加坡时间计算",
     "singaporeDates": "新加坡日期",
     "singaporeDatePlaceholder": "日期（新加坡）"
+  },
+  "cashFloat": {
+    "title": "现金池",
+    "reload": "刷新",
+    "cancel": "取消",
+    "loadError": "无法加载现金池。",
+    "intro": "客户钱包里的资金（不含下方已排除的钱包）。可用和提现中的资金可被客户取回；预订中的资金对应未完成的预订。",
+    "customers": "客户钱包",
+    "wallets": "{count} 个钱包",
+    "usable": "可用",
+    "withdrawReserve": "提现中",
+    "bookingReserve": "预订中",
+    "total": "合计",
+    "airwallex": "Airwallex 余额",
+    "asOf": "截至 {at}（每分钟刷新）",
+    "airwallexDown": "暂时无法读取 Airwallex 余额。上方现金池数字仍然正确。",
+    "available": "可用",
+    "pending": "待处理",
+    "cover": {
+      "yes": "足够：Airwallex 还多出 {margin}",
+      "no": "不足：Airwallex 缺少 {short}",
+      "explain": "Airwallex 可用 {available}，可用 + 提现中 {owed}。预订中的资金不计入。",
+      "unknown": "无法判断 Airwallex 是否足够（未读取到新元余额）。"
+    },
+    "excludedTitle": "不计入现金池",
+    "excludedSummary": "{count} 个钱包，合计 {total}，未计入上方",
+    "excludedEmpty": "尚未排除任何钱包。请添加你自己的钱包和测试钱包。",
+    "addedLine": "由 {by} 于 {at} 添加",
+    "add": {
+      "open": "排除钱包",
+      "title": "排除钱包",
+      "description": "输入要排除的钱包的用户 ID 或邮箱，并说明原因。",
+      "identifier": "用户 ID 或邮箱",
+      "note": "原因（如：我自己的钱包、测试）",
+      "confirm": "排除",
+      "success": "{name} 已不计入现金池。",
+      "error": "无法排除该钱包。"
+    },
+    "remove": {
+      "open": "恢复",
+      "title": "恢复该钱包？",
+      "description": "重新将 {name} 计入现金池？",
+      "confirm": "恢复",
+      "success": "{name} 已重新计入。",
+      "error": "无法恢复该钱包。"
+    },
+    "errors": {
+      "userNotFound": "找不到该 ID 或邮箱的用户。",
+      "alreadyExcluded": "该钱包已被排除。",
+      "notExcluded": "该钱包不在名单上。",
+      "noteRequired": "请说明原因。",
+      "actorNotOwner": "你已不再是所有者。"
+    },
+    "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。"
   }
 }
