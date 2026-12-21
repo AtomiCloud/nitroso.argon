@@ -83,14 +83,19 @@
                     {$_('account.analysis', { locale: $lang })}
                 </DropdownMenu.Item>
             </a>
-            <a href="/pnl">
-                <DropdownMenu.Item>
-                    {$_('account.pnl', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
             <a href="/wallets">
                 <DropdownMenu.Item>
                     {$_('account.wallets', { locale: $lang })}
+                </DropdownMenu.Item>
+            </a>
+            <a href="/funding-losses">
+                <DropdownMenu.Item>
+                    {$_('account.fundingLosses', { locale: $lang })}
+                </DropdownMenu.Item>
+            </a>
+            <a href="/payments/repair">
+                <DropdownMenu.Item>
+                    {$_('account.repairPayments', { locale: $lang })}
                 </DropdownMenu.Item>
             </a>
             <a href="/users">
@@ -99,6 +104,12 @@
                 </DropdownMenu.Item>
             </a>
             {#if session?.roles?.includes("owner")}
+                <!-- owner-only (!A174): P&L, partners / partner P&L, invoices, role management -->
+                <a href="/pnl">
+                    <DropdownMenu.Item>
+                        {$_('account.pnl', { locale: $lang })}
+                    </DropdownMenu.Item>
+                </a>
                 <a href="/partners">
                     <DropdownMenu.Item>
                         {$_('account.partners', { locale: $lang })}
@@ -107,6 +118,16 @@
                 <a href="/partners/invoices">
                     <DropdownMenu.Item>
                         {$_('account.invoices', { locale: $lang })}
+                    </DropdownMenu.Item>
+                </a>
+                <a href="/roles">
+                    <DropdownMenu.Item>
+                        {$_('account.roles', { locale: $lang })}
+                    </DropdownMenu.Item>
+                </a>
+                <a href="/audit">
+                    <DropdownMenu.Item>
+                        {$_('account.audit', { locale: $lang })}
                     </DropdownMenu.Item>
                 </a>
             {/if}

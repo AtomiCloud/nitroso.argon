@@ -6,6 +6,7 @@
     //@ts-ignore
     import * as Alert from "$lib/components/ui/alert";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
@@ -16,13 +17,17 @@
     import Validation from "$lib/components/core/Validation.svelte";
     import {Textarea} from "$lib/components/ui/textarea";
     import {isCardRefund} from "./withdrawal";
+    import {isPiecesFlow} from "./approval";
     import {_} from "svelte-i18n";
+    import {noteAction} from "./live-status";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
     // Optional trigger copy override — the RequireManualIntervention alert
     // reuses this flow but labels the action "Reject & refund".
     export let triggerLabel: string | null = null;
+    /** admin panel: a quiet full-width secondary button (red text) instead of the solid red one; same dialog */
+    export let secondary = false;
 
     let dialogOpen = false;
     let submitting = false;
@@ -64,6 +69,7 @@
 
     async function rejectWithdrawal(note: string) {
         submitting = true;
+        noteAction();
         await toResult(() => $api.vWithdrawalRejectCreate(withdrawal.id, "1.0", {note}
         ), $_('withdrawals.reject.failed', { locale: $lang })).match({
             ok: () => {
@@ -73,17 +79,18 @@
             },
             err: (e) => {
                 console.error(e);
-                toast.error(e.detail ?? e.type);
+                toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.reject.failed', { locale: $lang })));
             }
         })
         submitting = false;
+        noteAction();
     }
 
 
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class="w-full lg:max-w-40  {buttonVariants({ variant: 'destructive' })}">
+    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] text-destructive hover:text-destructive ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="reject-trigger">
         {triggerLabel ?? $_('actions.reject', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
@@ -92,7 +99,9 @@
             <Dialog.Description>
                 <div class="flex flex-col gap-4">
                     <p class="text-justify py-2">
-                        {#if isCardRefund(withdrawal.record)}
+                        {#if isPiecesFlow(withdrawal)}
+                            {$_('withdrawals.reject.confirmPieces', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
+                        {:else if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.reject.confirmCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
                             {$_('withdrawals.reject.confirm', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: withdrawal.record.payNowNumber } })}
@@ -109,7 +118,7 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
                         {/if}
-                        {$_('actions.reject', { locale: $lang })}
+                        {$_(submitting ? 'actions.rejecting' : 'actions.reject', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>

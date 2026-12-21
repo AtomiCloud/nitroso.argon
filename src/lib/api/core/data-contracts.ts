@@ -355,6 +355,9 @@ export interface SetPrioritySettingsReq {
 
 /**
  * HAND-ADDED (zinc PR #37). One sales-analysis row: completed bookings
+ * OWNER-ONLY MONEY (!A174): every money figure on the analysis response (and BookingBoostRes.fee)
+ * is null for a plain admin — hidden, never zero. Render nothing, not 0.
+ *
  * bucketed by the SGT calendar date of completion (dd-MM-yyyy), direction
  * and departure time; grossRevenue = the booking cost collected at
  * completion.
@@ -366,14 +369,14 @@ export interface BookingAnalysisRowRes {
   /** @format int32 */
   ticketsCompleted: number;
   /** @format double */
-  grossRevenue: number;
+  grossRevenue: number | null;
   /**
    * HAND-ADDED (zinc PR #39): admin-configured effective-dated KTMB ticket
    * cost attributed to the row (0 when never configured). Optional only
    * during the old-Zinc rollout window — treat a missing value as 0.
    * @format double
    */
-  ktmbCost?: number;
+  ktmbCost?: number | null;
 }
 
 /** HAND-ADDED (zinc PR #37). Deposits captured in the range. */
@@ -381,7 +384,7 @@ export interface DepositSummaryRes {
   /** @format int32 */
   count: number;
   /** @format double */
-  captured: number;
+  captured: number | null;
 }
 
 /**
@@ -391,13 +394,13 @@ export interface DepositSummaryRes {
  */
 export interface InternalFeesRes {
   /** @format double */
-  deposit: number;
+  deposit: number | null;
   /** @format double */
-  withdrawal: number;
+  withdrawal: number | null;
   /** @format double */
-  priority: number;
+  priority: number | null;
   /** @format double */
-  termination: number;
+  termination: number | null;
 }
 
 /**
@@ -419,9 +422,9 @@ export interface GatewayFeeCoverageRes {
  */
 export interface GatewayFeesRes {
   /** @format double */
-  payments: number;
+  payments: number | null;
   /** @format double */
-  payouts: number;
+  payouts: number | null;
   coverage: GatewayFeeCoverageRes;
 }
 
@@ -431,9 +434,9 @@ export interface DirectionBreakdownRes {
   /** @format int32 */
   tickets: number;
   /** @format double */
-  gross: number;
+  gross: number | null;
   /** @format double */
-  ktmbCost: number;
+  ktmbCost: number | null;
 }
 
 /**
@@ -445,17 +448,17 @@ export interface DirectionBreakdownRes {
 export interface MonthlyAnalysisRes {
   month: string;
   /** @format double */
-  gross: number;
+  gross: number | null;
   /** @format double */
-  ktmbCost: number;
+  ktmbCost: number | null;
   /** @format double */
-  gatewayPaymentFees: number;
+  gatewayPaymentFees: number | null;
   /** @format double */
-  gatewayPayoutFees: number;
+  gatewayPayoutFees: number | null;
   /** @format double */
-  internalFees: number;
+  internalFees: number | null;
   /** @format double */
-  net: number;
+  net: number | null;
   byDirection: DirectionBreakdownRes[];
 }
 
@@ -470,7 +473,7 @@ export interface PriceComponentRes {
   /** @format int32 */
   timesApplied: number;
   /** @format double */
-  totalDelta: number;
+  totalDelta: number | null;
 }
 
 /**
@@ -508,9 +511,9 @@ export interface BookingAnalysisSummaryRes {
   /** @format int32 */
   totalTickets: number;
   /** @format double */
-  totalGross: number;
+  totalGross: number | null;
   /** @format double */
-  totalKtmbCost?: number;
+  totalKtmbCost?: number | null;
   deposits: DepositSummaryRes;
   internalFees: InternalFeesRes;
   gatewayFees?: GatewayFeesRes;
@@ -866,7 +869,7 @@ export interface GatewayFeeSyncRes {
 export interface CapturedPaymentRes {
   paymentIntentId: string;
   /** @format double */
-  capturedAmount: number;
+  capturedAmount: number | null;
   currency: string;
   /** @format date-time */
   createdAt: string;
@@ -949,6 +952,13 @@ export interface CreateWithdrawalReq {
    * or "CardRefund". PayNow requires payNowNumber; CardRefund forbids it.
    */
   method?: string | null;
+  /**
+   * HAND-ADDED (zinc PR feat/legacy-withdrawal-payee-name) pending swagger
+   * regeneration: the PayNow user's full legal name (as on their bank
+   * account). Required for PayNow (400 payee_name_required when missing,
+   * payee_name_invalid when malformed); not sent for CardRefund.
+   */
+  payeeName?: string | null;
 }
 
 export interface DiscountMatchReq {
@@ -1095,6 +1105,23 @@ export interface PassengerRes {
   user: UserPrincipalRes;
 }
 
+/**
+ * HAND-ADDED (zinc Payment:MinDepositAmount PR) pending swagger regeneration —
+ * GET Payment/limits: the top-up limits in effect.
+ */
+export interface PaymentLimitsRes {
+  /**
+   * Payment:MinDepositAmount (SGD): the smallest top-up the server accepts (default 5.00, staging lower)
+   * @format double
+   */
+  minDepositAmount: number;
+  /** Hosted checkout minimum for cards, Google Pay and Apple Pay; older zinc omits it. */
+  minDepositAmountCard?: number | null;
+  /** Hosted checkout minimum for PayNow; older zinc omits it. */
+  minDepositAmountPayNow?: number | null;
+  currency: string;
+}
+
 export interface PaymentPrincipalRes {
   /** @format uuid */
   id: string;
@@ -1194,6 +1221,13 @@ export interface TransactionPrincipalRes {
   amount: number;
   from?: string | null;
   to?: string | null;
+  /** Additive zinc 1.104.0 display metadata; absent on older servers. */
+  sourceKind?: string | null;
+  /** @format uuid */
+  sourceId?: string | null;
+  paymentMethod?: string | null;
+  cardBrand?: string | null;
+  cardLast4?: string | null;
 }
 
 export interface TransactionRes {
@@ -1205,6 +1239,91 @@ export interface TransferReq {
   /** @format double */
   amount: number;
   desc?: string | null;
+}
+
+/**
+ * HAND-ADDED (zinc fix/airwallex-background-rate-limit) pending swagger
+ * regeneration. GET Admin/payments/resync/credited/count.
+ */
+export interface ResyncCountRes {
+  /** @format int32 */
+  count: number;
+}
+
+/**
+ * HAND-ADDED pending swagger regeneration. Body of POST Admin/payments/resync.
+ */
+export interface ResyncPaymentsReq {
+  /** "credited", "all" or a user id */
+  scope: string;
+  /** report only (default); false applies, and needs confirm */
+  dryRun: boolean;
+  /** the confirmToken of a dry run of the same scope, cursor and pageSize (at most 30 minutes old) */
+  confirm?: string | null;
+  /** the nextCursor of the previous page (omit for the first) */
+  cursor?: string | null;
+  /**
+   * rows per page, 1..200
+   * @format int32
+   */
+  pageSize: number;
+}
+
+/** HAND-ADDED pending swagger regeneration. One planned / applied repair. */
+export interface ResyncRepairRes {
+  /**
+   * restore-succeeded | missed-credit | amount-mismatch | unexpected-state |
+   * gateway-not-found | gateway-not-paid | unverified
+   */
+  kind: string;
+  /** @format uuid */
+  paymentId: string;
+  intentId: string;
+  oldStatus: string;
+  /** @format double */
+  oldCaptured: number;
+  newStatus: string;
+  /** @format double */
+  newCaptured: number;
+  /** gateway facts as text, e.g. "intent=… intent-captured=… captured=… deposit=… attempts=…" */
+  evidence: string;
+  verified: boolean;
+  /** planned | applied | skipped: <reason> | report-only */
+  disposition: string;
+  /** set by the "credited" scope: this row is never auto-repaired, a person must check it */
+  needsHumanLook?: boolean;
+  /**
+   * gateway_not_found | gateway_not_paid | amount_mismatch | missed_credit |
+   * unexpected_state | unverified; null when needsHumanLook is false
+   */
+  needsHumanLookReason?: string | null;
+}
+
+/** HAND-ADDED pending swagger regeneration. A row that moved before the write. */
+export interface ResyncSkippedRes {
+  /** @format uuid */
+  paymentId: string;
+  intentId: string;
+  reason: string;
+}
+
+/** HAND-ADDED pending swagger regeneration. Response of POST Admin/payments/resync. */
+export interface ResyncPaymentsRes {
+  scope: string;
+  dryRun: boolean;
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  /** @format int32 */
+  walletsScanned: number;
+  /** @format int32 */
+  applied: number;
+  confirmToken: string;
+  nextCursor?: string | null;
+  /** @format int32 */
+  pageSize: number;
+  repairs: ResyncRepairRes[];
+  skipped: ResyncSkippedRes[];
 }
 
 export interface UpdateDiscountReq {
@@ -1343,6 +1462,23 @@ export interface WithdrawalPayoutRes {
  */
 export interface ApproveWithdrawalReq {
   payeeName?: string | null;
+  /**
+   * HAND-ADDED (pieces contract v1.9): the legs the admin reviewed. A Pieces
+   * approve always sends them; zinc answers 409 legs_changed (nothing executed)
+   * if the withdrawal no longer matches.
+   */
+  expectedLegs?: ApproveExpectedLegReq[] | null;
+}
+
+export interface ApproveExpectedLegReq {
+  legId: string;
+  /** each PayNow leg carries the beneficiary the admin was shown for THAT leg (phone +65-XXXXXXXX) */
+  payNow?: { fullName: string; phone: string } | null;
+  status: string;
+  /** @format double */
+  gross: number;
+  /** @format double */
+  net: number;
 }
 
 /**
@@ -1368,6 +1504,23 @@ export interface WithdrawalPrincipalRes {
   payeeName?: string | null;
   /** HAND-ADDED (zinc PR feat/paynow-approve-payout): generated payout receipt PDF */
   payoutReceipt?: PayoutReceiptRes | null;
+  /** HAND-ADDED (pieces contract v1): Legacy (absent = Legacy) or Pieces */
+  flow?: WithdrawalFlow | null;
+  quoteHash?: string | null;
+  /** @format date-time */
+  syncedAt?: string | null;
+  verified?: boolean | null;
+  /** admin only; null for customers */
+  syncDiff?: WithdrawalSyncDiffRes[] | null;
+  payNowFullName?: string | null;
+  /** own withdrawal: full; in emails: masked */
+  payNowPhone?: string | null;
+  /** paynow_details_required | payout_unknown | ... when RequireManualIntervention */
+  manualReason?: string | null;
+  /** v1.12: echoes the create key */
+  clientRequestId?: string | null;
+  /** HAND-ADDED (contract v2.0): the one source a single-source withdrawal is paid from; null for older ones */
+  source?: WithdrawalSourceRefRes | null;
 }
 
 export interface WithdrawalRecordRes {
@@ -1436,6 +1589,8 @@ export interface WithdrawalSettingsRes {
   /** "Enabled" | "Disabled" | "FallbackOnly" */
   payNowMode: string;
   sweepEnabled: boolean;
+  /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
+  minWithdrawalAmount?: number | null;
 }
 
 /**
@@ -1456,8 +1611,564 @@ export interface WithdrawalRes {
   wallet: WalletPrincipalRes;
   /** HAND-ADDED (zinc PR #36): card-refund evidence fragments */
   refunds: WithdrawalRefundRes[];
+  /** HAND-ADDED (pieces contract v1): legs of a Pieces withdrawal; [] / absent for Legacy */
+  legs?: WithdrawalLegRes[] | null;
 }
 
 export interface WithdrawalStatusRes {
   status?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// HAND-ADDED (withdrawal-pieces API contract v1, zinc PR #88 —
+// docs/withdrawal-pieces-api.md) pending swagger regeneration. Money is SGD
+// with at most 2 decimal places; timestamps are UTC ISO-8601.
+// ---------------------------------------------------------------------------
+
+/** Where a piece's money goes on withdrawal. */
+export type PieceSource = 'Card' | 'PayNow' | 'AdminCredit' | 'Promo' | 'Unknown';
+
+/** Why part of a piece can only go out by PayNow. */
+export type PayNowReason =
+  | 'paynow_deposit'
+  | 'admin_credit'
+  | 'unknown_source'
+  | 'too_old'
+  | 'no_refund_room'
+  | 'card_refund_failed'
+  | 'card_refund_disabled';
+
+/**
+ * Why part of a piece cannot be withdrawn at all. funding_* / unknown_source (zinc #109): card money is never
+ * PayNow cash unless its intent is proven to still hold it.
+ */
+export type BlockedReason =
+  | 'promo'
+  | 'paynow_disabled'
+  | 'unknown_source'
+  | 'funding_unverified'
+  | 'funding_reversed'
+  | 'funding_frozen';
+
+export interface PieceCardRes {
+  brand: string;
+  /** null for a Google Pay / Apple Pay source: its payments carry different device-token last4s */
+  last4: string | null;
+}
+
+export interface WithdrawalFeeSpecRes {
+  /** @format double — e.g. 2.5 = 2.5% */
+  percentage: number;
+  /** @format double */
+  flatAmount: number;
+  /** @format double */
+  cap?: number | null;
+}
+
+export interface WithdrawalPiecesTotalsRes {
+  /** @format double */
+  available: number;
+  /** @format double */
+  card: number;
+  /** @format double */
+  payNow: number;
+  /** @format double */
+  blocked: number;
+}
+
+export interface WithdrawalPieceRes {
+  /** @format uuid — the lotId */
+  id: string;
+  source: PieceSource;
+  /** @format date-time */
+  createdAt: string;
+  /** @format double — deposited amount */
+  original: number;
+  /** @format double — Usable now */
+  available: number;
+  /** @format double */
+  cardAmount: number;
+  /** @format double */
+  payNowAmount: number;
+  /** @format double */
+  blockedAmount: number;
+  /** set when payNowAmount > 0 */
+  payNowReason?: PayNowReason | null;
+  /** set when blockedAmount > 0 */
+  blockedReason?: BlockedReason | null;
+  /** null unless source is Card */
+  card?: PieceCardRes | null;
+  /** @format date-time — after this the card part turns PayNow; null if n/a */
+  cardRailUntil?: string | null;
+  verified: boolean;
+}
+
+export interface WithdrawalPiecesRes {
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  feeSpec: WithdrawalFeeSpecRes;
+  totals: WithdrawalPiecesTotalsRes;
+  pieces: WithdrawalPieceRes[];
+}
+
+export interface WithdrawalPickReq {
+  /** @format uuid */
+  lotId: string;
+  /** @format double — at most 2 decimal places */
+  amount: number;
+}
+
+export interface WithdrawalQuoteReq {
+  /** @format uuid — admins only, to act for a user */
+  userId?: string | null;
+  picks: WithdrawalPickReq[];
+}
+
+export interface WithdrawalQuoteCardLegRes {
+  /** @format uuid */
+  lotId: string;
+  card: PieceCardRes;
+  /** @format date-time */
+  pieceCreatedAt: string;
+  /** @format double */
+  gross: number;
+  /** @format double */
+  fee: number;
+  /** @format double */
+  net: number;
+  absorbedByFee: boolean;
+  verified: boolean;
+  /** zinc #125 (Back to card breakdown): "googlepay" | "applepay" for a wallet payment (card.last4 is then null); null for a plain card; absent on older zinc */
+  via?: string | null;
+  /** @format date-time — zinc #125: the last moment this payment can still be refunded to its card */
+  refundUntil?: string | null;
+  /** zinc #125: short reference of the ONE payment this leg refunds (never the gateway id) */
+  paymentRef?: string | null;
+}
+
+export interface WithdrawalQuotePayNowPartRes {
+  /** @format uuid */
+  lotId: string;
+  /** @format double */
+  amount: number;
+  reason: PayNowReason;
+}
+
+export interface WithdrawalQuotePayNowLegRes {
+  /** @format double */
+  gross: number;
+  /** @format double */
+  fee: number;
+  /** @format double */
+  net: number;
+  absorbedByFee: boolean;
+  parts: WithdrawalQuotePayNowPartRes[];
+}
+
+export interface WithdrawalQuoteRes {
+  quoteHash: string;
+  /** @format date-time — 10 minutes after creation */
+  expiresAt: string;
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  feeSpec: WithdrawalFeeSpecRes;
+  cardLegs: WithdrawalQuoteCardLegRes[];
+  /** null when there is no PayNow part */
+  payNowLeg?: WithdrawalQuotePayNowLegRes | null;
+  /** @format double */
+  totalGross: number;
+  /** @format double */
+  totalFee: number;
+  /** @format double */
+  totalNet: number;
+  /** true iff payNowLeg exists and is not absorbedByFee */
+  needsPayNowDetails: boolean;
+  /** contract v2.0: the source the quote was asked for, echoed as {key, kind, card} (zinc WithdrawalSourceRes) */
+  source?: WithdrawalSourceRefRes | null;
+}
+
+export interface CreatePiecesWithdrawalReq {
+  picks: WithdrawalPickReq[];
+  quoteHash: string;
+  /**
+   * v1.11: client-generated UUID, unique per wallet. The same key with the same
+   * picks returns the ORIGINAL withdrawal (200), so a lost response can be retried
+   * safely; the same key with a different body is 409 idempotency_conflict.
+   */
+  clientRequestId: string;
+  /** required iff the quote's needsPayNowDetails */
+  payNowFullName?: string | null;
+  /** required iff the quote's needsPayNowDetails */
+  payNowPhone?: string | null;
+}
+
+export interface SetPayNowDetailsReq {
+  payNowFullName: string;
+  payNowPhone: string;
+}
+
+export type WithdrawalFlow = 'Legacy' | 'Pieces';
+
+export type WithdrawalLegRail = 'Card' | 'PayNow';
+
+export type WithdrawalLegStatus =
+  | 'Pending'
+  | 'Processing'
+  | 'Completed'
+  | 'Failed'
+  | 'SwitchedToPayNow'
+  | 'Cancelled'
+  | 'Skipped'
+  /** contract v2.0: a card refund definitively failed and its money went back to the wallet */
+  | 'ReturnedToWallet';
+
+export interface WithdrawalSyncDiffRes {
+  /** @format uuid */
+  lotId: string;
+  field: string;
+  /** @format double */
+  before: number;
+  /** @format double */
+  after: number;
+}
+
+export interface WithdrawalLegSliceRes {
+  /** @format uuid */
+  lotId: string;
+  /** @format double */
+  amount: number;
+  source: PieceSource;
+  /** @format date-time */
+  pieceCreatedAt: string;
+}
+
+export interface WithdrawalLegRes {
+  id: string;
+  rail: WithdrawalLegRail;
+  status: WithdrawalLegStatus;
+  absorbedByFee: boolean;
+  /** @format double */
+  gross: number;
+  /** @format double */
+  fee: number;
+  /** @format double */
+  net: number;
+  verified: boolean;
+  /** card legs only */
+  card?: PieceCardRes | null;
+  slices: WithdrawalLegSliceRes[];
+  /** card legs once created, else null */
+  refund?: WithdrawalRefundRes | null;
+  /** PayNow leg once created, else null (lastError is admin-only) */
+  payout?: WithdrawalPayoutRes | null;
+  definitivelyFailed: boolean;
+  /** @format date-time */
+  completedAt?: string | null;
+  /**
+   * Contract v1.3: this PayNow leg's own receipt PDF once PAID. For flow=Pieces
+   * principal.payoutReceipt is always null; receipts are read from legs only.
+   */
+  receipt?: PayoutReceiptRes | null;
+  /**
+   * Contract v1.3: a Pending card leg that no longer qualifies for the card rail
+   * (age, refund room, card refund disabled). Approve refuses it; the admin may
+   * switch it to PayNow.
+   */
+  railChanged?: boolean;
+  /** Contract v1.11: server-computed — Approve would execute this leg now (Pending non-absorbed, or Processing + unconfirmed + inside the redrive window). */
+  executable: boolean;
+  /** @format date-time — Processing + unconfirmed legs: end of the 6-day same-attempt re-drive window */
+  redrivableUntil?: string | null;
+  /** both rails */
+  postSettlementFailure: boolean;
+  /** v1.12: PayNow legs: the effective beneficiary (frozen at transfer creation, else the current stored details) */
+  payNow?: { fullName: string; phone: string } | null;
+  /** too_old | no_refund_room | card_refund_disabled */
+  railChangedReason?: string | null;
+  /** zinc #109: money of a returned leg kept as fee because a fee-carrying leg failed (fair-share fee) */
+  feeRetained?: number;
+  /** zinc #106 (#13): an admin holds this failed card leg for manual resolution (the automatic return is suppressed) */
+  manualClaimed?: boolean;
+  /** admin-only */
+  manualClaimedBy?: string | null;
+  /** @format date-time */
+  manualClaimedAt?: string | null;
+  /** admin-only */
+  manualClaimNote?: string | null;
+  /** zinc #106 (#14): a refund settled after this leg's money went back to the wallet */
+  /** @format date-time */
+  lateSettledAt?: string | null;
+  /** open until an admin resolves it; withdrawals of the wallet are frozen meanwhile */
+  lateSettlementOpen?: boolean;
+  /** @format date-time */
+  lateResolvedAt?: string | null;
+  /** admin-only */
+  lateResolutionNote?: string | null;
+  /** zinc #125, card legs: "googlepay" | "applepay" when the refunded payment came through a wallet (card.last4 is then null for customers) */
+  via?: string | null;
+  /** @format date-time — zinc #125, card legs: when the refunded payment topped the wallet up */
+  topUpAt?: string | null;
+  /** zinc #125, card legs: short reference of the ONE payment this leg refunds */
+  paymentRef?: string | null;
+}
+
+/** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */
+export interface LegNoteReq {
+  note?: string | null;
+}
+
+/**
+ * zinc #109: a refund or dispute on a deposit that zinc did not make. While one is unresolved and `freezes`,
+ * the wallet behind it cannot withdraw. Resolving moves no money.
+ */
+export interface FundingLossRes {
+  /** @format uuid */
+  id: string;
+  /** refund | dispute */
+  kind: string;
+  gatewayObjectId: string;
+  paymentIntentId: string;
+  /** @format uuid */
+  paymentId?: string | null;
+  /** @format uuid */
+  walletId?: string | null;
+  /** @format double */
+  amount: number;
+  currency: string;
+  status: string;
+  lastEventName: string;
+  /** @format date-time */
+  firstSeenAt: string;
+  /** @format date-time */
+  lastSeenAt: string;
+  freezes: boolean;
+  active: boolean;
+  /** @format date-time */
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
+  resolutionNote?: string | null;
+}
+
+export interface ResolveFundingLossReq {
+  /** required, 1-4096 characters: how the loss was handled */
+  note: string;
+}
+
+/** Wallet-pieces admin ledger (existing zinc endpoint; shape from zinc WalletPiecesDetails). */
+export interface AdminWalletPieceRes {
+  /** @format uuid */
+  id: string;
+  /** string name or numeric enum value */
+  source: PieceSource | number;
+  /** @format date-time */
+  createdAt: string;
+  /** @format double */
+  original: number;
+  /** @format double */
+  usable: number;
+  /** @format double */
+  bookingReserve: number;
+  /** @format double */
+  withdrawReserve: number;
+}
+
+export interface AdminWalletPieceMovementRes {
+  /** @format uuid */
+  id: string;
+  /** @format uuid */
+  lotId: string;
+  /** @format uuid */
+  transactionId: string;
+  from?: string | number | null;
+  to?: string | number | null;
+  /** @format double */
+  amount: number;
+  /** @format date-time */
+  createdAt: string;
+}
+
+export interface AdminWalletPiecesRes {
+  /** @format uuid */
+  walletId: string;
+  piecesBroken: boolean;
+  balance: { usable: number; bookingReserve: number; withdrawReserve: number };
+  pieces: AdminWalletPieceRes[];
+  movements: AdminWalletPieceMovementRes[];
+  /** @format int32 */
+  nextMovementSkip?: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// HAND-ADDED (withdrawal-pieces API contract v2.0: single-source withdrawals)
+// pending swagger regeneration. The customer withdraws from ONE source at a time:
+// one card (refunded to it) or PayNow. Allocation inside the source is server-side.
+// ---------------------------------------------------------------------------
+
+export type WithdrawalSourceKind = 'card' | 'paynow';
+
+export interface WithdrawalSourceRes {
+  /** `card:<fingerprint>` | `wallet:<googlepay|applepay>:<brand>` | `card:<brand>-<last4>` | `intent:<payment intent id>` | `card` (every card, zinc #125) | `paynow` (opaque to argon) */
+  key: string;
+  kind: WithdrawalSourceKind;
+  /** card sources only */
+  card?: PieceCardRes | null;
+  /** @format double — floored to cents */
+  available: number;
+  verified: boolean;
+  /** @format date-time — card sources: the earliest moment part of it turns PayNow (too_old); null if n/a */
+  availableUntil?: string | null;
+  /** PayNow source: which kinds of money are in it */
+  reasons?: PayNowReason[] | null;
+  /** @format date-time — card sources: earliest top-up still in this source (zinc #122); null for PayNow / older zinc */
+  firstTopUpAt?: string | null;
+  /** @format date-time — card sources: latest top-up still in this source (zinc #122); null for PayNow / older zinc */
+  lastTopUpAt?: string | null;
+  /**
+   * card sources: "googlepay" | "applepay" when the money came through a wallet (one source for every
+   * payment, its device tokens carry their own last4); null for a plain card. Absent on older zinc.
+   */
+  via?: string | null;
+  /** @format int32 — card sources: how many top-ups hold this source's money; null for PayNow / absent on older zinc */
+  topUpCount?: number | null;
+  /** card sources: where the money goes after `availableUntil` ("paynow"); absent on older zinc */
+  afterAvailableUntil?: string | null;
+}
+
+export interface WithdrawalSourcesRes {
+  /** @format date-time */
+  syncedAt: string;
+  verified: boolean;
+  feeSpec: WithdrawalFeeSpecRes;
+  /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
+  minWithdrawalAmount?: number | null;
+  /** card sources ordered by their oldest piece, then the PayNow row (always present) */
+  sources: WithdrawalSourceRes[];
+  /**
+   * zinc #125 "Back to card": every card source together (key `card`, card brand/last4 null). Quote / create
+   * with source `card` split the amount over every card payment (oldest first, one refund per payment, each to
+   * its own payment). Kept out of `sources`. Absent on older zinc: argon then shows one box per card.
+   */
+  allCards?: WithdrawalSourceRes | null;
+}
+
+export interface WithdrawalSourceQuoteReq {
+  /** @format uuid — admins only, to act for a user */
+  userId?: string | null;
+  source: string;
+  /** @format double — at most 2 decimal places */
+  amount: number;
+}
+
+export interface CreateSourceWithdrawalReq {
+  source: string;
+  /** @format double — at most 2 decimal places */
+  amount: number;
+  quoteHash: string;
+  /** client-generated UUID: the same key + same body replays the original withdrawal */
+  clientRequestId: string;
+  /** required iff source = paynow: the legal name registered with PayNow */
+  payNowFullName?: string | null;
+  /** required iff source = paynow: SG mobile */
+  payNowPhone?: string | null;
+}
+
+export interface WithdrawalSourceRefRes {
+  key: string;
+  kind: WithdrawalSourceKind;
+  card?: PieceCardRes | null;
+}
+
+// HAND-ADDED (zinc staff roles, owner decision !A174) pending swagger regeneration.
+export interface MyRolesRes {
+  userId: string;
+  /** effective staff roles: Descope JWT roles ∪ zinc grants (owner ⇒ admin), lowercase */
+  roles: string[];
+  admin: boolean;
+  owner: boolean;
+}
+
+export interface RoleGrantRes {
+  /** @format uuid */
+  id: string;
+  userId: string;
+  /** admin | owner */
+  role: string;
+  grantedBy: string;
+  /** @format date-time */
+  grantedAt: string;
+  reason?: string | null;
+  revokedBy?: string | null;
+  /** @format date-time */
+  revokedAt?: string | null;
+  revokeReason?: string | null;
+  active: boolean;
+}
+
+export interface RoleSightingRes {
+  role: string;
+  /** @format date-time */
+  lastSeenAt: string;
+}
+
+export interface RoleMemberRes {
+  userId: string;
+  /** username / email are self-reported via the user sync (not verified) — userId is the identity */
+  username?: string | null;
+  email?: string | null;
+  /** zinc grants — revocable from Argon */
+  grants: RoleGrantRes[];
+  /** roles seen on the user's Descope sign-in token (last 2 days) — only removable in Descope */
+  jwtRoles: RoleSightingRes[];
+  effectiveRoles: string[];
+}
+
+export interface GrantRoleReq {
+  userId: string;
+  role: string;
+  reason?: string | null;
+}
+
+/**
+ * HAND-ADDED (zinc admin audit trail, !A162) — one immutable row of the
+ * owner-only admin money audit trail. Rows hold ids, amounts and enum words;
+ * `reason` is the admin's own note. `type` is an open set (new event types ship
+ * with zinc): argon renders unknown types by their raw name.
+ */
+export interface AdminAuditEventRes {
+  id: string;
+  /** @format int64 */
+  seq: number;
+  /** @format date-time */
+  occurredAt: string;
+  /** the JWT subject of whoever acted */
+  actorId: string;
+  /** admin | tin | user | system */
+  actorKind: string;
+  type: string;
+  outcome: string;
+  walletId?: string | null;
+  userId?: string | null;
+  withdrawalId?: string | null;
+  legId?: string | null;
+  ledgerTransactionId?: string | null;
+  subjectId?: string | null;
+  subjectKind?: string | null;
+  /** @format double */
+  amount?: number | null;
+  /** @format double */
+  fee?: number | null;
+  /** credit | debit | none */
+  direction: string;
+  reason?: string | null;
+  beneficiaryHash?: string | null;
+  details: Record<string, string | null>;
+}
+
+/** HAND-ADDED (zinc admin audit trail): one newest-first page, keyset paged. */
+export interface AdminAuditPageRes {
+  items: AdminAuditEventRes[];
+  /** pass back as `cursor` for the next page; null/absent on the last page @format int64 */
+  nextCursor?: number | null;
 }

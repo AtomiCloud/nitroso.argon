@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import type {AnnounceFeeReq, FeeChangeRes, FeeRes, WithdrawalSettingsRes} from "$lib/api/core/data-contracts";
     import {api} from "../../store";
 
@@ -27,7 +29,7 @@
     import {toResult} from "$lib/utility";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatDateTime} from "$lib/i18n";
+    import {lang, formatEventDateTime} from "$lib/i18n";
 
     // Fee queue manager (admin-only, same server-side gating as /discounts —
     // zinc rejects non-admin reads of the queue and all writes; the nav link
@@ -321,7 +323,7 @@
                     // future change: the current fee is untouched until it kicks in
                     toast.info($_('fees.add.scheduledSuccess', {
                         locale: $lang,
-                        values: { desc, date: formatDateTime(f.effectiveAt, $lang) },
+                        values: { desc, date: formatEventDateTime(f.effectiveAt, $lang, $viewerTz) },
                     }));
                 } else {
                     toast.info($_('fees.add.success', { locale: $lang, values: { desc } }));
@@ -365,10 +367,10 @@
         announceEvent = undefined;
     }
 
-    function eventLabel(c: FeeChangeRes, l: typeof $lang): string {
+    function eventLabel(c: FeeChangeRes, l: typeof $lang, zone: string | null): string {
         return $_('fees.queue.line', {
             locale: l,
-            values: { desc: describeFee(c, $_, l), date: formatDateTime(c.effectiveAt, l) },
+            values: { desc: describeFee(c, $_, l), date: formatEventDateTime(c.effectiveAt, l, zone) },
         });
     }
 
@@ -469,7 +471,7 @@
                                                   aria-label={$_('fees.queue.selectAria', { locale: $lang })}/>
                                         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                                             <span class="font-medium">{describeFee(c, $_, $lang)}</span>
-                                            <span class="text-sm text-muted-foreground">{$_('fees.queue.from', { locale: $lang, values: { date: formatDateTime(c.effectiveAt, $lang) } })}</span>
+                                            <span class="text-sm text-muted-foreground"><EventTime value={c.effectiveAt} reserve={reserveEventTime($_('fees.queue.from', { locale: $lang, values: { date: formatEventDateTime(c.effectiveAt, $lang, null) } }))}>{$_('fees.queue.from', { locale: $lang, values: { date: formatEventDateTime(c.effectiveAt, $lang, $viewerTz) } })}</EventTime></span>
                                         </div>
                                     </div>
                                 {/each}
@@ -584,8 +586,8 @@
                                         {$_('fees.announcement.eventDefault', { locale: $lang })}
                                     </Select.Item>
                                     {#each announceQueue as c (c.id)}
-                                        <Select.Item value={c.id} label={eventLabel(c, $lang)}>
-                                            {eventLabel(c, $lang)}
+                                        <Select.Item value={c.id} label={eventLabel(c, $lang, $viewerTz)}>
+                                            {eventLabel(c, $lang, $viewerTz)}
                                         </Select.Item>
                                     {/each}
                                 </Select.Content>

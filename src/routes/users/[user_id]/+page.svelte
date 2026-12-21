@@ -7,7 +7,7 @@
     import {problem} from "../../../store";
 
     import Loader from "$lib/components/complex/loader.svelte";
-    import Wallet from "$lib/components/entities/Wallets/Wallet.svelte";
+    import WalletPanel from "$lib/components/entities/Wallets/WalletPanel.svelte";
     import UserPayments from "$lib/components/entities/Payments/UserPayments.svelte";
     import type {PageData} from "./$types";
     import {page} from "$app/stores";
@@ -21,6 +21,8 @@
     import {AlertTriangle, CreditCard, LucideLoader, LucidePlus, Ticket, Users, Wallet as WalletIcon, X} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
+    import {isOwner} from "$lib/roles/roles";
+    import {auditHref} from "../../audit/audit";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     //@ts-ignore
@@ -187,6 +189,12 @@
                                         <span class="text-sm">{$_("admin.users.withdrawals", {locale: $lang})}</span>
                                     </Button>
                                 </div>
+                                {#if isOwner(session)}
+                                    <div class="flex flex-wrap gap-x-4 gap-y-1 pt-4 text-sm">
+                                        <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ walletId: u.wallet.id })} data-testid="audit-link-wallet">{$_("audit.link", {locale: $lang})} →</a>
+                                        <a class="text-muted-foreground hover:text-foreground underline underline-offset-2" href={auditHref({ actorId: u.principal.id })} data-testid="audit-link-actor">{$_("audit.linkBy", {locale: $lang})} →</a>
+                                    </div>
+                                {/if}
                             </Card.Content>
                         </Card.Root>
                     {/if}
@@ -363,11 +371,7 @@
                         </Dialog.Root>
                     {/if}
 
-                    <Wallet
-                            user={u.principal}
-                            wallet={u.wallet}
-                            admin={session?.roles?.includes("admin")}
-                    />
+                    <WalletPanel wallet={u.wallet} user={u.principal} admin={session?.roles?.includes("admin") ?? false} toolsOpen/>
 
                     {#if session?.roles?.includes("admin")}
                         <UserPayments walletId={u.wallet.id}/>

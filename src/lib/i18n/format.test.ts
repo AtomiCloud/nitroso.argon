@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatMoney,
+  formatSgd,
   formatNumber,
-  formatDate,
-  formatDateTime,
-  formatTime,
+  formatEventDate,
+  formatEventDateRange,
+  formatEventDateTime,
+  formatEventTime,
   formatClockTime,
   formatCalendarDate,
 } from './format';
@@ -14,19 +16,36 @@ import {
 const INSTANT = new Date('2024-01-15T04:00:00Z');
 
 describe('formatMoney (FR12)', () => {
-  it('formats SGD by default with locale-appropriate grouping', () => {
-    expect(formatMoney(1234.5, 'en')).toBe('$1,234.50');
-    // Malay renders the ISO code rather than the bare "$" glyph.
-    expect(formatMoney(1234.5, 'ms')).toContain('SGD');
-    expect(formatMoney(1234.5, 'ms')).toContain('1,234.50');
+  it('formats SGD by default as S$ with locale-appropriate grouping, in every locale', () => {
+    expect(formatMoney(1234.5, 'en')).toBe('S$1,234.50');
+    expect(formatMoney(1234.5, 'zh')).toBe('S$1,234.50');
+    expect(formatMoney(1234.5, 'ms')).toBe('S$1,234.50');
   });
 
-  it('produces a locale-appropriate money string that differs across locales', () => {
-    expect(formatMoney(1234.5, 'en')).not.toBe(formatMoney(1234.5, 'ms'));
+  it('always shows two decimals and puts the minus before the S$', () => {
+    expect(formatMoney(12.3, 'en')).toBe('S$12.30');
+    expect(formatMoney(0, 'en')).toBe('S$0.00');
+    expect(formatMoney(-1.15, 'en')).toBe('-S$1.15');
+    expect(formatMoney(-1.15, 'ms')).toBe('-S$1.15');
   });
 
-  it('honours an explicit currency', () => {
+  it('treats an explicit SGD currency like the default', () => {
+    expect(formatMoney(5, 'en', { currency: 'SGD' })).toBe('S$5.00');
+    expect(formatMoney(5, 'ms', { currency: 'sgd' })).toBe('S$5.00');
+  });
+
+  it('leaves other currencies on their own Intl rendering (never S$)', () => {
     expect(formatMoney(10, 'en', { currency: 'USD' })).toContain('10.00');
+    expect(formatMoney(10, 'en', { currency: 'USD' })).toBe('US$10.00');
+    expect(formatMoney(1234.5, 'en', { currency: 'MYR' }).replace(/\s/g, ' ')).toBe('MYR 1,234.50');
+    expect(formatMoney(1234.5, 'ms', { currency: 'MYR' }).replace(/\s/g, ' ')).toBe('RM 1,234.50');
+  });
+});
+
+describe('formatSgd', () => {
+  it('is the same shape as formatMoney for SGD', () => {
+    expect(formatSgd(20, 'en')).toBe(formatMoney(20, 'en'));
+    expect(formatSgd(50, 'en', { whole: true })).toBe('S$50');
   });
 });
 
@@ -36,11 +55,11 @@ describe('formatNumber (FR12)', () => {
   });
 });
 
-describe('formatDate (FR12)', () => {
+describe('formatEventDate (FR12)', () => {
   it('renders the same instant in distinct, locale-appropriate forms', () => {
-    const en = formatDate(INSTANT, 'en', { dateStyle: 'long' });
-    const zh = formatDate(INSTANT, 'zh', { dateStyle: 'long' });
-    const ms = formatDate(INSTANT, 'ms', { dateStyle: 'long' });
+    const en = formatEventDate(INSTANT, 'en', 'Asia/Singapore', { dateStyle: 'long' });
+    const zh = formatEventDate(INSTANT, 'zh', 'Asia/Singapore', { dateStyle: 'long' });
+    const ms = formatEventDate(INSTANT, 'ms', 'Asia/Singapore', { dateStyle: 'long' });
 
     expect(en).toBe('15 January 2024');
     expect(ms).toContain('Januari'); // Malay month name
@@ -51,31 +70,33 @@ describe('formatDate (FR12)', () => {
   });
 
   it('accepts ISO strings and numbers, not just Date objects', () => {
-    expect(formatDate('2024-01-15T04:00:00Z', 'en', { dateStyle: 'long' })).toBe('15 January 2024');
-    expect(formatDate(INSTANT.getTime(), 'en', { dateStyle: 'long' })).toBe('15 January 2024');
+    expect(formatEventDate('2024-01-15T04:00:00Z', 'en', 'Asia/Singapore', { dateStyle: 'long' })).toBe(
+      '15 January 2024',
+    );
+    expect(formatEventDate(INSTANT.getTime(), 'en', 'Asia/Singapore', { dateStyle: 'long' })).toBe('15 January 2024');
   });
 });
 
-describe('formatDateTime / formatTime (FR12)', () => {
+describe('formatEventDateTime / formatEventTime (FR12)', () => {
   it('renders date + time and differs across locales', () => {
-    const en = formatDateTime(INSTANT, 'en');
-    const zh = formatDateTime(INSTANT, 'zh');
-    const ms = formatDateTime(INSTANT, 'ms');
+    const en = formatEventDateTime(INSTANT, 'en', 'Asia/Singapore');
+    const zh = formatEventDateTime(INSTANT, 'zh', 'Asia/Singapore');
+    const ms = formatEventDateTime(INSTANT, 'ms', 'Asia/Singapore');
     // Noon SGT for all three (timezone is pinned to Asia/Singapore).
     expect(en).toContain('2024');
     expect(zh).toContain('年');
     expect(new Set([en, zh, ms]).size).toBe(3);
   });
 
-  it('formatTime renders a clock time in SGT', () => {
+  it('formatEventTime renders a clock time in SGT', () => {
     // 04:00Z -> 12:00 (noon) SGT
-    expect(formatTime(INSTANT, 'en')).toMatch(/12[:.]00/);
+    expect(formatEventTime(INSTANT, 'en', 'Asia/Singapore')).toMatch(/12[:.]00/);
   });
 });
 
 describe('formatClockTime — floating booking/schedule slot (FR12, TZ-safe)', () => {
   // A booking slot of "13:00:00" must read as 1pm in EVERY runtime timezone.
-  // The buggy predecessor (`formatTime(new Date('1970-01-01T13:00:00'))`) parses
+  // The buggy predecessor (`formatEventTime(new Date('1970-01-01T13:00:00'))`) parses
   // the value as a local instant and then pins output to Asia/Singapore, so a
   // non-SG host (e.g. this suite runs under America/Los_Angeles in CI) shifts it
   // to a different hour. These assertions are the same in any runtime zone.
@@ -112,7 +133,7 @@ describe('formatCalendarDate — floating calendar day (FR12, TZ-safe)', () => {
   // `date-fns parse(…, new Date())` and `DateValue.toDate(getLocalTimeZone())`
   // both yield a Date at LOCAL midnight of the intended day. formatCalendarDate
   // re-anchors that day to UTC midnight so the rendered day never shifts, unlike
-  // formatDate which pins to Asia/Singapore (correct only for real instants).
+  // formatEventDate which pins to Asia/Singapore (correct only for real instants).
   const localMidnight = new Date(2024, 0, 15); // 15 Jan 2024, local midnight
 
   it('renders the intended calendar day, not shifted by the runtime zone', () => {
@@ -134,5 +155,30 @@ describe('formatCalendarDate — floating calendar day (FR12, TZ-safe)', () => {
         year: '2-digit',
       }),
     ).toBe('15 Jan 24');
+  });
+});
+
+describe('formatEventDateRange', () => {
+  const a = '2026-12-17T02:00:00Z';
+  const b = '2026-12-19T02:00:00Z';
+  it('shows one date when both ends fall on the same day in Singapore', () => {
+    expect(formatEventDateRange('2026-12-19T01:00:00Z', '2026-12-19T15:59:00Z', 'en', 'Asia/Singapore')).toBe('19 Dec');
+    expect(formatEventDateRange(a, a, 'zh', 'Asia/Singapore')).toBe('12月17日');
+    // 00:30 SGT on 19 Dec is still 18 Dec in UTC: the Singapore day wins
+    expect(formatEventDateRange('2026-12-18T16:30:00Z', '2026-12-19T05:00:00Z', 'en', 'Asia/Singapore')).toBe('19 Dec');
+    expect(formatEventDateRange('2026-12-18T15:30:00Z', '2026-12-19T05:00:00Z', 'en', 'Asia/Singapore')).toBe(
+      '18–19 Dec',
+    );
+  });
+  it('shares the month when it can, and spells both when it cannot', () => {
+    expect(formatEventDateRange(a, b, 'en', 'Asia/Singapore')).toBe('17–19 Dec');
+    // Intl puts thin spaces around the dash
+    expect(
+      formatEventDateRange('2026-11-28T02:00:00Z', '2026-12-02T02:00:00Z', 'en', 'Asia/Singapore').replace(/\s/g, ' '),
+    ).toBe('28 Nov – 2 Dec');
+    expect(formatEventDateRange(a, b, 'ms', 'Asia/Singapore')).toBe('17–19 Dis');
+  });
+  it('zh joins two full dates', () => {
+    expect(formatEventDateRange(a, b, 'zh', 'Asia/Singapore')).toBe('12月17日–12月19日');
   });
 });

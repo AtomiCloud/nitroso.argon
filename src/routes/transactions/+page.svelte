@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {TransactionPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -9,18 +10,13 @@
     import {page} from "$app/stores";
     import {goto} from "$app/navigation";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
-
-    //@ts-ignore
-    import * as Card from "$lib/components/ui/card";
-    //@ts-ignore
-    import * as Table from "$lib/components/ui/table";
+    import {lang, formatMoney} from "$lib/i18n";
+    import MovementRow from '$lib/components/entities/Wallets/ActivityRow.svelte';
+    import {activityRow} from '$lib/components/entities/Wallets/recent-activity';
 
     //@ts-ignore
     import * as Select from "$lib/components/ui/select";
 
-    //@ts-ignore
-    import * as Popover from "$lib/components/ui/popover";
     import DateRangePicker from "$lib/components/complex/DateRangePicker.svelte";
     import type {DateRange, Selected} from "bits-ui";
     import {CalendarDate, type DateValue} from "@internationalized/date";
@@ -28,9 +24,11 @@
     import {ArrowLeftRight} from "lucide-svelte";
     import type {PageData} from "./$types";
     import {format, parse} from "date-fns";
+    import {transactionPageHref} from './pagination';
 
     export let data: PageData;
     const session: any = $page.data.session;
+    $: adminView = session?.roles?.includes('admin') ?? false;
 
     // Util
     function toCalDate(s: string): DateValue | undefined {
@@ -58,15 +56,17 @@
             }
         }) satisfies Promise<TransactionPrincipalRes[]>)
 
-    let searchTerm = $page.url.searchParams.get('search') || "";
-    let userId = $page.url.searchParams.get('userId') || "";
+    $: searchTerm = $page.url.searchParams.get('search') || "";
+    $: userId = $page.url.searchParams.get('userId') || "";
+    // Staff history can be another person's wallet or all users. Only show a balance for its owner.
+    $: showOwnBalance = userId === $page.data.user?.principal?.id || (!userId && !session?.roles?.some((role: string) => role === 'admin' || role === 'field'));
 
-    let dateFilter: DateRange = {
+    $: dateFilter = {
         start: toCalDate($page.url.searchParams.get("after") || ""),
         end: toCalDate($page.url.searchParams.get("before") || ""),
-    }
+    } satisfies DateRange;
 
-    let transactionType: Selected<string> | undefined = TRANSACTION_TYPES[$page.url.searchParams.get('transactionType') || ""];
+    $: transactionType = TRANSACTION_TYPES[$page.url.searchParams.get('transactionType') || ""] as Selected<string> | undefined;
 
     // Keep the closed-trigger label localized for deep-linked / language-switched
     // state; the menu items are already translated but `Selected.label` defaults
@@ -88,8 +88,13 @@
 
 
     function triggerSearch() {
-        const v = transactionType?.value ?? ""
-        goto(`?transactionType=${v}&search=${searchTerm}&userId=${userId}&before=${toZincDate(dateFilter.end)}&after=${toZincDate(dateFilter.start)}`,
+        const params = new URLSearchParams($page.url.searchParams);
+        params.delete('page');
+        for (const [key, value] of Object.entries({transactionType: transactionType?.value ?? '', search: searchTerm, userId, before: toZincDate(dateFilter.end), after: toZincDate(dateFilter.start)})) {
+            if (value) params.set(key, value);
+            else params.delete(key);
+        }
+        goto(`${$page.url.pathname}?${params}`,
             {
                 keepFocus: true,
                 noScroll: true,
@@ -100,34 +105,37 @@
 </script>
 
 <div class="flex flex-col">
-    <div class="border-b bg-muted ">
-        <div class="flex justify-center sm:justify-between gap-4 flex-wrap py-8 items-center text-foreground max-w-[1200px] w-11/12 mx-auto">
-
-            <div class="text-3xl lg:text-4xl">
-                {$_('transactions.list.title', { locale: $lang })}
-
+    <div class="relative mx-auto mt-6 w-11/12 max-w-[1200px] overflow-hidden rounded-3xl bg-[#0f172a] px-5 py-7 text-white shadow-sm sm:px-7">
+        <div class="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-[#f5b324]/20" aria-hidden="true"></div>
+        <div class="relative flex flex-wrap items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#f5b324] text-[#0f172a]" aria-hidden="true"><ArrowLeftRight class="h-5 w-5"/></span>
+                <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{$_('transactions.list.title', { locale: $lang })}</h1>
             </div>
-            <div class="flex flex-col justify-center items-center font-light">
-                <div class="text-2xl">{formatMoney($page.data.user?.wallet?.usable ?? 0, $lang)}</div>
-                <div>{$_('fields.balance', { locale: $lang })}</div>
+            {#if showOwnBalance}
+            <div class="flex flex-col sm:items-end" data-testid="transaction-balance">
+                <div class="text-xs text-white/70">{$_('fields.balance', { locale: $lang })}</div>
+                <div class="mt-1 text-3xl font-bold tracking-tight tabular-nums">{formatMoney($page.data.user?.wallet?.usable ?? 0, $lang)}</div>
             </div>
+            {/if}
         </div>
-
     </div>
-    <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
-        <Input placeholder={$_('transactions.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={triggerSearch}/>
+    <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-8">
+        <Input class="h-11" placeholder={$_('transactions.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={triggerSearch}/>
         {#if session?.roles?.includes("admin")}
-            <Input placeholder={$_('transactions.list.userIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
+            <Input class="h-11" placeholder={$_('transactions.list.userIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
         {/if}
-        <div class="flex flex-wrap gap-4 w-full">
+        <FilterBar>
             <DateRangePicker
+                    id="transaction-date-range"
+                    zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
-                    placeholder={$_('transactions.list.dateRangePlaceholder', { locale: $lang })}
+                    placeholder={$_('time.singaporeDatePlaceholder', { locale: $lang })}
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={transactionType} onSelectedChange={transactionTypeChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('transactions.list.typePlaceholder', { locale: $lang })}/>
                 </Select.Trigger>
@@ -139,44 +147,34 @@
                 </Select.Content>
             </Select.Root>
 
-        </div>
+        </FilterBar>
 
         {#await transactions}
             <Loader/>
         {:then txs}
             <Page notFoundMessage={$_('transactions.list.emptyState', { locale: $lang })} empty={txs.length === 0}>
 
-                <div class="flex flex-col gap-4 my-4">
-                    <Table.Root>
-                        <Table.Header>
-                            <Table.Row>
-                                <Table.Head>{$_('fields.name', { locale: $lang })}</Table.Head>
-                                <Table.Head>{$_('transactions.list.colType', { locale: $lang })}</Table.Head>
-                                <Table.Head>{$_('fields.date', { locale: $lang })}</Table.Head>
-                                <Table.Head>{$_('fields.amount', { locale: $lang })}</Table.Head>
-                                <Table.Head>{$_('transactions.list.colFrom', { locale: $lang })}</Table.Head>
-                                <Table.Head>{$_('transactions.list.colTo', { locale: $lang })}</Table.Head>
-
-                            </Table.Row>
-                        </Table.Header>
-                        <Table.Body>
-                            {#each txs as tx}
-
-
-                                <Table.Row on:click={() => goto(`/transactions/${tx.id}`)}>
-                                    <Table.Cell>{tx.name}</Table.Cell>
-                                    <Table.Cell>{$_(`status.transactionType.${tx.transactionType}`, { locale: $lang })}</Table.Cell>
-                                    <Table.Cell>{formatDateTime(tx.createdAt, $lang)}</Table.Cell>
-                                    <Table.Cell>{formatMoney(tx.amount, $lang)}</Table.Cell>
-                                    <Table.Cell>{tx.from}</Table.Cell>
-                                    <Table.Cell>{tx.to}</Table.Cell>
-
-                                </Table.Row>
-                            {/each}
-                        </Table.Body>
-                    </Table.Root>
-                </div>
+                <ul class="my-2 overflow-hidden rounded-3xl border bg-card text-card-foreground shadow-sm" aria-label={$_('transactions.list.title', {locale: $lang})} data-testid="transaction-history">
+                    {#each txs as tx (tx.id)}
+                        <li><MovementRow row={activityRow(tx, adminView)} rowTestId="transaction-row" showName/></li>
+                    {/each}
+                </ul>
             </Page>
+            {#if data.pageNumber > 1 || data.hasMore}
+                <nav class="my-6 flex flex-wrap items-center justify-center gap-3" aria-label={$_('transactions.list.pagination', {locale: $lang})} data-testid="transaction-pagination">
+                    {#if data.pageNumber > 1}
+                        <a class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-medium hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500" href={transactionPageHref($page.url, data.pageNumber - 1)} rel="prev">{$_('transactions.list.previous', {locale: $lang})}</a>
+                    {:else}
+                        <span class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm text-muted-foreground" aria-disabled="true">{$_('transactions.list.previous', {locale: $lang})}</span>
+                    {/if}
+                    <span class="text-sm text-muted-foreground">{$_('transactions.list.pageLabel', {locale: $lang, values: {page: data.pageNumber}})}</span>
+                    {#if data.hasMore}
+                        <a class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-medium hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500" href={transactionPageHref($page.url, data.pageNumber + 1)} rel="next">{$_('transactions.list.next', {locale: $lang})}</a>
+                    {:else}
+                        <span class="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm text-muted-foreground" aria-disabled="true">{$_('transactions.list.next', {locale: $lang})}</span>
+                    {/if}
+                </nav>
+            {/if}
         {/await}
     </div>
 </div>

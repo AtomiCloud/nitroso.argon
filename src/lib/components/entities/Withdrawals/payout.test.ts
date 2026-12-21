@@ -12,7 +12,7 @@ import {
   payoutStage,
   validatePayeeName,
 } from './payout';
-import { formatDateTime } from '$lib/i18n/format';
+import { formatEventDateTime } from '$lib/i18n/format';
 
 type W = Parameters<typeof payoutStage>[0];
 const w = (status: string, payout: W['payout'] = null, method = 'PayNow'): W => ({
@@ -101,7 +101,12 @@ describe('canRefreshPayout', () => {
     expect(canRefreshPayout(w('Processing', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Completed', { gatewayStatus: 'PAID' }))).toBe(false);
     expect(canRefreshPayout(w('Pending'))).toBe(false);
-    expect(canRefreshPayout(w('Processing', null, 'CardRefund'))).toBe(false);
+    // zinc #110: legacy CARD refunds can be reconciled too, but only while Processing (zinc refuses a parked one)
+    expect(canRefreshPayout(w('Processing', null, 'CardRefund'))).toBe(true);
+    expect(canRefreshPayout(w('RequireManualIntervention', null, 'CardRefund'))).toBe(false);
+    expect(canRefreshPayout(w('Pending', null, 'CardRefund'))).toBe(false);
+    expect(canRefreshPayout(w('Completed', null, 'CardRefund'))).toBe(false);
+    expect(canRefreshPayout(w('Rejected', null, 'CardRefund'))).toBe(false);
     expect(canRefreshPayout(w('RequireManualIntervention'))).toBe(true);
     expect(canRefreshPayout(w('RequireManualIntervention', { postSettlementFailure: true }))).toBe(true);
   });
@@ -170,6 +175,12 @@ describe('validatePayeeName', () => {
     expect(validatePayeeName('O’Brien')).toBe('invalidChars');
     expect(validatePayeeName('Tan\tAh')).toBe('invalidChars');
   });
+  it('allows combining marks like zinc (names prefilled from the user request)', () => {
+    expect(validatePayeeName('สมชาย ใจดี')).toBeNull();
+    expect(validatePayeeName('राजेश कुमार')).toBeNull();
+    expect(validatePayeeName('José')).toBeNull();
+    expect(validatePayeeName('́́')).toBe('invalidChars');
+  });
   it('rejects other characters', () => {
     expect(validatePayeeName('Bob <script>')).toBe('invalidChars');
     expect(validatePayeeName('Bob;DROP')).toBe('invalidChars');
@@ -210,7 +221,7 @@ describe('payoutReceiptUrl / payoutError', () => {
 
 describe('last-checked time renders in SGT', () => {
   it('shows 2026-12-17T16:30:00Z as 18 Dec 00:30 SGT', () => {
-    const out = formatDateTime('2026-12-17T16:30:00Z', 'en');
+    const out = formatEventDateTime('2026-12-17T16:30:00Z', 'en', 'Asia/Singapore');
     expect(out).toMatch(/18/);
     expect(out).toMatch(/12:30|00:30/);
   });

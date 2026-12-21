@@ -5,10 +5,16 @@ import {
   DEFAULT_WITHDRAWAL_SETTINGS,
   cardRefundTitleI18nKey,
   completeManualI18nPrefix,
+  classifyCreateWithdrawalFailure,
   isCardRefund,
+  isCreatedWithdrawal,
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
   methodAvailability,
+  normalizePayeeName,
+  validateLegalName,
+  methodSubmittable,
+  reconcileMethod,
   rmiActions,
   REFUND_STATUS_BADGE,
   REFUND_SLOW_DAYS,
@@ -83,16 +89,100 @@ describe('makeCreateWithdrawalSchema — CardRefund', () => {
 
 describe('makeCreateWithdrawalSchema — PayNow', () => {
   const opts: Opts = { usable: 100, method: 'PayNow', pool: null };
+  const payeeName = 'Tan Ah Kow';
 
   it('requires an 8-digit PayNow number', () => {
-    expect(issueFor(opts, { amount: 10, payNowNumber: '1234567' })).toEqual(['PayNow number must be exactly 8 digits']);
-    expect(issueFor(opts, { amount: 10, payNowNumber: '' })).toEqual(['PayNow number must be exactly 8 digits']);
-    expect(issueFor(opts, { amount: 10, payNowNumber: '91234567' })).toEqual([]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '1234567', payeeName })).toEqual([
+      'PayNow number must be exactly 8 digits',
+    ]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '', payeeName })).toEqual([
+      'PayNow number must be exactly 8 digits',
+    ]);
+    expect(issueFor(opts, { amount: 10, payNowNumber: '91234567', payeeName })).toEqual([]);
   });
 
   it('never applies a pool bound, even if a pool is passed', () => {
     const withPool: Opts = { usable: 100, method: 'PayNow', pool: 5 };
-    expect(issueFor(withPool, { amount: 50, payNowNumber: '91234567' })).toEqual([]);
+    expect(issueFor(withPool, { amount: 50, payNowNumber: '91234567', payeeName })).toEqual([]);
+  });
+
+  it('requires the full legal name, with a message per rule', () => {
+    const base = { amount: 10, payNowNumber: '91234567' };
+    expect(issueFor(opts, base)).toEqual(['Enter your full legal name.']);
+    expect(issueFor(opts, { ...base, payeeName: '   ' })).toEqual(['Enter your full legal name.']);
+    expect(issueFor(opts, { ...base, payeeName: ' A ' })).toEqual(['Your name must be at least 2 characters.']);
+    expect(issueFor(opts, { ...base, payeeName: 'a'.repeat(141) })).toEqual([
+      'Your name cannot be longer than 140 characters.',
+    ]);
+    expect(issueFor(opts, { ...base, payeeName: 'Tan & Co' })).toEqual(["Use only letters, spaces and . , ' -"]);
+  });
+
+  it('outputs the name trimmed with whitespace collapsed', () => {
+    const v = makeCreateWithdrawalSchema('en', opts).parse({
+      amount: 10,
+      payNowNumber: '91234567',
+      payeeName: '  Tan \t Ah   Kow ',
+    });
+    expect(v.payeeName).toBe('Tan Ah Kow');
+  });
+
+  it('localizes the name messages', () => {
+    const base = { amount: 10, payNowNumber: '91234567', payeeName: '' };
+    expect(issueFor(opts, base, 'zh')).toEqual(['请输入您的法定全名。']);
+    expect(issueFor(opts, base, 'ms')).toEqual(['Masukkan nama penuh sah anda.']);
+  });
+});
+
+describe('validateLegalName', () => {
+  it('requires a name', () => {
+    expect(validateLegalName('')).toBe('required');
+    expect(validateLegalName(' \t ')).toBe('required');
+    expect(validateLegalName(null)).toBe('required');
+    expect(validateLegalName(undefined)).toBe('required');
+  });
+
+  it('bounds the normalized length at 2–140', () => {
+    expect(validateLegalName('A')).toBe('tooShort');
+    expect(validateLegalName('  A  ')).toBe('tooShort');
+    expect(validateLegalName('Al')).toBeNull();
+    expect(validateLegalName('a'.repeat(140))).toBeNull();
+    expect(validateLegalName('a'.repeat(141))).toBe('tooLong');
+    // whitespace is collapsed before measuring
+    expect(validateLegalName('a' + ' '.repeat(200) + 'b')).toBeNull();
+  });
+
+  it("accepts letters of any script, combining marks, spaces and . , ' -", () => {
+    expect(validateLegalName("Tan Ah Kow, Jr. O'Brien-Lee")).toBeNull();
+    expect(validateLegalName('陈大文')).toBeNull();
+    expect(validateLegalName('José Muñoz')).toBeNull();
+    expect(validateLegalName('Jose\u0301 Mun\u0303oz')).toBeNull(); // decomposed accents
+    expect(validateLegalName('สมชาย ใจดี')).toBeNull(); // Thai vowel signs are combining marks
+    expect(validateLegalName('राजेश कुमार')).toBeNull(); // Devanagari matras
+    expect(validateLegalName('Nur Aisyah binti Ahmad')).toBeNull();
+    expect(validateLegalName('Tan\tAh')).toBeNull(); // tab collapses to a space
+  });
+
+  it('rejects anything else, and names with no letter', () => {
+    for (const bad of [
+      'Tan s/o Lim',
+      'Tan @ Home',
+      'Tan & Co',
+      'Tan (Pte)',
+      'Bob 99',
+      'O’Brien',
+      'Bob <b>',
+      '--',
+      '. ,',
+      "'-'",
+    ]) {
+      expect(validateLegalName(bad), bad).toBe('invalidChars');
+    }
+    expect(validateLegalName('\u0301\u0301')).toBe('invalidChars'); // marks alone are not letters
+  });
+
+  it('normalizes by trimming and collapsing whitespace', () => {
+    expect(normalizePayeeName('  Tan \t Ah\n  Kow ')).toBe('Tan Ah Kow');
+    expect(normalizePayeeName(undefined)).toBe('');
   });
 });
 
@@ -174,17 +264,168 @@ describe('methodAvailability', () => {
   });
 });
 
-describe('toCreateWithdrawalReq', () => {
-  it('CardRefund sends method without any payNowNumber (zinc rejects one)', () => {
-    const req = toCreateWithdrawalReq('CardRefund', { amount: 25, payNowNumber: '91234567' });
-    expect(req).toEqual({ amount: 25, method: 'CardRefund' });
-    expect('payNowNumber' in req).toBe(false);
+/**
+ * Walks the create-withdrawal dialog's derived state the same way
+ * CreateWithdrawal.svelte does: availability from policy + pool + amount,
+ * reconcile the selected method, then gate the Request button on the method
+ * being submittable AND the form passing the method's schema.
+ */
+function dialog(
+  settings: { cardRefundEnabled: boolean; payNowMode: string },
+  pool: number | null,
+  form: { amount: number; payNowNumber?: string; payeeName?: string },
+  selected: WithdrawalMethod = 'CardRefund',
+) {
+  const availability = methodAvailability(settings, pool, form.amount);
+  const { method, announceBackToCard } = reconcileMethod(selected, availability);
+  // a valid legal name unless the case says otherwise (the name has its own tests)
+  const formValid = makeCreateWithdrawalSchema('en', { usable: 100, method, pool }).safeParse({
+    payeeName: 'Tan Ah Kow',
+    ...form,
+  }).success;
+  return {
+    availability,
+    method,
+    announceBackToCard,
+    requestEnabled: methodSubmittable(method, availability, pool) && formValid,
+  };
+}
+
+describe('withdraw dialog — no refundable card money (empty pool)', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('pool 0 at amount 0: card is not selectable, PayNow is open and selected by default', () => {
+    const d = dialog(fallback, 0, { amount: 0, payNowNumber: '' });
+    expect(d.availability).toEqual({ card: 'empty', payNow: 'selectable', unavailable: false });
+    expect(d.method).toBe('PayNow');
+    expect(d.announceBackToCard).toBe(false);
+    // nothing typed yet, so Request waits for a valid amount
+    expect(d.requestEnabled).toBe(false);
   });
 
-  it('PayNow sends the number and the explicit method', () => {
-    expect(toCreateWithdrawalReq('PayNow', { amount: 25, payNowNumber: '91234567' })).toEqual({
+  it('pool 0: Request is enabled once the amount (and PayNow number) are valid', () => {
+    expect(dialog(fallback, 0, { amount: 25, payNowNumber: '' }).requestEnabled).toBe(false);
+    const d = dialog(fallback, 0, { amount: 25, payNowNumber: '91234567' });
+    expect(d.method).toBe('PayNow');
+    expect(d.requestEnabled).toBe(true);
+  });
+
+  it('pool 0 stays on PayNow for every amount, including a non-number while typing', () => {
+    for (const amount of [0, 0.01, 50, NaN]) {
+      const d = dialog(fallback, 0, { amount }, 'PayNow');
+      expect(d.availability.card).toBe('empty');
+      expect(d.availability.payNow).toBe('selectable');
+      expect(d.method).toBe('PayNow');
+    }
+  });
+
+  it('a user with no card payments at all (zinc sums no payments to a pool of 0) gets the same dialog', () => {
+    // zinc's RefundablePool is the Sum() over the user's card payments in the
+    // window, so "no card payments" reaches the client as a loaded pool of 0
+    const noPayments = 0;
+    const d = dialog(fallback, noPayments, { amount: 10, payNowNumber: '91234567' });
+    expect(d.availability.card).toBe('empty');
+    expect(d.method).toBe('PayNow');
+    expect(d.requestEnabled).toBe(true);
+  });
+
+  it('pool 0 with PayNow Enabled also greys out card and selects PayNow', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Enabled' }, 0, { amount: 0 });
+    expect(d.availability.card).toBe('empty');
+    expect(d.method).toBe('PayNow');
+  });
+
+  it('pool 0 with PayNow Disabled keeps card as the (explained, blocked) option — never a dead "unavailable"', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Disabled' }, 0, { amount: 10 });
+    expect(d.availability).toEqual({ card: 'selectable', payNow: 'hidden', unavailable: false });
+    expect(d.method).toBe('CardRefund');
+    expect(d.requestEnabled).toBe(false);
+  });
+
+  it('policy-disabled card still reads as disabled (not empty) when the pool is 0', () => {
+    const a = methodAvailability({ cardRefundEnabled: false, payNowMode: 'FallbackOnly' }, 0, 0);
+    expect(a.card).toBe('disabled');
+    expect(a.payNow).toBe('selectable');
+  });
+});
+
+describe('withdraw dialog — pool still loading or failed to load (null)', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('keeps today’s behaviour: card selected and selectable, PayNow locked, no flash-select', () => {
+    for (const amount of [0, 10, 500]) {
+      const d = dialog(fallback, null, { amount, payNowNumber: '91234567' });
+      expect(d.availability).toEqual({ card: 'selectable', payNow: 'locked', unavailable: false });
+      expect(d.method).toBe('CardRefund');
+      // card can't be submitted until the pool is known
+      expect(d.requestEnabled).toBe(false);
+    }
+  });
+});
+
+describe('withdraw dialog — refundable card money available (pool > 0) is unchanged', () => {
+  const fallback = { cardRefundEnabled: true, payNowMode: 'FallbackOnly' };
+
+  it('card is the default; PayNow stays locked while the amount fits the pool', () => {
+    const d = dialog(fallback, 40, { amount: 0 });
+    expect(d.availability).toEqual({ card: 'selectable', payNow: 'locked', unavailable: false });
+    expect(d.method).toBe('CardRefund');
+  });
+
+  it('card within the pool can be requested', () => {
+    expect(dialog(fallback, 40, { amount: 40 }).requestEnabled).toBe(true);
+  });
+
+  it('PayNow unlocks only once the amount exceeds the pool, without moving the user off card', () => {
+    const d = dialog(fallback, 40, { amount: 40.01 });
+    expect(d.availability.payNow).toBe('selectable');
+    expect(d.availability.card).toBe('selectable');
+    // the user's card choice is not silently switched to PayNow
+    expect(d.method).toBe('CardRefund');
+    // card can't cover it, so Request stays off until they pick PayNow
+    expect(d.requestEnabled).toBe(false);
+    const p = dialog(fallback, 40, { amount: 40.01, payNowNumber: '91234567' }, 'PayNow');
+    expect(p.method).toBe('PayNow');
+    expect(p.requestEnabled).toBe(true);
+  });
+
+  it('a user who picked PayNow keeps it while the amount stays above the pool', () => {
+    expect(dialog(fallback, 40, { amount: 80 }, 'PayNow').method).toBe('PayNow');
+  });
+
+  it('lowering the amount back within the pool flips PayNow to card with the announced note (existing behaviour)', () => {
+    const d = dialog(fallback, 40, { amount: 20 }, 'PayNow');
+    expect(d.method).toBe('CardRefund');
+    expect(d.announceBackToCard).toBe(true);
+  });
+
+  it('a PayNow-mode change on load flips back to card silently (existing behaviour)', () => {
+    const d = dialog({ cardRefundEnabled: true, payNowMode: 'Disabled' }, 40, { amount: 80 }, 'PayNow');
+    expect(d.method).toBe('CardRefund');
+    expect(d.announceBackToCard).toBe(false);
+  });
+
+  it('policy-disabled card moves the selection to an open PayNow (existing behaviour)', () => {
+    const d = dialog({ cardRefundEnabled: false, payNowMode: 'Enabled' }, 40, { amount: 10 });
+    expect(d.method).toBe('PayNow');
+  });
+});
+
+describe('toCreateWithdrawalReq', () => {
+  it('CardRefund sends method without any payNowNumber or payeeName', () => {
+    const req = toCreateWithdrawalReq('CardRefund', { amount: 25, payNowNumber: '91234567', payeeName: 'Tan Ah Kow' });
+    expect(req).toEqual({ amount: 25, method: 'CardRefund' });
+    expect('payNowNumber' in req).toBe(false);
+    expect('payeeName' in req).toBe(false);
+  });
+
+  it('PayNow sends the number, the normalized legal name and the explicit method', () => {
+    expect(
+      toCreateWithdrawalReq('PayNow', { amount: 25, payNowNumber: '91234567', payeeName: '  Tan   Ah Kow ' }),
+    ).toEqual({
       amount: 25,
       payNowNumber: '91234567',
+      payeeName: 'Tan Ah Kow',
       method: 'PayNow',
     });
   });
@@ -408,9 +649,12 @@ describe('refundProgress', () => {
     expect(refundProgress(slice({ gatewayStatus: 'RECEIVED' }), now).stage).toBe('requested');
   });
 
-  it('flags slow only past the slowest refund we have seen', () => {
-    const at = (days: number) => new Date(Date.parse('2026-11-10T18:20:33Z') + days * 86400000 + 1000);
+  it('flags slow only past the bank-dependent 15-day arrival window', () => {
+    const at = (days: number) => new Date(Date.parse('2026-11-10T18:20:33Z') + days * 86400000);
+    expect(REFUND_SLOW_DAYS).toBe(15);
+    expect(refundProgress(slice(), at(14)).slow).toBe(false);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS)).slow).toBe(false);
+    expect(refundProgress(slice(), new Date(at(REFUND_SLOW_DAYS).getTime() + 1000)).slow).toBe(true);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS + 1)).slow).toBe(true);
   });
 
@@ -426,5 +670,59 @@ describe('refundProgress', () => {
   it('never goes negative or NaN on a bad/future timestamp', () => {
     expect(refundProgress(slice({ createdAt: 'nope' }), now).daysWaiting).toBe(0);
     expect(refundProgress(slice({ createdAt: '2027-01-01T00:00:00Z' }), now).daysWaiting).toBe(0);
+  });
+});
+
+describe('classifyCreateWithdrawalFailure', () => {
+  const zincType = 'https://api.zinc.test/docs/nitroso/zinc/api/v1/insufficient_refundable_pool';
+
+  it('a zinc 4xx with its own message is a rejection carrying that reason', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: ' Pool too small ' })).toEqual({
+      kind: 'rejected',
+      reason: 'Pool too small',
+    });
+  });
+
+  it('5xx is unconfirmed — even with a message (zinc can 500 after committing)', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 500, detail: 'boom' })).toEqual({
+      kind: 'unconfirmed',
+    });
+    expect(
+      classifyCreateWithdrawalFailure({ status: 500, title: 'An error occurred', type: 'https://tools.ietf.org/x' }),
+    ).toEqual({
+      kind: 'unconfirmed',
+    });
+  });
+
+  it('network errors and unreadable bodies (local_* problems) are unconfirmed', () => {
+    for (const id of ['local_exception_error', 'local_string_error', 'local_unknown_error']) {
+      expect(
+        classifyCreateWithdrawalFailure({
+          status: 400,
+          detail: 'Failed to make withdrawal',
+          type: `https://x/v1/${id}`,
+        }),
+      ).toEqual({ kind: 'unconfirmed' });
+    }
+  });
+
+  it('a 4xx without its own message, or no problem at all, is unconfirmed', () => {
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400, detail: '' })).toEqual({
+      kind: 'unconfirmed',
+    });
+    expect(classifyCreateWithdrawalFailure({ type: zincType, status: 400 })).toEqual({ kind: 'unconfirmed' });
+    expect(classifyCreateWithdrawalFailure(null)).toEqual({ kind: 'unconfirmed' });
+  });
+});
+
+describe('isCreatedWithdrawal', () => {
+  it('accepts a body carrying the created withdrawal', () => {
+    expect(isCreatedWithdrawal({ id: 'w1', record: {}, status: {} })).toBe(true);
+  });
+
+  it('rejects null, empty and malformed bodies', () => {
+    for (const v of [null, undefined, '', 'ok', 0, {}, { id: 1 }, { id: '' }, { id: '   ' }, []]) {
+      expect(isCreatedWithdrawal(v)).toBe(false);
+    }
   });
 });

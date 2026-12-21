@@ -1,4 +1,7 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import {onMount} from "svelte";
     import {page} from "$app/stores";
     import {config} from "../../../config/shared";
@@ -28,7 +31,7 @@
     import InfoTip from "$lib/components/core/InfoTip.svelte";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
-    import {lang, formatDateTime, formatMoney, formatNumber} from "$lib/i18n";
+    import {lang, formatSingaporeBusinessEffectiveAt, formatEventDateTime, formatMoney, formatNumber} from "$lib/i18n";
     import {singaporeToday} from "$lib/time/singapore";
     import {expired} from "$lib/utility";
     import {triggerBlobDownload} from "$lib/components/entities/Withdrawals/withdrawal-export";
@@ -615,6 +618,8 @@
     });
 </script>
 
+<p class="mx-auto my-2 w-11/12 max-w-[1200px] text-xs text-muted-foreground">{$_("time.businessSingapore", {locale: $lang})}</p>
+
 <div class="flex flex-col">
     <div class="border-b bg-muted">
         <div class="flex justify-center sm:justify-between gap-4 flex-wrap py-8 items-center text-foreground max-w-[1200px] w-11/12 mx-auto">
@@ -635,10 +640,10 @@
     <div class="flex flex-col gap-4 w-full px-2 sm:px-0 sm:w-11/12 max-w-[1200px] mx-auto my-4 sm:my-8">
 
         <!-- month picker -->
-        <div class="-mx-2 px-2 py-2 sm:mx-0 sm:px-3 bg-background border-y sm:border sm:rounded-lg flex flex-wrap gap-2 items-center">
-            <span class="text-sm font-medium">{$_('invoices.month', { locale: $lang })}</span>
+        <label for="invoice-month" class="sr-only">{$_('invoices.month', { locale: $lang })}</label>
+        <FilterBar>
             <Select.Root selected={selected} onSelectedChange={monthChange}>
-                <Select.Trigger class="h-8 w-48 text-xs">
+                <Select.Trigger id="invoice-month" class="w-full">
                     <Select.Value/>
                 </Select.Trigger>
                 <Select.Content>
@@ -647,8 +652,8 @@
                     {/each}
                 </Select.Content>
             </Select.Root>
-            <span class="text-xs text-muted-foreground">{$_('invoices.monthHint', { locale: $lang })}</span>
-        </div>
+            <span slot="helper" class="text-xs text-muted-foreground">{$_('invoices.monthHint', { locale: $lang })}</span>
+        </FilterBar>
 
         {#if blocked.length > 0 && !loading}
             <!-- Every reason at once, not one per round trip. Each of these
@@ -1121,8 +1126,8 @@
                                                 {$_(`invoices.routes.${routeKeyOf(h.direction)}`, { locale: $lang })}
                                             </Table.Cell>
                                             <Table.Cell class="px-2 py-1.5 text-right">{formatMoney(h.cost, $lang, { currency: 'MYR' })}</Table.Cell>
-                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap">{formatDateTime(h.effectiveAt, $lang)}</Table.Cell>
-                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap">{formatDateTime(h.createdAt, $lang)}</Table.Cell>
+                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap">{formatSingaporeBusinessEffectiveAt(h.effectiveAt, $lang, $_('time.singapore', {locale: $lang}))}</Table.Cell>
+                                            <Table.Cell class="px-2 py-1.5 whitespace-nowrap"><EventTime value={h.createdAt} reserve={reserveEventTime(formatEventDateTime(h.createdAt, $lang, null))}>{formatEventDateTime(h.createdAt, $lang, $viewerTz)}</EventTime></Table.Cell>
                                             <Table.Cell class="px-2 py-1.5">
                                                 <Badge variant={h.status === 'current' ? 'default' : h.status === 'upcoming' ? 'outline' : 'secondary'}>
                                                     {$_(`invoices.fare.status.${h.status}`, { locale: $lang })}
@@ -1262,7 +1267,7 @@
                                     {$_('invoices.settings.upcomingTerms', {
                                         locale: $lang,
                                         values: {
-                                            at: formatDateTime(u.effectiveAt, $lang),
+                                            at: formatSingaporeBusinessEffectiveAt(u.effectiveAt, $lang, $_('time.singapore', {locale: $lang})),
                                             share: formatNumber(u.marketingSharePct, $lang),
                                             infrastructure: formatMoney(u.infrastructure, $lang),
                                         },
@@ -1273,7 +1278,7 @@
                                 <li>
                                     {$_(u.active ? 'invoices.settings.upcomingPartner' : 'invoices.settings.upcomingRetire', {
                                         locale: $lang,
-                                        values: {at: formatDateTime(u.effectiveAt, $lang), suffix: u.suffix, name: u.name},
+                                        values: {at: formatSingaporeBusinessEffectiveAt(u.effectiveAt, $lang, $_('time.singapore', {locale: $lang})), suffix: u.suffix, name: u.name},
                                     })}
                                 </li>
                             {/each}

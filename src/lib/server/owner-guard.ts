@@ -1,10 +1,13 @@
 import { error } from '@sveltejs/kit';
+import { isOwner } from '$lib/roles/roles';
 
-// Server-side guard for owner-only commercial views. Hiding a navigation
-// entry is presentation only; this ensures a direct URL cannot render the
-// page for admins who do not carry the owner role. Match the session-role
-// convention used throughout Argon and return 404 to avoid advertising it.
+// Server-side guard for owner-only views (P&L, invoices, partner P&L, the
+// "Admins & owners" page). Hiding a navigation entry is presentation only;
+// this ensures a direct URL cannot render the page for admins who are not
+// owners. Session roles already include zinc grants and the canonical
+// lowercase forms (hooks.server.ts); matched case-insensitively anyway.
+// 404 so the page's existence is not advertised.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function guardOwner(session: any): void {
-  if (!session?.roles?.includes('owner')) throw error(404, 'Not Found');
+  if (!isOwner(session)) throw error(404, 'Not Found');
 }

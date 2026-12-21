@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {BookingPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -8,7 +9,7 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {goto} from "$app/navigation";
+    import {afterNavigate, goto} from "$app/navigation";
 
     //@ts-ignore
     import * as Select from "$lib/components/ui/select";
@@ -37,6 +38,7 @@
     import {dateSpan, indexSchedule, type ScheduleByDate} from "$lib/release";
 
     export let data: PageData;
+    $: active = $page.url.searchParams.get('active') === 'true';
 
     // Client-side-only fetches (count, timings) must not fire during SSR.
     let mounted = false;
@@ -108,7 +110,15 @@
     let passportNumber = $page.url.searchParams.get("passportNumber") ?? "";
 
 
-    let bookingStatus: Selected<string> | undefined = BOOKING_STATUS[status || ""];
+    let bookingStatus: Selected<string> | undefined = $page.url.searchParams.get('active') === 'true'
+        ? {value: 'Active', label: ''} : BOOKING_STATUS[status || ""];
+    afterNavigate(() => {
+        const q = $page.url.searchParams;
+        bookingStatus = q.get('active') === 'true' ? {value:'Active', label: $_('bookings.list.active', {locale:$lang})}
+            : BOOKING_STATUS[q.get('status') ?? ''] ?? {value:'',label:''};
+        const nextSort = q.get('active') === 'true' ? 'Timing' : q.get('sortBy') ?? '';
+        if (nextSort !== (bookingSort?.value ?? '')) bookingSort = {value:nextSort,label:nextSort};
+    });
 
     // Sort options: '' (newest first, the server default) plus the zinc SortBy
     // values. Keyed by SortBy value → i18n key suffix.
@@ -121,7 +131,8 @@
         FulfilTime: "sortFulfilTime",
     };
 
-    let bookingSort: Selected<string> | undefined = sortBy === "" ? undefined : {value: sortBy, label: sortBy};
+    let bookingSort: Selected<string> | undefined = $page.url.searchParams.get('active') === 'true'
+        ? {value:'Timing',label:''} : sortBy === "" ? undefined : {value: sortBy, label: sortBy};
 
     // Same closed-trigger localization treatment as `bookingStatus` below.
     $: if (bookingSort?.value) {
@@ -134,7 +145,7 @@
     // `?status=Completed`) comes from the English constant. Keep that label in
     // sync with the active locale so non-English locales never leak English.
     $: if (bookingStatus?.value) {
-        const translated = $_(`status.booking.${bookingStatus.value}`, { locale: $lang });
+        const translated = bookingStatus.value === 'Active' ? $_('bookings.list.active', {locale:$lang}) : $_(`status.booking.${bookingStatus.value}`, { locale: $lang });
         if (bookingStatus.label !== translated) bookingStatus = { ...bookingStatus, label: translated };
     }
 
@@ -210,10 +221,11 @@
         const params = new URLSearchParams();
         params.set("userId", userId);
         params.set("time", time);
-        params.set("status", bookingStatus?.value ?? "");
+        if (bookingStatus?.value === 'Active') params.set('active', 'true');
+        else params.set("status", bookingStatus?.value ?? "");
         params.set("date", toZincDate(bindDate));
         params.set("direction", bindDirection ?? "");
-        params.set("sortBy", bookingSort?.value ?? "");
+        params.set("sortBy", bookingStatus?.value === 'Active' ? 'Timing' : bookingSort?.value ?? "");
         params.set("passengerName", passengerName);
         params.set("passportNumber", passportNumber);
         goto(`?${params.toString()}`,
@@ -240,14 +252,15 @@
     // exports from +page.ts, so the constant is duplicated here).
     const PAGE_SIZE = 20;
 
-    let total: number | null = null;
+    let historyTotal: number | null = null;
+    $: total = active ? data.activeTotal : historyTotal;
     let countedSig = ""; // filter signature the current `total` belongs to
 
     // Signature of everything that affects the result count: the search
     // filters, but NOT the page number or sort — flipping pages or re-sorting
     // must not refetch the count.
     $: filterSig = JSON.stringify([userId, toZincDate(bindDate), bindDirection ?? "", bookingStatus?.value ?? "", time, passengerName, passportNumber]);
-    $: if (mounted && filterSig !== countedSig) loadCount(filterSig);
+    $: if (mounted && !active && bookingStatus?.value !== 'Active' && filterSig !== countedSig) loadCount(filterSig);
 
     async function loadCount(sig: string) {
         countedSig = sig;
@@ -261,12 +274,12 @@
             PassportNumber: passportNumber,
         }), $_('bookings.list.countLoadError', { locale: $lang })).match({
             ok: (c) => {
-                if (countedSig === sig) total = c.total;
+                if (countedSig === sig) historyTotal = c.total;
             },
             err: (e) => {
                 // degrade to the old prev/next pagination on failure
                 console.error(e);
-                if (countedSig === sig) total = null;
+                if (countedSig === sig) historyTotal = null;
             }
         });
     }
@@ -332,23 +345,23 @@
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
 
         {#if isAdmin}
-            <Input class="w-full"
+            <Input class="h-11 w-full"
                    placeholder={$_('bookings.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
             <div class="flex gap-4 flex-wrap">
-                <Input class="w-full lg:flex-1"
+                <Input class="h-11 w-full lg:flex-1"
                        placeholder={$_('bookings.list.filterByPassengerName', { locale: $lang })} bind:value={passengerName} on:input={triggerSearch}/>
-                <Input class="w-full lg:flex-1"
+                <Input class="h-11 w-full lg:flex-1"
                        placeholder={$_('bookings.list.filterByPassportNumber', { locale: $lang })} bind:value={passportNumber} on:input={triggerSearch}/>
             </div>
         {/if}
-        <div class="flex gap-4 flex-wrap justify-start">
+        <FilterBar wrap>
             <Popover.Root>
                 <Popover.Trigger asChild let:builder>
                     <Button variant="outline"
-                            class={cn("w-full lg:max-w-60 justify-start text-left font-normal",!bindDate && "text-muted-foreground")}
+                            class={cn("h-11 w-full justify-start text-left font-normal",!bindDate && "text-muted-foreground")}
                             builders={[builder]}>
-                        <CalendarIcon class="mr-2 h-4 w-4"/>
-                        {bindDate ? formatCalendarDate(bindDate.toDate(getLocalTimeZone()), $lang, {dateStyle: "long"}) : $_('bookings.list.selectDate', { locale: $lang })}
+                        <CalendarIcon class="mr-2 h-4 w-4 shrink-0"/>
+                        {bindDate ? formatCalendarDate(bindDate.toDate(getLocalTimeZone()), $lang, {day: "numeric", month: "short", year: "numeric"}) : $_('bookings.list.selectDate', { locale: $lang })}
                     </Button>
                 </Popover.Trigger>
                 <Popover.Content class="w-auto p-0" align="start">
@@ -356,19 +369,23 @@
                 </Popover.Content>
             </Popover.Root>
             <Select.Root bind:selected={bookingStatus} onSelectedChange={bookingStatusChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <FilePieChart class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
                 <Select.Content>
+                    <Select.Item value="Active">{$_('bookings.list.active', {locale:$lang})}</Select.Item>
                     <Select.Item value="">{$_('bookings.list.none', { locale: $lang })}</Select.Item>
                     {#each Object.entries(BOOKING_STATUS) as [, val]}
                         <Select.Item value={val.value}>{$_(`status.booking.${val.value}`, { locale: $lang })}</Select.Item>
                     {/each}
                 </Select.Content>
             </Select.Root>
+            {#if active}
+                <div class="flex min-h-11 items-center text-sm text-muted-foreground" data-filter-long data-testid="active-bookings-sort">{$_('bookings.list.sortTiming', {locale:$lang})}</div>
+            {:else}
             <Select.Root bind:selected={bookingSort} onSelectedChange={bookingSortChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full" data-filter-long>
                     <ArrowUpDown class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('bookings.list.sortNewest', { locale: $lang })}/>
                 </Select.Trigger>
@@ -378,18 +395,19 @@
                     {/each}
                 </Select.Content>
             </Select.Root>
-            <ToggleGroup.Root type="single" bind:value={bindDirection} class="w-full lg:max-w-80"
+            {/if}
+            <ToggleGroup.Root type="single" bind:value={bindDirection} class="w-full" data-filter-wide
                               onValueChange={directionChange}>
-                <ToggleGroup.Item value="WToJ" aria-label={$_('bookings.list.woodlandsToJbSentral', { locale: $lang })}>
+                <ToggleGroup.Item class="h-11 min-w-0 flex-1 px-1 text-xs" value="WToJ" aria-label={$_('bookings.list.woodlandsToJbSentral', { locale: $lang })}>
                     {$_('bookings.list.woodlandsToJb', { locale: $lang })}
                 </ToggleGroup.Item>
-                <ToggleGroup.Item value="JToW" aria-label={$_('bookings.list.jbSentralToWoodlands', { locale: $lang })}>
+                <ToggleGroup.Item class="h-11 min-w-0 flex-1 px-1 text-xs" value="JToW" aria-label={$_('bookings.list.jbSentralToWoodlands', { locale: $lang })}>
                     {$_('bookings.list.jbToWoodlands', { locale: $lang })}
                 </ToggleGroup.Item>
             </ToggleGroup.Root>
             {#if bindDirection}
                 <Select.Root bind:selected={bookingTime} onSelectedChange={bookingTimeChange}>
-                    <Select.Trigger class="w-full lg:max-w-60">
+                    <Select.Trigger class="w-full">
                         <Clock class="mr-2 h-4 w-4"/>
                         <Select.Value placeholder={$_('bookings.list.selectTime', { locale: $lang })}/>
                     </Select.Trigger>
@@ -401,8 +419,8 @@
                     </Select.Content>
                 </Select.Root>
             {/if}
-        </div>
-        {#if isAdmin}
+        </FilterBar>
+        {#if isAdmin && !active}
             <p class="text-sm text-muted-foreground">
                 {$_('bookings.list.queueHint', { locale: $lang })}
             </p>

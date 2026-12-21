@@ -85,8 +85,13 @@ export const PAYOUT_STAGE_BADGE: Record<Exclude<PayoutStage, 'none'>, string> = 
   unknown: 'bg-amber-500',
 };
 
-/** In-flight and parked PayNow attempts can be reconciled without another payment. */
+/**
+ * In-flight and parked PayNow attempts can be reconciled without another payment. Legacy CARD refunds too
+ * (zinc #110: reconcile re-checks every fragment at the gateway and recovers a lost refund id), but only while
+ * they are Processing: zinc's Reconcile refuses a parked (RequireManualIntervention) card withdrawal with a 400.
+ */
 export function canRefreshPayout(w: StageInput): boolean {
+  if (isCardRefund(w.record)) return w.status.status === 'Processing';
   const stage = payoutStage(w);
   // any Processing PayNow withdrawal can be re-checked (even one whose gateway
   // state reads failed without a transfer id, after an ambiguous re-drive)
@@ -110,9 +115,11 @@ export function maskPayNow(number: string | null | undefined): string {
 
 export const PAYEE_NAME_MIN = 2;
 export const PAYEE_NAME_MAX = 140;
-// letters (any script), plain spaces and . , ' - / @ & ( ), at least one letter
-// (mirrors zinc's \A[\p{L} .,'/@&()\-]+\z — a plain space only, straight apostrophe)
-const PAYEE_NAME_CHARS = /^[\p{L} .,'/@&()-]+$/u;
+// letters (any script, with combining marks), plain spaces and . , ' - / @ & ( ),
+// at least one letter (mirrors zinc's \A[\p{L}\p{M} .,'/@&()\-]+\z — a plain
+// space only, straight apostrophe). Combining marks matter: the name the user
+// typed at request time (Thai, Hindi, decomposed accents…) prefills this field.
+const PAYEE_NAME_CHARS = /^[\p{L}\p{M} .,'/@&()-]+$/u;
 const HAS_LETTER = /\p{L}/u;
 
 export type PayeeNameError = 'required' | 'tooShort' | 'tooLong' | 'invalidChars';
@@ -131,9 +138,7 @@ export function validatePayeeName(name: string | null | undefined): PayeeNameErr
 }
 
 /** Collapse repeated whitespace so " Tan   Ah Kow " is sent as "Tan Ah Kow". */
-export function normalizePayeeName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ');
-}
+export { normalizePayeeName } from './withdrawal';
 
 /** True when a problem-details error is zinc's `payee_name_required`. */
 export function isPayeeNameRequired(e: { type?: string | null } | null | undefined): boolean {

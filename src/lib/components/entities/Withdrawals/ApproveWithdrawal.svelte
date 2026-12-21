@@ -4,22 +4,26 @@
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {toResult} from "$lib/utility";
+    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {calcFee, loadFee} from "$lib/api/fee";
     import {Input} from "$lib/components/ui/input";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
-    import type {FeeRes, WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
+    import type {FeeRes, WithdrawalPrincipalRes, WithdrawalRefundRes} from "$lib/api/core/data-contracts";
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
     import {ApprovalSafety, approvalStates, approvalStateFor, canApproveWithdrawal, confirmedApprovalResponse} from "./approval";
+    import {approvalNotice, noteAction, principalInFlight, withdrawalAmbiguous} from "./live-status";
+    import ApprovalNotice from "./ApprovalNotice.svelte";
     import {createEventDispatcher} from "svelte";
     import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
+    export let refunds: WithdrawalRefundRes[] = [];
 
     let dialogOpen = false;
 
@@ -28,6 +32,18 @@
     const dispatch = createEventDispatcher<{updated: WithdrawalPrincipalRes}>();
     $: approvalState = approvalStateFor(withdrawal.id, $approvalStates);
     $: needsStatusRefresh = approvalState !== 'submitting' && (approvalState !== 'ready' || !canApproveWithdrawal(withdrawal));
+    // our own approve call failed or came back unconfirmed and has not been read back since: red until it is
+    let localFailure = false;
+    // only the WORDS depend on this: a normal in-flight payout is calm, anything unclear stays red
+    $: notice = approvalNotice({
+        state: approvalState,
+        inFlight: principalInFlight(withdrawal),
+        ambiguous: withdrawalAmbiguous({principal: withdrawal}),
+        localFailure,
+        // ready but not provably safe is still a locked Approve: it must say so and offer the refresh
+        canApprove: canApproveWithdrawal(withdrawal),
+    });
+    $: if (approvalState === 'ready') localFailure = false;
 
     async function refreshStatus() {
         const reload = safety.refresh(async () => {
@@ -37,10 +53,21 @@
         });
         const fresh = await reload;
         if (fresh) {
+            localFailure = false;
             withdrawal = fresh;
             dispatch('updated', fresh);
         }
         if (fresh) void invalidateAll().catch(() => {});
+        return fresh;
+    }
+
+    // the manual fallback: re-reads the withdrawal and tells the admin how it went
+    async function refreshNow() {
+        noteAction();
+        const fresh = await refreshStatus();
+        noteAction();
+        if (fresh) toast.info($_('withdrawals.approve.refreshed', { locale: $lang }));
+        else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
     }
 
     // PayNow only: the payee's legal name, prefilled from a name already
@@ -106,6 +133,7 @@
         if (!canSubmit) return;
         if (!safety.begin(withdrawal)) return;
         submitting = true;
+        noteAction();
         const body = payNow ? { payeeName: normalizePayeeName(payeeName) } : undefined;
         await toResult(() => $api.vWithdrawalApproveCreate(withdrawal.id, "1.0", body
         ), $_('withdrawals.approve.failed', { locale: $lang })).match({
@@ -114,6 +142,7 @@
                 const confirmed = confirmedApprovalResponse(res, withdrawal.id);
                 if (!confirmed) {
                     safety.fail();
+                    localFailure = true;
                     await refreshStatus();
                     return;
                 }
@@ -143,6 +172,7 @@
                 // Lock before doing anything else, including validation errors:
                 // the response may not describe the request that moved money.
                 safety.fail();
+                localFailure = true;
                 console.error(e);
                 if (isPayeeNameRequired(e) || isPayeeNameInvalid(e)) {
                     // show it inline, next to the field, and keep the dialog open
@@ -166,12 +196,13 @@
                         },
                     }));
                 } else {
-                    toast.error(e.detail);
+                    toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('withdrawals.approve.failed', { locale: $lang })));
                 }
                 await refreshStatus();
             }
         })
         submitting = false;
+        noteAction();
     }
 </script>
 <Dialog.Root bind:open={dialogOpen} {onOpenChange}>
@@ -179,11 +210,8 @@
         {$_(payNow ? 'withdrawals.approve.triggerPayNow' : 'withdrawals.approve.trigger', { locale: $lang })}
     </Dialog.Trigger>
     <Dialog.Content>
-        {#if needsStatusRefresh}
-            <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', { locale: $lang })}</p>
-            <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
-                {$_('withdrawals.payout.refresh', { locale: $lang })}
-            </Button>
+        {#if needsStatusRefresh && notice}
+            <ApprovalNotice {notice} prompt={false} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
         {/if}
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.approve.title', { locale: $lang })}</Dialog.Title>
@@ -245,18 +273,13 @@
                         {#if submitting}
                             <LucideLoader class="mr-2 h-4 w-4 animate-spin" />
                         {/if}
-                        {$_('actions.approve', { locale: $lang })}
+                        {$_(submitting ? 'actions.approving' : 'actions.approve', { locale: $lang })}
                     </Button>
                 </div>
             </Dialog.Description>
         </Dialog.Header>
     </Dialog.Content>
 </Dialog.Root>
-{#if !dialogOpen && needsStatusRefresh}
-    <div class="flex flex-col gap-2 text-sm">
-        <p role="status" class="text-destructive">{$_('withdrawals.approve.statusUnknown', { locale: $lang })}</p>
-        <Button variant="outline" on:click={refreshStatus} disabled={approvalState === 'refreshing'}>
-            {$_('withdrawals.payout.refresh', { locale: $lang })}
-        </Button>
-    </div>
+{#if !dialogOpen && needsStatusRefresh && notice}
+    <ApprovalNotice {notice} prompt={false} withdrawal={{principal: withdrawal, refunds}} refreshing={approvalState === 'refreshing'} on:refresh={refreshNow}/>
 {/if}

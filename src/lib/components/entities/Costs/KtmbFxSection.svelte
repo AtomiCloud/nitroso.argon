@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     //@ts-ignore
@@ -12,7 +14,7 @@
     import {toast} from "svelte-sonner";
     import {onMount} from "svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatDateTime} from "$lib/i18n";
+    import {lang, formatEventDateTime} from "$lib/i18n";
     import {ktmbFxDraftToReq, validateKtmbFxDraft, type KtmbFxDraftErrors} from "./ktmb-fx";
 
     // Admin card for the MYR→SGD FX rate (zinc ktmb actual cost): the rate in
@@ -97,7 +99,7 @@
                 if (scheduled) {
                     toast.info($_('admin.costs.ktmbFx.scheduledSuccess', {
                         locale: $lang,
-                        values: {date: formatDateTime(c.effectiveAt, $lang)},
+                        values: {date: formatEventDateTime(c.effectiveAt, $lang, $viewerTz)},
                     }));
                 } else {
                     toast.info($_('admin.costs.ktmbFx.saveSuccess', {locale: $lang}));
@@ -150,10 +152,13 @@
                                 {$_('admin.costs.ktmbFx.rateValue', {locale: $lang, values: {rate: String(res.current.rate)}})}
                             </span>
                             <span class="text-sm text-muted-foreground">
-                                {$_('admin.costs.ktmbFx.effectiveSince', {
+                                <EventTime value={res.current.effectiveAt} reserve={reserveEventTime($_('admin.costs.ktmbFx.effectiveSince', {
                                     locale: $lang,
-                                    values: {date: formatDateTime(res.current.effectiveAt, $lang)},
-                                })}
+                                    values: {date: formatEventDateTime(res.current.effectiveAt, $lang, null)},
+                                }))}>{$_('admin.costs.ktmbFx.effectiveSince', {
+                                    locale: $lang,
+                                    values: {date: formatEventDateTime(res.current.effectiveAt, $lang, $viewerTz)},
+                                })}</EventTime>
                             </span>
                         {/if}
                     </div>
@@ -166,13 +171,19 @@
                     {:else}
                         {#each res.recent as r (r.createdAt)}
                             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border p-3 text-sm">
-                                {$_('admin.costs.ktmbFx.recentLine', {
+                                <EventTime value={r.effectiveAt} reserve={reserveEventTime($_('admin.costs.ktmbFx.recentLine', {
                                     locale: $lang,
                                     values: {
                                         rate: String(r.rate),
-                                        date: formatDateTime(r.effectiveAt, $lang),
+                                        date: formatEventDateTime(r.effectiveAt, $lang, null),
                                     },
-                                })}
+                                }))}>{$_('admin.costs.ktmbFx.recentLine', {
+                                    locale: $lang,
+                                    values: {
+                                        rate: String(r.rate),
+                                        date: formatEventDateTime(r.effectiveAt, $lang, $viewerTz),
+                                    },
+                                })}</EventTime>
                             </div>
                         {/each}
                     {/if}

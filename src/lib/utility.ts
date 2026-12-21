@@ -8,7 +8,7 @@ import { Err, Ok, Res } from '$lib/core/result';
 import type { ProblemDetails } from '../errors/problem_details';
 import { toDetail } from '../errors/error_utility';
 import { jwtDecode } from 'jwt-decode';
-import { formatDistanceToNow, format, parseISO, isValid } from 'date-fns';
+import { formatDistanceToNow, parseISO, isValid } from 'date-fns';
 import { enUS, zhCN, ms as msLocale } from 'date-fns/locale';
 
 // date-fns locale objects keyed by the app's supported locales (FR12): relative
@@ -70,7 +70,18 @@ async function parseErrorResponse<T>(
     }
   }
 
-  return parseErrorToDetail('Unknown client error', r.error);
+  const detail = parseErrorToDetail('Unknown client error', r.error);
+  // zinc's rate limiter (429) says how long to wait in the Retry-After header
+  const retryAfter = retryAfterOf(r);
+  return retryAfter == null ? detail : { ...detail, retryAfter };
+}
+
+/** Whole seconds of a response's Retry-After header (the delta-seconds form only), or null. */
+export function retryAfterOf(r: { headers?: { get?: (name: string) => string | null } | null }): number | null {
+  const raw = r.headers?.get?.('retry-after')?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 function parseErrorToDetail(detail: string, error: unknown): ProblemDetails {
@@ -123,26 +134,6 @@ function formatRelativeDate(date: string | Date, locale: keyof typeof DATE_FNS_L
   return formatDistanceToNow(dateObj, { addSuffix: true, locale: DATE_FNS_LOCALES[locale] ?? enUS });
 }
 
-function formatDateTime(date: string | Date, formatStr: string = 'dd MMM yyyy, hh:mm a'): string {
-  const dateObj = typeof date === 'string' ? parseISO(date) : date;
-
-  if (!isValid(dateObj)) {
-    return 'Invalid date';
-  }
-
-  return format(dateObj, formatStr);
-}
-
-function formatDate(date: string | Date, formatStr: string = 'dd MMM yyyy'): string {
-  const dateObj = typeof date === 'string' ? parseISO(date) : date;
-
-  if (!isValid(dateObj)) {
-    return 'Invalid date';
-  }
-
-  return format(dateObj, formatStr);
-}
-
 export {
   noop,
   compare,
@@ -158,6 +149,4 @@ export {
   isResponse,
   parseError,
   formatRelativeDate,
-  formatDateTime,
-  formatDate,
 };

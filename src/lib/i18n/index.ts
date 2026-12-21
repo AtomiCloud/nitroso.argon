@@ -117,10 +117,15 @@ export async function loadError(
 export { SUPPORTED_LOCALES, DEFAULT_LOCALE, type SupportedLocale };
 export {
   formatMoney,
+  formatSgd,
   formatNumber,
-  formatDate,
-  formatDateTime,
-  formatTime,
+  formatEventDate,
+  formatEventDateRange,
+  formatEventDateTime,
+  formatEventTime,
+  formatSingaporeBusinessDate,
+  formatSingaporeBusinessDateRange,
+  formatSingaporeBusinessEffectiveAt,
   formatClockTime,
   formatCalendarDate,
 } from './format';

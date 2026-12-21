@@ -1,9 +1,17 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
+    import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
-    import type {WithdrawalPrincipalRes} from "$lib/api/core/data-contracts";
+    import type {WithdrawalPrincipalRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
     import {Res} from "$lib/core/result";
-    import {problem} from "../../store";
+    import {api, problem} from "../../store";
+    import {onMount} from "svelte";
+    import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
+    import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
+    import {LucideLoader} from "lucide-svelte";
+    import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
@@ -25,7 +33,8 @@
     import {ArrowLeftRight} from "lucide-svelte";
     import {WITHDRAWAL_STATUS, WITHDRAWAL_STATUS_BADGE} from "./withdrawal_status";
     import {Button} from "$lib/components/ui/button";
-    import CreateWithdrawal from "$lib/components/entities/Withdrawals/CreateWithdrawal.svelte";
+    import CreateWithdrawalEntry from "$lib/components/entities/Withdrawals/CreateWithdrawalEntry.svelte";
+    import {isPiecesFlow} from "$lib/components/entities/Withdrawals/approval";
     import ExportWithdrawals from "$lib/components/entities/Withdrawals/ExportWithdrawals.svelte";
     import {withdrawalFiltersFromUrl} from "$lib/components/entities/Withdrawals/withdrawal-export";
     import {Badge} from "$lib/components/ui/badge";
@@ -39,6 +48,9 @@
     import {isCardRefund, cardRefundTitleI18nKey} from "$lib/components/entities/Withdrawals/withdrawal";
     import {
         WITHDRAWAL_PAGE_SIZE,
+        isOpenWithdrawal,
+        updateWithdrawalRows,
+        withdrawalStatusQuery,
         pageFromParam,
         paginateWithdrawals,
         totalPages as computeTotalPages,
@@ -47,7 +59,7 @@
     import type {PageData} from "./$types";
     import {format, parse} from "date-fns";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney, formatDateTime} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
 
     export let data: PageData;
 
@@ -64,24 +76,81 @@
         return format(t, "dd-MM-yyyy");
     }
 
-    $: withdrawals = (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(data.result)
-        .match({
-            ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] => {
-                problem.set(null)
-                return a;
-            },
-            err: (e) => {
-                console.error(e);
-                problem.set(e);
-                return null as never;
-            }
-        }) satisfies Promise<WithdrawalPrincipalRes[]>)
+    // The first load shows the loader; later loads (an action's invalidateAll) and live updates swap the rows in
+    // place, so the list never flashes back to the loader and open dialogs / scroll position survive.
+    let rows: WithdrawalPrincipalRes[] = [];
+    let loaded = false;
+    let loadSeq = 0;
+    $: void adoptRows(data.result);
+    async function adoptRows(result: PageData['result']) {
+        const seq = ++loadSeq;
+        const a = await (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(result)
+            .match({
+                ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] | null => {
+                    problem.set(null)
+                    return a;
+                },
+                err: (e): WithdrawalPrincipalRes[] | null => {
+                    console.error(e);
+                    problem.set(e);
+                    return null;
+                }
+            }) satisfies Promise<WithdrawalPrincipalRes[] | null>);
+        if (seq !== loadSeq) return;
+        // a failed load must not leave the previous rows (and their admin actions) on screen
+        rows = $page.url.searchParams.get('inProgress') === 'true' ? (a ?? []).filter(isOpenWithdrawal) : a ?? [];
+        loaded = true;
+    }
 
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        withdrawals = withdrawals.then(rows => rows.map(row => row.id === fresh.id ? fresh : row));
+        rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true');
     }
+
+    // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
+    // shared timer (3 s, then 10 s), at most 4 reads at a time, and swapped in place. A read that an action overtook
+    // is dropped; a fresh read that an Approve lock is waiting for is judged by the existing policy (never looser).
+    let stalled = false;
+    let refreshingLive = false;
+    const rowById = (id: string) => rows.find(r => r.id === id) ?? null;
+    const pollBatch = createLivePollBatch<{before: WithdrawalPrincipalRes | null; epoch: number; data: unknown}, WithdrawalPrincipalRes | null>({
+        fetch: async (id) => {
+            const before = rowById(id);
+            const epoch = actionEpoch();
+            const own = $page.data.user?.principal?.id ?? '';
+            const res = await $api.vWithdrawalDetail2(id, "1.0", {userId: ($page.data.session as any)?.roles?.includes("admin") ? undefined : own}, {cache: 'no-store'});
+            if (!res.ok) throw Object.assign(new Error('Withdrawal reload failed'), {status: res.status});
+            return {before, epoch, data: res.data?.principal};
+        },
+        apply: (id, {before, epoch, data}) => {
+            const fresh = validFreshPrincipal(data, id);
+            if (fresh && before && rowById(id) === before && actionEpoch() === epoch) {
+                updateWithdrawal(fresh);
+                rejudgeLockFromPoll({principal: fresh} as WithdrawalRes);
+            }
+            return rowById(id);
+        },
+        isInFlight: principalInFlight,
+        onChange: () => {
+            stalled = pollBatch.gaveUp;
+        },
+    });
+    async function refreshLive() {
+        if (refreshingLive) return;
+        refreshingLive = true;
+        noteAction();
+        const ok = await pollBatch.refresh();
+        noteAction();
+        refreshingLive = false;
+        if (ok) toast.info($_('withdrawals.approve.refreshed', { locale: $lang }));
+        else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
+    }
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+        return () => pollBatch.stop();
+    });
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -94,9 +163,9 @@
     let searchTerm = $page.url.searchParams.get("search") ?? "";
     let currentPage: number = pageFromParam($page.url.searchParams.get("page"));
 
-    let status = $page.url.searchParams.get("status") ?? "";
+    let status = $page.url.searchParams.get('inProgress') === 'true' ? '' : $page.url.searchParams.get("status") ?? "";
 
-    let withdrawStatus: Selected<string> | undefined = WITHDRAWAL_STATUS[status];
+    let withdrawStatus: Selected<string> = WITHDRAWAL_STATUS[status] ?? {value:'',label:''};
 
     // Browser back/forward navigates but never remounts this component, so
     // the init-time state above goes stale: the inputs/select/date-range
@@ -109,6 +178,11 @@
     // (same treatment as /partners, #300).
     afterNavigate(() => {
         const q = $page.url.searchParams;
+        if (q.get('inProgress') === 'true' && q.has('status')) {
+            const canonical = withdrawalStatusQuery(q, true);
+            goto(`?${canonical.toString()}`, {replaceState: true, keepFocus: true, noScroll: true});
+            return;
+        }
         // A pending debounce means the user is mid-keystroke and the URL is
         // knowingly BEHIND the text inputs — re-seeding them from it would
         // silently retype the old value under the cursor. Now that a page
@@ -136,7 +210,7 @@
         }
         const urlPage = pageFromParam(q.get("page"));
         if (urlPage !== currentPage) currentPage = urlPage;
-        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus];
+        if (urlStatus !== (withdrawStatus?.value ?? "")) withdrawStatus = WITHDRAWAL_STATUS[urlStatus] ?? {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
         const curAfter = toZincDate(dateFilter.start);
         const curBefore = toZincDate(dateFilter.end);
         if (urlAfter !== curAfter || urlBefore !== curBefore) {
@@ -163,19 +237,19 @@
     }
 
     function statusChange(s: Selected<string> | undefined) {
-        withdrawStatus = s;
+        withdrawStatus = s ?? {value:'', label:''};
 
-        triggerSearch();
+        triggerSearch(false);
     }
 
 
     // Every filter funnels through here, so the URL is the single source of
     // truth for the whole view and Back restores a coherent one.
     //
-    // Only a change to one of the eight SERVER-side filter params re-runs the
+    // Only a change to one of the server-side filter params re-runs the
     // chunked load (re-downloading the history) — SvelteKit re-runs `load`
     // only for the params it actually read, and `+page.ts` reads exactly
-    // those eight through `withdrawalFiltersFromUrl`. Changing `search` or
+    // the export filters plus `inProgress`. Changing `search` or
     // `page` alone therefore navigates without refetching a single row.
     // Text-input filters still funnel through the debounced wrapper so a
     // keystroke burst costs one navigation, not one per key.
@@ -191,7 +265,7 @@
         }, 400);
     }
 
-    function triggerSearch() {
+    function triggerSearch(onlyOpen = $page.url.searchParams.get('inProgress') === 'true') {
         clearTimeout(searchDebounce);
         searchDebounce = undefined;
         currentPage = 1;
@@ -211,11 +285,17 @@
             search: searchTerm,
             page: "1",
         });
-        goto(`?${q.toString()}`,
+        const query = withdrawalStatusQuery(q, onlyOpen, withdrawStatus?.value ?? '');
+        goto(`?${query.toString()}`,
             {
                 keepFocus: true,
                 noScroll: true,
             });
+    }
+
+    function allWithdrawals() {
+        withdrawStatus = {value:'',label:$_('withdrawals.list.statusNone', {locale:$lang})};
+        triggerSearch(false);
     }
 
     // Page clicks navigate, so the page lands in the URL and Back returns to
@@ -223,8 +303,8 @@
     //
     // This does NOT re-download the history, even though the load is the
     // expensive chunked one. `+page.ts` reads the URL only through
-    // `withdrawalFiltersFromUrl(url)`, which touches exactly the eight
-    // server-side filter params via `searchParams.get()`. SvelteKit tracks
+    // `withdrawalFiltersFromUrl(url)`, plus `inProgress`, which read server-side
+    // filter params via `searchParams.get()`. SvelteKit tracks
     // `load`'s param reads individually and re-runs it only when a param it
     // actually read has changed, so a navigation that moves `page` alone
     // reuses the loaded rows and re-runs nothing. That fine-grained tracking
@@ -262,6 +342,11 @@
     // export covers the server-side filtered set.
     $: exportFilters = withdrawalFiltersFromUrl($page.url);
 
+    // the rows on the page being looked at (same filter + slice as the list below)
+    $: filteredRows = rows.filter(w => withdrawalMatchesSearch(w, searchTerm));
+    $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
+    $: if (mounted) pollBatch.sync(visibleRows.filter(w => principalInFlight(w)).map(w => ({id: w.id, value: w})));
+
 </script>
 
 <div class="flex flex-col">
@@ -280,26 +365,36 @@
 
     </div>
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
+        {#if $page.url.searchParams.get('inProgress') === 'true'}
+            <div class="flex flex-wrap items-center gap-3 text-sm" data-testid="withdrawals-in-progress">
+                <span>{$_('wallets.home.inProgress', { locale: $lang })}</span>
+                <button class="min-h-11 underline underline-offset-4" on:click={allWithdrawals}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
+            </div>
+        {/if}
         <!-- Free-text client search across the rows the load returned:
              matches withdrawal id, PayNow number, payout confirmation
              number, or the row's amount as a string. Username / email
              are not searchable here because the list endpoint does not
              surface them on the row. -->
-        <Input placeholder={$_('withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
+        <Input class="h-11" placeholder={$_('withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
         {#if session?.roles?.includes("admin")}
-            <Input placeholder={$_('withdrawals.list.filterById', { locale: $lang })} bind:value={withdrawalId} on:input={debouncedTriggerSearch}/>
-            <Input placeholder={$_('withdrawals.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={debouncedTriggerSearch}/>
-            <Input placeholder={$_('withdrawals.list.filterByCompleterId', { locale: $lang })} bind:value={completerId} on:input={debouncedTriggerSearch}/>
+            <div class="grid gap-4 lg:grid-cols-3">
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterById', { locale: $lang })} bind:value={withdrawalId} on:input={debouncedTriggerSearch}/>
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={debouncedTriggerSearch}/>
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterByCompleterId', { locale: $lang })} bind:value={completerId} on:input={debouncedTriggerSearch}/>
+            </div>
         {/if}
-        <div class="flex flex-wrap gap-4 w-full">
+        <FilterBar>
             <DateRangePicker
+                    id="withdrawal-date-range"
+                    zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
-                    placeholder={$_('withdrawals.list.filterByDateRange', { locale: $lang })}
+                    placeholder={$_('time.singaporeDatePlaceholder', { locale: $lang })}
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={withdrawStatus} onSelectedChange={statusChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full" data-testid="withdrawal-status-filter">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
@@ -311,35 +406,41 @@
                 </Select.Content>
             </Select.Root>
 
-            {#if $page.data.user}
-                <CreateWithdrawal
-                        userId={$page.data.user.principal.id}
-                        wallet={$page.data.user.wallet}
-                />
-            {/if}
+            <svelte:fragment slot="actions">
+                <!-- Export is owner-only and cannot represent the multi-status open-only view. -->
+                {#if isOwner && $page.url.searchParams.get('inProgress') !== 'true'}
+                    <div class="w-full">
+                        <ExportWithdrawals filters={exportFilters}/>
+                    </div>
+                {/if}
+                {#if $page.data.user}
+                    <CreateWithdrawalEntry
+                            userId={$page.data.user.principal.id}
+                            wallet={$page.data.user.wallet}
+                    />
+                {/if}
 
-            <!-- Ledger CSV for tax reporting. The endpoint is owner-only, so
-                 the button only exists for owners — everyone else would just
-                 get a 403. Matched case-insensitively to agree with zinc, whose
-                 own guard notes that Descope role casing is not guaranteed; an
-                 exact match would silently hide the button from a legitimate
-                 owner carrying "Owner", and nobody reports a button they cannot
-                 see. -->
-            {#if isOwner}
-                <div class="flex flex-col gap-1 w-full lg:max-w-60">
-                    <ExportWithdrawals filters={exportFilters}/>
-                    {#if searchTerm.trim() !== ""}
-                        <p class="text-xs text-muted-foreground">
-                            {$_('withdrawals.export.searchHint', { locale: $lang })}
-                        </p>
-                    {/if}
-                </div>
-            {/if}
-        </div>
+            </svelte:fragment>
+            <svelte:fragment slot="helper">
+                {#if isOwner && searchTerm.trim() !== "" && $page.url.searchParams.get('inProgress') !== 'true'}
+                    {$_('withdrawals.export.searchHint', { locale: $lang })}
+                {/if}
+            </svelte:fragment>
+        </FilterBar>
 
-        {#await withdrawals}
+        {#if stalled}
+            <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">
+                {$_('withdrawals.approve.liveStalled', { locale: $lang })}
+                <Button variant="link" size="sm" class="h-auto p-0" on:click={refreshLive} disabled={refreshingLive} data-testid="live-refresh">
+                    {#if refreshingLive}<LucideLoader class="mr-1 h-3 w-3 animate-spin"/>{/if}
+                    {$_(refreshingLive ? 'actions.refreshing' : 'actions.refreshNow', { locale: $lang })}
+                </Button>
+            </div>
+        {/if}
+        {#if !loaded}
             <Loader/>
-        {:then ws}
+        {:else}
+            {@const ws = rows}
             <!-- Apply client-side search, then slice the visible page.
                  Pagination is 20/page — matches the bookings list convention. -->
             {@const filtered = ws.filter(w => withdrawalMatchesSearch(w, searchTerm))}
@@ -356,7 +457,9 @@
                         <Card.Root>
                             <Card.Header>
                                 <Card.Title>
-                                    {#if isCardRefund(w.record)}
+                                    {#if isPiecesFlow(w)}
+                                        {$_('withdrawals.pieces.detail.title', { locale: $lang, values: { amount: formatMoney(w.record.amount, $lang) } })}
+                                    {:else if isCardRefund(w.record)}
                                         {$_(cardRefundTitleI18nKey(w.status.status ?? 'Pending'), {
                                             locale: $lang,
                                             values: { amount: formatMoney(w.record.amount, $lang) }
@@ -366,13 +469,13 @@
                                     {/if}
                                 </Card.Title>
                                 <div class="flex justify-between py-2">
-                                    <Card.Description>{formatDateTime(w.createAt, $lang)}</Card.Description>
+                                    <Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
                                     <Badge class="{WITHDRAWAL_STATUS_BADGE[w.status.status ?? ''].color}">{$_(`withdrawals.status.${w.status.status ?? ''}`, { locale: $lang })}</Badge>
                                 </div>
                                 {#if w.payout}
                                     <WithdrawalPayoutDetails payout={w.payout} compact/>
                                 {/if}
-                                {#if !isCardRefund(w.record)}
+                                {#if !isCardRefund(w.record) && !isPiecesFlow(w)}
                                     <PayoutStatus withdrawal={w} admin={session?.roles?.includes("admin") ?? false} compact/>
                                 {/if}
 
@@ -381,7 +484,8 @@
 
                                 <div class="flex flex-wrap justify-between gap-4">
                                     <div class="flex flex-1 flex-wrap gap-4">
-                                        {#if w.status.status?.toLowerCase() == "pending"}
+                                        <!-- Pieces withdrawals are acted on from their detail page, where the legs are known -->
+                                        {#if w.status.status?.toLowerCase() == "pending" && !isPiecesFlow(w)}
                                             {#if session?.roles?.includes("admin") ?? false}
                                                 <!-- Approve pays now (PayNow via Airwallex, or card refunds) -->
                                                 <ApproveWithdrawal withdrawal={w} on:updated={(event) => updateWithdrawal(event.detail)}/>
@@ -433,6 +537,6 @@
                     </div>
                 </div>
             {/if}
-        {/await}
+        {/if}
     </div>
 </div>
