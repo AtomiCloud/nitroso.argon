@@ -194,7 +194,7 @@ beforeEach(() => {
     return ok(quoteOf(b.source, b.amount));
   });
   mocks.create = fn(() => ok({}));
-  mocks.classic = fn(() => fail(400, problemBody('amount_below_minimum')));
+  mocks.classic = fn(() => fail(400, problemBody('amount_invalid')));
   mocks.toastInfo = vi.fn();
   mocks.toastError = vi.fn();
 });
@@ -228,8 +228,8 @@ describe('r451: mid-sheet handover (the PR has no test for this path)', () => {
     // the classic form posts the classic body to POST /Withdrawal/{userId}
     await tap('30');
     await settle();
-    expect(classic()!.disabled).toBe(false);
-    classic()!.click();
+    expect((classic() as HTMLButtonElement).disabled).toBe(false);
+    (classic() as HTMLButtonElement).click();
     await settle();
     expect(mocks.classic).toHaveBeenCalledTimes(1);
     expect(mocks.classic.mock.calls[0].slice(0, 2)).toEqual(['u1', '1.0']);
