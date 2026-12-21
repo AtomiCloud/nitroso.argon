@@ -4,7 +4,7 @@
     import {lang, formatEventDate} from "$lib/i18n";
     import EventTime from "$lib/time/EventTime.svelte";
     import {viewerTz} from "$lib/time/viewer-store";
-    import {CARD_REFUND_MIN_DAYS, CARD_REFUND_MAX_DAYS, type WaitingState} from "./waiting";
+    import {CARD_REFUND_MAX_DAYS, type WaitingState} from "./waiting";
 
     export let wait: WaitingState;
     export let admin = false;
@@ -19,7 +19,7 @@
     <p class="flex items-start gap-2 font-medium">
         {#if wait.spinning}<Loader2 class="mt-0.5 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true"/>
         {:else}<Clock class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true"/>{/if}
-        <span>{$_(`withdrawals.waiting.${key}`, {locale: $lang, values: {min: CARD_REFUND_MIN_DAYS, max: CARD_REFUND_MAX_DAYS}})}</span>
+        <span>{$_(`withdrawals.waiting.${key}`, {locale: $lang, values: {max: CARD_REFUND_MAX_DAYS}})}</span>
     </p>
     {/if}
     {#if dates && wait.sentAt}

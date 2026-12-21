@@ -7,7 +7,7 @@ import { walletVia, type RefundCard } from './pieces/sheet';
 import { ALL_CARDS_SOURCE } from './pieces/sources';
 import { isReturningToWallet, legReceiptUrl, legsOf, withdrawalSource } from './pieces/legs';
 import { isCardRefund, withdrawalNet } from './withdrawal';
-import { CARD_REFUND_MIN_DAYS, CARD_REFUND_MAX_DAYS, refundWasSent } from './waiting';
+import { CARD_REFUND_MAX_DAYS, refundWasSent } from './waiting';
 
 /**
  * What the CUSTOMER sees on the full-page withdrawal status: one pure mapping from a withdrawal (legacy or
@@ -455,29 +455,19 @@ function cardSteps(w: WithdrawalRes, outcome: Outcome, t: Totals, requestedAt: s
         ? [
             requested,
             step('sent', 'done', m(T('refundSent')), sentTo, sentAt),
-            step(
-              'back',
-              'now',
-              m(T('backOnCard')),
-              m(D('cardDays'), { min: String(CARD_REFUND_MIN_DAYS), max: String(CARD_REFUND_MAX_DAYS) }),
-            ),
+            step('back', 'now', m(T('backOnCard')), m(D('cardDays'), { max: String(CARD_REFUND_MAX_DAYS) })),
           ]
         : [
             requested,
             step('sent', 'now', m(T('refundSending')), m(D('refundSending'))),
-            step(
-              'back',
-              'todo',
-              m(T('backOnCard')),
-              m(D('cardDays'), { min: String(CARD_REFUND_MIN_DAYS), max: String(CARD_REFUND_MAX_DAYS) }),
-            ),
+            step('back', 'todo', m(T('backOnCard')), m(D('cardDays'), { max: String(CARD_REFUND_MAX_DAYS) })),
           ];
     case 'refunded':
     case 'completed':
       return [
         requested,
         step('sent', 'done', m(T('refundSent')), sentTo, sentAt),
-        step('back', 'done', m(T('backOnCardDone')), m(D('cardDaysDone')), done),
+        step('back', 'done', m(T('backOnCardDone')), m(D('cardDaysDone'), { max: String(CARD_REFUND_MAX_DAYS) }), done),
       ];
     case 'refused':
     case 'returning': {
