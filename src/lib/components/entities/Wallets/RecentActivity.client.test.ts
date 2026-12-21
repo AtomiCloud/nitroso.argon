@@ -55,6 +55,7 @@ describe('recent activity card', () => {
     expect(document.querySelector('[data-testid="activity-see-all"]')?.getAttribute('href')).toBe(
       '/transactions?userId=own-user',
     );
+    expect(document.querySelector('[data-testid="activity-see-all"]')?.textContent).toContain('See all transactions');
   });
   it('renders viewer-zone event time, signed green money, and a transaction link', async () => {
     request.mockResolvedValue({ ok: true, data: [movement] });
@@ -77,6 +78,18 @@ describe('recent activity card', () => {
     mount();
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="activity-empty"]')?.textContent).toBe('No activity yet'),
+    );
+  });
+  it.each([
+    ['BookingRequest', 2, 'Trip booking (money held)'],
+    ['BookingComplete', 2, 'Ticket bought'],
+    ['BookingTerminated', 0, 'Booking ended'],
+    ['BookingTerminated', 1.5, 'Booking refund'],
+  ])('describes %s amount %s without implying another booking milestone', async (transactionType, amount, label) => {
+    request.mockResolvedValue({ ok: true, data: [{ ...movement, transactionType, amount }] });
+    mount();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="activity-row"]')?.textContent).toContain(label),
     );
   });
   it('refreshes after the wallet balance changes without making duplicate initial requests', async () => {

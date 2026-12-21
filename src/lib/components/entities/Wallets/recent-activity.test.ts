@@ -19,8 +19,8 @@ const tx = (transactionType: string, incoming = false, amount = 2): TransactionP
 describe('ledger activity mapping', () => {
   it.each([
     ['Deposit', true, 'topUp'],
-    ['BookingRequest', false, 'tripBooked'],
-    ['BookingComplete', false, 'tripCompleted'],
+    ['BookingRequest', false, 'bookingHeld'],
+    ['BookingComplete', false, 'ticketBought'],
     ['BookingCancel', true, 'bookingCancelled'],
     ['BookingRefund', true, 'bookingRefunded'],
     ['BookingDuplicate', true, 'bookingRefunded'],
@@ -48,7 +48,9 @@ describe('ledger activity mapping', () => {
     expect(row.createdAt).toBe('2026-12-20T02:30:00Z');
   });
   it('does not add a sign to a zero-value event', () => {
-    expect(activityAmount(activityRow(tx('BookingTerminated', true, 0)), 'en')).toBe('S$0.00');
+    const row = activityRow(tx('BookingTerminated', true, 0));
+    expect(activityAmount(row, 'en')).toBe('S$0.00');
+    expect(row.labelKey).toBe('wallets.activity.bookingEnded');
   });
   it('preserves actual reserve settlement amounts and directions', () => {
     const row = activityRow({ ...tx('WithdrawComplete'), amount: 4.85, from: 'Withdraw Reserve', to: 'Bunny Booker' });

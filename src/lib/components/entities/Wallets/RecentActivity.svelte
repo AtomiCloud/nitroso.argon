@@ -78,8 +78,8 @@
         {:else}
             <ul>
                 {#each rows as row (row.id)}
-                    <li class="border-t">
-                        <a href={row.href} class="activity-row block px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500 sm:px-5" data-testid="activity-row">
+                    <li>
+                        <a href={row.href} class="activity-row block border-t px-4 py-3 transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-500 sm:px-5" data-testid="activity-row">
                             <div class="flex items-center gap-2.5">
                                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden="true">
                                     {#if row.incoming}<ArrowDownLeft class="h-4 w-4 text-emerald-700 dark:text-emerald-400"/>{:else}<ArrowUpRight class="h-4 w-4"/>{/if}
@@ -99,8 +99,7 @@
 </section>
 
 <style>
-    /* Reserve the eight-row footprint while loading, including empty/error results. */
-    .activity-body { min-height: calc(40rem + 8px); }
-    .activity-row { min-height: 5rem; }
-    .activity-message { display: flex; min-height: calc(40rem + 8px); flex-direction: column; align-items: center; justify-content: center; padding: 1.25rem; text-align: center; color: hsl(var(--muted-foreground)); }
+    /* Skeleton and populated rows share space for a two-line mobile label. */
+    .activity-row { min-height: 6rem; }
+    .activity-message { display: flex; min-height: 10rem; flex-direction: column; align-items: center; justify-content: center; padding: 1.25rem; text-align: center; color: hsl(var(--muted-foreground)); }
 </style>

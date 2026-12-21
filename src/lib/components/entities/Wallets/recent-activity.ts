@@ -7,8 +7,8 @@ export const RECENT_ACTIVITY_LIMIT = 8;
 
 const labels: Record<string, string> = {
   Deposit: 'topUp',
-  BookingRequest: 'tripBooked',
-  BookingComplete: 'tripCompleted',
+  BookingRequest: 'bookingHeld',
+  BookingComplete: 'ticketBought',
   BookingCancel: 'bookingCancelled',
   BookingRefund: 'bookingRefunded',
   BookingDuplicate: 'bookingRefunded',
@@ -29,9 +29,11 @@ const labels: Record<string, string> = {
 export function activityRow(transaction: TransactionPrincipalRes) {
   const incoming = transaction.to === 'Usable Wallet';
   const label =
-    transaction.transactionType === 'PriorityFee' && incoming
-      ? 'feeRefunded'
-      : (labels[transaction.transactionType ?? ''] ?? 'movement');
+    transaction.transactionType === 'BookingTerminated' && transaction.amount === 0
+      ? 'bookingEnded'
+      : transaction.transactionType === 'PriorityFee' && incoming
+        ? 'feeRefunded'
+        : (labels[transaction.transactionType ?? ''] ?? 'movement');
   return {
     id: transaction.id,
     createdAt: transaction.createdAt,
