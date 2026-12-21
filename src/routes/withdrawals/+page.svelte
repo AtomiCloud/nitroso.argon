@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
@@ -375,23 +376,25 @@
              number, or the row's amount as a string. Username / email
              are not searchable here because the list endpoint does not
              surface them on the row. -->
-        <Input placeholder={$_('withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
+        <Input class="h-11" placeholder={$_('withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
         {#if session?.roles?.includes("admin")}
-            <Input placeholder={$_('withdrawals.list.filterById', { locale: $lang })} bind:value={withdrawalId} on:input={debouncedTriggerSearch}/>
-            <Input placeholder={$_('withdrawals.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={debouncedTriggerSearch}/>
-            <Input placeholder={$_('withdrawals.list.filterByCompleterId', { locale: $lang })} bind:value={completerId} on:input={debouncedTriggerSearch}/>
+            <div class="grid gap-4 lg:grid-cols-3">
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterById', { locale: $lang })} bind:value={withdrawalId} on:input={debouncedTriggerSearch}/>
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={debouncedTriggerSearch}/>
+                <Input class="h-11" placeholder={$_('withdrawals.list.filterByCompleterId', { locale: $lang })} bind:value={completerId} on:input={debouncedTriggerSearch}/>
+            </div>
         {/if}
-        <div class="flex flex-wrap gap-4 w-full">
+        <FilterBar>
             <DateRangePicker
                     id="withdrawal-date-range"
                     zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
-                    placeholder={$_('withdrawals.list.filterByDateRange', { locale: $lang })}
+                    placeholder={$_('time.singaporeDatePlaceholder', { locale: $lang })}
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={withdrawStatus} onSelectedChange={statusChange}>
-                <Select.Trigger class="w-full lg:max-w-60" data-testid="withdrawal-status-filter">
+                <Select.Trigger class="w-full" data-testid="withdrawal-status-filter">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
@@ -403,32 +406,27 @@
                 </Select.Content>
             </Select.Root>
 
-            {#if $page.data.user}
-                <CreateWithdrawalEntry
-                        userId={$page.data.user.principal.id}
-                        wallet={$page.data.user.wallet}
-                />
-            {/if}
+            <svelte:fragment slot="actions">
+                <!-- Export is owner-only and cannot represent the multi-status open-only view. -->
+                {#if isOwner && $page.url.searchParams.get('inProgress') !== 'true'}
+                    <div class="w-full">
+                        <ExportWithdrawals filters={exportFilters}/>
+                    </div>
+                {/if}
+                {#if $page.data.user}
+                    <CreateWithdrawalEntry
+                            userId={$page.data.user.principal.id}
+                            wallet={$page.data.user.wallet}
+                    />
+                {/if}
 
-            <!-- Ledger CSV for tax reporting. The endpoint is owner-only, so
-                 the button only exists for owners — everyone else would just
-                 get a 403. Matched case-insensitively to agree with zinc, whose
-                 own guard notes that Descope role casing is not guaranteed; an
-                 exact match would silently hide the button from a legitimate
-                 owner carrying "Owner", and nobody reports a button they cannot
-                 see. -->
-            <!-- The CSV API accepts one status only; do not export a wider ledger than this open-only view. -->
-            {#if isOwner && $page.url.searchParams.get('inProgress') !== 'true'}
-                <div class="flex flex-col gap-1 w-full lg:max-w-60">
-                    <ExportWithdrawals filters={exportFilters}/>
-                    {#if searchTerm.trim() !== ""}
-                        <p class="text-xs text-muted-foreground">
-                            {$_('withdrawals.export.searchHint', { locale: $lang })}
-                        </p>
-                    {/if}
-                </div>
-            {/if}
-        </div>
+            </svelte:fragment>
+            <svelte:fragment slot="helper">
+                {#if isOwner && searchTerm.trim() !== "" && $page.url.searchParams.get('inProgress') !== 'true'}
+                    {$_('withdrawals.export.searchHint', { locale: $lang })}
+                {/if}
+            </svelte:fragment>
+        </FilterBar>
 
         {#if stalled}
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="live-stalled">

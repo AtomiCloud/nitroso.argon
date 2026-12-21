@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
@@ -174,10 +175,10 @@
 
 <div class="flex flex-col">
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
-        <div class="flex flex-wrap gap-4 w-full">
-            <Input placeholder={$_('actions.search', { locale: $lang })} bind:value={search} on:input={triggerSearch}/>
+        <FilterBar>
+            <Input slot="search" placeholder={$_('actions.search', { locale: $lang })} bind:value={search} on:input={triggerSearch}/>
             <Select.Root bind:selected={disabledSelect} onSelectedChange={disableChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <FilePieChart class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('fields.status', { locale: $lang })}/>
                 </Select.Trigger>
@@ -189,7 +190,7 @@
                 </Select.Content>
             </Select.Root>
             <Select.Root bind:selected={discountTypeSelect} onSelectedChange={discountTypeChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <LucideTicket  class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('discounts.list.discountType', { locale: $lang })}/>
                 </Select.Trigger>
@@ -202,7 +203,7 @@
             </Select.Root>
 
             <Select.Root bind:selected={matchModeSelect} onSelectedChange={matchModeChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <Puzzle class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('discounts.list.matchMode', { locale: $lang })}/>
                 </Select.Trigger>
@@ -213,8 +214,8 @@
                     {/each}
                 </Select.Content>
             </Select.Root>
-            <CreateDiscounts/>
-        </div>
+            <svelte:fragment slot="actions"><CreateDiscounts/></svelte:fragment>
+        </FilterBar>
         {#await discounts}
             <Loader/>
         {:then ds}

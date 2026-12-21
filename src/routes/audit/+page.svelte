@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     // "Audit trail" (!A162), OWNER only (server guard + zinc's read API is
     // owner-only). Newest first, keyset paged ("Load more" → nextCursor).
     // Filters live in the query string so other pages can deep-link here
@@ -187,7 +188,7 @@
     <div class="max-w-[1200px] w-11/12 mx-auto py-6 flex flex-col gap-4 min-w-0">
         <p class="text-sm text-muted-foreground">{$_("audit.intro", {locale: $lang})}</p>
 
-        <div class="rounded-lg border p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="audit-filters">
+        <FilterBar data-testid="audit-filters">
             <div class="flex flex-col gap-1 min-w-0">
                 <Label for="audit-group">{$_("audit.filter.group", {locale: $lang})}</Label>
                 <select id="audit-group" class={field} bind:value={filters.group} on:change={apply}>
@@ -206,15 +207,13 @@
                     {/each}
                 </select>
             </div>
-            <div class="grid grid-cols-2 gap-3 min-w-0">
-                <div class="flex flex-col gap-1 min-w-0">
-                    <Label for="audit-from">{$_("audit.filter.from", {locale: $lang})}</Label>
-                    <input id="audit-from" type="date" class={field} bind:value={filters.from} on:change={apply}/>
-                </div>
-                <div class="flex flex-col gap-1 min-w-0">
-                    <Label for="audit-to">{$_("audit.filter.to", {locale: $lang})}</Label>
-                    <input id="audit-to" type="date" class={field} bind:value={filters.to} on:change={apply}/>
-                </div>
+            <div class="flex flex-col gap-1 min-w-0">
+                <Label for="audit-from">{$_("audit.filter.from", {locale: $lang})}</Label>
+                <input id="audit-from" type="date" class={field} bind:value={filters.from} on:change={apply}/>
+            </div>
+            <div class="flex flex-col gap-1 min-w-0">
+                <Label for="audit-to">{$_("audit.filter.to", {locale: $lang})}</Label>
+                <input id="audit-to" type="date" class={field} bind:value={filters.to} on:change={apply}/>
             </div>
             <div class="flex flex-col gap-1 min-w-0">
                 <Label for="audit-withdrawal">{$_("audit.filter.withdrawalId", {locale: $lang})}</Label>
@@ -226,13 +225,15 @@
                 <input id="audit-wallet" class="{field} font-mono" value={filters.walletId}
                        placeholder="00000000-0000-…" on:change={e => setId("walletId", e)}/>
             </div>
-            <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
-                {#if hasFilters(filters)}
-                    <Button variant="outline" on:click={clear}>{$_("audit.filter.clear", {locale: $lang})}</Button>
-                {/if}
-                <span class="text-xs text-muted-foreground">{$_("audit.filter.viewerHint", {locale: $lang})}</span>
-            </div>
-        </div>
+            <svelte:fragment slot="helper">
+                <div class="flex flex-wrap items-center gap-2">
+                    {#if hasFilters(filters)}
+                        <Button variant="outline" on:click={clear}>{$_("audit.filter.clear", {locale: $lang})}</Button>
+                    {/if}
+                    <span class="text-xs text-muted-foreground">{$_("audit.filter.viewerHint", {locale: $lang})}</span>
+                </div>
+            </svelte:fragment>
+        </FilterBar>
 
         {#if filterError}
             <p class="text-sm text-destructive" data-testid="audit-filter-error">{filterError}</p>

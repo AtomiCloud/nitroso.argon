@@ -115,7 +115,8 @@ exclusive end so daylight saving days can span 23 or 25 hours. Effective-period
 pickers already submit the admin browser's local wall-clock as a UTC instant;
 their payload conversion stays unchanged and their event labels now agree.
 The transaction and withdrawal list date filters keep their existing Singapore
-calendar-date wire contract and visibly label their pickers "Singapore dates".
+calendar-date wire contract. Their button says "Dates (Singapore)" when empty
+and includes "(SGT)" with a selected range, keeping the filter row aligned.
 The picker accepts a `zoneNote` description, associated with `aria-describedby`;
 the selected range remains its accessible name. Its optional `id` belongs to
 `Popover.Trigger`, allowing Escape to return focus to the same trigger.

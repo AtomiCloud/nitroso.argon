@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import { onMount, tick } from "svelte";
     import { page } from "$app/stores";
     import { afterNavigate, goto } from "$app/navigation";
@@ -619,15 +620,13 @@
                         </Card.Header>
                         <Card.Content class="px-2 sm:px-6">
                             <!-- date-range picker; same convention as /analysis -->
-                            <div
-                                class="-mx-2 px-2 py-2 sm:mx-0 sm:px-3 bg-background border-y sm:border sm:rounded-lg flex flex-wrap gap-2 items-center mb-4"
-                            >
+                            <div class="mb-4"><FilterBar>
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
                                             variant="outline"
                                             class={cn(
-                                                "h-8 px-2 text-xs justify-start font-normal shrink-0",
+                                                "h-11 w-full px-3 text-sm justify-start font-normal",
                                                 !after && "text-muted-foreground",
                                             )}
                                             builders={[builder]}
@@ -646,13 +645,12 @@
                                         <Calendar bind:value={after} onValueChange={rangeChange} />
                                     </Popover.Content>
                                 </Popover.Root>
-                                <span class="text-muted-foreground text-xs">→</span>
                                 <Popover.Root>
                                     <Popover.Trigger asChild let:builder>
                                         <Button
                                             variant="outline"
                                             class={cn(
-                                                "h-8 px-2 text-xs justify-start font-normal shrink-0",
+                                                "h-11 w-full px-3 text-sm justify-start font-normal",
                                                 !before && "text-muted-foreground",
                                             )}
                                             builders={[builder]}
@@ -671,10 +669,10 @@
                                         <Calendar bind:value={before} onValueChange={rangeChange} />
                                     </Popover.Content>
                                 </Popover.Root>
-                                <span class="text-xs text-muted-foreground">
+                                <span slot="helper" class="text-xs text-muted-foreground">
                                     {$_("partners.range.hint", { locale: $lang })}
                                 </span>
-                            </div>
+                            </FilterBar></div>
                             {#if selectedId === ""}
                                 <p class="text-sm text-muted-foreground px-2 py-8 text-center">
                                     {$_("partners.pnl.noSelection", { locale: $lang })}

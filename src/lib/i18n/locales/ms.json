@@ -3320,6 +3320,7 @@
   "time": {
     "singapore": "Waktu Singapura",
     "businessSingapore": "Hari mengikut waktu Singapura",
-    "singaporeDates": "Tarikh Singapura"
+    "singaporeDates": "Tarikh Singapura",
+    "singaporeDatePlaceholder": "Tarikh (Singapura)"
   }
 }
