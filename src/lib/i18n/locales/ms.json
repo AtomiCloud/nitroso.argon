@@ -2453,8 +2453,8 @@
         "checking": "Pasukan kami sedang menyemaknya. Anda tidak perlu buat apa-apa.",
         "refundTo": "ke {card}",
         "statement": "Pada penyata anda sebagai AIRWALLEX",
-        "cardDays": "Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank. Tertera sebagai AIRWALLEX pada penyata anda.",
-        "cardDaysDone": "Mungkin mengambil masa 5–10 hari bekerja untuk dipaparkan · pada penyata anda sebagai AIRWALLEX",
+        "cardDays": "Mungkin mengambil masa sehingga {max} hari untuk diterima, bergantung pada bank anda. Tertera sebagai AIRWALLEX pada penyata anda.",
+        "cardDaysDone": "Mungkin mengambil masa sehingga {max} hari untuk dipaparkan, bergantung pada bank anda · pada penyata anda sebagai AIRWALLEX",
         "refundSending": "Menghantar bayaran balik ke kad anda",
         "cardRefused": "Bank anda tidak menerima bayaran balik",
         "returning": "Wang anda sedang dipulangkan ke dompet anda",
@@ -2545,8 +2545,8 @@
       "requestedBy": "Diminta oleh {name}"
     },
     "waiting": {
-      "card": "Bayaran balik kad telah dihantar. Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank.",
-      "cardAdmin": "Bayaran balik kad dihantar ke Airwallex. Biasanya tiba dalam {min} hingga {max} hari, bergantung pada bank.",
+      "card": "Bayaran balik kad telah dihantar. Mungkin mengambil masa sehingga {max} hari untuk diterima, bergantung pada bank anda.",
+      "cardAdmin": "Bayaran balik kad telah dihantar ke Airwallex. Mungkin mengambil masa sehingga {max} hari untuk diterima, bergantung pada bank.",
       "payNow": "PayNow sedang dihantar. Biasanya tiba dalam seminit.",
       "payNowSlow": "PayNow telah dihantar. Ia mengambil masa lebih lama daripada biasa, sehingga sehari.",
       "sentOn": "Dihantar pada {date}",
@@ -3320,6 +3320,7 @@
   "time": {
     "singapore": "Waktu Singapura",
     "businessSingapore": "Hari mengikut waktu Singapura",
-    "singaporeDates": "Tarikh Singapura"
+    "singaporeDates": "Tarikh Singapura",
+    "singaporeDatePlaceholder": "Tarikh (Singapura)"
   }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {PassengerPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -62,15 +63,15 @@
 
     </div>
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
-        <div class="flex gap-4">
-
-            <Input placeholder={$_('passengers.list.searchPlaceholder', { locale: $lang })} bind:value={search} on:input={triggerSearch}/>
-            <CreatePassengers userId={userId === "" ? $page.data.user.principal.id : userId}/>
-        </div>
-        {#if session?.roles?.includes("admin")}
-            <Input class="flex-1" placeholder={$_('passengers.list.filterByUserIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
-        {/if}
-
+        <FilterBar>
+            <Input slot="search" placeholder={$_('passengers.list.searchPlaceholder', { locale: $lang })} bind:value={search} on:input={triggerSearch}/>
+            {#if session?.roles?.includes("admin")}
+                <Input placeholder={$_('passengers.list.filterByUserIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
+            {/if}
+            <svelte:fragment slot="actions">
+                <CreatePassengers userId={userId === "" ? $page.data.user.principal.id : userId}/>
+            </svelte:fragment>
+        </FilterBar>
 
         {#await passengers}
             <Loader/>

@@ -8,14 +8,7 @@ import {
   failedPayout,
   WID,
 } from '$lib/api/pieces-mock/fixtures';
-import {
-  CARD_REFUND_MAX_DAYS,
-  DAY_MS,
-  createWaitingObserver,
-  legWaiting,
-  refundWaiting,
-  withdrawalWaiting,
-} from './waiting';
+import { DAY_MS, createWaitingObserver, legWaiting, refundWaiting, withdrawalWaiting } from './waiting';
 
 const NOW = Date.parse('2026-12-20T19:00:00Z');
 const refund = (age: number) => ({
@@ -48,15 +41,17 @@ afterEach(() => {
 });
 
 describe('honest waiting windows', () => {
-  it('card sent an hour ago is static until sent + 10 days', () => {
+  it('card sent an hour ago is static until sent + 15 days', () => {
     const wait = refundWaiting(refund(3_600_000))!;
     expect(wait.spinning).toBe(false);
     expect(wait.overdue).toBe(false);
-    expect(Date.parse(wait.expectedBy!)).toBe(NOW - 3_600_000 + CARD_REFUND_MAX_DAYS * DAY_MS);
+    expect(Date.parse(wait.expectedBy!)).toBe(NOW - 3_600_000 + 15 * DAY_MS);
   });
-  it('prompts only after ten full days, including the exact boundary', () => {
-    expect(refundWaiting(refund(10 * DAY_MS))?.overdue).toBe(false);
-    expect(refundWaiting(refund(11 * DAY_MS))?.overdue).toBe(true);
+  it('prompts only after fifteen full days, including the exact boundary', () => {
+    expect(refundWaiting(refund(14 * DAY_MS))?.overdue).toBe(false);
+    expect(refundWaiting(refund(15 * DAY_MS))?.overdue).toBe(false);
+    expect(refundWaiting(refund(15 * DAY_MS + 1))?.overdue).toBe(true);
+    expect(refundWaiting(refund(16 * DAY_MS))?.overdue).toBe(true);
   });
   it('keeps each refund date, with no date for invalid or future timestamps', () => {
     const w = sampleWithdrawal(

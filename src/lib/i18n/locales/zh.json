@@ -2453,8 +2453,8 @@
         "checking": "我们的团队正在查看，您无需做任何事。",
         "refundTo": "退至 {card}",
         "statement": "银行账单上显示为 AIRWALLEX",
-        "cardDays": "通常需 {min} 至 {max} 天到账，具体取决于银行。账单上显示为 AIRWALLEX。",
-        "cardDaysDone": "可能需要 5–10 个工作日才会显示 · 银行账单上显示为 AIRWALLEX",
+        "cardDays": "到账可能需要长达 {max} 天，具体取决于您的银行。账单上显示为 AIRWALLEX。",
+        "cardDaysDone": "可能需要长达 {max} 天才会显示，具体取决于您的银行 · 银行账单上显示为 AIRWALLEX",
         "refundSending": "正在把退款发到您的银行卡",
         "cardRefused": "您的银行没有接受这笔退款",
         "returning": "款项正在退回您的钱包",
@@ -2545,8 +2545,8 @@
       "requestedBy": "{name} 提交了申请"
     },
     "waiting": {
-      "card": "银行卡退款已发送。通常需 {min} 至 {max} 天到账，具体取决于银行。",
-      "cardAdmin": "银行卡退款已提交至 Airwallex。通常需 {min} 至 {max} 天到账，具体取决于银行。",
+      "card": "银行卡退款已发送。到账可能需要长达 {max} 天，具体取决于您的银行。",
+      "cardAdmin": "银行卡退款已提交至 Airwallex。到账可能需要长达 {max} 天，具体取决于银行。",
       "payNow": "PayNow 正在转账，通常会在一分钟内到账。",
       "payNowSlow": "PayNow 已发送。到账时间比平时长，可能需要一天。",
       "sentOn": "发送日期：{date}",
@@ -3320,6 +3320,7 @@
   "time": {
     "singapore": "新加坡时间",
     "businessSingapore": "日期按新加坡时间计算",
-    "singaporeDates": "新加坡日期"
+    "singaporeDates": "新加坡日期",
+    "singaporeDatePlaceholder": "日期（新加坡）"
   }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import Page from "$lib/components/complex/page.svelte";
     import type {UserPrincipalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
@@ -52,7 +53,7 @@
 
 <div class="flex flex-col">
     <div class="flex flex-col w-11/12 max-w-[1200px] mx-auto my-12">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="mb-6"><FilterBar>
             <div>
                 <label for="username-search" class="block text-sm font-medium mb-2">{$_("admin.users.searchByUsername", {locale: $lang})}</label>
                 <Input id="username-search" placeholder={$_("admin.users.usernamePlaceholder", {locale: $lang})} bind:value={usernameSearch} on:input={triggerSearch}/>
@@ -65,7 +66,7 @@
                 <label for="email-search" class="block text-sm font-medium mb-2">{$_("admin.users.searchByEmail", {locale: $lang})}</label>
                 <Input id="email-search" placeholder={$_("admin.users.emailPlaceholder", {locale: $lang})} bind:value={emailSearch} on:input={triggerSearch}/>
             </div>
-        </div>
+        </FilterBar></div>
         {#await users}
             <Loader/>
         {:then u}

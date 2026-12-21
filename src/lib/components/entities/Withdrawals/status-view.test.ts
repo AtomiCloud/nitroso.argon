@@ -300,6 +300,7 @@ describe('card refund (Pieces, single source)', () => {
     expect(v.steps[1].at).toBe('2026-12-18T03:20:00Z');
     expect(v.steps[1].detail?.text?.card).toBe('Visa •••• 4242');
     expect(v.steps[2].detail?.key).toBe('withdrawals.timeline.detail.cardDays');
+    expect(v.steps[2].detail?.text).toEqual({ max: '15' });
     expect(v.hero).toBe(28.8);
     expect(v.line).toBe('live');
   });
@@ -698,7 +699,7 @@ describe('review fixes: what zinc really sends', () => {
     expect(buildStatusView(parked).outcome).toBe('review');
   });
 
-  it('the card "Back on your card" done step keeps the 5-10 working days caveat', () => {
+  it('the card "Back on your card" done step keeps the bank-dependent 15-day caveat', () => {
     const v = buildStatusView(
       card(
         'Completed',
@@ -709,6 +710,7 @@ describe('review fixes: what zinc really sends', () => {
     );
     expect(v.steps[2].state).toBe('done');
     expect(v.steps[2].detail?.key).toBe('withdrawals.timeline.detail.cardDaysDone');
+    expect(v.steps[2].detail?.text).toEqual({ max: '15' });
   });
 });
 

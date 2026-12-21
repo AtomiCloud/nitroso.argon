@@ -1,4 +1,5 @@
 <script lang="ts">
+    import FilterBar from "$lib/components/complex/FilterBar.svelte";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
@@ -127,21 +128,21 @@
 
     </div>
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
-        <Input placeholder={$_('transactions.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={triggerSearch}/>
+        <Input class="h-11" placeholder={$_('transactions.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={triggerSearch}/>
         {#if session?.roles?.includes("admin")}
-            <Input placeholder={$_('transactions.list.userIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
+            <Input class="h-11" placeholder={$_('transactions.list.userIdPlaceholder', { locale: $lang })} bind:value={userId} on:input={triggerSearch}/>
         {/if}
-        <div class="flex flex-wrap gap-4 w-full">
+        <FilterBar>
             <DateRangePicker
                     id="transaction-date-range"
                     zoneNote={$_('time.singaporeDates', {locale: $lang})}
                     onValueChange={dateFilterChange}
                     bind:value={dateFilter}
-                    placeholder={$_('transactions.list.dateRangePlaceholder', { locale: $lang })}
+                    placeholder={$_('time.singaporeDatePlaceholder', { locale: $lang })}
                     numberOfMonths={1}
             />
             <Select.Root bind:selected={transactionType} onSelectedChange={transactionTypeChange}>
-                <Select.Trigger class="w-full lg:max-w-60">
+                <Select.Trigger class="w-full">
                     <ArrowLeftRight class="mr-2 h-4 w-4"/>
                     <Select.Value placeholder={$_('transactions.list.typePlaceholder', { locale: $lang })}/>
                 </Select.Trigger>
@@ -153,7 +154,7 @@
                 </Select.Content>
             </Select.Root>
 
-        </div>
+        </FilterBar>
 
         {#await transactions}
             <Loader/>
