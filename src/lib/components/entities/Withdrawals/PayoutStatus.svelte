@@ -66,7 +66,7 @@
                     {#if refreshing}
                         <LucideLoader class="mr-1 h-3 w-3 animate-spin"/>
                     {/if}
-                    {$_(refreshing ? 'actions.refreshing' : 'actions.refreshNow', {locale: $lang})}
+                    {$_(refreshing ? 'actions.refreshing' : 'withdrawals.reconcile.trigger', {locale: $lang})}
                 </Button>
             {/if}
         </div>

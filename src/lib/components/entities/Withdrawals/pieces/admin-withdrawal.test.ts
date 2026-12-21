@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock }
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalRes } from '$lib/api/core/data-contracts';
-import { USER_ID, WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
+import { USER_ID, WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const m = vi.hoisted(() => ({
@@ -69,7 +69,19 @@ const mixed = (): WithdrawalRes => WITHDRAWALS[WID.mixed]();
 const sending = (): WithdrawalRes => {
   const w = WITHDRAWALS[WID.payNowOnly]();
   w.principal.status = { status: 'Processing' } as never;
-  for (const l of w.legs!) if (!l.absorbedByFee) l.status = 'Processing';
+  for (const l of w.legs!)
+    if (!l.absorbedByFee) {
+      l.status = 'Processing';
+      if (l.rail === 'PayNow')
+        l.payout = {
+          ...failedPayout,
+          gatewayStatus: 'PROCESSING',
+          transferId: 'tr_waiting',
+          confirmationNumber: 'tr_waiting',
+          definitivelyFailed: false,
+          lastError: null,
+        };
+    }
   return w;
 };
 const page = (items: unknown[] = [], nextCursor: number | null = null) =>
@@ -162,18 +174,19 @@ describe('ONE lead action', () => {
     expect(q('reject-trigger')).not.toBeNull();
   });
 
-  it("while a payout is in flight the calm note leads, Approve stays below it disabled, and Refresh uses the page's live refresh", async () => {
+  it('while a payout is in flight the note leads, Approve stays disabled, and early refresh prompts stay hidden', async () => {
     const refresh = vi.fn();
     mount({ withdrawal: sending(), currentUserId: null, onRefreshLive: refresh });
     await flush();
     const note = q('live-hint')!;
-    expect(note.textContent).toContain('Sending to the bank');
+    expect(note.textContent).toContain('Usually arrives within a minute');
     expect(note.querySelector('[data-testid="approval-notice"]')!.getAttribute('data-tone')).toBe('calm');
-    expect(note.textContent).toContain('Not moving?');
+    expect(note.textContent).not.toContain('Not moving?');
     expect((q('approve-trigger') as HTMLButtonElement).disabled).toBe(true);
     expect(q('reject-trigger')).toBeNull();
-    (note.querySelector('[data-testid="approval-refresh"]') as HTMLButtonElement).click();
-    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(note.querySelector('[data-testid="approval-refresh"]')).toBeNull();
+    expect(q('resync')).not.toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('a finished withdrawal has no action at all', async () => {
@@ -268,16 +281,16 @@ describe('review fixes', () => {
     expect(q('approve-pieces')!.parentElement!.className).toContain('order-2');
   });
 
-  it('when the live updates gave up there is ONE Refresh now link and one "paused" line', async () => {
+  it('when live updates pause, the early PayNow refresh prompt stays hidden', async () => {
     mount({ withdrawal: sending(), currentUserId: null, onRefreshLive: vi.fn(), stalled: true });
     await flush();
     expect(document.querySelectorAll('[data-testid="live-stalled"]')).toHaveLength(1);
     const links = [...document.querySelectorAll('button')].filter(b => b.textContent?.includes('Refresh now'));
-    expect(links).toHaveLength(1);
+    expect(links).toHaveLength(0);
     expect(text()).toContain('Live updates paused');
   });
 
-  it('the "paused" line also shows while the Approve lock waits for a read (its own notice carries the one Refresh link)', async () => {
+  it('the paused line also shows while Approve is locked, without an early refresh prompt', async () => {
     const w = sending();
     w.principal.id = `${w.principal.id}-stalled-lock`;
     sessionStorage.setItem(`withdrawal-approval-unresolved:${w.principal.id}`, '1');
@@ -286,7 +299,7 @@ describe('review fixes', () => {
     expect(document.querySelectorAll('[data-testid="live-stalled"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="approval-notice"]')).toHaveLength(1);
     expect([...document.querySelectorAll('button')].filter(b => b.textContent?.includes('Refresh now'))).toHaveLength(
-      1,
+      0,
     );
   });
 

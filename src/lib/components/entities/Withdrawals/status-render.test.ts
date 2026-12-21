@@ -75,6 +75,14 @@ describe('customer status page', () => {
     const w = WITHDRAWALS[WID.singlePayNow]();
     w.principal.status = { status: 'Processing' } as never;
     w.legs![0].status = 'Processing';
+    w.legs![0].payout = {
+      ...failedPayout,
+      gatewayStatus: 'PROCESSING',
+      transferId: 'tr_live',
+      confirmationNumber: 'tr_live',
+      definitivelyFailed: false,
+      lastError: null,
+    };
     const html = render(w);
     expect(html).toContain('Sending to your bank');
     expect(html).toContain('TAN AH KOW');

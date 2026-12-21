@@ -15,8 +15,16 @@
     import {legBeneficiary, legReceiptUrl, legView} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {legTone, type Tone} from "./admin-panel";
-    import {REFUND_SLOW_DAYS, REFUND_TYPICAL_DAYS} from "../withdrawal";
     import {LINE_AMOUNT} from "../../Wallets/money-type";
+
+    import WaitingStatus from "../WaitingStatus.svelte";
+    import {createWaitingObserver} from "../waiting";
+    import {createWaitingClock} from "../waiting-clock";
+    const clock = createWaitingClock();
+    const now = clock.now;
+    $: clock.active(['Processing', 'RequireManualIntervention'].includes(withdrawal.principal.status.status ?? ''));
+    const observe = createWaitingObserver(clock.observations);
+    $: wait = observe({...withdrawal, legs: [leg]}, $now)[0] ?? null;
 
     export let withdrawal: WithdrawalRes;
     export let leg: WithdrawalLegRes;
@@ -91,11 +99,9 @@
         <div class="flex flex-wrap items-center gap-2 text-sm" data-testid="leg-refund">
             <span>{$_('withdrawals.pieces.leg.refundStatus', {locale: $lang})}</span>
             <Badge variant="outline">{$_(REFUND_STAGE[v.refund.stage], {locale: $lang})}</Badge>
-            {#if v.refund.stage === 'requested' || v.refund.stage === 'accepted'}
-                <span class="text-xs text-muted-foreground">{$_('withdrawals.refunds.progress.waiting', {locale: $lang, values: {days: v.refund.daysWaiting, typical: REFUND_TYPICAL_DAYS, slow: REFUND_SLOW_DAYS}})}</span>
-            {/if}
         </div>
     {/if}
+    {#if wait}<WaitingStatus {wait} admin prompt={false}/>{/if}
     {#if v.payout && v.payout !== 'none'}
         <div class="flex flex-wrap items-center gap-2 text-sm" data-testid="leg-payout">
             <span>{$_('withdrawals.payout.label', {locale: $lang})}</span>
