@@ -288,7 +288,7 @@ export interface RefundProgress {
   stage: RefundStage;
   /** whole days since the refund was requested; 0 once settled/failed */
   daysWaiting: number;
-  /** still pending longer than the slowest refund we have seen */
+  /** still pending past the bank-dependent card-refund arrival window */
   slow: boolean;
 }
 

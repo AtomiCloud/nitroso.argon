@@ -12,7 +12,7 @@ import {
   failedPayout,
 } from '$lib/api/pieces-mock/fixtures';
 import { formatEventDate } from '$lib/i18n';
-import { CARD_REFUND_MAX_DAYS, DAY_MS } from './waiting';
+import { DAY_MS } from './waiting';
 import type { WithdrawalRes } from '$lib/api/core/data-contracts';
 
 vi.mock('svelte', async () => {
@@ -109,7 +109,7 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
     mount(admin, card());
     await tick();
     expect(text()).toContain(admin ? 'Card refund sent to Airwallex' : 'Card refund sent.');
-    expect(text()).toContain('2 to 10 days, depending on the bank');
+    expect(text()).toContain(`It can take up to 15 days to arrive, depending on ${admin ? 'the' : 'your'} bank.`);
     expect(document.querySelector('.animate-spin')).toBeNull();
     expect(document.querySelector('[data-testid="waiting-prompt"]')).toBeNull();
     expect(document.querySelector('[data-testid="approval-refresh"]')).toBeNull();
@@ -118,11 +118,21 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
       `Sent on ${formatEventDate(at, 'en', 'America/Los_Angeles')}`,
     );
     expect(document.querySelector('[data-testid="expected-by"] time')?.getAttribute('datetime')).toBe(
-      new Date(Date.parse(at) + CARD_REFUND_MAX_DAYS * DAY_MS).toISOString(),
+      new Date(Date.parse(at) + 15 * DAY_MS).toISOString(),
+    );
+    expect(document.querySelector('[data-testid="expected-by"] time')?.textContent).toBe(
+      `Expected by about ${formatEventDate(new Date(Date.parse(at) + 15 * DAY_MS).toISOString(), 'en', 'America/Los_Angeles')}`,
     );
   });
-  it('eleven days later shows the appropriate contact prompt', async () => {
-    mount(admin, card([11 * DAY_MS]));
+  it('fourteen days later keeps the card refund calm without a contact prompt', async () => {
+    mount(admin, card([14 * DAY_MS]));
+    await tick();
+    expect(text()).toContain('It can take up to 15 days to arrive');
+    expect(document.querySelector('[data-testid="waiting-prompt"]')).toBeNull();
+    expect(document.querySelector('.animate-spin')).toBeNull();
+  });
+  it('sixteen days later shows the appropriate contact prompt', async () => {
+    mount(admin, card([16 * DAY_MS]));
     await tick();
     expect(text()).toContain(admin ? 'Still not arrived? Check with Airwallex' : 'Still not arrived? Contact us');
     expect(document.querySelector('.animate-spin')).toBeNull();
@@ -138,7 +148,7 @@ describe.each([false, true])('waiting UI, admin=%s', admin => {
     const dates = [...document.querySelectorAll('[data-testid="expected-by"] time')].map(e =>
       e.getAttribute('datetime'),
     );
-    expect(dates).toEqual([3_600_000, 2 * DAY_MS].map(age => new Date(NOW - age + 10 * DAY_MS).toISOString()));
+    expect(dates).toEqual([3_600_000, 2 * DAY_MS].map(age => new Date(NOW - age + 15 * DAY_MS).toISOString()));
   });
   it('PayNow spins at 30 seconds then becomes static at 20 minutes, with a prompt and no invented date', async () => {
     const w = sampleWithdrawal(

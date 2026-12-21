@@ -649,8 +649,10 @@ describe('refundProgress', () => {
     expect(refundProgress(slice({ gatewayStatus: 'RECEIVED' }), now).stage).toBe('requested');
   });
 
-  it('flags slow only past the slowest refund we have seen', () => {
+  it('flags slow only past the bank-dependent 15-day arrival window', () => {
     const at = (days: number) => new Date(Date.parse('2026-11-10T18:20:33Z') + days * 86400000);
+    expect(REFUND_SLOW_DAYS).toBe(15);
+    expect(refundProgress(slice(), at(14)).slow).toBe(false);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS)).slow).toBe(false);
     expect(refundProgress(slice(), new Date(at(REFUND_SLOW_DAYS).getTime() + 1000)).slow).toBe(true);
     expect(refundProgress(slice(), at(REFUND_SLOW_DAYS + 1)).slow).toBe(true);

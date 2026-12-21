@@ -2453,8 +2453,8 @@
         "checking": "Our team is taking a quick look. You don't need to do anything.",
         "refundTo": "to {card}",
         "statement": "On your statement as AIRWALLEX",
-        "cardDays": "Usually arrives in {min} to {max} days, depending on the bank. On your statement as AIRWALLEX.",
-        "cardDaysDone": "It can take 5–10 working days to show · on your statement as AIRWALLEX",
+        "cardDays": "It can take up to {max} days to arrive, depending on your bank. On your statement as AIRWALLEX.",
+        "cardDaysDone": "It can take up to {max} days to show, depending on your bank · on your statement as AIRWALLEX",
         "refundSending": "Sending the refund to your card",
         "cardRefused": "Your bank didn't accept the refund",
         "returning": "Your money is on its way back to your wallet",
@@ -2545,8 +2545,8 @@
       "requestedBy": "Requested by {name}"
     },
     "waiting": {
-      "card": "Card refund sent. Usually arrives in {min} to {max} days, depending on the bank.",
-      "cardAdmin": "Card refund sent to Airwallex. Usually arrives in {min} to {max} days, depending on the bank.",
+      "card": "Card refund sent. It can take up to {max} days to arrive, depending on your bank.",
+      "cardAdmin": "Card refund sent to Airwallex. It can take up to {max} days to arrive, depending on the bank.",
       "payNow": "PayNow is sending. Usually arrives within a minute.",
       "payNowSlow": "PayNow sent. It’s taking longer than usual; it can take up to a day.",
       "sentOn": "Sent on {date}",

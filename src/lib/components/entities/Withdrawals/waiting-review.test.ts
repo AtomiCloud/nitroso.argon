@@ -162,8 +162,8 @@ describe('independent review regressions', () => {
     await flush();
     expect(document.querySelector('[data-testid="reconcile-now"]')).not.toBeNull();
   });
-  it('B1: legacy reconcile stays reachable as the reminder ages past ten days without polling', async () => {
-    const w = cards([10 * DAY - 5_000]);
+  it('B1: legacy reconcile stays reachable as the reminder ages past fifteen days without polling', async () => {
+    const w = cards([15 * DAY - 5_000]);
     w.principal.flow = 'Legacy';
     w.principal.record.method = 'CardRefund';
     w.refunds = [w.legs![0].refund!];
@@ -193,9 +193,9 @@ describe('independent review regressions', () => {
       mount(admin ? Admin : Customer, { withdrawal: w, ...(admin ? { onRefreshLive: vi.fn() } : {}) });
       await flush();
       expect(document.querySelector('[data-testid="expected-by"] time')?.getAttribute('datetime')).toBe(
-        new Date(NOW - 3_600_000 + 10 * DAY).toISOString(),
+        new Date(NOW - 3_600_000 + 15 * DAY).toISOString(),
       );
-      expect(text()).toContain('2 to 10 days');
+      expect(text()).toContain('up to 15 days');
       expect(text()).not.toContain('Sending to the bank');
       expect(text()).not.toContain('Not moving?');
       expect(document.querySelector('.animate-spin')).toBeNull();
@@ -259,7 +259,7 @@ describe('independent review regressions', () => {
     ).toContain('Contact us');
   });
   it('S3: overdue Pieces shows one Airwallex instruction and one Re-sync action', async () => {
-    mount(Admin, { withdrawal: cards([11 * DAY]), onRefreshLive: vi.fn() });
+    mount(Admin, { withdrawal: cards([16 * DAY]), onRefreshLive: vi.fn() });
     await flush();
     expect(text().match(/Still not arrived\? Check with Airwallex/g)).toHaveLength(1);
     expect(document.querySelectorAll('[data-testid="resync"]')).toHaveLength(1);
