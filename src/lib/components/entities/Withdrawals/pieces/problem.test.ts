@@ -10,6 +10,7 @@ import {
   problemI18nKey,
   quoteFromProblem,
   shouldUseLegacyForm,
+  isLegacyWithdrawalFallback,
   typeSuffix,
 } from './problem';
 import { callPieces } from './call';
@@ -254,5 +255,27 @@ describe('parsePieces', () => {
     expect(parsePieces({ ...SCENARIOS.mixed, pieces: [{ id: 'x' }] })).toBeNull();
     expect(parsePieces({ ...SCENARIOS.mixed, verified: undefined })).toBeNull();
     expect(parsePieces(null)).toBeNull();
+  });
+});
+
+describe('isLegacyWithdrawalFallback (zinc #133)', () => {
+  it('is true only for a real 409 pieces_unavailable with data.legacyWithdrawal true', () => {
+    expect(
+      isLegacyWithdrawalFallback({ status: 409, type: T('pieces_unavailable'), data: { legacyWithdrawal: true } }),
+    ).toBe(true);
+  });
+  it('is false without the flag, with a false flag, another status or another code', () => {
+    expect(isLegacyWithdrawalFallback({ status: 409, type: T('pieces_unavailable'), data: {} })).toBe(false);
+    expect(isLegacyWithdrawalFallback({ status: 409, type: T('pieces_unavailable') })).toBe(false);
+    expect(
+      isLegacyWithdrawalFallback({ status: 409, type: T('pieces_unavailable'), data: { legacyWithdrawal: false } }),
+    ).toBe(false);
+    expect(
+      isLegacyWithdrawalFallback({ status: 400, type: T('pieces_unavailable'), data: { legacyWithdrawal: true } }),
+    ).toBe(false);
+    expect(isLegacyWithdrawalFallback({ status: 409, type: T('wallet_busy'), data: { legacyWithdrawal: true } })).toBe(
+      false,
+    );
+    expect(isLegacyWithdrawalFallback(null)).toBe(false);
   });
 });
