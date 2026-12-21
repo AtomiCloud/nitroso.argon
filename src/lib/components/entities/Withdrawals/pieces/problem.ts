@@ -414,3 +414,13 @@ export function describeProblem(e: ProblemLike | null | undefined, t: Translate,
   const detail = typeof e?.detail === 'string' ? e.detail.trim() : '';
   return detail !== '' ? detail : fallback;
 }
+
+/**
+ * zinc #133: a wallet whose pieces cannot be built exactly answers 409 `pieces_unavailable` with
+ * `data.legacyWithdrawal: true`. The customer then keeps the classic withdraw form (same wallet).
+ * Without the flag the 409 is the plain "paused, contact support" refusal. Real HTTP 409 only.
+ */
+export function isLegacyWithdrawalFallback(e: ProblemLike | null | undefined): boolean {
+  if (!e || e.status !== 409 || problemCode(e) !== 'pieces_unavailable') return false;
+  return isObject(e.data) && e.data.legacyWithdrawal === true;
+}
