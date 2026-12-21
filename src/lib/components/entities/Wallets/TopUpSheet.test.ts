@@ -145,7 +145,11 @@ describe('Top up sheet', () => {
   });
 
   it('pays with the same payment-intent call and Airwallex redirect as before', async () => {
-    vPaymentCreate.mockResolvedValue({ ok: true, status: 200, data: { externalReference: 'int_1', secret: 'sec_1' } });
+    vPaymentCreate.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { id: 'p-1', externalReference: 'int_1', secret: 'sec_1' },
+    });
     await open();
     await tap('2', '0');
     submit().click();
@@ -157,7 +161,7 @@ describe('Top up sheet', () => {
       client_secret: 'sec_1',
       currency: 'SGD',
       successUrl: `${config.baseUrl}/wallets/deposit/success`,
-      failUrl: `${config.baseUrl}/wallets/deposit/failed`,
+      failUrl: `${config.baseUrl}/wallets/deposit/failed?paymentId=p-1`,
       cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
     });
   });

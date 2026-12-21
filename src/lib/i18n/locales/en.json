@@ -1361,9 +1361,28 @@
         "message": "Deposit to BunnyBooker has been cancelled."
       },
       "failed": {
-        "title": "Deposit Failed",
+        "title": "Top-up unsuccessful",
         "message": "Failed to deposit into BunnyBooker",
-        "tryAgain": "Try Again"
+        "tryAgain": "Try again",
+        "backToWallet": "Back to wallet",
+        "nothingCharged": "Nothing was charged.",
+        "nextTitle": "What to do next",
+        "reasons": {
+          "RiskBlocked": "Our payment provider blocked this payment as a safety check.",
+          "BankDeclined": "Your bank declined this payment.",
+          "AuthenticationFailed": "The bank’s verification step didn’t finish.",
+          "Cancelled": "The payment was cancelled.",
+          "Unknown": "We couldn’t confirm this payment yet."
+        },
+        "next": {
+          "RiskBlocked": "Try another card, Google Pay or PayNow. Don’t retry the same card right away, as it may be blocked again.",
+          "BankDeclined": "Try another card or contact your bank.",
+          "AuthenticationFailed": "Try again and complete the check in your bank app.",
+          "Cancelled": "You can try again whenever you’re ready.",
+          "Unknown": "Check your wallet before paying again. If it isn’t there and you’re unsure, contact us instead of paying twice."
+        },
+        "unconfirmedTitle": "Check your payment",
+        "checkWallet": "Check my wallet"
       },
       "success": {
         "title": "Success!",

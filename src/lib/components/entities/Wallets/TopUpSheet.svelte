@@ -142,7 +142,7 @@
                             ],
                         }),
                         successUrl: `${config.baseUrl}/wallets/deposit/success`,
-                        failUrl: `${config.baseUrl}/wallets/deposit/failed`,
+                        failUrl: `${config.baseUrl}/wallets/deposit/failed?paymentId=${encodeURIComponent(o.id)}`,
                         cancelUrl: `${config.baseUrl}/wallets/deposit/cancel`,
                     })
                     // stay "submitting" while the browser leaves for the hosted page: a second tap must not make a second payment intent

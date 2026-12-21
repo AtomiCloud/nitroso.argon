@@ -1361,9 +1361,28 @@
         "message": "Deposit ke BunnyBooker telah dibatalkan."
       },
       "failed": {
-        "title": "Deposit Gagal",
+        "title": "Tambah nilai gagal",
         "message": "Gagal membuat deposit ke BunnyBooker",
-        "tryAgain": "Cuba Lagi"
+        "tryAgain": "Cuba lagi",
+        "backToWallet": "Kembali ke dompet",
+        "nothingCharged": "Tiada caj dikenakan.",
+        "nextTitle": "Langkah seterusnya",
+        "reasons": {
+          "RiskBlocked": "Penyedia pembayaran kami menyekat bayaran ini sebagai langkah keselamatan.",
+          "BankDeclined": "Bank anda menolak bayaran ini.",
+          "AuthenticationFailed": "Pengesahan bank tidak selesai.",
+          "Cancelled": "Bayaran telah dibatalkan.",
+          "Unknown": "Kami belum dapat mengesahkan bayaran ini."
+        },
+        "next": {
+          "RiskBlocked": "Cuba kad lain, Google Pay atau PayNow. Jangan cuba kad yang sama semula dengan segera kerana ia mungkin disekat lagi.",
+          "BankDeclined": "Cuba kad lain atau hubungi bank anda.",
+          "AuthenticationFailed": "Cuba lagi dan lengkapkan pengesahan dalam aplikasi bank anda.",
+          "Cancelled": "Anda boleh cuba lagi apabila bersedia.",
+          "Unknown": "Semak dompet anda sebelum membuat bayaran lagi. Jika bayaran tidak dipaparkan dan anda tidak pasti, hubungi kami supaya anda tidak membayar dua kali."
+        },
+        "unconfirmedTitle": "Semak bayaran anda",
+        "checkWallet": "Semak dompet saya"
       },
       "success": {
         "title": "Berjaya!",
