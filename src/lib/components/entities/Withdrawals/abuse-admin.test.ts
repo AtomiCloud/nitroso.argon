@@ -261,7 +261,7 @@ describe('pieces: a failed single-source card leg is claimed before it is paid b
 
   it('once claimed, Mark paid is enabled and Release is offered', () => {
     const w = failedSingle({ claimed: true });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     expect((q('markpaid-trigger') as HTMLButtonElement).disabled).toBe(false);
     expect(q('release-claim')).not.toBeNull();
     expect(q('claim-trigger')).toBeNull();

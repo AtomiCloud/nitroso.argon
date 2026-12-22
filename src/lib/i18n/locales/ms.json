@@ -2244,7 +2244,9 @@
         "hand_hold_required": "Mula membayar bahagian ini secara manual dahulu, kemudian bayar dan muat naik resit.",
         "hand_hold_not_held": "Tiada sesiapa memegang bahagian ini lagi.",
         "hand_pay_too_early": "Airwallex diminta membayar bahagian ini kurang sehari lalu, jadi ia mungkin masih membayarnya. Tunggu, atau batalkannya di papan pemuka Airwallex dan cuba lagi esok.",
-        "refund_too_old": "Bayaran balik itu dibuat sebelum pengeluaran ini diminta, jadi ia tidak boleh membayarnya."
+        "refund_too_old": "Bayaran balik itu dibuat sebelum pengeluaran ini diminta, jadi ia tidak boleh membayarnya.",
+        "pay_by_hand_disabled": "Bayaran secara manual dimatikan di pelayan buat masa ini. Tiada apa diubah.",
+        "refund_already_accounted": "Pihak kewangan sudah menguruskan bayaran balik ini sebagai kerugian (ditolak daripada dompet). Ia tidak boleh membayar bahagian."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2717,7 +2719,9 @@
         "approveStarted": "Bukan sekarang: Lulus sudah mula membayar pengeluaran ini. Anda boleh membayar bahagian secara manual apabila ia gagal atau tersekat.",
         "notProven": "Belum lagi: Airwallex belum mengesahkan bahagian ini gagal.",
         "nothing": "Tiada apa di sini yang boleh dibayar secara manual sekarang.",
-        "heldOther": "Admin lain sedang memegang bahagian ini untuk dibayar secara manual."
+        "heldOther": "Admin lain sedang memegang bahagian ini untuk dibayar secara manual.",
+        "switchedOff": "Bukan sekarang: bayaran secara manual dimatikan di pelayan buat masa ini. Ia dihidupkan selepas kemas kini aktif di semua tempat.",
+        "ownerOnly": "Bukan untuk anda: bahagian ini wang kad yang tidak akan dihantar Lulus sebagai tunai, jadi hanya pemilik boleh membayarnya."
       },
       "badge": "Dibayar secara manual",
       "by": "oleh {who}",
@@ -2741,7 +2745,12 @@
       "heldOtherHint": "Hanya admin itu, atau pemilik, boleh melepaskannya.",
       "heldBadge": "Dipegang untuk bayar manual",
       "partPaid": "Dibayar",
-      "submitRefusedExtra": "Jika anda sudah membayar bahagian ini, JANGAN bayar lagi: beritahu pemilik."
+      "submitRefusedExtra": "Jika anda sudah membayar bahagian ini, JANGAN bayar lagi: beritahu pemilik.",
+      "heldStale": "Ditahan lebih sehari. Jika tiada siapa membayarnya, lepaskannya.",
+      "heldStaleSelf": "Anda menahan ini lebih sehari. Muat naik resit, atau lepaskannya.",
+      "heldStaleShort": "lebih sehari",
+      "listHolds": "{held} di halaman ini ditahan untuk dibayar secara manual",
+      "listHoldsStale": "{stale} ditahan lebih sehari"
     }
   },
   "status": {

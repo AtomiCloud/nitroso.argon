@@ -8,15 +8,19 @@ import {
   emptyForm,
   formErrors,
   formFields,
+  isCashOutVia,
+  isHeldStale,
   isStuck,
   legHandPayState,
   showOnLeg,
+  summariseHolds,
   viaLabelKey,
   type PartForm,
 } from './pay-by-hand';
-import { legView, legReceiptUrl } from './legs';
+import { legActionGate, legView, legReceiptUrl } from './legs';
 import { piecesLines } from '../list-card';
 import { buildStatusView } from '../status-view';
+import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -70,12 +74,36 @@ describe('legHandPayState', () => {
   it('offers an untouched part of a Pending withdrawal', () => {
     expect(legHandPayState(wd([leg(), card()]), leg(), NOW)).toEqual({ kind: 'ready' });
   });
-  it('keeps the part visible but disabled once Approve touched another part', () => {
+  it('an untouched part stays payable whatever its siblings did (zinc guards it by its own row)', () => {
     const w = wd([leg({ status: 'Processing' }), card()]);
-    expect(legHandPayState(w, card(), NOW)).toEqual({ kind: 'disabled', reason: 'approveStarted' });
+    expect(legHandPayState(w, card(), NOW)).toEqual({ kind: 'ready' });
+    expect(legHandPayState(wd([leg({ status: 'Completed' }), card()], 'Processing'), card(), NOW)).toEqual({
+      kind: 'ready',
+    });
   });
-  it('is disabled (not hidden) on a withdrawal that is not Pending', () => {
-    expect(legHandPayState(wd([leg()], 'Processing'), leg(), NOW)).toEqual({ kind: 'disabled', reason: 'notPending' });
+  it('a part Approve touched itself (a transfer or refund exists) is disabled with the reason', () => {
+    const sent = leg({ payout: { gatewayStatus: 'FAILED' } as never });
+    expect(legHandPayState(wd([sent, card()]), sent, NOW)).toEqual({ kind: 'disabled', reason: 'approveStarted' });
+  });
+  it('is offered on a Processing or parked withdrawal too (an untouched part is still waiting)', () => {
+    expect(legHandPayState(wd([leg()], 'Processing'), leg(), NOW)).toEqual({ kind: 'ready' });
+    expect(legHandPayState(wd([leg()], 'RequireManualIntervention'), leg(), NOW)).toEqual({ kind: 'ready' });
+  });
+  it('is off while the server switch is off, and says so', () => {
+    const off = { id: 'a', owner: true, switchedOn: false };
+    expect(legHandPayState(wd([leg()]), leg(), NOW, off)).toEqual({ kind: 'disabled', reason: 'switchedOff' });
+    expect(actionCardOffer(wd([leg()]), NOW, off)).toEqual({ show: true, enabled: false, reason: 'switchedOff' });
+    expect(legHandPayState(wd([leg()]), leg(), NOW, { id: 'a', owner: true, switchedOn: true })).toEqual({
+      kind: 'ready',
+    });
+  });
+  it('a PayNow part funded by card money Approve refuses is for owners only', () => {
+    const cashed = leg({ railChanged: true });
+    expect(legHandPayState(wd([cashed]), cashed, NOW, { id: 'a', owner: false })).toEqual({
+      kind: 'disabled',
+      reason: 'ownerOnly',
+    });
+    expect(legHandPayState(wd([cashed]), cashed, NOW, { id: 'a', owner: true })).toEqual({ kind: 'ready' });
   });
   it('hides parts with nothing to pay and every part of an ended withdrawal', () => {
     expect(legHandPayState(wd([leg({ status: 'Completed' })]), leg({ status: 'Completed' }), NOW).kind).toBe('hidden');
@@ -148,7 +176,7 @@ describe('the Action card button', () => {
     expect(actionCardOffer(wd([leg(), card()]), NOW)).toEqual({ show: true, enabled: true, reason: null });
   });
   it('stays visible but disabled, with the reason, when Approve has started', () => {
-    const o = actionCardOffer(wd([card(), leg({ id: 'leg-x', status: 'Failed', definitivelyFailed: false })]), NOW);
+    const o = actionCardOffer(wd([leg({ payout: { gatewayStatus: 'FAILED' } as never })]), NOW);
     expect(o.show && !o.enabled).toBe(true);
     expect(o.reason).toBe('approveStarted');
   });
@@ -297,5 +325,70 @@ describe('after a part is paid by hand', () => {
     const v = buildStatusView(wd([paid], 'Completed'));
     expect(v.handPaid).toEqual([{ id: 'leg-pn', url: 'https://r/x.png' }]);
     expect(v.receipts).toEqual([]);
+  });
+});
+
+describe('round 3: cash-out of card money, holds on screen', () => {
+  const owner = { id: 'o', owner: true };
+  it('a PayNow part with card money Approve refuses offers only a cash-out, to an owner, with the tick and a reason', () => {
+    const cashed = leg({ railChanged: true });
+    expect(choicesFor(cashed, false)).toEqual([]);
+    expect(choicesFor(cashed, true).map(c => [c.via, c.cashOut])).toEqual([
+      ['paynow', true],
+      ['bank', true],
+    ]);
+    const file = new File(['x'], 'r.png', { type: 'image/png' });
+    expect(formErrors(cashed, { ...emptyForm(cashed), file }, false)).toEqual(['ownerOnly']);
+    expect(formErrors(cashed, { ...emptyForm(cashed), file }, true)).toEqual(['ack', 'noteShort']);
+    expect(
+      formErrors(cashed, { ...emptyForm(cashed), file, acknowledge: true, note: 'x'.repeat(CASH_OUT_NOTE_MIN) }, true),
+    ).toEqual([]);
+    expect(
+      formFields(cashed, { ...emptyForm(cashed), file, acknowledge: true, note: 'owner pays it out' }, true)
+        .acknowledgeCardCashOut,
+    ).toBe(true);
+    expect(isCashOutVia(cashed, 'paynow')).toBe(true);
+    expect(isCashOutVia(leg(), 'paynow')).toBe(false);
+    expect(isCashOutVia(card(), 'card_manual_refund')).toBe(false);
+    expect(isCashOutVia(card(), 'bank')).toBe(true);
+  });
+  it('a hold older than a day is flagged; the list counts holds and the old ones', () => {
+    const fresh = card({ handHeld: true, handHeldBy: 'a', handHeldAt: hoursAgo(2) });
+    const old = card({ handHeld: true, handHeldBy: 'a', handHeldAt: hoursAgo(30) });
+    expect(isHeldStale(fresh, NOW)).toBe(false);
+    expect(isHeldStale(old, NOW)).toBe(true);
+    expect(isHeldStale(card(), NOW)).toBe(false);
+    expect(summariseHolds([wd([fresh]), wd([old, leg()]), wd([leg()]), null, undefined], NOW)).toEqual({
+      held: 2,
+      stale: 1,
+    });
+  });
+  it('the admin list card line carries a hold (who, since) and nothing for a plain part', () => {
+    const held = card({ handHeld: true, handHeldBy: 'admin-1', handHeldAt: hoursAgo(3) });
+    const lines = piecesLines(wd([held, leg()]));
+    expect(lines[0]).toMatchObject({
+      handHeld: true,
+      handHeldBy: 'admin-1',
+      handHeldAt: held.handHeldAt,
+      handPaidVia: null,
+    });
+    expect(lines[1]).toMatchObject({ handHeld: false, handHeldBy: null, handHeldAt: null });
+  });
+  it('mark paid is not offered on a held part, and a card part is owner only', () => {
+    const failed = WITHDRAWALS[WID.cardFailed]();
+    const id = failed.legs!.find(l => l.rail === 'Card')!.id;
+    expect(legActionGate(failed, id, 'markPaid', 'ready', false, true)).toEqual({ allowed: true, reason: null });
+    expect(legActionGate(failed, id, 'markPaid', 'ready', false, false).reason).toBe('ownerOnly');
+    const held = WITHDRAWALS[WID.cardFailed]();
+    Object.assign(held.legs!.find(l => l.rail === 'Card')!, {
+      handHeld: true,
+      handHeldBy: 'a',
+      handHeldAt: hoursAgo(1),
+    });
+    expect(legActionGate(held, id, 'markPaid', 'ready', false, true).reason).toBe('held');
+    expect(legActionGate(held, id, 'switchToPayNow', 'ready', false, true).reason).toBe('held');
+  });
+  it('owners are not asked for anything extra on a plain PayNow part', () => {
+    expect(legHandPayState(wd([leg()]), leg(), NOW, owner)).toEqual({ kind: 'ready' });
   });
 });

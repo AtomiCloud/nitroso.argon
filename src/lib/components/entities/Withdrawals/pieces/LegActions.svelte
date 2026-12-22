@@ -26,11 +26,17 @@
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {describeProblem, isDefinitiveRejection, type ProblemLike} from "./problem";
     import {noteAction} from "../live-status";
+    import {page} from "$app/stores";
+    import {isOwner} from "$lib/roles/roles";
+    import {AlertTriangle} from "lucide-svelte";
+    import {CASH_OUT_NOTE_MIN} from "./pay-by-hand";
 
     type CallResult = {ok: boolean; problem?: ProblemLike};
 
     export let withdrawal: WithdrawalRes;
     export let leg: WithdrawalLegRes;
+    /** the viewer is an owner; null = read it from the signed-in session */
+    export let viewerIsOwner: boolean | null = null;
 
     const dispatch = createEventDispatcher<{updated: WithdrawalRes}>();
     const guard = new LegActionGuard();
@@ -45,6 +51,9 @@
     // zinc caps both notes at 500 characters and requires one
     const NOTE_MAX = 500;
     let files: FileList | null = null;
+    let markVia: 'paynow' | 'bank' = 'paynow';
+    let markAck = false;
+    let markNote = "";
     let busy = false;
     // which action is running, so only ITS button shows the optimistic label
     let busyAction: LegAction | null = null;
@@ -55,7 +64,11 @@
     // ONE lock per leg: Switch and Mark paid exclude each other
     $: locked = isLegLocked(legLockKey(wid, leg.id), $legLocks);
     $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, locked);
-    $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, locked);
+    $: viewerOwner = viewerIsOwner ?? isOwner($page.data.session);
+    $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, locked, viewerOwner);
+    // a CARD part marked paid is card money paid out as cash: owner only, the red warning, the tick and a typed reason
+    $: isCardLeg = leg.rail === 'Card';
+    $: markCardOk = !isCardLeg || (markAck && markNote.trim().length >= CASH_OUT_NOTE_MIN);
     $: claimGate = manualLegActionGate(withdrawal, leg.id, 'claimManual', state, locked);
     $: releaseGate = manualLegActionGate(withdrawal, leg.id, 'releaseManual', state, locked);
     $: lateGate = manualLegActionGate(withdrawal, leg.id, 'resolveLate', state, locked);
@@ -161,7 +174,9 @@
         const f = file;
         if (!f) return Promise.resolve();
         return run('markPaid', () =>
-            asResult(callPieces(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0", {file: f}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
+            asResult(callPieces(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0",
+                leg.rail === 'Card' ? {file: f, paidVia: markVia, acknowledgeCardCashOut: markAck, note: markNote.trim()} : {file: f}),
+                $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
     };
 
     const doClaim = () => {
@@ -271,6 +286,7 @@
                     {$_(busyAction === 'releaseManual' ? 'actions.releasing' : 'withdrawals.pieces.leg.releaseClaim', {locale: $lang})}
                 </Button>
             {/if}
+            {#if leg.handHeld !== true}
             <Dialog.Root bind:open={markOpen}>
                 <Dialog.Trigger disabled={!markGate.allowed || busy} class="min-h-[44px] {buttonVariants({ variant: 'outline' })}" data-testid="markpaid-trigger"
                                 title={returning ? $_('withdrawals.sources.markPaidReturning', {locale: $lang}) : undefined}>
@@ -282,8 +298,18 @@
                         <Dialog.Description>
                             <div class="flex flex-col gap-4">
                                 <p class="text-justify py-2">{$_('withdrawals.pieces.leg.markPaidConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                {#if isCardLeg}
+                                    <div class="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm" role="alert" data-testid="markpaid-cashout-warning">
+                                        <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{$_('withdrawals.payByHand.cashOutWarning', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                        <label class="flex min-h-[44px] items-center gap-2"><input type="radio" bind:group={markVia} value="paynow"/>{$_('withdrawals.payByHand.via.paynow', {locale: $lang})}</label>
+                                        <label class="flex min-h-[44px] items-center gap-2"><input type="radio" bind:group={markVia} value="bank"/>{$_('withdrawals.payByHand.via.bank', {locale: $lang})}</label>
+                                        <label class="flex min-h-[44px] items-start gap-2"><input type="checkbox" class="mt-1 h-4 w-4" bind:checked={markAck} data-testid="markpaid-ack"/><span>{$_('withdrawals.payByHand.cashOutAck', {locale: $lang})}</span></label>
+                                        <label class="flex flex-col gap-1"><span class="font-medium">{$_('withdrawals.payByHand.noteRequired', {locale: $lang, values: {min: CASH_OUT_NOTE_MIN}})}</span>
+                                            <textarea class="min-h-[44px] w-full rounded-md border bg-background px-3 py-2 text-sm" rows="2" maxlength={NOTE_MAX} bind:value={markNote} data-testid="markpaid-note"></textarea></label>
+                                    </div>
+                                {/if}
                                 <input type="file" accept="image/*,application/pdf" bind:files class="text-sm"/>
-                                <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file}>
+                                <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file || !markCardOk}>
                                     {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                     {$_(busyAction === 'markPaid' ? 'actions.markingPaid' : 'withdrawals.pieces.leg.markPaid', {locale: $lang})}
                                 </Button>
@@ -292,6 +318,10 @@
                     </Dialog.Header>
                 </Dialog.Content>
             </Dialog.Root>
+            {#if markGate.reason === 'ownerOnly'}
+                <p class="w-full text-xs text-muted-foreground" data-testid="markpaid-owner-only">{$_('withdrawals.payByHand.ownerOnlyNote', {locale: $lang})}</p>
+            {/if}
+            {/if}
             {/if}
             {#if lateGate.allowed || leg.lateSettlementOpen === true}
                 <Dialog.Root bind:open={lateOpen}>

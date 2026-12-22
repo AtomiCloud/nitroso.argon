@@ -128,7 +128,7 @@
             {:else}
                 <ul class="flex flex-col gap-2" data-testid="list-legs">
                     {#each lines as line (line.id)}
-                        <ListLegLine {line}/>
+                        <ListLegLine {line} {now}/>
                     {/each}
                 </ul>
             {/if}

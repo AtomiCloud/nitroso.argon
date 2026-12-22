@@ -341,6 +341,10 @@ export type LegActionBlockReason =
   | 'singleSource'
   /** the failed card money is being returned to the wallet automatically: paying by hand now could pay twice */
   | 'returning'
+  /** pay by hand: the part is held for a hand payment: it is paid through Pay by hand, or released first */
+  | 'held'
+  /** a CARD part marked paid is card money paid out as cash: owner only */
+  | 'ownerOnly'
   /** zinc #106: a failed single-source card leg can only be paid by hand once an admin has CLAIMED it (manual_claim_required) */
   | 'claimRequired'
   /** claim: the leg is not a failed, unreturned single-source card leg, or is already claimed / has an open late settlement */
@@ -366,12 +370,16 @@ export function legActionGate(
   action: LegAction,
   state: ApprovalState,
   legLocked = false,
+  viewerIsOwner = true,
 ): LegActionGate {
   const no = (reason: LegActionBlockReason): LegActionGate => ({ allowed: false, reason });
   if (!parsePiecesWithdrawal(w)) return no('invalid');
   const leg = legsOf(w).find(l => l.id === legId);
   if (!leg) return no('invalid');
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
+  // a part held for a hand payment is paid through Pay by hand (or released first): never marked paid the old way
+  if (leg.handHeld === true && (action === 'markPaid' || action === 'switchToPayNow')) return no('held');
+
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
   // locked until zinc either returns the money or parks it as card_refund_return_stuck
@@ -389,6 +397,8 @@ export function legActionGate(
   // zinc #106 (#13): the service refuses MarkPaid of a failed single-source card leg unless the claim is held
   if (action === 'markPaid' && isSingleSource(w) && leg.rail === 'Card' && leg.manualClaimed !== true)
     return no('claimRequired');
+  // a CARD part marked paid is card money paid out as cash: owner only (zinc answers 403 to anyone else)
+  if (action === 'markPaid' && leg.rail === 'Card' && !viewerIsOwner) return no('ownerOnly');
   return { allowed: true, reason: null };
 }
 

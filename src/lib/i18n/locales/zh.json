@@ -2244,7 +2244,9 @@
         "hand_hold_required": "请先点「开始人工支付」，然后付款并上传收据。",
         "hand_hold_not_held": "已没有人持有该部分。",
         "hand_pay_too_early": "Airwallex 不到一天前才被要求支付该部分，可能仍会付出。请等待，或先在 Airwallex 后台取消，明天再试。",
-        "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。"
+        "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。",
+        "pay_by_hand_disabled": "服务器暂时关闭了人工支付。未做任何更改。",
+        "refund_already_accounted": "财务已把这笔退款当作损失处理（已从钱包扣除），不能用于支付某个部分。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2717,7 +2719,9 @@
         "approveStarted": "暂不可用：「批准」已开始支付这笔提现。某部分失败或卡住时，才可人工支付。",
         "notProven": "暂不可用：Airwallex 尚未确认该部分失败。",
         "nothing": "目前没有可以人工支付的部分。",
-        "heldOther": "另一位管理员正持有该部分以人工支付。"
+        "heldOther": "另一位管理员正持有该部分以人工支付。",
+        "switchedOff": "暂不可用：服务器暂时关闭了人工支付。更新在各处上线后会开启。",
+        "ownerOnly": "你不能操作：该部分是「批准」不会以现金发送的信用卡资金，只有店主可以支付。"
       },
       "badge": "人工支付",
       "by": "由 {who}",
@@ -2741,7 +2745,12 @@
       "heldOtherHint": "只有该管理员或店主可以释放。",
       "heldBadge": "已持有以人工支付",
       "partPaid": "已支付",
-      "submitRefusedExtra": "如果你已经付了该部分，请「不要」再付：告诉店主。"
+      "submitRefusedExtra": "如果你已经付了该部分，请「不要」再付：告诉店主。",
+      "heldStale": "已占用超过一天。若无人在付款，请释放。",
+      "heldStaleSelf": "你已占用超过一天。请上传收据，或释放。",
+      "heldStaleShort": "超过一天",
+      "listHolds": "本页有 {held} 笔被占用、等待人工支付",
+      "listHoldsStale": "{stale} 笔占用超过一天"
     }
   },
   "status": {

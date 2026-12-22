@@ -1608,6 +1608,8 @@ export interface WithdrawalSettingsRes {
   sweepEnabled: boolean;
   /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
   minWithdrawalAmount?: number | null;
+  /** zinc App:PayByHand:Enabled: may an admin pay a part by hand now? Absent on an older zinc (treated as off). */
+  payByHandEnabled?: boolean | null;
 }
 
 /**

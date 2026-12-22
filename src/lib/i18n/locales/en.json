@@ -2244,7 +2244,9 @@
         "hand_hold_required": "Start paying this part by hand first, then pay it and upload the receipt.",
         "hand_hold_not_held": "Nobody holds this part any more.",
         "hand_pay_too_early": "Airwallex was asked to pay this part less than a day ago, so it may still pay it. Wait, or cancel it in the Airwallex dashboard and try again tomorrow.",
-        "refund_too_old": "That refund was made before this withdrawal was requested, so it cannot pay it."
+        "refund_too_old": "That refund was made before this withdrawal was requested, so it cannot pay it.",
+        "pay_by_hand_disabled": "Paying by hand is switched off on the server for now. Nothing was changed.",
+        "refund_already_accounted": "Finance already handled this refund as a loss (it was debited from the wallet). It cannot pay a part."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2717,7 +2719,9 @@
         "approveStarted": "Not now: Approve already started paying this withdrawal. You can pay a part by hand when it fails or gets stuck.",
         "notProven": "Not yet: Airwallex has not confirmed this part failed.",
         "nothing": "Nothing here can be paid by hand right now.",
-        "heldOther": "Another admin is holding this part to pay it by hand."
+        "heldOther": "Another admin is holding this part to pay it by hand.",
+        "switchedOff": "Not now: paying by hand is switched off on the server for now. It is switched on once the update is live everywhere.",
+        "ownerOnly": "Not for you: this part is card money that Approve will not send as cash, so only an owner can pay it out."
       },
       "badge": "Paid by hand",
       "by": "by {who}",
@@ -2741,7 +2745,12 @@
       "heldOtherHint": "Only that admin, or an owner, can release it.",
       "heldBadge": "Held to pay by hand",
       "partPaid": "Paid",
-      "submitRefusedExtra": "If you already paid this part, do NOT pay it again: tell the owner."
+      "submitRefusedExtra": "If you already paid this part, do NOT pay it again: tell the owner.",
+      "heldStale": "Held for more than a day. If nobody is paying it, release it.",
+      "heldStaleSelf": "You have held this for more than a day. Upload the receipt, or release it.",
+      "heldStaleShort": "for over a day",
+      "listHolds": "{held} on this page held to be paid by hand",
+      "listHoldsStale": "{stale} held for over a day"
     }
   },
   "status": {

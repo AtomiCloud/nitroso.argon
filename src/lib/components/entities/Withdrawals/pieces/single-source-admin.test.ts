@@ -162,7 +162,9 @@ describe('a single-source card leg that definitively failed (not yet returned)',
   it('once parked (card_refund_return_stuck) and CLAIMED, Mark paid is allowed; the hint says Re-sync first', () => {
     const w = failed('RequireManualIntervention', 'card_refund_return_stuck', true);
     expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({ allowed: true, reason: null });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    // a CARD part marked paid is card money paid out as cash: owner only
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready', false, false).reason).toBe('ownerOnly');
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     const t = document.body.textContent ?? '';
     expect(t).toContain('press "Re-sync" to retry the return');
     expect(t).toContain('use "Mark paid" only if it was truly paid by hand');

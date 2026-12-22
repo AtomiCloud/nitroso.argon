@@ -180,6 +180,10 @@ export interface ListLine {
   handPaidVia: string | null;
   handPaidBy: string | null;
   handPaidAt: string | null;
+  /** pay by hand: an admin holds this part to pay it, who and since when (the list shows it, flagged after a day) */
+  handHeld: boolean;
+  handHeldBy: string | null;
+  handHeldAt: string | null;
 }
 
 const blank = (): Omit<ListLine, 'id' | 'rail' | 'amount'> => ({
@@ -199,6 +203,9 @@ const blank = (): Omit<ListLine, 'id' | 'rail' | 'amount'> => ({
   handPaidVia: null,
   handPaidBy: null,
   handPaidAt: null,
+  handHeld: false,
+  handHeldBy: null,
+  handHeldAt: null,
 });
 
 /** Every leg of a new-style withdrawal as one line (card: brand/last4 + top-up; PayNow: payee + masked phone). */
@@ -223,6 +230,9 @@ export function piecesLines(w: Pick<WithdrawalRes, 'principal' | 'legs'>): ListL
       handPaidVia: v.handPaid ? v.handPaidVia : null,
       handPaidBy: v.handPaid ? v.handPaidBy : null,
       handPaidAt: v.handPaid ? v.completedAt : null,
+      handHeld: v.handHeld && !v.handPaid,
+      handHeldBy: v.handHeld && !v.handPaid ? v.handHeldBy : null,
+      handHeldAt: v.handHeld && !v.handPaid ? v.handHeldAt : null,
     };
   });
 }

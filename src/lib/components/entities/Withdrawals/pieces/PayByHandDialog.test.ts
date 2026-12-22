@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   start: null as unknown as Mock<any[], any>,
   release: null as unknown as Mock<any[], any>,
   detail: null as unknown as Mock<any[], any>,
+  settings: null as unknown as Mock<any[], any>,
 }));
 
 vi.mock('svelte', async () => {
@@ -46,6 +47,7 @@ vi.mock('../../../../../store', async () => {
       vWithdrawalLegPayByHandReleaseCreate: (...a: unknown[]) => m.release(...a),
       vUserDetail2: () => Promise.resolve({ data: { principal: { username: 'jamie' } } }),
       vWithdrawalDetail2: (...a: unknown[]) => m.detail(...a),
+      vWithdrawalSettingsCurrentDetail: (...a: unknown[]) => m.settings(...a),
     }),
   };
 });
@@ -103,6 +105,7 @@ beforeEach(() => {
   m.start = vi.fn().mockResolvedValue({ data: {}, status: 200 });
   m.release = vi.fn().mockResolvedValue({ data: {}, status: 200 });
   m.detail = vi.fn().mockResolvedValue({ ok: true, data: WITHDRAWALS[WID.mixed]() });
+  m.settings = vi.fn().mockResolvedValue({ data: { payByHandEnabled: true }, status: 200 });
   vi.stubGlobal(
     'confirm',
     vi.fn(() => true),
@@ -174,7 +177,7 @@ describe('step 1: start paying by hand', () => {
     await flush();
     await flush();
 
-    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0');
+    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0', undefined);
     expect(updated).toHaveBeenCalled();
     const held = part(w, 'PayNow');
     expect(held.querySelector('[data-testid="pbh-holding"]')!.textContent).toMatch(/You are now holding this part/);
@@ -360,5 +363,48 @@ describe('step 2: pay it, then upload the receipt', () => {
     const notice = q('pbh-notice')!.textContent ?? '';
     expect(notice).toMatch(/Do not pay again/i);
     expect(notice).not.toMatch(/nothing was paid twice/i);
+  });
+});
+
+describe('round 3', () => {
+  it('is disabled with a plain reason while the server switch is off', async () => {
+    mount({ withdrawal: pending(), currentUserId: 'admin-1', switchedOn: false });
+    await flush();
+    const b = q('pay-by-hand-trigger') as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    expect(q('pay-by-hand-why')!.textContent).toMatch(/switched off on the server/);
+  });
+  it('an owner picks the way BEFORE Start on a card part and Start sends it (a frozen wallet refuses a cash-out before anything is paid)', async () => {
+    const w = pending();
+    mount({ withdrawal: w, currentUserId: 'owner-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    const card = part(w, 'Card');
+    (card.querySelector('[data-testid="pbh-first-via-cashout-paynow"]') as HTMLInputElement).click();
+    await flush();
+    (card.querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    await flush();
+    const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
+    expect(call[2]).toBe('1.0');
+    expect(call[3]).toEqual({ paidVia: 'paynow' });
+  });
+  it('a plain admin starts a card part with the card refund (no way to pick cash)', async () => {
+    const w = pending();
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
+    await flush();
+    await open();
+    expect(part(w, 'Card').querySelector('[data-testid="pbh-how-first"]')).toBeNull();
+    (part(w, 'Card').querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    await flush();
+    const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
+    expect(call[3]).toEqual({ paidVia: 'card_manual_refund' });
+  });
+  it('a hold older than a day is flagged in the dialog', async () => {
+    const w = heldBy('someone-else');
+    w.legs!.find(l => l.rail === 'PayNow')!.handHeldAt = '2026-12-01T00:00:00Z';
+    mount({ withdrawal: w, currentUserId: 'owner-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    expect(part(w, 'PayNow').querySelector('[data-testid="pbh-held-stale"]')!.textContent).toMatch(/more than a day/);
   });
 });

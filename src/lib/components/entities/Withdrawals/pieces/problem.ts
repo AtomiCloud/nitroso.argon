@@ -105,6 +105,8 @@ export const ABUSE_PROBLEM_STATUS = {
   hand_hold_required: 409,
   hand_hold_not_held: 409,
   hand_pay_too_early: 409,
+  pay_by_hand_disabled: 409,
+  refund_already_accounted: 409,
   refund_too_old: 409,
 } as const;
 

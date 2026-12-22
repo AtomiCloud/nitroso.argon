@@ -2909,6 +2909,10 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     data: {
       /** @format binary */
       file?: File;
+      /** a CARD part is card money paid out as cash: owner only, paidVia paynow | bank + acknowledgeCardCashOut + note (10+ chars) */
+      paidVia?: string;
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
     },
     params: RequestParams = {},
   ) =>
@@ -2963,9 +2967,19 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
    * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand/start
    * @secure
    */
-  vWithdrawalLegPayByHandStartCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+  vWithdrawalLegPayByHandStartCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    query?: {
+      /** how the admin means to pay (lets zinc refuse a cash-out on a frozen wallet BEFORE anything is paid) */
+      paidVia?: string;
+    },
+    params: RequestParams = {},
+  ) =>
     this.request<WithdrawalRes, any>({
       path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/start`,
+      query,
       method: 'POST',
       secure: true,
       format: 'json',

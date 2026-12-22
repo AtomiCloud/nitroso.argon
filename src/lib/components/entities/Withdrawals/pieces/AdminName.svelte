@@ -12,9 +12,15 @@
     export let id: string | null;
 
     let name: string | null = null;
-    onMount(async () => {
-        if (!id) return;
-        const who = id;
+    let mounted = false;
+    onMount(() => {
+        mounted = true;
+    });
+    // a live refresh may hand the part to another admin: look the NEW holder up (the old name must not stay)
+    $: if (mounted) void lookup(id);
+    async function lookup(who: string | null) {
+        name = null;
+        if (!who) return;
         if (!names.has(who))
             names.set(
                 who,
@@ -22,6 +28,7 @@
                     .then((r: {data?: {principal?: {username?: string | null}}}) => r?.data?.principal?.username ?? null)
                     .catch(() => null),
             );
-        name = (await names.get(who)) ?? null;
-    });
+        const found = (await names.get(who)) ?? null;
+        if (id === who) name = found;
+    }
 </script>{id ? (name ? `@${name}` : shortId(id)) : '-'}

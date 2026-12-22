@@ -14,6 +14,7 @@
     import WithdrawalListSummary from "$lib/components/entities/Withdrawals/WithdrawalListSummary.svelte";
     import {createDetailCache, loadListDetail, principalVersion, type ListDetail} from "$lib/components/entities/Withdrawals/list-detail";
     import {sortPendingFirst} from "$lib/components/entities/Withdrawals/list-card";
+    import {summariseHolds} from "$lib/components/entities/Withdrawals/pieces/pay-by-hand";
     import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
@@ -367,6 +368,8 @@
     // the rows on the page being looked at (same filter + slice as the list below)
     // admins work through the queue: Pending first, oldest first
     $: sortedRows = isAdmin ? sortPendingFirst(rows) : rows;
+    // parts an admin holds to pay by hand (zinc never lets a hold expire: the admin may have paid): counted, and flagged after a day
+    $: holds = isAdmin ? summariseHolds(rows.map(r => $detailEntries[r.id]?.data?.withdrawal), now) : {held: 0, stale: 0};
     $: filteredRows = sortedRows.filter(w => withdrawalMatchesSearch(w, searchTerm));
     $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
     $: if (mounted && isAdmin) detailCache.sync(visibleRows.map(w => ({id: w.id, version: principalVersion(w)})));
@@ -408,6 +411,11 @@
                 <Input class="h-11" placeholder={$_('withdrawals.list.filterByUserId', { locale: $lang })} bind:value={userId} on:input={debouncedTriggerSearch}/>
                 <Input class="h-11" placeholder={$_('withdrawals.list.filterByCompleterId', { locale: $lang })} bind:value={completerId} on:input={debouncedTriggerSearch}/>
             </div>
+        {/if}
+        {#if holds.held > 0}
+            <p class="rounded-lg border px-3 py-2 text-sm {holds.stale > 0 ? 'border-destructive font-medium text-destructive' : ''}" role={holds.stale > 0 ? 'alert' : 'status'} data-testid="list-holds" data-stale={holds.stale}>
+                {$_('withdrawals.payByHand.listHolds', {locale: $lang, values: {held: holds.held}})}{#if holds.stale > 0}<span class="px-1.5">·</span>{$_('withdrawals.payByHand.listHoldsStale', {locale: $lang, values: {stale: holds.stale}})}{/if}
+            </p>
         {/if}
         <FilterBar>
             <DateRangePicker
