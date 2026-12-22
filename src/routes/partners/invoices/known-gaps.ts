@@ -44,7 +44,9 @@ export const REGRESSED_TOPUP_GAPS: Readonly<Record<string, RegressedTopupGap>> =
   '09-2026': { sgd: 148, topups: 8, feeRateHighPct: 0.22 },
   '10-2026': { sgd: 738, topups: 27, feeRateHighPct: 1.09 },
   '11-2026': { sgd: 1116, topups: 49, feeRateHighPct: 1.51 },
-  '12-2026': { sgd: 762, topups: 30, feeRateHighPct: 0.97 },
+  // 2026-12: the missing amount is final (#83 stopped new regressions on 17 Dec), but the month was still open
+  // when the rate was measured, so a percentage would read high once the month closes: none shown.
+  '12-2026': { sgd: 762, topups: 30, feeRateHighPct: null },
   '06-2024': { sgd: 24, topups: 1, feeRateHighPct: null },
   '11-2025': { sgd: 10, topups: 1, feeRateHighPct: null },
 };
