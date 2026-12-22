@@ -1814,7 +1814,8 @@
       "searchPlaceholder": "Search by id, PayNow number, confirmation id, or amount",
       "pageInfo": "Showing {from}–{to} of {total}",
       "prevPage": "Previous page",
-      "nextPage": "Next page"
+      "nextPage": "Next page",
+      "searchPlaceholderAdmin": "Search by @username, id (or part of it), PayNow number, confirmation id, or amount"
     },
     "method": {
       "PayNow": "PayNow",
@@ -1915,7 +1916,8 @@
         "warning": "{amount} of this PayNow payout could be refunded to the customer's card(s) instead. Card money leaving by PayNow is a stolen-card cash-out pattern: check before approving.",
         "numbers": "Card money (last {days} days): {card} · other money: {other}",
         "numbersNoWindow": "Card money: {card} · other money: {other}"
-      }
+      },
+      "forCustomer": "For @{username} · {amount}"
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -2658,9 +2660,25 @@
       "noLegs": "No legs yet",
       "windowCloses": "Card window closes {date} ({days, plural, =0 {today} one {# day} other {# days}})",
       "windowClosed": "Card window closed {date}",
-      "loadFailed": "Could not load the details of this withdrawal",
-      "retry": "Retry",
-      "loading": "Loading details"
+      "windowClosedEarly": "Card window closed",
+      "copyFailed": "Could not copy. Your browser blocked it.",
+      "copyWithdrawalId": "Copy withdrawal ID",
+      "copiedWithdrawal": "Withdrawal ID copied",
+      "feeNet": "fee {fee} · net {net}",
+      "moreParts": "+{count} more",
+      "expand": "Show details",
+      "collapse": "Hide details",
+      "colCustomer": "Customer",
+      "colAmount": "Amount",
+      "colParts": "Goes to",
+      "colAge": "Age",
+      "colWindow": "Card window",
+      "windowShort": "{days, plural, =0 {closes today} one {# day left} other {# days left}}",
+      "windowClosedShort": "Window closed",
+      "checkLoading": "Checking card money",
+      "createdAt": "Created",
+      "completeManually": "Other actions",
+      "plannedEstimate": "Estimated from our records. The exact cards are chosen when you approve."
     },
     "receipt": {
       "unavailable": "This receipt is not available.",
@@ -2750,7 +2768,9 @@
       "heldStaleSelf": "You have held this for more than a day. Upload the receipt, or release it.",
       "heldStaleShort": "for over a day",
       "listHolds": "{held} on this page held to be paid by hand",
-      "listHoldsStale": "{stale} held for over a day"
+      "listHoldsStale": "{stale} held for over a day",
+      "heldChip": "Held",
+      "heldChipStale": "Held over a day"
     }
   },
   "status": {

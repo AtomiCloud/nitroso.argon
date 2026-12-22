@@ -1814,7 +1814,8 @@
       "searchPlaceholder": "Cari mengikut id, nombor PayNow, id pengesahan, atau jumlah",
       "pageInfo": "Memaparkan {from}–{to} daripada {total}",
       "prevPage": "Halaman sebelumnya",
-      "nextPage": "Halaman berikutnya"
+      "nextPage": "Halaman berikutnya",
+      "searchPlaceholderAdmin": "Cari mengikut @nama pengguna, id (atau sebahagian), nombor PayNow, id pengesahan atau jumlah"
     },
     "method": {
       "PayNow": "PayNow",
@@ -1915,7 +1916,8 @@
         "warning": "{amount} daripada bayaran PayNow ini boleh dikembalikan ke kad pelanggan sebaliknya. Wang kad yang keluar melalui PayNow ialah corak pengeluaran tunai kad curi: semak sebelum meluluskan.",
         "numbers": "Wang kad ({days} hari lepas): {card} · wang lain: {other}",
         "numbersNoWindow": "Wang kad: {card} · wang lain: {other}"
-      }
+      },
+      "forCustomer": "Untuk @{username} · {amount}"
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2658,9 +2660,25 @@
       "noLegs": "Belum ada bahagian",
       "windowCloses": "Tetingkap kad tutup {date} ({days, plural, =0 {hari ini} other {# hari}})",
       "windowClosed": "Tetingkap kad telah tutup {date}",
-      "loadFailed": "Tidak dapat memuatkan butiran pengeluaran ini",
-      "retry": "Cuba semula",
-      "loading": "Memuatkan butiran"
+      "windowClosedEarly": "Tetingkap kad telah tutup",
+      "copyFailed": "Tidak dapat menyalin. Pelayar anda menyekatnya.",
+      "copyWithdrawalId": "Salin ID pengeluaran",
+      "copiedWithdrawal": "ID pengeluaran disalin",
+      "feeNet": "yuran {fee} · terima {net}",
+      "moreParts": "+{count} lagi",
+      "expand": "Tunjuk butiran",
+      "collapse": "Sembunyi butiran",
+      "colCustomer": "Pelanggan",
+      "colAmount": "Jumlah",
+      "colParts": "Pergi ke",
+      "colAge": "Umur",
+      "colWindow": "Tetingkap kad",
+      "windowShort": "{days, plural, =0 {tutup hari ini} other {# hari lagi}}",
+      "windowClosedShort": "Tetingkap tutup",
+      "checkLoading": "Menyemak wang kad",
+      "createdAt": "Dibuat",
+      "completeManually": "Tindakan lain",
+      "plannedEstimate": "Anggaran daripada rekod kami. Kad sebenar dipilih semasa kelulusan."
     },
     "receipt": {
       "unavailable": "Resit ini tidak tersedia.",
@@ -2750,7 +2768,9 @@
       "heldStaleSelf": "Anda menahan ini lebih sehari. Muat naik resit, atau lepaskannya.",
       "heldStaleShort": "lebih sehari",
       "listHolds": "{held} di halaman ini ditahan untuk dibayar secara manual",
-      "listHoldsStale": "{stale} ditahan lebih sehari"
+      "listHoldsStale": "{stale} ditahan lebih sehari",
+      "heldChip": "Ditahan",
+      "heldChipStale": "Ditahan lebih sehari"
     }
   },
   "status": {

@@ -32,6 +32,7 @@
     import {approveTotals, readablePhone} from "./where-money";
     import {approvalNotice, noteAction, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
     import ApprovalNotice from "../ApprovalNotice.svelte";
+    import ApproveFor from "../ApproveFor.svelte";
 
     export let withdrawal: WithdrawalRes;
     /** admin panel: the trigger is the full-width lead button of the Action card (same dialog, same rules) */
@@ -245,6 +246,7 @@
             {/if}
             <Dialog.Header>
                 <Dialog.Title>{$_(remaining ? 'withdrawals.pieces.approve.payRemaining' : 'withdrawals.approve.title', {locale: $lang})}</Dialog.Title>
+                <ApproveFor username={withdrawal.user?.username} amount={withdrawal.principal.record.amount}/>
                 <Dialog.Description>
                     <div class="flex flex-col gap-4">
                         <p class="text-justify py-2">{$_(remaining ? 'withdrawals.pieces.approve.instructionsRemaining' : 'withdrawals.pieces.approve.instructions', {locale: $lang})}</p>

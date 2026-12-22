@@ -2322,3 +2322,64 @@ export interface CardRefundPreviewRes {
   net: number;
   fragments: CardRefundPreviewFragmentRes[];
 }
+
+// ---------------------------------------------------------------------------
+// HAND-ADDED (zinc GET api/v1/admin/withdrawals/list, docs/admin-withdrawal-list.md) pending swagger regeneration.
+// The admin withdrawals list in ONE call: a page of rows with the customer, the money, every leg / refund and the
+// card-window deadline. Admin only.
+// ---------------------------------------------------------------------------
+
+export interface AdminListUserRes {
+  id: string;
+  username: string;
+}
+
+/** old-style Pending back-to-card: a card payment the refund would go to (database estimate, no gateway) */
+export interface AdminListPlannedCardRes {
+  /** @format uuid */
+  paymentId: string;
+  paymentRef: string;
+  /** @format date-time */
+  topUpAt: string;
+  amount: number;
+  card?: PieceCardRes | null;
+  via?: string | null;
+  source: string;
+}
+
+export interface AdminListDeadlineRes {
+  /** @format date-time — when the card window closes */
+  at: string;
+  /** rounded up; negative once closed */
+  daysLeft: number;
+  /** closed, or under 7 days left */
+  urgent: boolean;
+  closed: boolean;
+  windowDays: number;
+  /** pieces | legacy */
+  basis: string;
+}
+
+export interface AdminWithdrawalListRowRes {
+  principal: WithdrawalPrincipalRes;
+  user: AdminListUserRes;
+  /** @format uuid */
+  walletId: string;
+  amount: number;
+  /** null while not known (an old-style payout's fee is set at approval) */
+  fee?: number | null;
+  net?: number | null;
+  legs: WithdrawalLegRes[];
+  refunds: WithdrawalRefundRes[];
+  plannedCards: AdminListPlannedCardRes[];
+  deadline?: AdminListDeadlineRes | null;
+  /** card_window_urgent | card_window_closed */
+  flags: string[];
+}
+
+export interface AdminWithdrawalListRes {
+  total: number;
+  limit: number;
+  skip: number;
+  rows: AdminWithdrawalListRowRes[];
+}

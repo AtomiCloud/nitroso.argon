@@ -106,6 +106,7 @@ import type {
   SetPayNowDetailsReq,
   AdminWalletPiecesRes,
   CardRefundPreviewRes,
+  AdminWithdrawalListRes,
   WithdrawalSourcesRes,
   WithdrawalSourceQuoteReq,
   CreateSourceWithdrawalReq,
@@ -3170,6 +3171,46 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     this.request<CardRefundPreviewRes, any>({
       path: `/api/v${version}/admin/withdrawals/${id}/card-refund-preview`,
       method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc admin list PR) — the admin withdrawals list in ONE call (customer, money, every leg, card-window
+   * deadline). Same filters as GET Withdrawal, plus InProgress and Q (free text). Pending first, oldest first.
+   *
+   * @tags Withdrawal
+   * @name VAdminWithdrawalsListDetail
+   * @request GET:/api/v{version}/admin/withdrawals/list
+   * @secure
+   */
+  vAdminWithdrawalsListDetail = (
+    version: string,
+    query?: {
+      /** @format uuid */
+      Id?: string;
+      UserId?: string;
+      CompleterId?: string;
+      /** @format double */
+      Min?: number;
+      /** @format double */
+      Max?: number;
+      Status?: string;
+      InProgress?: boolean;
+      Before?: string;
+      After?: string;
+      Q?: string;
+      /** @format int32 */
+      Limit?: number;
+      /** @format int32 */
+      Skip?: number;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<AdminWithdrawalListRes, any>({
+      path: `/api/v${version}/admin/withdrawals/list`,
+      method: 'GET',
+      query: query,
       secure: true,
       format: 'json',
       ...params,
