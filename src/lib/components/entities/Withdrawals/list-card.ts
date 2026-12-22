@@ -50,19 +50,25 @@ export function cardDeadline(
   const times = topUps.map(time).filter(Number.isFinite);
   if (times.length === 0) return null;
   const at = Math.min(...times) + windowDays * DAY_MS;
-  const daysLeft = Math.ceil((at - now.getTime()) / DAY_MS);
-  const closed = at <= now.getTime();
-  return { at: new Date(at).toISOString(), daysLeft, urgent: closed || daysLeft < URGENT_DAYS, closed };
+  const remaining = at - now.getTime();
+  // urgency is judged on the unrounded time left (6.5 days left is red); the rounded days are only for display
+  const closed = remaining <= 0;
+  return {
+    at: new Date(at).toISOString(),
+    daysLeft: Math.ceil(remaining / DAY_MS),
+    urgent: closed || remaining < URGENT_DAYS * DAY_MS,
+    closed,
+  };
 }
 
 const isPending = (p: Pick<WithdrawalPrincipalRes, 'status'>) => p.status?.status === 'Pending';
 
 /**
- * New-style (Pieces) withdrawal: the card window of the legs that are still waiting to be sent to a card.
+ * New-style (Pieces) withdrawal: the card window of the Pending card legs (those still waiting to be sent to a card).
  * A leg zinc already flags `railChanged` (no longer qualifies for the card rail) counts as closed.
  */
 export function piecesCardDeadline(w: Pick<WithdrawalRes, 'principal' | 'legs'>, now: Date): CardDeadline | null {
-  if (!isPending(w.principal)) return null;
+  // the legs decide: a Processing withdrawal can still hold a Pending card leg
   const waiting = legsOf(w).filter(l => l.rail === 'Card' && l.status === 'Pending' && !l.absorbedByFee);
   if (waiting.length === 0) return null;
   const d = cardDeadline(

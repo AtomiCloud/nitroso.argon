@@ -87,6 +87,11 @@ describe('cardDeadline', () => {
     });
     expect(cardDeadline([daysAgo(200)], CARD_RAIL_DAYS, NOW)).toMatchObject({ closed: true, urgent: true });
   });
+  it('judges urgency on the unrounded time: 6.5 days left is red, exactly 7 is not', () => {
+    const at = (daysLeft: number) => new Date(NOW.getTime() - (177 - daysLeft) * 86_400_000).toISOString();
+    expect(cardDeadline([at(6.5)], 177, NOW)).toMatchObject({ daysLeft: 7, urgent: true });
+    expect(cardDeadline([at(7)], 177, NOW)).toMatchObject({ daysLeft: 7, urgent: false });
+  });
   it('rounds partial days up and ignores unusable dates', () => {
     const d = cardDeadline([new Date(NOW.getTime() - 175.5 * 86_400_000).toISOString(), 'nope', null], 177, NOW)!;
     expect(d.daysLeft).toBe(2);
@@ -100,7 +105,11 @@ describe('piecesCardDeadline', () => {
     expect(piecesCardDeadline(piecesWithdrawal([cardLeg({}, 173)]), NOW)).toMatchObject({ daysLeft: 4, urgent: true });
     expect(piecesCardDeadline(piecesWithdrawal([cardLeg({ status: 'Completed' }, 173)]), NOW)).toBeNull();
     expect(piecesCardDeadline(piecesWithdrawal([payNowLeg()]), NOW)).toBeNull();
-    expect(piecesCardDeadline(piecesWithdrawal([cardLeg({}, 173)], 'Processing'), NOW)).toBeNull();
+    // a Processing withdrawal can still hold a Pending card leg: it keeps its countdown
+    expect(piecesCardDeadline(piecesWithdrawal([cardLeg({}, 173)], 'Processing'), NOW)).toMatchObject({
+      daysLeft: 4,
+      urgent: true,
+    });
   });
   it('takes the earliest window over several card legs', () => {
     const w = piecesWithdrawal([cardLeg({ id: 'a' }, 60), cardLeg({ id: 'b' }, 172)]);
