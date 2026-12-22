@@ -118,9 +118,10 @@ describe('receiptErrorMessage', () => {
     expect(await receiptErrorMessage(res, messages)).toBe('Specific detail');
   });
   it('a 409 is the not-final message even with a body', async () => {
-    const res = new Response(JSON.stringify({ status: 409, title: 't', detail: 'x', code: 'receipt_not_final' }), {
-      status: 409,
-    });
+    const res = new Response(
+      JSON.stringify({ status: 409, title: 't', detail: 'x', data: { code: 'receipt_not_final', message: 'x' } }),
+      { status: 409 },
+    );
     expect(await receiptErrorMessage(res, messages)).toBe('NOT-FINAL');
   });
   it('a non-JSON error body is the generic message', async () => {
@@ -129,7 +130,20 @@ describe('receiptErrorMessage', () => {
 });
 
 describe('409 codes', () => {
-  const nine = (code: string) => new Response(JSON.stringify({ status: 409, title: 't', code }), { status: 409 });
+  // the real zinc body: BaseController.Error puts the problem object (with its code) under `data`
+  const nine = (code: string) =>
+    new Response(
+      JSON.stringify({ type: 'about:blank', title: 't', status: 409, detail: 'x', data: { code, message: 'x' } }),
+      {
+        status: 409,
+      },
+    );
+  it('a code at the top level (not where zinc puts it) is NOT read as receipt_not_available', async () => {
+    const flat = new Response(JSON.stringify({ status: 409, title: 't', code: 'receipt_not_available' }), {
+      status: 409,
+    });
+    expect(await receiptErrorMessage(flat, messages)).toBe('NOT-FINAL');
+  });
   it('receipt_not_final: the receipt is ready once the withdrawal is finished', async () => {
     expect(await receiptErrorMessage(nine('receipt_not_final'), messages)).toBe('NOT-FINAL');
   });

@@ -43,15 +43,22 @@ export function fallbackReceiptFilename(withdrawalId: string): string {
   return safe === '' ? 'withdrawal-receipt.pdf' : `withdrawal-receipt-${safe}.pdf`;
 }
 
+/** zinc's problem body carries its stable code under `data` (BaseController.Error wraps the problem object). */
+function problemCode(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null) return null;
+  const data = (body as { data?: unknown }).data;
+  if (typeof data !== 'object' || data === null) return null;
+  const code = (data as { code?: unknown }).code;
+  return typeof code === 'string' ? code : null;
+}
+
 export async function receiptErrorMessage(res: Response, messages: WithdrawalReceiptMessages): Promise<string> {
   if (res.status === 404 || res.status === 403) return messages.unavailable;
   try {
     const body = await res.json();
     if (res.status === 409) {
       // receipt_not_available = a FINISHED withdrawal with nothing to receipt: waiting would never help
-      return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'receipt_not_available'
-        ? messages.unavailable
-        : messages.notFinal;
+      return problemCode(body) === 'receipt_not_available' ? messages.unavailable : messages.notFinal;
     }
     if (isProblemDetails(body) && typeof body.detail === 'string' && body.detail !== '') return body.detail;
   } catch {
