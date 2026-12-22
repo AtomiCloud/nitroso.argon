@@ -73,6 +73,13 @@ export function cardLines(data: unknown, t: Translate, unknown: string): CardLin
   const lines: CardLine[] = [];
   for (const s of data.sources) {
     if (!object(s) || s.kind !== 'card' || !money(s.available) || s.available <= 0) continue;
+    // a malformed card field is skipped here: the brand/last4 helpers would throw on it and hold the whole check
+    if (
+      object(s.card) &&
+      ((s.card.brand != null && typeof s.card.brand !== 'string') ||
+        (s.card.last4 != null && typeof s.card.last4 !== 'string'))
+    )
+      continue;
     const card = (object(s.card) ? s.card : null) as unknown as PieceCardRes | null;
     const via = walletVia(s.via);
     const label = boxTitle({ kind: 'card', brand: cardBrand(card), last4: via ? '' : cardLast4(card), via }, t);

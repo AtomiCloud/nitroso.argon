@@ -143,6 +143,28 @@ describe('ApproveWithdrawal — PayNow card check', () => {
     expect(q('approve-paynow-card-check-unavailable')).toBeNull();
   });
 
+  it('shows the warning at once while the card list is still loading', async () => {
+    m.pool = vi.fn(() => ok({ pool: 50, windowDays: 90 }));
+    m.sources = vi.fn(() => new Promise(() => {}));
+    await open();
+    expect(q('approve-paynow-card-warning')).toBeTruthy();
+    expect(q('approve-paynow-card-check-loading')).toBeNull();
+    expect(q('approve-paynow-card-list')).toBeNull();
+  });
+
+  it('a malformed card in the list does not hold the warning', async () => {
+    m.pool = vi.fn(() => ok({ pool: 50, windowDays: 90 }));
+    m.sources = vi.fn(() =>
+      ok({
+        sources: [{ key: 'a', kind: 'card', card: { brand: 42, last4: '4242' }, available: 20 }, card('0001', 10)],
+      }),
+    );
+    await open();
+    expect(q('approve-paynow-card-warning')).toBeTruthy();
+    expect(q('approve-paynow-card-list')!.textContent).toContain('0001');
+    expect(q('approve-paynow-card-list')!.textContent).not.toContain('4242');
+  });
+
   it('no card money: no warning and no note', async () => {
     await open();
     expect(q('approve-paynow-card-warning')).toBeNull();

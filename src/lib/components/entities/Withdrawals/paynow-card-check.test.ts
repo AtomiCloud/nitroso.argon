@@ -73,6 +73,20 @@ describe('parsers', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].available).toBe(20);
     expect(lines[0].label).toContain('4242');
+    // a malformed card field is skipped, never thrown on
+    const odd = cardLines(
+      {
+        sources: [
+          { key: 'a', kind: 'card', card: { brand: 42, last4: '4242' }, available: 5 },
+          { key: 'b', kind: 'card', card: { brand: 'visa', last4: 1234 }, available: 5 },
+          { key: 'c', kind: 'card', card: { brand: 'visa', last4: '9999' }, available: 5 },
+        ],
+      },
+      t,
+      'Unknown card',
+    );
+    expect(odd).toHaveLength(1);
+    expect(odd[0].label).toContain('9999');
     expect(cardLines(null, t, 'x')).toEqual([]);
     expect(cardLines({ sources: 'no' }, t, 'x')).toEqual([]);
   });

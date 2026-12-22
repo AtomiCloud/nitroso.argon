@@ -171,16 +171,14 @@
         const pool = poolCall.kind === 'ok' ? parsePool(poolCall.data) : null;
         const result = pool ? cardCheck(withdrawal.record.amount, who.wallet, pool) : null;
         if (!result) return failed();
-        let cards: CardLine[] = [];
-        if (hasCardMoney(result)) {
-            // best effort: the cards are a nicety, the warning stands without them
-            const src = await callPieces(() => $api.vWithdrawalSourcesDetail("1.0", {userId: who.userId}, {cache: 'no-store'}), none);
-            if (stale()) return;
-            if (src.kind === 'ok') cards = cardLines(src.data, t, $_(CARD_UNKNOWN_KEY, { locale: $lang }));
-        }
+        // the warning shows as soon as the numbers are known: the card list below it is a nicety that can be slow or fail
         check = result;
-        checkCards = cards;
+        checkCards = [];
         checkState = 'ready';
+        if (!hasCardMoney(result)) return;
+        const src = await callPieces(() => $api.vWithdrawalSourcesDetail("1.0", {userId: who.userId}, {cache: 'no-store'}), none);
+        if (stale()) return;
+        if (src.kind === 'ok') checkCards = cardLines(src.data, t, $_(CARD_UNKNOWN_KEY, { locale: $lang }));
     }
 
     // The fee the user is charged: always the LIVE rate, because zinc
