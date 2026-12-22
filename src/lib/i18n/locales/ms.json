@@ -2517,7 +2517,14 @@
           "failed": "Gagal",
           "back": "Kembali ke dompet"
         }
-      }
+      },
+      "arn": {
+        "line": "Rujukan bank (ARN): {arn}",
+        "pending": "Rujukan bank (ARN): menunggu",
+        "hint": "Bank anda boleh menjejaki bayaran balik ini dengan nombor ini."
+      },
+      "payNowTransferReceipt": "Muat turun resit pindahan PayNow (PDF)",
+      "payNowTransferReceiptNumbered": "Muat turun resit pindahan PayNow {n} (PDF)"
     },
     "sheet": {
       "title": "Keluarkan",
@@ -2623,6 +2630,11 @@
       "loadFailed": "Tidak dapat memuatkan butiran pengeluaran ini",
       "retry": "Cuba semula",
       "loading": "Memuatkan butiran"
+    },
+    "receipt": {
+      "unavailable": "Resit ini tidak tersedia.",
+      "notFinal": "Resit sedia selepas pengeluaran selesai.",
+      "failed": "Resit tidak dapat dimuat turun. Sila cuba lagi."
     }
   },
   "status": {

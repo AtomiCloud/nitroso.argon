@@ -23,6 +23,8 @@
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
+    import DownloadWithdrawalReceipt from "$lib/components/entities/Withdrawals/DownloadWithdrawalReceipt.svelte";
+    import {receiptDownloadable} from "$lib/components/entities/Withdrawals/status-view";
     import {canRefreshPayout, canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import {readablePhone} from "$lib/components/entities/Withdrawals/pieces/where-money";
@@ -216,6 +218,12 @@
                     <div class="flex flex-wrap gap-4">
                         <PayoutReceiptLink withdrawal={withdrawal.principal}/>
                     </div>
+                </div>
+            {/if}
+            {#if receiptDownloadable(withdrawal)}
+                <div class="pb-4 flex flex-wrap gap-4">
+                    <!-- one PDF for the whole withdrawal (each card refund with its ARN, or the PayNow payout) -->
+                    <DownloadWithdrawalReceipt withdrawalId={withdrawal.principal.id}/>
                 </div>
             {/if}
             {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}

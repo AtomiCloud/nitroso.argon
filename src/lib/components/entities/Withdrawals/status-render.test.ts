@@ -190,3 +190,88 @@ describe('a refused card that is still returning', () => {
     expect(html).not.toContain('data-testid="withdraw-by-paynow"');
   });
 });
+
+describe('customer status page: bank reference (ARN) and the receipt download', () => {
+  const ARN = '74123456789012345678901';
+  const settled = (arn: string | null) => ({
+    paymentIntentId: 'int_sample_1',
+    amount: 20,
+    status: 'Settled',
+    createdAt: '2026-12-18T03:20:00Z',
+    gatewayStatus: 'SETTLED',
+    acquirerReferenceNumber: arn,
+  });
+
+  it('every card refund reads exactly "Bank reference (ARN): <arn>" with the one-line hint', () => {
+    const w = WITHDRAWALS[WID.completed]();
+    w.legs![0].refund = settled(ARN) as never;
+    const html = render(w);
+    expect(html).toContain('data-testid="status-arns"');
+    expect(html).toContain(`Bank reference (ARN): ${ARN}`);
+    expect(html).toContain('Your bank can trace the refund with this number.');
+    expect(html).toContain('data-known="yes"');
+  });
+
+  it('an ARN that has not landed yet reads "Bank reference (ARN): pending", and shows as soon as it lands', () => {
+    const w = WITHDRAWALS[WID.completed]();
+    w.legs![0].refund = settled(null) as never;
+    const before = render(w);
+    expect(before).toContain('Bank reference (ARN): pending');
+    expect(before).toContain('data-known="no"');
+    expect(before).not.toContain('Your bank can trace the refund');
+    // the page re-reads the withdrawal: the same component with the fresh value shows the number
+    w.legs![0].refund = settled(ARN) as never;
+    const after = render(w);
+    expect(after).toContain(`Bank reference (ARN): ${ARN}`);
+    expect(after).not.toContain('ARN): pending');
+  });
+
+  it('a card refund still on its way already shows the ARN once the network issued it', () => {
+    const w = WITHDRAWALS[WID.singleCard]();
+    w.principal.status = { status: 'Processing' } as never;
+    w.legs![0].status = 'Processing';
+    w.legs![0].refund = { ...settled(ARN), status: 'Created', gatewayStatus: 'ACCEPTED' } as never;
+    expect(render(w)).toContain(`Bank reference (ARN): ${ARN}`);
+  });
+
+  it('several cards: one reference per refund, with its amount and card', () => {
+    const w = WITHDRAWALS[WID.completed]();
+    const first = w.legs![0];
+    w.legs = [
+      { ...first, id: 'a', net: 20, refund: settled(ARN) as never },
+      { ...first, id: 'b', net: 10, card: { brand: 'mastercard', last4: '1111' }, refund: settled(null) as never },
+      w.legs![1],
+    ];
+    const html = render(w);
+    expect((html.match(/data-testid="status-arn"/g) ?? []).length).toBe(2);
+    expect(html).toContain(`Bank reference (ARN): ${ARN}`);
+    expect(html).toContain('Bank reference (ARN): pending');
+  });
+
+  it('a PayNow-only or a refused card has no ARN section', () => {
+    expect(render(WITHDRAWALS[WID.singlePayNow]())).not.toContain('data-testid="status-arns"');
+    expect(render(refused())).not.toContain('data-testid="status-arns"');
+  });
+
+  it('a finished withdrawal offers "Download receipt (PDF)"; the PayNow transfer receipt keeps its own, clearer label', () => {
+    const html = render(WITHDRAWALS[WID.completed]());
+    expect(html).toContain('data-testid="withdrawal-receipt-download"');
+    expect(html).toContain('Download receipt (PDF)');
+    expect(html).toContain('Download PayNow transfer receipt (PDF)');
+    expect(html).toContain('https://example.com/receipt.pdf');
+  });
+
+  it('a refused card whose money is back in the wallet has a receipt too', () => {
+    expect(render(refused())).toContain('data-testid="withdrawal-receipt-download"');
+  });
+
+  it('no receipt while money is moving, cancelled or pending', () => {
+    const w = WITHDRAWALS[WID.singleCard]();
+    w.principal.status = { status: 'Processing' } as never;
+    w.legs![0].status = 'Processing';
+    expect(render(w)).not.toContain('data-testid="withdrawal-receipt-download"');
+    const cancelled = WITHDRAWALS[WID.payNowOnly]();
+    cancelled.principal.status = { status: 'Cancel' } as never;
+    expect(render(cancelled)).not.toContain('data-testid="withdrawal-receipt-download"');
+  });
+});
