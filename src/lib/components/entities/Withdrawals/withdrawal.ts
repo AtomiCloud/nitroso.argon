@@ -8,6 +8,7 @@ import { isDefinitiveRejection, type ProblemLike } from './pieces/problem';
 import type { ProblemDetails } from '../../../../errors/problem_details';
 import type {
   CreateWithdrawalReq,
+  RefundablePoolRes,
   WithdrawalRecordRes,
   WithdrawalPrincipalRes,
   WithdrawalRefundRes,
@@ -46,12 +47,13 @@ export const DEFAULT_WITHDRAWAL_SETTINGS: WithdrawalSettingsRes = {
  *   greyed out with a "no refundable card payments" note instead of being a
  *   dead-end selection.
  * - payNow: 'selectable' | 'locked' | 'hidden' — mode Disabled hides the
- *   option entirely; FallbackOnly renders it 'locked' (disabled, with a note
- *   that it unlocks when card refunds can't cover the amount) until the typed
- *   amount strictly exceeds the refundable pool, mirroring zinc's rule
- *   (PayNow iff Enabled, or FallbackOnly AND pool < amount). A pool of 0 can
- *   never cover any valid (> 0) amount, so FallbackOnly PayNow opens straight
- *   away in that case — no need to type an amount first.
+ *   option entirely; FallbackOnly renders it 'locked' (disabled, with a note)
+ *   until zinc would take the typed amount. Since zinc #145 the server sends
+ *   the exact room (`payNowRoom`): PayNow opens for 0 < amount <= max(room,
+ *   money a card refused). An older zinc sends no room, and the old rule
+ *   stays: open once the amount strictly exceeds the refundable pool. A pool
+ *   of 0 can never cover any valid (> 0) amount, so FallbackOnly PayNow opens
+ *   straight away in that case — no need to type an amount first.
  * - unavailable: no method can ever be selected (card off + PayNow hidden) —
  *   the dialog shows a "withdrawals are currently unavailable" alert and
  *   blocks submission.
@@ -60,6 +62,38 @@ export interface MethodAvailability {
   card: 'selectable' | 'disabled' | 'empty';
   payNow: 'selectable' | 'locked' | 'hidden';
   unavailable: boolean;
+}
+
+/**
+ * What GET Withdrawal/refundable/{userId} says about classic PayNow (zinc #145). Both fields are absent on an older
+ * zinc, and then the form keeps the old rule (PayNow opens once the amount is above the card pool).
+ */
+export type PayNowRoomInput = Pick<RefundablePoolRes, 'payNowRoom' | 'refundRejectedByCard'>;
+
+const toWholeCents = (v: number) => Math.round(v * 100);
+
+/**
+ * The most a classic PayNow withdrawal may take under FallbackOnly (SGD, whole cents), or null when the room rule
+ * does not apply: an older zinc (no payNowRoom), or a mode other than FallbackOnly (Enabled and Disabled keep
+ * their plain behaviour; zinc enforces the rest on create). Money a card refused is always PayNow-able on top of
+ * the room, so the ceiling is the larger of the two — the same pair of rules zinc checks on create.
+ */
+export function payNowCeiling(
+  settings: Pick<WithdrawalSettingsRes, 'payNowMode'>,
+  room: PayNowRoomInput | null | undefined,
+): number | null {
+  if (settings.payNowMode === 'Enabled' || settings.payNowMode === 'Disabled') return null;
+  const r = room?.payNowRoom;
+  if (typeof r !== 'number' || !Number.isFinite(r)) return null;
+  const refused = room?.refundRejectedByCard;
+  const refusedOk = typeof refused === 'number' && Number.isFinite(refused) ? refused : 0;
+  // floor to the cent: never promise a fraction of a cent zinc would refuse
+  return Math.max(0, Math.floor(Math.max(r, refusedOk) * 100 + 1e-6)) / 100;
+}
+
+/** True when a valid typed amount is above the ceiling (a ceiling of null never is). */
+export function amountAboveCeiling(ceiling: number | null, amount: number): boolean {
+  return ceiling != null && Number.isFinite(amount) && amount > 0 && toWholeCents(amount) > toWholeCents(ceiling);
 }
 
 /**
@@ -76,6 +110,7 @@ export function methodAvailability(
   settings: Pick<WithdrawalSettingsRes, 'cardRefundEnabled' | 'payNowMode'>,
   pool: number | null,
   amount: number,
+  room?: PayNowRoomInput | null,
 ): MethodAvailability {
   // loaded and nothing refundable to a card (a user with no card payments
   // in the window gets exactly 0 from zinc)
@@ -87,11 +122,20 @@ export function methodAvailability(
   } else if (settings.payNowMode === 'Disabled') {
     payNow = 'hidden';
   } else {
-    // FallbackOnly (and unknown modes): unlocked once the typed amount
-    // strictly exceeds the known pool — same strict inequality as zinc — or
-    // straight away when the pool is empty (every valid amount exceeds 0)
-    const exceeds = pool != null && Number.isFinite(amount) && amount > pool;
-    payNow = noCardMoney || exceeds ? 'selectable' : 'locked';
+    // FallbackOnly (and unknown modes)
+    const ceiling = payNowCeiling(settings, room);
+    if (ceiling != null) {
+      // zinc #145: PayNow may take only the money the cards cannot take (plus money a card refused), so it opens
+      // for 0 < amount <= ceiling. With no amount typed yet it is open only when no card money is refundable at all
+      // (PayNow is then the only way out and the default); a ceiling of 0 never opens
+      const typed = Number.isFinite(amount) && amount > 0;
+      payNow = ceiling > 0 && (typed ? !amountAboveCeiling(ceiling, amount) : noCardMoney) ? 'selectable' : 'locked';
+    } else {
+      // older zinc: unlocked once the typed amount strictly exceeds the known pool — the strict inequality zinc used
+      // then — or straight away when the pool is empty (every valid amount exceeds 0)
+      const exceeds = pool != null && Number.isFinite(amount) && amount > pool;
+      payNow = noCardMoney || exceeds ? 'selectable' : 'locked';
+    }
   }
 
   // card is only greyed out for an empty pool when PayNow is there to take

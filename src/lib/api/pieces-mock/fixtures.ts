@@ -179,7 +179,32 @@ const piecesRes = (pieces: WithdrawalPieceRes[], over: Partial<WithdrawalPiecesR
   ...over,
 });
 
+/**
+ * The CLASSIC (old-style) withdraw form's refundable-pool answers (zinc #145). These scenarios serve
+ * GET Withdrawal/refundable + settings/current + a classic create, and answer pieces_not_enabled, so the legacy
+ * form opens.
+ *
+ * - classicRoom: card 100 + PayNow 5 (pool 100, room 5): the H2 case
+ * - classicRoomNone: all the money is card money (room 0)
+ * - classicRoomRefused: room 5, but a card refused S$30 (always PayNow-able)
+ * - classicOldZinc: no payNowRoom field at all (older zinc: the old "above the pool" rule)
+ */
+export type ClassicScenario = 'classicRoom' | 'classicRoomNone' | 'classicRoomRefused' | 'classicOldZinc';
+
+export const CLASSIC_POOLS: Record<
+  ClassicScenario,
+  { pool: number; windowDays: number; refundRejectedByCard?: number; payNowRoom?: number }
+> = {
+  classicRoom: { pool: 100, windowDays: 90, refundRejectedByCard: 0, payNowRoom: 5 },
+  classicRoomNone: { pool: 100, windowDays: 90, refundRejectedByCard: 0, payNowRoom: 0 },
+  classicRoomRefused: { pool: 70, windowDays: 90, refundRejectedByCard: 30, payNowRoom: 5 },
+  classicOldZinc: { pool: 100, windowDays: 90 },
+};
+
+export const isClassicScenario = (s: string): s is ClassicScenario => s in CLASSIC_POOLS;
+
 export type PiecesScenario =
+  | ClassicScenario
   | 'cardOnly'
   | 'payNowOnly'
   | 'mixed'
@@ -194,7 +219,7 @@ export type PiecesScenario =
   | 'serverError';
 
 export const SCENARIOS: Record<
-  Exclude<PiecesScenario, 'notEnabled' | 'notDeployed' | 'serverError'>,
+  Exclude<PiecesScenario, ClassicScenario | 'notEnabled' | 'notDeployed' | 'serverError'>,
   WithdrawalPiecesRes
 > = {
   cardOnly: piecesRes([PIECES.card, PIECES.cardNew]),
