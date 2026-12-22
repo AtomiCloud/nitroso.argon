@@ -41,7 +41,7 @@
     $: legacyCard = !legs && record?.method === 'CardRefund';
 </script>
 
-{#if legs || withdrawal || loading}
+{#if legs || event.withdrawalId}
     <section class="rounded-md border bg-muted/40 px-3 py-2 text-sm flex flex-col gap-2" data-testid="approve-sent">
         <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{$_('audit.sent.title', {locale: $lang})}</h3>
         {#if legs}
