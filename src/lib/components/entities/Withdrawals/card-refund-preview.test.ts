@@ -40,6 +40,13 @@ describe('card refund preview', () => {
     expect(parseCardRefundPreview(res({ fragments: [frag({ amount: 0 })] }))).toBeNull();
     expect(parseCardRefundPreview(null)).toBeNull();
   });
+  it('refuses card details that are not text, keeps absent and null ones', () => {
+    expect(parseCardRefundPreview(res({ fragments: [frag({ card: { brand: 7, last4: '4242' } })] }))).toBeNull();
+    expect(parseCardRefundPreview(res({ fragments: [frag({ card: { brand: 'visa', last4: 4242 } })] }))).toBeNull();
+    expect(parseCardRefundPreview(res({ fragments: [frag({ card: { brand: null, last4: null } })] }))).not.toBeNull();
+    expect(parseCardRefundPreview(res({ fragments: [frag({ card: null })] }))).not.toBeNull();
+    expect(parseCardRefundPreview(res({ fragments: [frag({ card: undefined })] }))).not.toBeNull();
+  });
   it('names the card, a phone wallet, or nothing when the card is not stored', () => {
     expect(fragmentCardLabel(frag() as never, t)).toBe('Visa ending 4242');
     expect(fragmentCardLabel(frag({ via: 'googlepay', card: { brand: 'visa', last4: '9999' } }) as never, t)).toBe(

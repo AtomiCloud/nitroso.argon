@@ -18,7 +18,11 @@ export function parseCardRefundPreview(v: unknown): CardRefundPreviewRes | null 
   for (const f of v.fragments) {
     if (!object(f) || typeof f.paymentId !== 'string' || !money(f.amount) || f.amount <= 0) return null;
     if (typeof f.topUpAt !== 'string' || !Number.isFinite(Date.parse(f.topUpAt))) return null;
-    if (f.card != null && !object(f.card)) return null;
+    if (f.card != null) {
+      if (!object(f.card)) return null;
+      if (f.card.brand != null && typeof f.card.brand !== 'string') return null;
+      if (f.card.last4 != null && typeof f.card.last4 !== 'string') return null;
+    }
     if (f.source != null && typeof f.source !== 'string') return null;
   }
   return v as unknown as CardRefundPreviewRes;

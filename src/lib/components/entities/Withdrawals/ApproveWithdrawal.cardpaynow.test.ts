@@ -137,4 +137,28 @@ describe('ApproveWithdrawal — old-style card refund onto a PayNow top-up', () 
     expect(text()).toContain('Total to customer (after fee)');
     expect(text()).not.toContain('Sent now');
   });
+
+  it('keeps Approve disabled until zinc has answered, then follows the answer', async () => {
+    let answer: (v: unknown) => void = () => {};
+    m.preview = vi.fn(() => new Promise(res => (answer = res)));
+    component = new ApproveWithdrawal({ target: document.body, props: { withdrawal: cardWithdrawal() } });
+    buttons()
+      .find(b => b.textContent?.includes('Auto approve (Airwallex)'))!
+      .click();
+    await settle();
+    expect(approveButton()!.disabled).toBe(true);
+    answer({ ok: true, status: 200, data: plan([frag({ source: 'card' })]) });
+    await settle();
+    expect(approveButton()!.disabled).toBe(false);
+  });
+
+  it("a failed preview (older zinc: no route) falls back to today's behaviour", async () => {
+    m.preview = vi.fn(() => Promise.reject({ status: 404, error: {} }));
+    component = new ApproveWithdrawal({ target: document.body, props: { withdrawal: cardWithdrawal() } });
+    buttons()
+      .find(b => b.textContent?.includes('Auto approve (Airwallex)'))!
+      .click();
+    await settle();
+    expect(approveButton()!.disabled).toBe(false);
+  });
 });

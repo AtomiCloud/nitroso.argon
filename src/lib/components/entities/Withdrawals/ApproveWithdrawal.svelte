@@ -157,7 +157,9 @@
     $: blocked = isPostSettlementFailure(withdrawal);
     // zinc says a planned refund sits on a payment that is not a card payment (PayNow top-up): Approve cannot refund it to a card
     $: payNowBlocked = !payNow && nonCardFragments(preview).length > 0;
-    $: canSubmit = !submitting && !blocked && !payNowBlocked && approvalState === 'ready' && safety.canSubmit(withdrawal) && (!payNow || (payeeError == null && net != null && net > 0));
+    // ...and nothing is approved before zinc has answered (a plan, or a failure that falls back to today's wording)
+    $: previewPending = !payNow && withdrawal.status.status === 'Pending' && preview == null && previewFailed == null;
+    $: canSubmit = !submitting && !blocked && !payNowBlocked && !previewPending && approvalState === 'ready' && safety.canSubmit(withdrawal) && (!payNow || (payeeError == null && net != null && net > 0));
 
     // Triggers the Airwallex payout for the net amount (amount − fee) NOW: a
     // PayNow transfer (sent immediately; carries the confirmed payee name), or

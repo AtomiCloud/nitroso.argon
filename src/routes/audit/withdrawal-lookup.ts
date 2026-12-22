@@ -10,7 +10,7 @@ export const LOOKUP_TTL_MS = 30_000;
 /** a read that has not answered by then counts as failed, so it cannot hold up the rows queued behind it */
 export const LOOKUP_TIMEOUT_MS = 15_000;
 
-const cache = new Map<string, { at: number; p: Promise<WithdrawalRes | null> }>();
+const cache = new Map<string, { at: number | null; p: Promise<WithdrawalRes | null> }>();
 let tail: Promise<unknown> = Promise.resolve();
 
 const withTimeout = (p: Promise<WithdrawalRes | null>): Promise<WithdrawalRes | null> =>
@@ -30,13 +30,16 @@ const withTimeout = (p: Promise<WithdrawalRes | null>): Promise<WithdrawalRes | 
 
 export function lookupWithdrawal(id: string, read: Reader): Promise<WithdrawalRes | null> {
   const hit = cache.get(id);
-  if (hit && Date.now() - hit.at < LOOKUP_TTL_MS) return hit.p;
+  // a read still running is always reused (a long queue must not start a second read); the TTL counts from its answer
+  if (hit && (hit.at == null || Date.now() - hit.at < LOOKUP_TTL_MS)) return hit.p;
   const p = tail.then(() => withTimeout(read(id)));
   tail = p;
-  const entry = { at: Date.now(), p };
+  const entry: { at: number | null; p: Promise<WithdrawalRes | null> } = { at: null, p };
   cache.set(id, entry);
   void p.then(w => {
-    if (w == null && cache.get(id) === entry) cache.delete(id);
+    if (cache.get(id) !== entry) return;
+    if (w == null) cache.delete(id);
+    else entry.at = Date.now();
   });
   return p;
 }

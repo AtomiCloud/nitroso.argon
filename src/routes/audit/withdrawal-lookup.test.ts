@@ -51,4 +51,31 @@ describe('lookupWithdrawal', () => {
     expect((await lookupWithdrawal('a', retry))?.principal.id).toBe('a');
     expect(retry).toHaveBeenCalledTimes(1);
   });
+
+  it('reuses a read still waiting in the queue, however long it has waited', async () => {
+    // three 12 s reads: X is read last, so it is still pending after the 30 s ttl
+    const slow = vi.fn(
+      (id: string) =>
+        new Promise<WithdrawalRes | null>(res => {
+          setTimeout(() => res(w(id)), 12_000);
+        }),
+    );
+    void lookupWithdrawal('a', slow);
+    void lookupWithdrawal('b', slow);
+    const first = lookupWithdrawal('x', slow);
+    await vi.advanceTimersByTimeAsync(LOOKUP_TTL_MS + 1);
+    const again = lookupWithdrawal('x', slow);
+    expect(again).toBe(first);
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect((await again)?.principal.id).toBe('x');
+    expect(slow.mock.calls.filter(([id]) => id === 'x')).toHaveLength(1);
+    // the ttl now counts from the answer
+    await lookupWithdrawal('x', slow);
+    expect(slow.mock.calls.filter(([id]) => id === 'x')).toHaveLength(1);
+    vi.advanceTimersByTime(LOOKUP_TTL_MS + 1);
+    const later = lookupWithdrawal('x', slow);
+    await vi.advanceTimersByTimeAsync(12_000);
+    await later;
+    expect(slow.mock.calls.filter(([id]) => id === 'x')).toHaveLength(2);
+  });
 });
