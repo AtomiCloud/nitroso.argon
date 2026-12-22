@@ -34,6 +34,8 @@
     import {DAYS, demandBucketOf, leadBucketOf} from "$lib/stats/buckets";
     import OddsStat from "./OddsStat.svelte";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
+    import ServiceClosedNotice from "$lib/components/entities/ServiceClosedNotice.svelte";
+    import {serviceStatus} from "$lib/api/service-status";
 
     export let data: PageData;
 
@@ -217,6 +219,18 @@
 
 <LivePricingRefresh/>
 
+{#if !$serviceStatus.newBookingsEnabled}
+    <div class="flex flex-col">
+        <div class="border-b bg-muted ">
+            <div class="flex justify-center sm:justify-between gap-4 flex-wrap py-8 items-center text-foreground max-w-[1200px] w-11/12 mx-auto">
+                <div class="text-3xl lg:text-4xl">{$_("schedules.pageTitle", { locale: $lang })}</div>
+            </div>
+        </div>
+        <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
+            <ServiceClosedNotice kind="bookings" href="/bookings?userId={$page.data.user?.principal?.id ?? ''}"/>
+        </div>
+    </div>
+{:else}
 <div class="flex flex-col">
     <div class="border-b bg-muted ">
         <div class="flex justify-center sm:justify-between gap-4 flex-wrap py-8 items-center text-foreground max-w-[1200px] w-11/12 mx-auto">
@@ -420,3 +434,4 @@
         {/await}
     </div>
 </div>
+{/if}

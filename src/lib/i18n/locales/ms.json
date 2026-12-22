@@ -2265,7 +2265,9 @@
         "refund_outcome_unknown": "Airwallex tidak menyenaraikan bayaran balik untuk permintaan ini, jadi kami tidak pasti sama ada ia wujud. Ia terus dipantau. Semak papan pemuka Airwallex; hanya pemilik boleh menyelesaikan bahagian ini tanpa jawapan.",
         "override_key_mismatch": "Kunci permintaan yang anda taip tidak sepadan dengan bayaran balik yang tidak diketahui. Muat semula dan taip semula.",
         "override_reason_required": "Tulis apa yang anda semak di Airwallex (sekurang-kurangnya 10 aksara).",
-        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula."
+        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula.",
+        "deposits_disabled": "Tambah nilai telah ditutup. Anda masih boleh mengeluarkan baki anda.",
+        "bookings_disabled": "Tempahan baharu telah ditutup. Anda masih boleh melihat dan membatalkan tempahan anda, serta mengeluarkan baki anda."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -3666,5 +3668,13 @@
     "noTrend": "Tiada trend harian: lejar tidak dapat membahagikan sehari dengan tepat kepada tiga bahagian ini, jadi tiada dipaparkan.",
     "walletsMoney": "{count} dompet ada wang",
     "staleError": "Tidak dapat memuat semula. Angka di bawah daripada muatan berjaya yang terakhir."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Tambah nilai telah ditutup",
+    "depositsBody": "Anda tidak lagi boleh menambah wang ke dompet anda. Anda masih boleh mengeluarkan baki anda.",
+    "bookingsTitle": "Tempahan baharu telah ditutup",
+    "bookingsBody": "Anda tidak lagi boleh membuat tempahan baharu. Anda masih boleh melihat dan membatalkan tempahan anda, serta mengeluarkan baki anda.",
+    "viewWallet": "Pergi ke dompet saya",
+    "viewBookings": "Lihat tempahan saya"
   }
 }

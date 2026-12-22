@@ -2265,7 +2265,9 @@
         "refund_outcome_unknown": "Airwallex lists no refund for this request, so we cannot tell if one exists. It stays under watch. Check the Airwallex dashboard; only the owner can resolve this part without an answer.",
         "override_key_mismatch": "The request key you typed does not match the refund that is unknown. Reload and retype it.",
         "override_reason_required": "Write what you checked at Airwallex (at least 10 characters).",
-        "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again."
+        "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again.",
+        "deposits_disabled": "Top-ups are closed. You can still withdraw your balance.",
+        "bookings_disabled": "New bookings are closed. You can still view and cancel your bookings, and withdraw your balance."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -3666,5 +3668,13 @@
     "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown.",
     "walletsMoney": "{count, plural, one {# wallet holds money} other {# wallets hold money}}",
     "staleError": "Could not refresh. The numbers below are from the last successful load."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Top-ups are closed",
+    "depositsBody": "You can no longer add money to your wallet. You can still withdraw your balance.",
+    "bookingsTitle": "New bookings are closed",
+    "bookingsBody": "You can no longer start a new booking. You can still view and cancel your bookings, and withdraw your balance.",
+    "viewWallet": "Go to my wallet",
+    "viewBookings": "View my bookings"
   }
 }
