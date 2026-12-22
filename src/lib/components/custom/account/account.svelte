@@ -125,6 +125,11 @@
                         {$_('account.roles', { locale: $lang })}
                     </DropdownMenu.Item>
                 </a>
+                <a href="/cash-float">
+                    <DropdownMenu.Item>
+                        {$_('account.cashFloat', { locale: $lang })}
+                    </DropdownMenu.Item>
+                </a>
                 <a href="/audit">
                     <DropdownMenu.Item>
                         {$_('account.audit', { locale: $lang })}

@@ -2172,3 +2172,87 @@ export interface AdminAuditPageRes {
   /** pass back as `cursor` for the next page; null/absent on the last page @format int64 */
   nextCursor?: number | null;
 }
+
+/** HAND-ADDED (zinc cash float): sums over a set of wallets. */
+export interface CashFloatTotalsRes {
+  /** @format int32 */
+  walletCount: number;
+  /** @format int32 */
+  usableWallets: number;
+  /** @format int32 */
+  withdrawingWallets: number;
+  /** @format int32 */
+  inBookingsWallets: number;
+  /** @format int32 */
+  anyMoneyWallets: number;
+  /** @format double */
+  usable: number;
+  /** @format double */
+  withdrawReserve: number;
+  /** @format double */
+  bookingReserve: number;
+  /** @format double */
+  total: number;
+}
+
+export interface CashFloatExclusionRes {
+  userId: string;
+  username?: string | null;
+  email?: string | null;
+  note: string;
+  addedBy: string;
+  /** @format date-time */
+  addedAt: string;
+  walletId?: string | null;
+  /** @format double */
+  usable: number;
+  /** @format double */
+  withdrawReserve: number;
+  /** @format double */
+  bookingReserve: number;
+}
+
+export interface CashFloatBalanceRes {
+  currency: string;
+  /** @format double */
+  available: number;
+  /** @format double */
+  pending: number;
+  /** @format double */
+  total: number;
+}
+
+export interface AirwallexFloatRes {
+  /** false: the gateway could not be read (the float is still right) */
+  available: boolean;
+  /** @format date-time */
+  asOf?: string | null;
+  balances: CashFloatBalanceRes[];
+}
+
+export interface CashFloatCoverRes {
+  /** @format double */
+  airwallexAvailable: number;
+  /** @format double */
+  owed: number;
+  /** @format double */
+  margin: number;
+  covers: boolean;
+}
+
+export interface CashFloatRes {
+  /** @format date-time */
+  generatedAt: string;
+  currency: string;
+  customers: CashFloatTotalsRes;
+  excluded: CashFloatTotalsRes;
+  exclusions: CashFloatExclusionRes[];
+  airwallex: AirwallexFloatRes;
+  cover?: CashFloatCoverRes | null;
+}
+
+export interface ExcludeWalletReq {
+  /** a user id or an email */
+  identifier?: string | null;
+  note?: string | null;
+}
