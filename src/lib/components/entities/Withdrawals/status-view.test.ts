@@ -955,3 +955,24 @@ describe('ARN on an old-style PayNow withdrawal that the refund reconciliation a
     expect(arnLines({ ...w, refunds: [] } as WithdrawalRes)).toEqual([]);
   });
 });
+
+describe('refused withdrawal with a settled fee lower than the legs retained fee', () => {
+  it('the fee row is the settled fee and fee + wallet add up to the amount', () => {
+    const w = card(
+      'Completed',
+      'Completed',
+      { gross: 30, fee: 1, net: 29, refund: { ...settledRefund, status: 'Failed' } } as never,
+      {
+        record: { amount: 30, method: 'Pieces', payNowNumber: null },
+        finalFee: 0.5,
+        complete: { completedAt: '2026-12-19T01:00:00Z', note: 'ok', receipt: null },
+      },
+    );
+    w.legs![0] = { ...w.legs![0], status: 'ReturnedToWallet', fee: 0, net: 29, feeRetained: 1 } as never;
+    const v = buildStatusView(w);
+    expect(v.outcome).toBe('refused');
+    const rows = v.rows.map(r => [r.label, r.money]);
+    expect(rows).toContainEqual(['withdrawals.timeline.rows.fee', 0.5]);
+    expect(v.rows.find(r => r.label === 'withdrawals.timeline.rows.backInWallet')?.money).toBe(29.5);
+  });
+});

@@ -197,7 +197,8 @@ function piecesTotals(w: WithdrawalRes): Totals {
       fee: money(finalCents),
       net: money(net),
       back: money(wallet),
-      retained: money(retained),
+      // the refused view shows this as the fee row, so it must be the settled fee too
+      retained: retained > 0 ? money(finalCents) : 0,
       // what the wallet got back must at least cover the legs that went back
       consistent: legsOf(w).length > 0 && finalCents >= 0 && wallet >= returnedLegs,
     };
