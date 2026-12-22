@@ -18,7 +18,8 @@
     import {approvalNotice, noteAction, principalInFlight, withdrawalAmbiguous} from "./live-status";
     import ApprovalNotice from "./ApprovalNotice.svelte";
     import {createEventDispatcher} from "svelte";
-    import {isPayeeNameInvalid, isPayeeNameRequired, maskPayNow, normalizePayeeName, validatePayeeName} from "./payout";
+    import {isPayeeNameInvalid, isPayeeNameRequired, normalizePayeeName, validatePayeeName} from "./payout";
+    import {readablePhone} from "./pieces/where-money";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
 
@@ -222,7 +223,7 @@
                         {#if isCardRefund(withdrawal.record)}
                             {$_('withdrawals.approve.instructionsCard', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang) } })}
                         {:else}
-                            {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}
+                            {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: readablePhone(withdrawal.record.payNowNumber) } })}
                         {/if}
                     </p>
                     {#if !payNow}
@@ -252,7 +253,7 @@
                                     <div>{$_('withdrawals.approve.feeLine', { locale: $lang, values: { fee: formatMoney(fee, $lang) } })}</div>
                                 {/if}
                                 <div class="font-bold">{$_('withdrawals.approve.netLine', { locale: $lang, values: { net: formatMoney(net, $lang) } })}</div>
-                                <div>{$_('withdrawals.approve.payNowLine', { locale: $lang, values: { payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}</div>
+                                <div>{$_('withdrawals.approve.payNowLine', { locale: $lang, values: { payNowNumber: readablePhone(withdrawal.record.payNowNumber) } })}</div>
                             {:else if feeLoadFailed}
                                 <div class="text-destructive">{$_('withdrawals.completeManual.feeUnavailable', { locale: $lang })}</div>
                                 <Button variant="outline" size="sm" class="self-start" on:click={loadFeeInfo}>
@@ -283,7 +284,7 @@
                         </div>
                         {#if net != null}
                             <p class="text-destructive font-medium text-sm">
-                                {$_('withdrawals.approve.sendsNow', { locale: $lang, values: { net: formatMoney(net, $lang), payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}
+                                {$_('withdrawals.approve.sendsNow', { locale: $lang, values: { net: formatMoney(net, $lang), payNowNumber: readablePhone(withdrawal.record.payNowNumber) } })}
                             </p>
                         {/if}
                     {/if}
