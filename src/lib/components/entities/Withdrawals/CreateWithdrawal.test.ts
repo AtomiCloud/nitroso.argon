@@ -15,6 +15,7 @@ import type { RefundablePoolRes, WithdrawalSettingsRes } from '$lib/api/core/dat
 const mocks = vi.hoisted(() => ({
   settings: null as unknown,
   pool: null as unknown,
+  poolReads: 0,
   fee: { percentage: 0, flatAmount: 0, cap: null } as unknown,
   create: null as unknown as Mock<unknown[], Promise<unknown>>,
   toastInfo: null as unknown as Mock<unknown[], void>,
@@ -42,7 +43,10 @@ vi.mock('../../../../store', async () => {
     api: readable({
       vFeeDetail: () => ok(mocks.fee),
       vWithdrawalSettingsCurrentDetail: () => ok(mocks.settings),
-      vWithdrawalRefundableDetail: () => ok(mocks.pool),
+      vWithdrawalRefundableDetail: () => {
+        mocks.poolReads++;
+        return ok(mocks.pool);
+      },
       vWithdrawalCreate: (...a: unknown[]) => mocks.create(...a),
     }),
   };
@@ -118,7 +122,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mocks.fee = { percentage: 0, flatAmount: 0, cap: null };
-  mocks.create = vi.fn((..._a: unknown[]) => ok({}));
+  mocks.poolReads = 0;
+  mocks.create = vi.fn((..._a: unknown[]) => ok({ id: 'w1' }));
   mocks.toastInfo = vi.fn((..._a: unknown[]) => undefined);
 });
 
@@ -207,6 +212,107 @@ describe('CreateWithdrawal — refundable card money available (pool > 0)', () =
     expect(requestButton().disabled).toBe(true);
     await type(payeeInput(), 'Tan Ah Kow');
     expect(requestButton().disabled).toBe(false);
+  });
+});
+
+// zinc #145: classic PayNow under FallbackOnly takes only what the cards cannot take (payNowRoom)
+describe('CreateWithdrawal — PayNow room rule (zinc #145)', () => {
+  const note = () => document.querySelector('[data-testid="paynow-room-note"]');
+  const useBtn = () => document.querySelector<HTMLButtonElement>('[data-testid="paynow-room-use"]');
+  const amountText = () => document.querySelector<HTMLElement>('[data-testid="amount-display"]')?.dataset.value ?? '';
+
+  it('card 100 + PayNow 5: 5 opens PayNow, 101 keeps it locked and says why', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5, refundRejectedByCard: 0 });
+    await type(amountInput(), '5');
+    expect(radio('PayNow').disabled).toBe(false);
+    expect(note()).toBeNull();
+    // 50: above the room, within the pool
+    await type(amountInput(), '50');
+    expect(radio('PayNow').disabled).toBe(true);
+    expect(note()?.textContent).toContain(
+      'Up to S$5.00 can go by PayNow. The rest can only go back to the card(s) you paid with.',
+    );
+    expect(radio('PayNow').textContent).toContain('Up to S$5.00 can go by PayNow');
+  });
+
+  it('the set-amount button fills the room, selects PayNow, and removes the note', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5 });
+    await type(amountInput(), '50');
+    expect(useBtn()).toBeTruthy();
+    expect(useBtn()!.textContent).toContain('Withdraw S$5.00 by PayNow');
+    useBtn()!.click();
+    await settle();
+    expect(radio('PayNow').getAttribute('aria-checked')).toBe('true');
+    expect(note()).toBeNull();
+    expect(amountText()).toBe('5.00');
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), 'Tan Ah Kow');
+    expect(requestButton().disabled).toBe(false);
+    requestButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledWith('u1', '1.0', {
+      amount: 5,
+      payNowNumber: '91234567',
+      payeeName: 'Tan Ah Kow',
+      method: 'PayNow',
+    });
+  });
+
+  it('raising the amount above the room while PayNow is selected flips back to card with the room wording', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5 });
+    await type(amountInput(), '5');
+    radio('PayNow').click();
+    await settle();
+    expect(radio('PayNow').getAttribute('aria-checked')).toBe('true');
+    await type(amountInput(), '50');
+    expect(radio('Refund to card').getAttribute('aria-checked')).toBe('true');
+    expect(mocks.toastInfo).toHaveBeenCalledWith(expect.stringContaining("PayNow can't take that amount"));
+  });
+
+  it('room 0: PayNow stays locked with a plain "card only" note and no set-amount button', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 0 });
+    await type(amountInput(), '50');
+    expect(radio('PayNow').disabled).toBe(true);
+    expect(note()?.textContent).toContain('None of this balance can go by PayNow');
+    expect(useBtn()).toBeNull();
+  });
+
+  it('money a card refused widens the ceiling', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5, refundRejectedByCard: 30 });
+    await type(amountInput(), '30');
+    expect(radio('PayNow').disabled).toBe(false);
+    expect(note()).toBeNull();
+  });
+
+  it('after a PayNow withdrawal the pool and room are read again when the sheet reopens', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5 });
+    expect(mocks.poolReads).toBe(1);
+    await type(amountInput(), '5');
+    radio('PayNow').click();
+    await settle();
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), 'Tan Ah Kow');
+    requestButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    // the room was used up: zinc now answers 0
+    mocks.pool = { pool: 100, windowDays: 90, payNowRoom: 0 };
+    component!.$set({ open: true });
+    await settle();
+    expect(mocks.poolReads).toBe(2);
+    await type(amountInput(), '5');
+    expect(radio('PayNow').disabled).toBe(true);
+  });
+
+  it('old zinc (no payNowRoom): the old rule and no room note', async () => {
+    await openDialog({ pool: 40, windowDays: 90 });
+    await type(amountInput(), '30');
+    expect(radio('PayNow').disabled).toBe(true);
+    expect(note()).toBeNull();
+    expect(radio('PayNow').textContent).toContain("Available when card refund can't cover your amount");
+    await type(amountInput(), '50');
+    expect(radio('PayNow').disabled).toBe(false);
+    expect(note()).toBeNull();
   });
 });
 

@@ -1576,6 +1576,17 @@ export interface RefundablePoolRes {
   pool: number;
   /** @format int32 */
   windowDays: number;
+  /**
+   * @format double — HAND-ADDED (zinc PR #145): money a card refused that is back in the wallet; a classic PayNow
+   * withdrawal may always take it, even under FallbackOnly. Absent on older zinc.
+   */
+  refundRejectedByCard?: number | null;
+  /**
+   * @format double — HAND-ADDED (zinc PR #145): the exact amount a CLASSIC PayNow withdrawal may take right now
+   * (FallbackOnly: only the money the cards cannot take; Enabled: usable non-promo money; Disabled: 0).
+   * Absent on older zinc, where the form keeps the old "amount above the pool" rule.
+   */
+  payNowRoom?: number | null;
 }
 
 /**

@@ -10,8 +10,10 @@ import {
   isCreatedWithdrawal,
   isParkedCardRefund,
   makeCreateWithdrawalSchema,
+  amountAboveCeiling,
   methodAvailability,
   normalizePayeeName,
+  payNowCeiling,
   validateLegalName,
   methodSubmittable,
   reconcileMethod,
@@ -240,6 +242,118 @@ describe('methodAvailability', () => {
     it('treats an unknown mode as FallbackOnly (conservative default)', () => {
       expect(methodAvailability({ ...on, payNowMode: 'SomethingNew' }, 100, 50).payNow).toBe('locked');
       expect(methodAvailability({ ...on, payNowMode: 'SomethingNew' }, 100, 200).payNow).toBe('selectable');
+    });
+  });
+
+  // zinc #145: the server sends the exact room a classic PayNow may take (payNowRoom) and the money a card refused
+  describe('payNow — FallbackOnly with the room rule (zinc #145)', () => {
+    const s = { ...on, payNowMode: 'FallbackOnly' };
+
+    it('old zinc (no room field): keeps the old rule exactly — unlocked only above the pool', () => {
+      for (const room of [
+        undefined,
+        null,
+        {},
+        { payNowRoom: null },
+        { payNowRoom: undefined, refundRejectedByCard: 50 },
+      ]) {
+        expect(methodAvailability(s, 100, 5, room).payNow).toBe('locked');
+        expect(methodAvailability(s, 100, 100, room).payNow).toBe('locked');
+        expect(methodAvailability(s, 100, 101, room).payNow).toBe('selectable');
+        expect(methodAvailability(s, 0, 1, room).payNow).toBe('selectable');
+      }
+    });
+
+    it('room 0: PayNow never opens, whatever the amount or pool (even an empty pool)', () => {
+      for (const pool of [0, 100, null]) {
+        expect(methodAvailability(s, pool, 5, { payNowRoom: 0 }).payNow).toBe('locked');
+        expect(methodAvailability(s, pool, 500, { payNowRoom: 0 }).payNow).toBe('locked');
+        expect(methodAvailability(s, pool, 0, { payNowRoom: 0 }).payNow).toBe('locked');
+      }
+    });
+
+    it('card 100 + PayNow 5 (room 5 < pool 100): opens for 5, stays locked for 101 (the H2 hole)', () => {
+      const room = { payNowRoom: 5 };
+      expect(methodAvailability(s, 100, 5, room).payNow).toBe('selectable');
+      expect(methodAvailability(s, 100, 0.01, room).payNow).toBe('selectable');
+      expect(methodAvailability(s, 100, 5.01, room).payNow).toBe('locked');
+      expect(methodAvailability(s, 100, 101, room).payNow).toBe('locked');
+    });
+
+    it('room >= amount: opens, including at the exact boundary and when the room is above the pool', () => {
+      expect(methodAvailability(s, 20, 50, { payNowRoom: 80 }).payNow).toBe('selectable');
+      expect(methodAvailability(s, 20, 80, { payNowRoom: 80 }).payNow).toBe('selectable');
+      expect(methodAvailability(s, 20, 80.01, { payNowRoom: 80 }).payNow).toBe('locked');
+    });
+
+    it('money a card refused: the ceiling is the larger of room and refused', () => {
+      const room = { payNowRoom: 5, refundRejectedByCard: 30 };
+      expect(methodAvailability(s, 100, 30, room).payNow).toBe('selectable');
+      expect(methodAvailability(s, 100, 30.01, room).payNow).toBe('locked');
+      // a smaller refused amount does not shrink the room
+      expect(methodAvailability(s, 100, 5, { payNowRoom: 5, refundRejectedByCard: 2 }).payNow).toBe('selectable');
+      // room 0 but a refused card refund: PayNow opens up to the refused amount
+      expect(methodAvailability(s, 100, 30, { payNowRoom: 0, refundRejectedByCard: 30 }).payNow).toBe('selectable');
+    });
+
+    it('no amount typed yet: stays locked while card money exists, opens by default when none is refundable', () => {
+      expect(methodAvailability(s, 100, 0, { payNowRoom: 5 }).payNow).toBe('locked');
+      expect(methodAvailability(s, 100, NaN, { payNowRoom: 5 }).payNow).toBe('locked');
+      expect(methodAvailability(s, 0, 0, { payNowRoom: 40 }).payNow).toBe('selectable');
+      // ... but an amount above the room still locks it, even with an empty pool
+      expect(methodAvailability(s, 0, 41, { payNowRoom: 40 }).payNow).toBe('locked');
+    });
+
+    it('the card option is unchanged by the room (selectable, greyed only when the pool is empty and PayNow is open)', () => {
+      expect(methodAvailability(s, 100, 5, { payNowRoom: 5 }).card).toBe('selectable');
+      expect(methodAvailability(s, 100, 50, { payNowRoom: 5 }).card).toBe('selectable');
+      expect(methodAvailability(s, 0, 0, { payNowRoom: 40 }).card).toBe('empty');
+      expect(methodAvailability(s, 0, 0, { payNowRoom: 0 }).card).toBe('selectable');
+    });
+
+    it('treats an unknown mode like FallbackOnly', () => {
+      const u = { ...on, payNowMode: 'SomethingNew' };
+      expect(methodAvailability(u, 100, 5, { payNowRoom: 5 }).payNow).toBe('selectable');
+      expect(methodAvailability(u, 100, 101, { payNowRoom: 5 }).payNow).toBe('locked');
+    });
+
+    it('mode Enabled stays always selectable and Disabled hidden, whatever the room says', () => {
+      expect(methodAvailability({ ...on, payNowMode: 'Enabled' }, 100, 500, { payNowRoom: 0 }).payNow).toBe(
+        'selectable',
+      );
+      expect(methodAvailability({ ...on, payNowMode: 'Enabled' }, 100, 5, { payNowRoom: 80 }).payNow).toBe(
+        'selectable',
+      );
+      expect(methodAvailability({ ...on, payNowMode: 'Disabled' }, 100, 5, { payNowRoom: 80 }).payNow).toBe('hidden');
+    });
+  });
+
+  describe('payNowCeiling / amountAboveCeiling', () => {
+    const fb = { payNowMode: 'FallbackOnly' };
+
+    it('is null when the room rule does not apply (old zinc, Enabled, Disabled)', () => {
+      expect(payNowCeiling(fb, null)).toBeNull();
+      expect(payNowCeiling(fb, {})).toBeNull();
+      expect(payNowCeiling(fb, { refundRejectedByCard: 9 })).toBeNull();
+      expect(payNowCeiling({ payNowMode: 'Enabled' }, { payNowRoom: 5 })).toBeNull();
+      expect(payNowCeiling({ payNowMode: 'Disabled' }, { payNowRoom: 5 })).toBeNull();
+    });
+
+    it('is max(room, refused), floored to the cent, never negative', () => {
+      expect(payNowCeiling(fb, { payNowRoom: 5 })).toBe(5);
+      expect(payNowCeiling(fb, { payNowRoom: 5, refundRejectedByCard: 30.5 })).toBe(30.5);
+      expect(payNowCeiling(fb, { payNowRoom: 5.019 })).toBe(5.01);
+      expect(payNowCeiling(fb, { payNowRoom: -3 })).toBe(0);
+      expect(payNowCeiling(fb, { payNowRoom: 0 })).toBe(0);
+    });
+
+    it('amountAboveCeiling is false without a ceiling or a valid amount, true only strictly above', () => {
+      expect(amountAboveCeiling(null, 500)).toBe(false);
+      expect(amountAboveCeiling(5, 0)).toBe(false);
+      expect(amountAboveCeiling(5, NaN)).toBe(false);
+      expect(amountAboveCeiling(5, 5)).toBe(false);
+      expect(amountAboveCeiling(5, 5.01)).toBe(true);
+      expect(amountAboveCeiling(0, 0.01)).toBe(true);
     });
   });
 
