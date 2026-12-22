@@ -38,15 +38,26 @@ export const serviceStatus = writable<ServiceStatus>({ ...OPEN });
 export const DEPOSITS_DISABLED = 'deposits_disabled';
 export const BOOKINGS_DISABLED = 'bookings_disabled';
 
+// bumped whenever a screen learns a switch state first-hand (a refusal, a limits read): a status read that
+// STARTED before that must not overwrite it with an older answer
+const gen = { depositsEnabled: 0, newBookingsEnabled: 0 };
+
 /** Take a deposit-limits answer into the shared status (TopUpSheet reads the same endpoint). */
 export function applyLimits(limits: Pick<PaymentLimitsRes, 'depositsEnabled'> | null | undefined): void {
+  gen.depositsEnabled++;
   serviceStatus.update(s => ({ ...s, depositsEnabled: depositsEnabledOf(limits) }));
 }
 
 /** A create answered `deposits_disabled` / `bookings_disabled`: the status was stale, close it now. */
 export function applyRefusal(code: string | null | undefined): void {
-  if (code === DEPOSITS_DISABLED) serviceStatus.update(s => ({ ...s, depositsEnabled: false }));
-  if (code === BOOKINGS_DISABLED) serviceStatus.update(s => ({ ...s, newBookingsEnabled: false }));
+  if (code === DEPOSITS_DISABLED) {
+    gen.depositsEnabled++;
+    serviceStatus.update(s => ({ ...s, depositsEnabled: false }));
+  }
+  if (code === BOOKINGS_DISABLED) {
+    gen.newBookingsEnabled++;
+    serviceStatus.update(s => ({ ...s, newBookingsEnabled: false }));
+  }
 }
 
 const TTL_MS = 60_000;
@@ -71,15 +82,23 @@ export function refreshServiceStatus(
   if (inFlight) return inFlight;
   if (fetchedAt !== 0 && now() - fetchedAt < TTL_MS) return Promise.resolve(get(serviceStatus));
   inFlight = (async () => {
+    const started = { ...gen };
     const [limits, availability] = await Promise.all([
       toResult(() => api.vPaymentLimitsList('1.0'), 'limits').match({ ok: l => l, err: () => undefined }),
       toResult(() => api.vBookingAvailabilityList('1.0'), 'availability').match({ ok: a => a, err: () => undefined }),
     ]);
-    const next = get(serviceStatus);
+    const current = get(serviceStatus);
+    // a failed read (undefined) keeps what we knew; a field a screen learned first-hand since this
+    // read started (a refusal, a limits read) also wins over this older answer; otherwise the answer decides
     const status: ServiceStatus = {
-      // a failed read (undefined) keeps what we knew; a real answer decides
-      depositsEnabled: limits === undefined ? next.depositsEnabled : depositsEnabledOf(limits),
-      newBookingsEnabled: availability === undefined ? next.newBookingsEnabled : newBookingsEnabledOf(availability),
+      depositsEnabled:
+        limits === undefined || gen.depositsEnabled !== started.depositsEnabled
+          ? current.depositsEnabled
+          : depositsEnabledOf(limits),
+      newBookingsEnabled:
+        availability === undefined || gen.newBookingsEnabled !== started.newBookingsEnabled
+          ? current.newBookingsEnabled
+          : newBookingsEnabledOf(availability),
     };
     serviceStatus.set(status);
     fetchedAt = now();
