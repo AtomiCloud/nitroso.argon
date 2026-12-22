@@ -107,3 +107,32 @@ describe('CreateWithdrawalEntry (feature flag)', () => {
     expect(document.querySelector('input[placeholder="8-digit PayNow mobile number"]')).toBeNull();
   });
 });
+
+describe('CreateWithdrawalEntry (zinc #133 classic fallback)', () => {
+  it('409 pieces_unavailable with legacyWithdrawal → the classic dialog, no scary message', async () => {
+    mocks.sources = fn(() =>
+      Promise.reject({ status: 409, error: problemBody('pieces_unavailable', { legacyWithdrawal: true }) }),
+    );
+    await mountAndOpen();
+    expect(document.querySelector('input[placeholder="8-digit PayNow mobile number"]')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('contact support');
+  });
+
+  it('409 pieces_unavailable without the flag keeps today’s message and no classic form', async () => {
+    mocks.sources = fn(() => Promise.reject({ status: 409, error: problemBody('pieces_unavailable') }));
+    c = new Entry({ target: document.body, props: { userId: 'u1', wallet: { usable: 100 } as never } });
+    await settle();
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain('contact support');
+    expect(document.querySelector('input[placeholder="8-digit PayNow mobile number"]')).toBeNull();
+  });
+
+  it('a non-409 error (503) with legacyWithdrawal in the body never opens the classic form', async () => {
+    mocks.sources = fn(() =>
+      Promise.reject({ status: 503, error: problemBody('pieces_unavailable', { legacyWithdrawal: true }) }),
+    );
+    c = new Entry({ target: document.body, props: { userId: 'u1', wallet: { usable: 100 } as never } });
+    await settle();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('input[placeholder="8-digit PayNow mobile number"]')).toBeNull();
+  });
+});

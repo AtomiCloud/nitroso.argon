@@ -4,6 +4,7 @@
      * pieces flow is live (GET /Withdrawal/sources, contract v2.0):
      *  - 400 pieces_not_enabled or 404 (endpoint not deployed yet) → the
      *    EXISTING withdraw form, untouched, so this can ship before the flag;
+     *  - 409 pieces_unavailable with data.legacyWithdrawal (zinc #133) → the same classic form;
      *  - success → the single-source screen (one row per card + PayNow);
      *  - anything else (5xx, network, 401) → an error with Retry. Never the
      *    legacy form: zinc rejects it with withdrawal_flow_upgraded once pieces
@@ -22,7 +23,7 @@
     import BottomSheet from "$lib/components/core/BottomSheet.svelte";
     import {createLock, syncCreateLock} from "./pieces/create-lock";
     import {callPieces} from "./pieces/call";
-    import {problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
+    import {isLegacyWithdrawalFallback, problemI18nKey, shouldUseLegacyForm, type ProblemLike} from "./pieces/problem";
     import {parseSources} from "./pieces/sources";
 
     export let userId: string;
@@ -52,7 +53,7 @@
             }
             return;
         }
-        if (shouldUseLegacyForm(r.problem)) {
+        if (shouldUseLegacyForm(r.problem) || isLegacyWithdrawalFallback(r.problem)) {
             mode = "legacy";
             return;
         }
@@ -93,7 +94,7 @@
 {:else if mode === "legacy"}
     <CreateWithdrawal {userId} {wallet} bind:open {showTrigger}/>
 {:else if mode === "pieces" && initial}
-    <CreateSourceWithdrawal {initial} owner={userId} bind:open {showTrigger}/>
+    <CreateSourceWithdrawal {initial} owner={userId} bind:open {showTrigger} on:legacy={() => (mode = "legacy")}/>
 {:else if mode === "error" && showTrigger}
     <div class="flex flex-col gap-2 w-full max-w-80" role="alert">
         <p class="text-sm text-destructive">{$_(problemI18nKey(failure) ?? 'withdrawals.pieces.loadFailed', {locale: $lang})}</p>
