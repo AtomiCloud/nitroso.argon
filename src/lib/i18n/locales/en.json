@@ -2590,6 +2590,39 @@
       "payNowPreparing": "Your PayNow transfer is being prepared.",
       "payNowApproval": "PayNow is waiting for approval before it can be sent.",
       "payNowPreparingTitle": "Preparing your PayNow transfer"
+    },
+    "listCard": {
+      "customer": "Customer",
+      "userId": "User ID",
+      "copyUserId": "Copy user ID",
+      "copied": "User ID copied",
+      "wallet": "Wallet",
+      "amount": "Amount",
+      "fee": "Fee",
+      "net": "Customer gets",
+      "feeAtApproval": "Fee is set when approved",
+      "flowPieces": "Pieces",
+      "flowClassic": "Classic",
+      "created": "Created",
+      "ago": {
+        "justNow": "just now",
+        "minutes": "{count, plural, one {# min ago} other {# min ago}}",
+        "hours": "{count, plural, one {# h ago} other {# h ago}}",
+        "days": "{count, plural, one {# day ago} other {# days ago}}"
+      },
+      "legs": "Where the money goes",
+      "payNowTo": "PayNow to {name}",
+      "payNowNoPayee": "PayNow (payee not given yet)",
+      "phoneEnding": "phone {phone}",
+      "cardRefund": "Card refund",
+      "notCard": "Not a card payment",
+      "refundStatus": "Refund {status}",
+      "noLegs": "No legs yet",
+      "windowCloses": "Card window closes {date} ({days, plural, =0 {today} one {# day} other {# days}})",
+      "windowClosed": "Card window closed {date}",
+      "loadFailed": "Could not load the details of this withdrawal",
+      "retry": "Retry",
+      "loading": "Loading details"
     }
   },
   "status": {

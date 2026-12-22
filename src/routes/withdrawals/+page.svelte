@@ -11,6 +11,9 @@
     import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
     import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
     import {LucideLoader} from "lucide-svelte";
+    import WithdrawalListSummary from "$lib/components/entities/Withdrawals/WithdrawalListSummary.svelte";
+    import {createDetailCache, loadListDetail, principalVersion, type ListDetail} from "$lib/components/entities/Withdrawals/list-detail";
+    import {sortPendingFirst} from "$lib/components/entities/Withdrawals/list-card";
     import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
@@ -147,10 +150,28 @@
         else toast.error($_('withdrawals.approve.refreshFailed', { locale: $lang }));
     }
     let mounted = false;
+    // the minute clock behind "3 h ago" and the card-window days
+    let now = new Date();
     onMount(() => {
         mounted = true;
-        return () => pollBatch.stop();
+        const tick = setInterval(() => (now = new Date()), 60_000);
+        return () => {
+            clearInterval(tick);
+            pollBatch.stop();
+            detailCache.stop();
+        };
     });
+
+    // ADMIN cards: the list endpoint returns only the principal, so each row on the page being looked at reads its
+    // detail (customer, wallet, legs, refunds): 4 at a time, cached by id, read again when the row changes.
+    const detailCache = createDetailCache<ListDetail>({
+        load: id => loadListDetail({
+            detail: rid => $api.vWithdrawalDetail2(rid, "1.0", undefined, {cache: 'no-store'}),
+            refundable: uid => $api.vWithdrawalRefundableDetail(uid, "1.0", {cache: 'no-store'}),
+            preview: rid => $api.vAdminWithdrawalCardRefundPreview(rid, "1.0", {cache: 'no-store'}),
+        }, id),
+    });
+    const detailEntries = detailCache.entries;
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -330,6 +351,7 @@
     // GuardRoleIgnoreCaseAsync because Descope role casing is not guaranteed.
     // An exact match here would hide the button from an owner the API would
     // happily serve.
+    $: isAdmin = session?.roles?.includes("admin") ?? false;
     $: isOwner = session?.roles?.some((r: string) => r.toLowerCase() === "owner") ?? false;
 
     // Filters for the CSV export, read off the URL rather than the live input
@@ -343,8 +365,11 @@
     $: exportFilters = withdrawalFiltersFromUrl($page.url);
 
     // the rows on the page being looked at (same filter + slice as the list below)
-    $: filteredRows = rows.filter(w => withdrawalMatchesSearch(w, searchTerm));
+    // admins work through the queue: Pending first, oldest first
+    $: sortedRows = isAdmin ? sortPendingFirst(rows) : rows;
+    $: filteredRows = sortedRows.filter(w => withdrawalMatchesSearch(w, searchTerm));
     $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
+    $: if (mounted && isAdmin) detailCache.sync(visibleRows.map(w => ({id: w.id, version: principalVersion(w)})));
     $: if (mounted) pollBatch.sync(visibleRows.filter(w => principalInFlight(w)).map(w => ({id: w.id, value: w})));
 
 </script>
@@ -440,7 +465,7 @@
         {#if !loaded}
             <Loader/>
         {:else}
-            {@const ws = rows}
+            {@const ws = sortedRows}
             <!-- Apply client-side search, then slice the visible page.
                  Pagination is 20/page — matches the bookings list convention. -->
             {@const filtered = ws.filter(w => withdrawalMatchesSearch(w, searchTerm))}
@@ -469,7 +494,7 @@
                                     {/if}
                                 </Card.Title>
                                 <div class="flex justify-between py-2">
-                                    <Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
+                                    {#if isAdmin}<span></span>{:else}<Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>{/if}
                                     <Badge class="{WITHDRAWAL_STATUS_BADGE[w.status.status ?? ''].color}">{$_(`withdrawals.status.${w.status.status ?? ''}`, { locale: $lang })}</Badge>
                                 </div>
                                 {#if w.payout}
@@ -481,6 +506,11 @@
 
                             </Card.Header>
                             <Card.Content>
+                                {#if isAdmin}
+                                    <div class="mb-4">
+                                        <WithdrawalListSummary {w} entry={$detailEntries[w.id]} {now} onRetry={() => detailCache.retry(w.id, principalVersion(w))}/>
+                                    </div>
+                                {/if}
 
                                 <div class="flex flex-wrap justify-between gap-4">
                                     <div class="flex flex-1 flex-wrap gap-4">
