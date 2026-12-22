@@ -2590,6 +2590,39 @@
       "payNowPreparing": "正在准备您的 PayNow 转账。",
       "payNowApproval": "PayNow 转账正在等待批准，批准后才能发送。",
       "payNowPreparingTitle": "正在准备 PayNow 转账"
+    },
+    "listCard": {
+      "customer": "客户",
+      "userId": "用户 ID",
+      "copyUserId": "复制用户 ID",
+      "copied": "已复制用户 ID",
+      "wallet": "钱包",
+      "amount": "金额",
+      "fee": "手续费",
+      "net": "客户实收",
+      "feeAtApproval": "手续费在批准时确定",
+      "flowPieces": "分块",
+      "flowClassic": "经典",
+      "created": "创建于",
+      "ago": {
+        "justNow": "刚刚",
+        "minutes": "{count} 分钟前",
+        "hours": "{count} 小时前",
+        "days": "{count} 天前"
+      },
+      "legs": "资金去向",
+      "payNowTo": "PayNow 转给 {name}",
+      "payNowNoPayee": "PayNow（尚未提供收款人）",
+      "phoneEnding": "手机 {phone}",
+      "cardRefund": "退回银行卡",
+      "notCard": "非银行卡付款",
+      "refundStatus": "退款 {status}",
+      "noLegs": "暂无分段",
+      "windowCloses": "退卡期限 {date} 截止（{days, plural, =0 {今天} other {# 天}}）",
+      "windowClosed": "退卡期限已于 {date} 截止",
+      "loadFailed": "无法加载此提款的详情",
+      "retry": "重试",
+      "loading": "正在加载详情"
     }
   },
   "status": {
