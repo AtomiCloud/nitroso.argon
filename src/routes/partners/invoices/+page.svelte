@@ -84,6 +84,7 @@
         type PreviewInvoiceReq,
         type SettingsForm,
     } from "./invoices";
+    import { regressedTopupGap } from "./known-gaps";
     import {
         getInputs,
         getKtmbFareHistory,
@@ -274,6 +275,9 @@
     $: rate = inputs == null ? 0 : fxRate(inputs.topups);
     $: totalTickets = (inputs?.routes ?? []).reduce((a, r) => a + r.tickets, 0);
     $: totalRevenue = (inputs?.routes ?? []).reduce((a, r) => a + r.revenue, 0);
+    // The months whose gathered gross deposits are known to be low, and by how
+    // much. A frozen record kept in ./known-gaps.ts, never computed here.
+    $: depositGap = regressedTopupGap(monthParam(month));
 
     function request(): PreviewInvoiceReq | null {
         if (inputs == null || terms == null) return null;
@@ -733,6 +737,29 @@
                             <div class="text-lg font-medium">{terms == null ? '—' : formatMoney(terms.infrastructure, $lang)}</div>
                         </div>
                     </div>
+
+                    {#if depositGap != null}
+                        <!-- Spelled out rather than folded into the figure: the
+                             number above is what zinc gathered and it stays as
+                             gathered, so the reader has to be told what it
+                             misses and that fees and KTMB top-ups are fine. -->
+                        <p
+                            class="mx-2 mb-4 rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
+                            {$_('invoices.gathered.depositsGap', {
+                                locale: $lang,
+                                values: {
+                                    amount: formatMoney(depositGap.sgd, $lang),
+                                    count: depositGap.topups,
+                                    // The fee-rate sentence exists only where the
+                                    // rate was measured. It is one translated
+                                    // sentence with a switch inside, so each
+                                    // language keeps its own spacing before it.
+                                    rate: depositGap.feeRateHighPct == null ? 'none' : 'high',
+                                    pct: formatNumber(depositGap.feeRateHighPct ?? 0, $lang),
+                                },
+                            })}
+                        </p>
+                    {/if}
 
                     <div class="overflow-x-auto">
                         <Table.Root>
