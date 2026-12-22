@@ -113,6 +113,9 @@ import type {
   RoleMemberRes,
   AdminAuditEventRes,
   AdminAuditPageRes,
+  CashFloatRes,
+  CashFloatExclusionRes,
+  ExcludeWalletReq,
   GrantRoleReq,
 } from './data-contracts';
 import { ContentType, HttpClient, type RequestParams } from './http-client';
@@ -3237,6 +3240,56 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       path: `/api/v${version}/admin/audit`,
       method: 'GET',
       query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc cash float) — owner-only cash float overview.
+   *
+   * @tags CashFloat
+   * @name VAdminCashFloatList
+   * @request GET:/api/v{version}/admin/cash-float
+   * @secure
+   */
+  vAdminCashFloatList = (version: string, params: RequestParams = {}) =>
+    this.request<CashFloatRes, any>({
+      path: `/api/v${version}/admin/cash-float`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc cash float) — leave a wallet (user id or email) out of the float. Owner only.
+   *
+   * @tags CashFloat
+   * @name VAdminCashFloatExclusionsCreate
+   * @request POST:/api/v{version}/admin/cash-float/exclusions
+   * @secure
+   */
+  vAdminCashFloatExclusionsCreate = (version: string, data: ExcludeWalletReq, params: RequestParams = {}) =>
+    this.request<CashFloatExclusionRes, any>({
+      path: `/api/v${version}/admin/cash-float/exclusions`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc cash float) — put a wallet back into the float. Owner only.
+   *
+   * @tags CashFloat
+   * @name VAdminCashFloatExclusionsDelete
+   * @request DELETE:/api/v{version}/admin/cash-float/exclusions/{userId}
+   * @secure
+   */
+  vAdminCashFloatExclusionsDelete = (userId: string, version: string, params: RequestParams = {}) =>
+    this.request<CashFloatExclusionRes, any>({
+      path: `/api/v${version}/admin/cash-float/exclusions/${encodeURIComponent(userId)}`,
+      method: 'DELETE',
       secure: true,
       format: 'json',
       ...params,

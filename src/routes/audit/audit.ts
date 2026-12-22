@@ -6,7 +6,7 @@ import { parseDate } from '@internationalized/date';
 import { validTimeZone } from '$lib/time/viewer-zone';
 import type { AdminAuditEventRes } from '$lib/api/core/data-contracts';
 
-export const GROUPS = ['wallet', 'withdrawals', 'fees', 'bookings', 'pricing', 'roles'] as const;
+export const GROUPS = ['wallet', 'withdrawals', 'fees', 'bookings', 'pricing', 'roles', 'cashFloat'] as const;
 export type AuditGroup = (typeof GROUPS)[number];
 
 // every event type zinc writes today (Domain/Audit/AdminAudit.cs) → its filter group
@@ -69,6 +69,9 @@ const TYPE_GROUP: Record<string, AuditGroup> = {
 
   'role.grant': 'roles',
   'role.revoke': 'roles',
+
+  'cash_float.exclude': 'cashFloat',
+  'cash_float.include': 'cashFloat',
 };
 
 export const KNOWN_TYPES: string[] = Object.keys(TYPE_GROUP);
