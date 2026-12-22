@@ -79,7 +79,7 @@
                         </div>
                         {#if d?.topUpAt}
                             <div class="text-xs text-muted-foreground" data-testid="approve-sent-topup">
-                                {$_('withdrawals.admin.topUp', {locale: $lang})}
+                                {l.rail === 'Card' ? $_('withdrawals.admin.topUp', {locale: $lang}) : $_('withdrawals.pieces.source.PayNow', {locale: $lang})}
                                 <EventTime value={d.topUpAt} reserve={formatEventDate(d.topUpAt, $lang, null)}>{formatEventDate(d.topUpAt, $lang, $viewerTz)}</EventTime>
                             </div>
                         {/if}
