@@ -2364,7 +2364,9 @@
         "refund_outcome_unknown": "Airwallex 没有列出此请求的退款，所以我们无法确定它是否存在。系统会继续监视。请查看 Airwallex 后台；只有店主可以在没有答案的情况下处理这一部分。",
         "override_key_mismatch": "您输入的请求编号与未知的退款不一致。请重新加载后再输入。",
         "override_reason_required": "请写下您在 Airwallex 查看了什么（至少 10 个字符）。",
-        "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。"
+        "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。",
+        "deposits_disabled": "充值已关闭。您仍然可以提取您的余额。",
+        "bookings_disabled": "新预订已关闭。您仍然可以查看和取消现有预订，并提取您的余额。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -3772,5 +3774,13 @@
     "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。",
     "walletsMoney": "{count} 个钱包有资金",
     "staleError": "无法刷新。下方数字来自上一次成功加载。"
+  },
+  "serviceClosed": {
+    "depositsTitle": "充值已关闭",
+    "depositsBody": "您不能再向钱包充值。您仍然可以提取您的余额。",
+    "bookingsTitle": "新预订已关闭",
+    "bookingsBody": "您不能再创建新的预订。您仍然可以查看和取消现有预订，并提取您的余额。",
+    "viewWallet": "前往我的钱包",
+    "viewBookings": "查看我的预订"
   }
 }

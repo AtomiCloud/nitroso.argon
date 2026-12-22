@@ -4,6 +4,7 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import {api} from "../../../../store";
+    import {serviceStatus} from "$lib/api/service-status";
     import {loadDepositFailure, unknownFailure} from "$lib/api/deposit-failure";
     import mascot from "$lib/assets/wallet-mascot-160.png";
 
@@ -51,7 +52,7 @@
         <p class="mt-2 text-sm leading-relaxed text-muted-foreground" data-testid="failure-next">{$_(`wallets.deposit.failed.next.${displayReason}`, { locale: $lang })}</p>
     </div>
     <div class="mt-7 grid gap-3">
-        {#if verified}
+        {#if verified && $serviceStatus.depositsEnabled}
         <a href="/wallets/deposit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#f5b324] px-4 py-3 text-center font-semibold text-[#0f172a] hover:bg-[#e8a71d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f5b324]">
             {$_('wallets.deposit.failed.tryAgain', { locale: $lang })}<ArrowRight class="h-4 w-4 shrink-0" aria-hidden="true"/>
         </a>

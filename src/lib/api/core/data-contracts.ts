@@ -1156,6 +1156,20 @@ export interface PaymentLimitsRes {
   /** Hosted checkout minimum for PayNow; older zinc omits it. */
   minDepositAmountPayNow?: number | null;
   currency: string;
+  /**
+   * Payment:DepositsEnabled (wind-down kill switch). false = new top-ups are refused with 409
+   * `deposits_disabled`. Older zinc omits it: treat a missing field as enabled.
+   */
+  depositsEnabled?: boolean | null;
+}
+
+/**
+ * HAND-ADDED (zinc wind-down kill switches) pending swagger regeneration —
+ * GET Booking/availability: whether customers can start new bookings.
+ */
+export interface BookingAvailabilityRes {
+  /** Booking:NewBookingsEnabled. false = purchase is refused with 409 `bookings_disabled`. */
+  newBookingsEnabled?: boolean | null;
 }
 
 export interface PaymentPrincipalRes {
