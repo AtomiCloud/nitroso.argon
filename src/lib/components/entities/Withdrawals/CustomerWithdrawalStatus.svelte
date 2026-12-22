@@ -260,6 +260,15 @@
             <PayoutReceiptLink {url} large
                                label={view.receipts.length > 1 ? $_('withdrawals.timeline.receiptNumbered', {locale: $lang, values: {n: i + 1}}) : null}/>
         {/each}
+        {#each view.handPaid as h (h.id)}
+            <!-- the team paid this part by hand: the receipt they uploaded, on the page -->
+            <div class="flex flex-col gap-2 rounded-2xl border border-border p-4" data-testid="hand-paid-receipt">
+                <p class="text-sm font-semibold text-foreground">{$_('withdrawals.payByHand.customer.title', {locale: $lang})}</p>
+                <a href={h.url} target="_blank" rel="noopener noreferrer">
+                    <img src={h.url} alt={$_('withdrawals.payByHand.customer.alt', {locale: $lang})} class="w-full rounded-lg border border-border" loading="lazy">
+                </a>
+            </div>
+        {/each}
         {#if view.receiptPending}
             <Button variant="outline" disabled class="h-14 w-full gap-2 rounded-2xl text-base font-semibold" data-testid="receipt-pending">
                 {$_('withdrawals.timeline.receiptPending', {locale: $lang})}

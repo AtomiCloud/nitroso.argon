@@ -21,6 +21,8 @@
     import AdminLegRow from "./AdminLegRow.svelte";
     import AdminActivity from "./AdminActivity.svelte";
     import LegActions from "./LegActions.svelte";
+    import PayByHandDialog from "./PayByHandDialog.svelte";
+    import {showOnLeg} from "./pay-by-hand";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
     import {CARD_REFUND_RETURN_STUCK, isReturningToWallet, lateSettlementOpenLegs, legsOf, legsSignature, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
@@ -132,6 +134,11 @@
                     {#each legList as leg (leg.id)}
                         <AdminLegRow {withdrawal} {leg}>
                             <LegActions {withdrawal} {leg} on:updated={(e) => (withdrawal = e.detail)}/>
+                            {#if showOnLeg(withdrawal, leg, new Date())}
+                                <div class="border-t pt-2" data-testid="leg-pay-by-hand-{leg.id}">
+                                    <PayByHandDialog {withdrawal} onlyLegId={leg.id} compact on:updated={(e) => (withdrawal = e.detail)}/>
+                                </div>
+                            {/if}
                         </AdminLegRow>
                     {/each}
                 </Card.Content>

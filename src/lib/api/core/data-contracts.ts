@@ -1925,6 +1925,10 @@ export interface WithdrawalLegRes {
   topUpAt?: string | null;
   /** zinc #125, card legs: short reference of the ONE payment this leg refunds */
   paymentRef?: string | null;
+  /** pay by hand: how an admin paid this leg outside Airwallex ("paynow" | "bank" | "card_manual_refund"); null otherwise */
+  handPaidVia?: string | null;
+  /** pay by hand, admin callers only: the id of the admin who paid it (completedAt says when) */
+  handPaidBy?: string | null;
 }
 
 /** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */

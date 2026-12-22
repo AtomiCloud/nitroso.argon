@@ -2216,7 +2216,29 @@
         "pieces_required": "Pengeluaran ini belum dapat diproses kerana rekod pembayaran dompet belum sedia. Sila hubungi sokongan.",
         "leg_required": "Tindakan ini memerlukan satu bahagian pengeluaran. Muat semula dan cuba lagi.",
         "paynow_requires_admin": "Hanya admin boleh meluluskan pengeluaran PayNow.",
-        "payee_name_required": "Masukkan nama penuh yang didaftarkan pada akaun PayNow anda."
+        "payee_name_required": "Masukkan nama penuh yang didaftarkan pada akaun PayNow anda.",
+        "paid_via_invalid": "Cara bayaran itu tidak dibenarkan untuk bahagian ini.",
+        "hand_pay_note_too_long": "Nota terlalu panjang (maksimum 500 aksara).",
+        "receipt_required": "Muat naik resit dahulu.",
+        "leg_not_found": "Bahagian ini tidak ditemui. Muat semula halaman.",
+        "card_cash_out_owner_only": "Hanya pemilik boleh membayar wang kad sebagai tunai PayNow atau bank. Pulangkan ke kad yang sama.",
+        "card_cash_out_ack_required": "Tandakan kotak untuk mengesahkan anda membayar wang kad sebagai tunai.",
+        "card_cash_out_note_required": "Tulis sebab membayar wang kad sebagai tunai (sekurang-kurangnya 10 aksara).",
+        "refund_id_required": "Masukkan id bayaran balik Airwallex bagi bayaran balik kad yang anda buat.",
+        "refund_not_found": "Airwallex tidak mengenali id bayaran balik itu. Semak dan cuba lagi.",
+        "refund_mismatch": "Bayaran balik itu bukan untuk pembayaran kad ini, atau jumlahnya bukan jumlah bahagian ini.",
+        "refund_failed": "Bayaran balik itu gagal atau dibatalkan di Airwallex. Ia tidak boleh dikira sebagai dibayar.",
+        "refund_unverified": "Tidak dapat menyemak bayaran balik dengan Airwallex sekarang. Tiada apa diubah. Cuba lagi.",
+        "refund_already_linked": "Id bayaran balik itu sudah digunakan pada bahagian lain.",
+        "leg_not_pending": "Bahagian ini tidak lagi menunggu. Ia sudah dibayar, atau Lulus telah mengambilnya. Muat semula halaman.",
+        "withdrawal_not_pending": "Pengeluaran ini tidak lagi menunggu bayaran.",
+        "approve_started": "Lulus sudah mula membayar pengeluaran ini. Tunggu ia selesai, kemudian gunakan ini pada bahagian yang gagal atau tersekat.",
+        "airwallex_already_paid": "Airwallex sudah membayar bahagian ini. Tiada apa perlu dibuat secara manual.",
+        "airwallex_in_flight": "Bayaran ini masih bergerak di Airwallex. Batalkannya di papan pemuka Airwallex dahulu, kemudian cuba lagi.",
+        "airwallex_unconfirmed": "Airwallex belum mengesahkan apa berlaku pada bayaran ini. Semak papan pemuka Airwallex dahulu.",
+        "leg_unverified": "Tidak dapat menyemak bayaran ini dengan Airwallex sekarang. Tiada apa diubah. Cuba lagi.",
+        "leg_changed": "Bahagian ini berubah semasa anda bekerja. Muat semula halaman dan semak semula.",
+        "leg_not_payable": "Bahagian ini tidak boleh dibayar secara manual. Pihak kewangan perlu menyemaknya."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2274,7 +2296,8 @@
         "SwitchedToPayNow": "Ditukar ke PayNow",
         "Cancelled": "Dibatalkan",
         "Skipped": "Tidak diperlukan",
-        "ReturnedToWallet": "Dikembalikan ke dompet"
+        "ReturnedToWallet": "Dikembalikan ke dompet",
+        "PaidByHand": "Dibayar secara manual"
       },
       "approve": {
         "instructions": "Kelulusan memulakan setiap bahagian di bawah serta-merta: bayaran balik kad diminta dan bayaran PayNow dihantar sekarang.",
@@ -2623,6 +2646,67 @@
       "loadFailed": "Tidak dapat memuatkan butiran pengeluaran ini",
       "retry": "Cuba semula",
       "loading": "Memuatkan butiran"
+    },
+    "payByHand": {
+      "button": "Bayar secara manual (muat naik resit)",
+      "title": "Bayar secara manual",
+      "intro": "Bayar setiap bahagian sendiri, di luar Airwallex, kemudian muat naik resitnya. Satu bahagian pada satu masa.",
+      "progress": "{done} daripada {total} bahagian dibayar",
+      "part": {
+        "card": "Bayaran balik kad · {card}",
+        "payNow": "PayNow"
+      },
+      "payTo": "Bayar {name} · {phone}",
+      "noPayee": "Belum ada butiran penerima",
+      "cardWhere": "Pulangkan ke kad yang sama",
+      "partDone": "Dibayar secara manual",
+      "how": "Bagaimana anda membayarnya?",
+      "via": {
+        "paynow": "PayNow",
+        "bank": "Pindahan bank",
+        "card_manual_refund": "Dipulangkan ke kad yang sama di papan pemuka Airwallex"
+      },
+      "cashOut": {
+        "paynow": "Bayar wang kad melalui PayNow (pemilik sahaja)",
+        "bank": "Bayar wang kad melalui pindahan bank (pemilik sahaja)"
+      },
+      "ownerOnlyNote": "Membayar wang kad sebagai tunai hanya untuk pemilik.",
+      "refundId": "Id bayaran balik Airwallex",
+      "refundIdHint": "rfd_…",
+      "refundHelp": "Pulangkan wang ke kad yang sama di papan pemuka Airwallex dahulu, kemudian tampal id bayaran balik. Kami menyemaknya dengan Airwallex.",
+      "cashOutWarning": "Bahagian ini ialah wang kad ({amount}). Membayarnya sebagai tunai melanggar peraturan bahawa wang kad kembali ke kad yang sama. Buat hanya jika bayaran balik kad tidak boleh berjaya.",
+      "cashOutAck": "Saya tahu ini wang kad dan saya membayarnya sebagai tunai.",
+      "note": "Nota (pilihan)",
+      "noteRequired": "Mengapa anda melakukan ini? (sekurang-kurangnya {min} aksara)",
+      "receipt": "Resit (foto atau PDF)",
+      "error": {
+        "via": "Pilih cara anda membayar.",
+        "file": "Muat naik resit.",
+        "refundId": "Masukkan id bayaran balik.",
+        "ack": "Tandakan kotak.",
+        "noteShort": "Tulis sebab sekurang-kurangnya {min} aksara.",
+        "noteLong": "Nota terlalu panjang.",
+        "ownerOnly": "Hanya pemilik boleh melakukan ini."
+      },
+      "submit": "Tanda {amount} dibayar",
+      "submitting": "Menyimpan…",
+      "done": "Disimpan: bahagian ini dibayar secara manual.",
+      "failed": "Tidak dapat disimpan. Tiada bayaran berganda. Muat semula dan semak.",
+      "reason": {
+        "frozen": "Bukan sekarang: bayaran balik yang selesai lewat menunggu admin menyelesaikannya.",
+        "finance": "Bukan sekarang: satu bayaran ditolak selepas dibayar. Pihak kewangan perlu menyelaraskannya secara manual.",
+        "notPending": "Bukan sekarang: pengeluaran ini tidak menunggu bayaran.",
+        "approveStarted": "Bukan sekarang: Lulus sudah mula membayar pengeluaran ini. Anda boleh membayar bahagian secara manual apabila ia gagal atau tersekat.",
+        "claimFirst": "Tuntut bahagian kad yang gagal dahulu (butang pada bahagian itu).",
+        "notProven": "Belum lagi: Airwallex belum mengesahkan bahagian ini gagal.",
+        "nothing": "Tiada apa di sini yang boleh dibayar secara manual sekarang."
+      },
+      "badge": "Dibayar secara manual",
+      "by": "oleh {who}",
+      "customer": {
+        "title": "Dibayar oleh pasukan kami — resit",
+        "alt": "Resit bayaran yang dibuat pasukan kami secara manual"
+      }
     }
   },
   "status": {

@@ -563,6 +563,10 @@ export interface LegView {
   net: number;
   statusKey: string;
   completed: boolean;
+  /** an admin paid this leg outside Airwallex: how, and (admin callers only) who */
+  handPaid: boolean;
+  handPaidVia: string | null;
+  handPaidBy: string | null;
   /** v2.0: the card refund failed and the money went back to the customer's wallet */
   returnedToWallet: boolean;
   completedAt: string | null;
@@ -602,8 +606,14 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
     gross: leg.gross,
     fee: leg.fee,
     net: leg.net,
-    statusKey: `withdrawals.pieces.legStatus.${leg.status}`,
+    statusKey:
+      leg.status === 'Completed' && leg.handPaidVia
+        ? 'withdrawals.pieces.legStatus.PaidByHand'
+        : `withdrawals.pieces.legStatus.${leg.status}`,
     completed: leg.status === 'Completed',
+    handPaid: leg.status === 'Completed' && !!leg.handPaidVia,
+    handPaidVia: leg.status === 'Completed' ? (leg.handPaidVia ?? null) : null,
+    handPaidBy: leg.status === 'Completed' && leg.handPaidVia ? (leg.handPaidBy ?? null) : null,
     returnedToWallet: leg.status === 'ReturnedToWallet',
     completedAt: leg.completedAt ?? null,
     refund,
@@ -639,7 +649,9 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
  * withdrawal `principal.payoutReceipt` is always null and is never read.
  */
 export function legReceiptUrl(_w: Pick<WithdrawalRes, 'principal' | 'legs'>, leg: WithdrawalLegRes): string | null {
-  if (leg.rail !== 'PayNow' || leg.status !== 'Completed') return null;
+  if (leg.status !== 'Completed') return null;
+  // a part paid by hand has its own uploaded receipt, on either rail
+  if (leg.rail !== 'PayNow' && !leg.handPaidVia) return null;
   return payoutReceiptUrl({ payoutReceipt: leg.receipt ?? null, payout: leg.payout });
 }
 

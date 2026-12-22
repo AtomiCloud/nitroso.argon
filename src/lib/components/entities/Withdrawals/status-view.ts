@@ -107,6 +107,8 @@ export interface StatusView {
   receipts: string[];
   /** show a greyed "Receipt ready once paid" */
   receiptPending: boolean;
+  /** parts the team paid by hand: the receipt they uploaded (an image), shown on the page itself */
+  handPaid: { id: string; url: string }[];
   /** the "Withdraw S$X by PayNow" button: the money that came back to the wallet; null = no button */
   withdrawByPayNow: number | null;
   /**
@@ -659,7 +661,8 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
   if (rail !== 'card') {
     const urls = pieces
       ? legsOf(w).flatMap(l => {
-          const u = legReceiptUrl(w, l);
+          // a hand-paid part's receipt is an uploaded picture, shown by itself below (handPaid), not as a PDF link
+          const u = l.handPaidVia ? null : legReceiptUrl(w, l);
           return u ? [u] : [];
         })
       : [payoutReceiptUrl(p)].filter((u): u is string => !!u);
@@ -667,6 +670,13 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
   }
   const receiptPending =
     rail === 'paynow' && receipts.length === 0 && (outcome === 'pending' || outcome === 'inFlight');
+
+  const handPaid = pieces
+    ? legsOf(w).flatMap(l => {
+        const url = l.handPaidVia && l.status === 'Completed' ? legReceiptUrl(w, l) : null;
+        return url ? [{ id: l.id, url }] : [];
+      })
+    : [];
 
   const canWithdraw = (outcome === 'refused' || outcome === 'partial') && t.consistent && t.back > 0;
   return {
@@ -681,6 +691,7 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
     rows: rowsOf(outcome, t, gross),
     receipts,
     receiptPending,
+    handPaid,
     withdrawByPayNow: canWithdraw ? t.back : null,
     refunds: rail === 'paynow' ? [] : refundLines(w, outcome),
   };

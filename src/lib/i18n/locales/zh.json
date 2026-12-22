@@ -2216,7 +2216,29 @@
         "pieces_required": "该钱包的付款记录尚未就绪，暂时无法处理此提现。请联系客服。",
         "leg_required": "此操作需要提现分段。请重新加载后再试。",
         "paynow_requires_admin": "只有管理员才能批准 PayNow 提现。",
-        "payee_name_required": "请输入您的 PayNow 账户登记的全名。"
+        "payee_name_required": "请输入您的 PayNow 账户登记的全名。",
+        "paid_via_invalid": "该部分不允许使用这种付款方式。",
+        "hand_pay_note_too_long": "备注太长（最多 500 个字符）。",
+        "receipt_required": "请先上传收据。",
+        "leg_not_found": "找不到该部分，请刷新页面。",
+        "card_cash_out_owner_only": "只有店主可以把信用卡资金以 PayNow 或银行转账付出。请改为退回同一张卡。",
+        "card_cash_out_ack_required": "请勾选确认：你正把信用卡资金以现金方式付出。",
+        "card_cash_out_note_required": "请写明为何把信用卡资金以现金方式付出（至少 10 个字符）。",
+        "refund_id_required": "请输入你所做信用卡退款的 Airwallex 退款编号。",
+        "refund_not_found": "Airwallex 查无此退款编号，请检查后重试。",
+        "refund_mismatch": "该退款不属于这笔信用卡付款，或金额与本部分金额不符。",
+        "refund_failed": "该退款在 Airwallex 已失败或被取消，不能算作已付。",
+        "refund_unverified": "暂时无法向 Airwallex 核对该退款。未做任何更改，请重试。",
+        "refund_already_linked": "该退款编号已用于另一部分。",
+        "leg_not_pending": "该部分已不在等待中：已被支付，或已被「批准」接手。请刷新页面。",
+        "withdrawal_not_pending": "这笔提现已不在等待付款。",
+        "approve_started": "「批准」已开始支付这笔提现。请等它完成，之后再对失败或卡住的部分使用本功能。",
+        "airwallex_already_paid": "Airwallex 已支付该部分，无需人工处理。",
+        "airwallex_in_flight": "这笔付款仍在 Airwallex 处理中。请先在 Airwallex 后台取消，再重试。",
+        "airwallex_unconfirmed": "Airwallex 尚未确认这笔付款的结果。请先查看 Airwallex 后台。",
+        "leg_unverified": "暂时无法向 Airwallex 核对这笔付款。未做任何更改，请重试。",
+        "leg_changed": "你操作期间该部分发生了变化。请刷新页面后重新检查。",
+        "leg_not_payable": "该部分不能人工支付，需由财务处理。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2274,7 +2296,8 @@
         "SwitchedToPayNow": "已改用 PayNow",
         "Cancelled": "已取消",
         "Skipped": "无需处理",
-        "ReturnedToWallet": "已退回钱包"
+        "ReturnedToWallet": "已退回钱包",
+        "PaidByHand": "人工支付"
       },
       "approve": {
         "instructions": "批准后，下面每个部分会立即开始：发起银行卡退款，并立即发送 PayNow 付款。",
@@ -2623,6 +2646,67 @@
       "loadFailed": "无法加载此提款的详情",
       "retry": "重试",
       "loading": "正在加载详情"
+    },
+    "payByHand": {
+      "button": "改为人工支付（上传收据）",
+      "title": "人工支付",
+      "intro": "自行在 Airwallex 之外支付每个部分，然后上传收据。一次一个部分。",
+      "progress": "已支付 {done} / {total} 个部分",
+      "part": {
+        "card": "信用卡退款 · {card}",
+        "payNow": "PayNow"
+      },
+      "payTo": "支付给 {name} · {phone}",
+      "noPayee": "尚无收款人资料",
+      "cardWhere": "退回同一张卡",
+      "partDone": "已人工支付",
+      "how": "你是如何支付的？",
+      "via": {
+        "paynow": "PayNow",
+        "bank": "银行转账",
+        "card_manual_refund": "已在 Airwallex 后台退回同一张卡"
+      },
+      "cashOut": {
+        "paynow": "以 PayNow 付出信用卡资金（仅店主）",
+        "bank": "以银行转账付出信用卡资金（仅店主）"
+      },
+      "ownerOnlyNote": "把信用卡资金以现金方式付出，仅限店主。",
+      "refundId": "Airwallex 退款编号",
+      "refundIdHint": "rfd_…",
+      "refundHelp": "请先在 Airwallex 后台把钱退回同一张卡，再粘贴退款编号。我们会向 Airwallex 核对。",
+      "cashOutWarning": "该部分是信用卡资金（{amount}）。以现金方式付出违反「信用卡资金退回同一张卡」的规则。仅在信用卡退款无法进行时才这样做。",
+      "cashOutAck": "我知道这是信用卡资金，我正以现金方式付出。",
+      "note": "备注（选填）",
+      "noteRequired": "为什么这样做？（至少 {min} 个字符）",
+      "receipt": "收据（照片或 PDF）",
+      "error": {
+        "via": "请选择你的付款方式。",
+        "file": "请上传收据。",
+        "refundId": "请输入退款编号。",
+        "ack": "请勾选确认框。",
+        "noteShort": "请写明原因，至少 {min} 个字符。",
+        "noteLong": "备注太长。",
+        "ownerOnly": "只有店主可以这样做。"
+      },
+      "submit": "标记 {amount} 已支付",
+      "submitting": "保存中…",
+      "done": "已保存：该部分已人工支付。",
+      "failed": "无法保存。不会重复付款。请刷新后检查。",
+      "reason": {
+        "frozen": "暂不可用：一笔延迟到账的退款正等待管理员处理。",
+        "finance": "暂不可用：一笔付款在支付后被退回，需由财务人工核对。",
+        "notPending": "暂不可用：这笔提现不在等待付款。",
+        "approveStarted": "暂不可用：「批准」已开始支付这笔提现。某部分失败或卡住时，才可人工支付。",
+        "claimFirst": "请先认领失败的信用卡部分（该部分上的按钮）。",
+        "notProven": "暂不可用：Airwallex 尚未确认该部分失败。",
+        "nothing": "目前没有可以人工支付的部分。"
+      },
+      "badge": "人工支付",
+      "by": "由 {who}",
+      "customer": {
+        "title": "由我们的团队支付 — 收据",
+        "alt": "我们团队人工付款的收据"
+      }
     }
   },
   "status": {

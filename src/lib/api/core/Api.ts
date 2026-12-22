@@ -2903,6 +2903,39 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (pay by hand) — admin: pay ONE part outside Airwallex and upload its receipt. paidVia is paynow | bank
+   * (a PayNow part) or card_manual_refund (a card part refunded to the same card by hand: send refundId). Paying a card
+   * part out as PayNow / bank cash is owner only and needs acknowledgeCardCashOut + a note of 10+ characters.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand
+   * @secure
+   */
+  vWithdrawalLegPayByHandCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: {
+      /** @format binary */
+      file?: File;
+      paidVia: string;
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
+      refundId?: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
    * HAND-ADDED (zinc #106, #13) — admin: durably claim a definitively failed single-source card leg
    * for manual resolution BEFORE paying it by hand. Suppresses the automatic return to the wallet.
    *

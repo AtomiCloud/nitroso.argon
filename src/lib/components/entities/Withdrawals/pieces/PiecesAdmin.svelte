@@ -20,6 +20,7 @@
     import {lang, formatEventDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
+    import PayByHandDialog from "./PayByHandDialog.svelte";
     import RejectWithdrawal from "../RejectWithdrawal.svelte";
     import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
     import {adminActionPlan} from "./admin-panel";
@@ -119,6 +120,10 @@
                 {/key}
             </div>
         {/if}
+        <!-- always on screen on a pending withdrawal: disabled with the reason when it cannot be used -->
+        <div class="order-2 min-w-0" data-testid="pay-by-hand">
+            <PayByHandDialog {withdrawal} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
+        </div>
         {#if showReject || plan.showCancel}
             <div class="order-3 grid grid-cols-1 gap-2 {showReject && plan.showCancel ? 'min-[420px]:grid-cols-2' : ''}">
                 {#if showReject}

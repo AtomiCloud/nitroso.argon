@@ -17,6 +17,7 @@
     import {legTone, type Tone} from "./admin-panel";
     import {LINE_AMOUNT} from "../../Wallets/money-type";
     import LegSources from "./LegSources.svelte";
+    import HandPaidLine from "./HandPaidLine.svelte";
     import {readablePhone} from "./where-money";
 
     import WaitingStatus from "../WaitingStatus.svelte";
@@ -112,6 +113,9 @@
     {/if}
     {#if leg.railChanged === true}
         <p class="text-xs text-destructive" data-testid="leg-rail-changed">{$_('withdrawals.pieces.leg.railChanged', {locale: $lang, values: {reason: $_(`withdrawals.pieces.reason.${leg.railChangedReason ?? 'unknown'}`, {locale: $lang})}})}</p>
+    {/if}
+    {#if v.handPaid}
+        <HandPaidLine via={v.handPaidVia} by={v.handPaidBy} at={v.completedAt}/>
     {/if}
     {#if v.completedAt}
         <p class="text-xs text-muted-foreground"><EventTime value={v.completedAt} reserve={reserveEventTime($_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, null)}}))}>{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, $viewerTz)}})}</EventTime></p>

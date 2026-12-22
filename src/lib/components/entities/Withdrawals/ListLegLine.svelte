@@ -11,6 +11,7 @@
     import {lang, formatMoney, formatEventDate} from "$lib/i18n";
     import {CARD_UNKNOWN_KEY} from "./pieces/badges";
     import LegSources from "./pieces/LegSources.svelte";
+    import HandPaidLine from "./pieces/HandPaidLine.svelte";
     import type {ListLine} from "./list-card";
     import type {Tone} from "./pieces/admin-panel";
 
@@ -75,6 +76,9 @@
         </div>
     {:else if line.paymentRef}
         <div class="text-xs text-muted-foreground">{$_('withdrawals.admin.paymentRef', {locale: $lang, values: {ref: line.paymentRef}})}</div>
+    {/if}
+    {#if line.handPaidVia}
+        <HandPaidLine via={line.handPaidVia} by={line.handPaidBy} at={line.handPaidAt} testid="list-hand-paid"/>
     {/if}
     {#if line.notCard}
         <div class="text-xs font-medium text-destructive">{$_('withdrawals.listCard.notCard', {locale: $lang})}</div>
