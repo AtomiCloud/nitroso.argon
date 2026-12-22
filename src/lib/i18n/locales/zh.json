@@ -1907,7 +1907,14 @@
       "previewNote": "按“批准”使用的同一规则制定。若期间在别处已做过退款，最终方案可能不同。",
       "previewUnavailable": "无法查看“批准”将退到哪些卡。点击“批准”时才会确定。",
       "notCardPayment": "这笔充值是通过 PayNow 付款的：无法退回银行卡",
-      "payNowBlocked": "请改用“重新创建为新的提现”或 PayNow"
+      "payNowBlocked": "请改用“重新创建为新的提现”或 PayNow",
+      "cardCheck": {
+        "loading": "正在检查是否涉及银行卡资金…",
+        "unavailable": "无法检查银行卡",
+        "warning": "这笔 PayNow 付款中有 {amount} 本可退回客户的银行卡。银行卡资金经 PayNow 转出是盗刷套现的典型手法：批准前请先核查。",
+        "numbers": "银行卡资金（近 {days} 天）：{card} · 其他资金：{other}",
+        "numbersNoWindow": "银行卡资金：{card} · 其他资金：{other}"
+      }
     },
     "cancel": {
       "title": "取消提款",

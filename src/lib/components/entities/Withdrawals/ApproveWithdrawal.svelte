@@ -14,7 +14,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {isCardRefund, withdrawalNet} from "./withdrawal";
     import {isPostSettlementFailure} from "./payout";
-    import {ApprovalSafety, approvalStates, approvalStateFor, canApproveWithdrawal, confirmedApprovalResponse} from "./approval";
+    import {ApprovalSafety, isPiecesFlow, approvalStates, approvalStateFor, canApproveWithdrawal, confirmedApprovalResponse} from "./approval";
     import {approvalNotice, noteAction, principalInFlight, withdrawalAmbiguous} from "./live-status";
     import ApprovalNotice from "./ApprovalNotice.svelte";
     import {createEventDispatcher} from "svelte";
@@ -24,6 +24,8 @@
     import {CARD_UNKNOWN_KEY} from "./pieces/badges";
     import {fragmentCardLabel, isNonCardFragment, nonCardFragments, parseCardRefundPreview, previewFailure, type PreviewFailure} from "./card-refund-preview";
     import type {CardRefundPreviewRes} from "$lib/api/core/data-contracts";
+    import {cardCheck, cardLines, hasCardMoney, parseOwner, parsePool, type CardCheck, type CardLine} from "./paynow-card-check";
+    import {formatSgd} from "../Wallets/keypad/amount";
     import {viewerTz} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {_} from "svelte-i18n";
@@ -102,6 +104,12 @@
         previewRequested = false;
         preview = null;
         previewFailed = null;
+        // the PayNow card check is read again on every open too
+        checkGeneration++;
+        checkRequested = false;
+        check = null;
+        checkCards = [];
+        checkState = 'idle';
     }
     $: payeeError = payNow ? validatePayeeName(payeeName) : null;
 
@@ -128,6 +136,52 @@
         }
     }
     const t = (key: string, values?: Record<string, string | number>) => $_(key, { locale: $lang, values });
+
+    // Old-style PayNow, Pending only: could part of this payout have gone back to the customer's card(s)? Card money leaving
+    // by PayNow is the stolen-card cash-out pattern, so the admin sees it before approving. Read-only, on open; it NEVER
+    // blocks Approve. Old zinc or any failed read: no warning, just a small grey "card check unavailable".
+    type CheckState = 'idle' | 'loading' | 'ready' | 'unavailable';
+    let checkState: CheckState = 'idle';
+    let check: CardCheck | null = null;
+    let checkCards: CardLine[] = [];
+    let checkRequested = false;
+    let checkGeneration = 0;
+    $: if (dialogOpen && payNow && !checkRequested && withdrawal.status.status === 'Pending' && !isPiecesFlow(withdrawal)) {
+        checkRequested = true;
+        void loadCardCheck();
+    }
+    async function loadCardCheck() {
+        const generation = checkGeneration;
+        checkState = 'loading';
+        const stale = () => generation !== checkGeneration;
+        const failed = () => {
+            if (stale()) return;
+            check = null;
+            checkCards = [];
+            checkState = 'unavailable';
+        };
+        const none = '';
+        // the list page rows hold no customer or wallet: one read of the withdrawal gives both
+        const owner = await callPieces(() => $api.vWithdrawalDetail2(withdrawal.id, "1.0", undefined, {cache: 'no-store'}), none);
+        if (stale()) return;
+        const who = owner.kind === 'ok' ? parseOwner(owner.data) : null;
+        if (!who) return failed();
+        const poolCall = await callPieces(() => $api.vWithdrawalRefundableDetail(who.userId, "1.0", {cache: 'no-store'}), none);
+        if (stale()) return;
+        const pool = poolCall.kind === 'ok' ? parsePool(poolCall.data) : null;
+        const result = pool ? cardCheck(withdrawal.record.amount, who.wallet, pool) : null;
+        if (!result) return failed();
+        let cards: CardLine[] = [];
+        if (hasCardMoney(result)) {
+            // best effort: the cards are a nicety, the warning stands without them
+            const src = await callPieces(() => $api.vWithdrawalSourcesDetail("1.0", {userId: who.userId}, {cache: 'no-store'}), none);
+            if (stale()) return;
+            if (src.kind === 'ok') cards = cardLines(src.data, t, $_(CARD_UNKNOWN_KEY, { locale: $lang }));
+        }
+        check = result;
+        checkCards = cards;
+        checkState = 'ready';
+    }
 
     // The fee the user is charged: always the LIVE rate, because zinc
     // recalculates the fee on every fresh approval (a snapshot from an earlier
@@ -346,6 +400,26 @@
                                 </div>
                             {/if}
                         </div>
+                        {#if checkState === 'loading'}
+                            <p class="text-xs text-muted-foreground" data-testid="approve-paynow-card-check-loading">{$_('withdrawals.approve.cardCheck.loading', { locale: $lang })}</p>
+                        {:else if checkState === 'unavailable'}
+                            <p class="text-xs text-muted-foreground" data-testid="approve-paynow-card-check-unavailable">{$_('withdrawals.approve.cardCheck.unavailable', { locale: $lang })}</p>
+                        {:else if hasCardMoney(check)}
+                            <div class="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm" role="alert" data-testid="approve-paynow-card-warning">
+                                <p class="font-medium text-destructive">{$_('withdrawals.approve.cardCheck.warning', { locale: $lang, values: { amount: formatSgd(check.cardShare, $lang) } })}</p>
+                                {#if checkCards.length > 0}
+                                    <ul class="flex flex-col gap-1" data-testid="approve-paynow-card-list">
+                                        {#each checkCards as c}
+                                            <li class="flex justify-between gap-2">
+                                                <span class="min-w-0 break-words font-medium text-foreground">{c.label}</span>
+                                                <span class="shrink-0 tabular-nums">{formatSgd(c.available, $lang)}</span>
+                                            </li>
+                                        {/each}
+                                    </ul>
+                                {/if}
+                                <p class="text-xs text-muted-foreground" data-testid="approve-paynow-card-numbers">{$_(check.windowDays > 0 ? 'withdrawals.approve.cardCheck.numbers' : 'withdrawals.approve.cardCheck.numbersNoWindow', { locale: $lang, values: { card: formatSgd(check.pool, $lang), other: formatSgd(check.nonCard, $lang), days: check.windowDays } })}</p>
+                            </div>
+                        {/if}
                         <div class="flex flex-col gap-1">
                             <label for="payee-name-{withdrawal.id}" class="text-sm font-medium text-foreground">
                                 {$_('withdrawals.approve.payeeLabel', { locale: $lang })}
