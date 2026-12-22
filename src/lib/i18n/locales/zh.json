@@ -2545,7 +2545,14 @@
           "failed": "失败",
           "back": "已退回钱包"
         }
-      }
+      },
+      "arn": {
+        "line": "银行参考编号 (ARN)：{arn}",
+        "pending": "银行参考编号 (ARN)：待定",
+        "hint": "您的银行可凭此编号追查这笔退款。"
+      },
+      "payNowTransferReceipt": "下载 PayNow 转账收据（PDF）",
+      "payNowTransferReceiptNumbered": "下载第 {n} 张 PayNow 转账收据（PDF）"
     },
     "sheet": {
       "title": "提款",
@@ -2651,6 +2658,11 @@
       "loadFailed": "无法加载此提款的详情",
       "retry": "重试",
       "loading": "正在加载详情"
+    },
+    "receipt": {
+      "unavailable": "无法提供这张收据。",
+      "notFinal": "提现完成后即可下载收据。",
+      "failed": "无法下载收据，请稍后再试。"
     },
     "payByHand": {
       "button": "改为人工支付（上传收据）",

@@ -2545,7 +2545,14 @@
           "failed": "Failed",
           "back": "Back in wallet"
         }
-      }
+      },
+      "arn": {
+        "line": "Bank reference (ARN): {arn}",
+        "pending": "Bank reference (ARN): pending",
+        "hint": "Your bank can trace the refund with this number."
+      },
+      "payNowTransferReceipt": "Download PayNow transfer receipt (PDF)",
+      "payNowTransferReceiptNumbered": "Download PayNow transfer receipt {n} (PDF)"
     },
     "sheet": {
       "title": "Withdraw",
@@ -2651,6 +2658,11 @@
       "loadFailed": "Could not load the details of this withdrawal",
       "retry": "Retry",
       "loading": "Loading details"
+    },
+    "receipt": {
+      "unavailable": "This receipt is not available.",
+      "notFinal": "The receipt is ready once the withdrawal is finished.",
+      "failed": "The receipt could not be downloaded. Please try again."
     },
     "payByHand": {
       "button": "Pay by hand instead (upload receipt)",

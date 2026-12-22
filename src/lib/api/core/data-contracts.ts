@@ -1521,6 +1521,12 @@ export interface WithdrawalPrincipalRes {
   clientRequestId?: string | null;
   /** HAND-ADDED (contract v2.0): the one source a single-source withdrawal is paid from; null for older ones */
   source?: WithdrawalSourceRefRes | null;
+  /**
+   * HAND-ADDED (zinc, pieces): the fee collected when the withdrawal settled (the fair share of what was paid out).
+   * Null until settled and on rows settled before the fair-share fee.
+   * @format double
+   */
+  finalFee?: number | null;
 }
 
 export interface WithdrawalRecordRes {
