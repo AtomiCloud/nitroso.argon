@@ -109,6 +109,8 @@ export interface Chip {
   /** "Visa ••4242", "PayNow ••1234", "Card refund" */
   label: string;
   amount: number;
+  /** a database estimate of the card an old-style Approve would hit (the exact cards are chosen at Approve) */
+  estimate?: boolean;
 }
 
 /** "Visa ••4242" / "Visa via Google Pay" / "Visa" / "" */
@@ -156,13 +158,15 @@ export function rowChips(row: AdminWithdrawalListRowRes): Chip[] {
       },
     ];
   }
-  if (row.refunds.length > 0)
+  // a refund the card refused (Failed) is not money that went to a card
+  const made = row.refunds.filter(r => r.status !== 'Failed');
+  if (made.length > 0)
     return [
       {
         key: p.id,
         rail: 'Card',
-        label: row.refunds.length > 1 ? `Card ×${row.refunds.length}` : 'Card',
-        amount: row.refunds.reduce((s, r) => s + r.amount, 0),
+        label: made.length > 1 ? `Card ×${made.length}` : 'Card',
+        amount: made.reduce((s, r) => s + r.amount, 0),
       },
     ];
   return row.plannedCards.map(c => ({
@@ -170,6 +174,7 @@ export function rowChips(row: AdminWithdrawalListRowRes): Chip[] {
     rail: 'Card' as const,
     label: cardChipLabel(c.card?.brand, c.card?.last4, c.via) || 'Card',
     amount: c.amount,
+    estimate: true,
   }));
 }
 
@@ -177,29 +182,44 @@ export interface DeadlineView {
   /** whole days left, rounded up; 0 = closes today */
   days: number;
   urgent: boolean;
+  /** closed: the time ran out, OR zinc says a part left the card rail (then `at` can still be in the future) */
   closed: boolean;
+  /** closed by zinc while `at` is still ahead: the date would mislead, so the text has none */
+  closedEarly: boolean;
   at: string;
 }
 
-/** The deadline as of NOW (zinc sends it as of the read; an open page keeps counting down). */
+/**
+ * The deadline as of NOW (zinc sends it as of the read; an open page keeps counting down). zinc's own closed / urgent
+ * flags are kept: a leg that left the card rail is closed whatever its date says.
+ */
 export function deadlineView(d: AdminListDeadlineRes | null | undefined, now: Date): DeadlineView | null {
   if (!d) return null;
   const at = Date.parse(d.at);
   if (!Number.isFinite(at)) return null;
   const remaining = at - now.getTime();
-  const closed = remaining <= 0;
+  const timedOut = remaining <= 0;
+  const closed = d.closed === true || timedOut;
   return {
-    days: Math.max(0, Math.ceil(remaining / DAY_MS)),
-    urgent: closed || remaining < URGENT_DAYS * DAY_MS,
+    days: closed ? 0 : Math.max(0, Math.ceil(remaining / DAY_MS)),
+    urgent: closed || d.urgent === true || remaining < URGENT_DAYS * DAY_MS,
     closed,
+    closedEarly: closed && !timedOut,
     at: d.at,
   };
 }
 
-/** Which actions a row shows next to its amount (old style Pending only: a new-style one is acted on from its detail page). */
-export function rowActions(row: AdminWithdrawalListRowRes, isAdmin: boolean): { approve: boolean; details: boolean } {
+/**
+ * Which actions a row shows next to its amount: Approve for an old-style Pending withdrawal (its own dialog), "Approve &
+ * pay" for a new-style Pending one (the SAME dialog as the detail page: ApprovePiecesWithdrawal). Both admin only.
+ */
+export function rowActions(
+  row: AdminWithdrawalListRowRes,
+  isAdmin: boolean,
+): { approve: boolean; approvePieces: boolean; details: boolean } {
   const pending = row.principal.status?.status?.toLowerCase() === 'pending';
-  return { approve: isAdmin && pending && !isPiecesFlow(row.principal), details: true };
+  const pieces = isPiecesFlow(row.principal);
+  return { approve: isAdmin && pending && !pieces, approvePieces: isAdmin && pending && pieces, details: true };
 }
 
 /** the page of rows after one principal changed (an Approve, a live read) */
@@ -208,4 +228,39 @@ export function withPrincipal(
   fresh: AdminWithdrawalListRowRes['principal'],
 ): AdminWithdrawalListRowRes[] {
   return rows.map(r => (r.principal.id === fresh.id ? { ...r, principal: fresh } : r));
+}
+
+/**
+ * A fresh read of one withdrawal (the live poll, an Approve) laid over its row: the principal, the legs and the refunds,
+ * and the money that follows from them (a new-style fee / net is the sum of its legs). The card deadline is zinc's rule
+ * and is only re-read with the list (see the page), so it is kept as loaded.
+ */
+export function withFresh(
+  rows: AdminWithdrawalListRowRes[],
+  fresh: Pick<WithdrawalRes, 'principal' | 'legs' | 'refunds'>,
+): AdminWithdrawalListRowRes[] {
+  return rows.map(r => {
+    if (r.principal.id !== fresh.principal.id) return r;
+    const legs = fresh.legs ?? r.legs;
+    const pieces = isPiecesFlow(fresh.principal) && legs.length > 0;
+    return {
+      ...r,
+      principal: fresh.principal,
+      legs,
+      refunds: fresh.refunds ?? r.refunds,
+      fee: pieces ? round2(legs.reduce((s, l) => s + l.fee, 0)) : r.fee,
+      net: pieces ? round2(legs.reduce((s, l) => s + l.net, 0)) : r.net,
+    };
+  });
+}
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * The page to move to when the one being shown is past the end: no rows, but the total says there are some (the last
+ * row of the last page was approved or rejected, or an old link). null = stay.
+ */
+export function pageToClamp(total: number, rowCount: number, currentPage: number): number | null {
+  if (rowCount > 0 || total <= 0) return null;
+  const last = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
+  return currentPage > last ? last : null;
 }

@@ -1815,7 +1815,7 @@
       "pageInfo": "Showing {from}–{to} of {total}",
       "prevPage": "Previous page",
       "nextPage": "Next page",
-      "searchPlaceholderAdmin": "Search by username, id, PayNow number, confirmation id, or amount"
+      "searchPlaceholderAdmin": "Search by @username, id (or part of it), PayNow number, confirmation id, or amount"
     },
     "method": {
       "PayNow": "PayNow",
@@ -2629,6 +2629,8 @@
       "noLegs": "No legs yet",
       "windowCloses": "Card window closes {date} ({days, plural, =0 {today} one {# day} other {# days}})",
       "windowClosed": "Card window closed {date}",
+      "windowClosedEarly": "Card window closed",
+      "copyFailed": "Could not copy. Your browser blocked it.",
       "copyWithdrawalId": "Copy withdrawal ID",
       "copiedWithdrawal": "Withdrawal ID copied",
       "feeNet": "fee {fee} · net {net}",

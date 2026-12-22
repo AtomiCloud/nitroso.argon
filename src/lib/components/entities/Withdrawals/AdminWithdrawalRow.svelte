@@ -10,7 +10,7 @@
     import EventTime from "$lib/time/EventTime.svelte";
     import {Badge} from "$lib/components/ui/badge";
     import {Button} from "$lib/components/ui/button";
-    import {ChevronDown, Copy} from "lucide-svelte";
+    import {ChevronDown, Hash, User} from "lucide-svelte";
     import {CreditCard, Landmark} from "lucide-svelte";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
@@ -21,12 +21,13 @@
     import {approvalStates, approvalStateFor, isPiecesFlow, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "./approval";
     import {hasCardMoney} from "./paynow-card-check";
     import {loadListDetail, type ListDetail} from "./list-detail";
-    import {deadlineView, rowActions, rowChips, rowLines} from "./admin-list";
+    import {deadlineView, rowActions, rowAsWithdrawal, rowChips, rowLines} from "./admin-list";
     import {relativeAge} from "./list-card";
     import {readablePhone} from "./pieces/where-money";
     import {isCardRefund} from "./withdrawal";
     import ListLegLine from "./ListLegLine.svelte";
     import ApproveWithdrawal from "./ApproveWithdrawal.svelte";
+    import ApprovePiecesWithdrawal from "./pieces/ApprovePiecesWithdrawal.svelte";
     import CompleteWithdrawalManual from "./CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "./RejectWithdrawal.svelte";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
@@ -49,6 +50,7 @@
     $: shown = chips.slice(0, MAX_CHIPS);
     $: hidden = chips.length - shown.length;
     $: lines = rowLines(row);
+    $: asWithdrawal = rowAsWithdrawal(row);
     $: deadline = deadlineView(row.deadline, now);
     $: age = relativeAge(p.createAt, now);
     $: actions = rowActions(row, isAdmin);
@@ -66,6 +68,7 @@
             toast.info($_(doneKey, {locale: $lang}));
         } catch (e) {
             console.error(e);
+            toast.error($_('withdrawals.listCard.copyFailed', {locale: $lang}));
         }
     }
 
@@ -97,12 +100,15 @@
         if ((e.target as HTMLElement).closest('a,button,input,[role="dialog"],[data-no-toggle]')) return;
         open = !open;
     }
+    // the full sentence; a window zinc closed while its date is still ahead has no date (it would read as "open")
+    const deadlineText = (d: NonNullable<typeof deadline>) =>
+        $_(d.closedEarly ? 'withdrawals.listCard.windowClosedEarly' : d.closed ? 'withdrawals.listCard.windowClosed' : 'withdrawals.listCard.windowCloses', {locale: $lang, values: {date: formatEventDate(d.at, $lang, $viewerTz), days: d.days}});
     const badge = (s: string) => WITHDRAWAL_STATUS_BADGE[s]?.color ?? '';
 </script>
 
 <div class="rounded-xl border bg-card text-card-foreground" data-testid="admin-row" data-open={open} data-status={status}>
     <!-- svelte-ignore a11y-click-events-have-key-events a11y-no-static-element-interactions -->
-    <div class="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 xl:grid-cols-[minmax(15rem,1.4fr)_10rem_minmax(12rem,2.2fr)_5.5rem_8.5rem_11rem] xl:gap-y-0" on:click={rowClick}>
+    <div class="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 xl:grid-cols-[minmax(15rem,1.4fr)_10rem_minmax(11rem,2.2fr)_9.5rem_8.5rem_12.5rem] xl:gap-y-0" on:click={rowClick}>
         <!-- customer -->
         <div class="flex min-w-0 items-center gap-1" data-testid="admin-row-user">
             <button type="button" class="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-expanded={open} aria-controls="row-{p.id}" aria-label={aria(open ? 'withdrawals.listCard.collapse' : 'withdrawals.listCard.expand')} title={aria(open ? 'withdrawals.listCard.collapse' : 'withdrawals.listCard.expand')} on:click={() => (open = !open)} data-testid="admin-row-toggle">
@@ -110,10 +116,10 @@
             </button>
             <span class="min-w-0 truncate font-semibold" data-testid="admin-row-username">@{username}</span>
             <button type="button" class="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted" aria-label={aria('withdrawals.listCard.copyUserId')} title={aria('withdrawals.listCard.copyUserId')} on:click={() => copy(row.user.id, 'withdrawals.listCard.copied')} data-testid="copy-user-id">
-                <Copy class="h-3.5 w-3.5"/>
+                <User class="h-3.5 w-3.5"/>
             </button>
             <button type="button" class="inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted" aria-label={aria('withdrawals.listCard.copyWithdrawalId')} title={aria('withdrawals.listCard.copyWithdrawalId')} on:click={() => copy(p.id, 'withdrawals.listCard.copiedWithdrawal')} data-testid="copy-withdrawal-id">
-                <Copy class="h-3.5 w-3.5"/>
+                <Hash class="h-3.5 w-3.5"/>
             </button>
         </div>
         <!-- age + status (phone: top right; desktop: its own columns) -->
@@ -131,7 +137,7 @@
         <!-- card window -->
         <div class="flex justify-end xl:order-5 xl:justify-start" data-testid="admin-row-window">
             {#if deadline}
-                <span class="whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold {deadline.urgent ? 'border-destructive text-destructive' : 'text-muted-foreground'}" data-testid="admin-row-deadline" data-urgent={deadline.urgent} title={$_(deadline.closed ? 'withdrawals.listCard.windowClosed' : 'withdrawals.listCard.windowCloses', {locale: $lang, values: {date: formatEventDate(deadline.at, $lang, $viewerTz), days: deadline.days}})}>
+                <span class="whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold {deadline.urgent ? 'border-destructive text-destructive' : 'text-muted-foreground'}" data-testid="admin-row-deadline" data-urgent={deadline.urgent} title={deadlineText(deadline)}>
                     {$_(deadline.closed ? 'withdrawals.listCard.windowClosedShort' : 'withdrawals.listCard.windowShort', {locale: $lang, values: {days: deadline.days}})}
                 </span>
             {/if}
@@ -140,10 +146,10 @@
         <div class="col-span-2 flex flex-wrap items-center gap-1.5 xl:contents">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 xl:order-3" data-testid="admin-row-chips">
                 {#each shown as c (c.key)}
-                    <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs" data-rail={c.rail}>
+                    <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs" data-rail={c.rail} data-estimate={c.estimate ? 'true' : undefined} title={c.estimate ? aria('withdrawals.listCard.plannedEstimate') : undefined}>
                         {#if c.rail === 'Card'}<CreditCard class="hidden h-3 w-3 shrink-0 text-blue-700 dark:text-blue-300 sm:block"/>{:else}<Landmark class="hidden h-3 w-3 shrink-0 text-violet-700 dark:text-violet-300 sm:block"/>{/if}
                         <span class="truncate">{c.label}</span>
-                        <span class="font-semibold tabular-nums">{formatSgd(c.amount, $lang)}</span>
+                        <span class="font-semibold tabular-nums">{c.estimate ? '~' : ''}{formatSgd(c.amount, $lang)}</span>
                     </span>
                 {/each}
                 {#if hidden > 0}<span class="text-xs text-muted-foreground">{$_('withdrawals.listCard.moreParts', {locale: $lang, values: {count: hidden}})}</span>{/if}
@@ -151,9 +157,12 @@
             <!-- an approval that needs attention (unknown / blocked / sending) shows its notice: that takes its own line -->
             <div class="flex justify-end {state === 'ready' || state === 'complete' ? 'shrink-0 xl:order-6' : 'w-full xl:order-7 xl:col-span-6'}" data-testid="admin-row-actions">
                 {#if actions.approve}
-                    <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-44' : 'w-full max-w-md'}" data-no-toggle><ApproveWithdrawal withdrawal={p} refunds={row.refunds} on:updated={e => onUpdated(e.detail)}/></div>
-                {:else if pieces && status === 'Pending'}
-                    <Button href="/withdrawals/{p.id}" variant="outline" size="sm" class="hidden min-h-9 xl:inline-flex" data-no-toggle>{$_('withdrawals.card.viewDetails', {locale: $lang})}</Button>
+                    <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-48' : 'w-full max-w-md'}" data-no-toggle><ApproveWithdrawal withdrawal={p} refunds={row.refunds} on:updated={e => onUpdated(e.detail)}/></div>
+                {:else if actions.approvePieces}
+                    <!-- the SAME dialog the detail page uses (preview, warnings, locks); it re-reads the list when it is done -->
+                    <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-48' : 'w-full max-w-md'}" data-no-toggle data-testid="admin-row-approve-pieces">
+                        {#key p.id}<ApprovePiecesWithdrawal withdrawal={asWithdrawal} on:updated={e => onUpdated(e.detail.principal)}/>{/key}
+                    </div>
                 {/if}
             </div>
         </div>
@@ -179,7 +188,7 @@
                 </dl>
                 {#if deadline}
                     <div class="rounded-lg border px-3 py-2 font-medium {deadline.urgent ? 'border-destructive text-destructive' : ''}" role={deadline.urgent ? 'alert' : undefined} data-testid="admin-row-deadline-full">
-                        {$_(deadline.closed ? 'withdrawals.listCard.windowClosed' : 'withdrawals.listCard.windowCloses', {locale: $lang, values: {date: formatEventDate(deadline.at, $lang, $viewerTz), days: deadline.days}})}
+                        {deadlineText(deadline)}
                     </div>
                 {/if}
                 {#if needsCheck}

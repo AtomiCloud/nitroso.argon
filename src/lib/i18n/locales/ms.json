@@ -1815,7 +1815,7 @@
       "pageInfo": "Memaparkan {from}–{to} daripada {total}",
       "prevPage": "Halaman sebelumnya",
       "nextPage": "Halaman berikutnya",
-      "searchPlaceholderAdmin": "Cari mengikut nama pengguna, id, nombor PayNow, id pengesahan atau jumlah"
+      "searchPlaceholderAdmin": "Cari mengikut @nama pengguna, id (atau sebahagian), nombor PayNow, id pengesahan atau jumlah"
     },
     "method": {
       "PayNow": "PayNow",
@@ -2629,6 +2629,8 @@
       "noLegs": "Belum ada bahagian",
       "windowCloses": "Tetingkap kad tutup {date} ({days, plural, =0 {hari ini} other {# hari}})",
       "windowClosed": "Tetingkap kad telah tutup {date}",
+      "windowClosedEarly": "Tetingkap kad telah tutup",
+      "copyFailed": "Tidak dapat menyalin. Pelayar anda menyekatnya.",
       "copyWithdrawalId": "Salin ID pengeluaran",
       "copiedWithdrawal": "ID pengeluaran disalin",
       "feeNet": "yuran {fee} · terima {net}",

@@ -12,12 +12,12 @@
     import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
     import {LucideLoader} from "lucide-svelte";
     import AdminWithdrawalList from "$lib/components/entities/Withdrawals/AdminWithdrawalList.svelte";
-    import {ADMIN_PAGE_SIZE, withPrincipal} from "$lib/components/entities/Withdrawals/admin-list";
+    import {ADMIN_PAGE_SIZE, pageToClamp, withFresh, withPrincipal} from "$lib/components/entities/Withdrawals/admin-list";
     import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {afterNavigate, goto} from "$app/navigation";
+    import {afterNavigate, goto, invalidateAll} from "$app/navigation";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -121,6 +121,18 @@
         loaded = true;
     }
 
+    // ADMIN: a page past the end (the last row of the last page was approved / rejected, an old link) has no rows while
+    // the total says there are some: go to the last page instead of showing an empty list with no pager
+    $: if (loaded && isAdmin) {
+        const last = pageToClamp(adminTotal, adminRows.length, currentPage);
+        if (last !== null) gotoPageReplace(last);
+    }
+    function gotoPageReplace(p: number) {
+        const params = new URLSearchParams($page.url.searchParams);
+        params.set("page", String(p));
+        goto(`?${params.toString()}`, {replaceState: true, keepFocus: true, noScroll: true});
+    }
+
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
@@ -134,20 +146,25 @@
     let stalled = false;
     let refreshingLive = false;
     const rowById = (id: string) => rows.find(r => r.id === id) ?? null;
-    const pollBatch = createLivePollBatch<{before: WithdrawalPrincipalRes | null; epoch: number; data: unknown}, WithdrawalPrincipalRes | null>({
+    const pollBatch = createLivePollBatch<{before: WithdrawalPrincipalRes | null; epoch: number; data: WithdrawalRes | undefined}, WithdrawalPrincipalRes | null>({
         fetch: async (id) => {
             const before = rowById(id);
             const epoch = actionEpoch();
             const own = $page.data.user?.principal?.id ?? '';
             const res = await $api.vWithdrawalDetail2(id, "1.0", {userId: ($page.data.session as any)?.roles?.includes("admin") ? undefined : own}, {cache: 'no-store'});
             if (!res.ok) throw Object.assign(new Error('Withdrawal reload failed'), {status: res.status});
-            return {before, epoch, data: res.data?.principal};
+            return {before, epoch, data: res.data};
         },
         apply: (id, {before, epoch, data}) => {
-            const fresh = validFreshPrincipal(data, id);
+            const fresh = validFreshPrincipal(data?.principal, id);
             if (fresh && before && rowById(id) === before && actionEpoch() === epoch) {
                 updateWithdrawal(fresh);
+                // admin rows show legs, refunds and money too: lay the whole read over the row, not only its principal
+                if (data && adminRows.length > 0) adminRows = withFresh(adminRows, {principal: fresh, legs: data.legs, refunds: data.refunds});
                 rejudgeLockFromPoll({principal: fresh} as WithdrawalRes);
+                // a withdrawal that moved on (Processing -> Completed ...) also changes the card window zinc computes:
+                // read the page again (one call) so every badge is zinc's, not ours
+                if (adminRows.length > 0 && before.status?.status !== fresh.status?.status) void invalidateAll().catch(() => {});
             }
             return rowById(id);
         },
@@ -273,11 +290,12 @@
     // Every filter funnels through here, so the URL is the single source of
     // truth for the whole view and Back restores a coherent one.
     //
-    // Only a change to one of the server-side filter params re-runs the
+    // CUSTOMERS: only a change to one of the server-side filter params re-runs the
     // chunked load (re-downloading the history) — SvelteKit re-runs `load`
     // only for the params it actually read, and `+page.ts` reads exactly
     // the export filters plus `inProgress`. Changing `search` or
     // `page` alone therefore navigates without refetching a single row.
+    // ADMINS: the load reads `page` and `search` too (one server-side page of 50 per call), so each of them re-runs it.
     // Text-input filters still funnel through the debounced wrapper so a
     // keystroke burst costs one navigation, not one per key.
     let searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -328,8 +346,8 @@
     // Page clicks navigate, so the page lands in the URL and Back returns to
     // the page you came from instead of jumping to the start (#F102).
     //
-    // This does NOT re-download the history, even though the load is the
-    // expensive chunked one. `+page.ts` reads the URL only through
+    // CUSTOMERS: this does NOT re-download the history, even though the load is the
+    // expensive chunked one (admins do re-read their page: one call, see +page.ts). `+page.ts` reads the URL only through
     // `withdrawalFiltersFromUrl(url)`, plus `inProgress`, which read server-side
     // filter params via `searchParams.get()`. SvelteKit tracks
     // `load`'s param reads individually and re-runs it only when a param it
@@ -399,11 +417,9 @@
                 <button class="min-h-11 underline underline-offset-4" on:click={allWithdrawals}>{$_('wallets.home.allWithdrawals', { locale: $lang })}</button>
             </div>
         {/if}
-        <!-- Free-text client search across the rows the load returned:
-             matches withdrawal id, PayNow number, payout confirmation
-             number, or the row's amount as a string. Username / email
-             are not searchable here because the list endpoint does not
-             surface them on the row. -->
+        <!-- Free-text search. CUSTOMERS: client-side over the rows the load returned (withdrawal id, PayNow number, payout
+             confirmation number or amount). ADMINS: zinc searches (username with or without the @, any part of the id,
+             PayNow number, confirmation number, amount) and the page re-loads. -->
         <Input class="h-11" placeholder={$_(isAdmin ? 'withdrawals.list.searchPlaceholderAdmin' : 'withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
         {#if session?.roles?.includes("admin")}
             <div class="grid gap-4 lg:grid-cols-3">

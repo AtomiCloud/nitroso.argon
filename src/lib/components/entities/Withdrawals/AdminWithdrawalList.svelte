@@ -13,7 +13,7 @@
 </script>
 
 <div class="flex flex-col gap-2" data-testid="admin-list">
-    <div class="hidden grid-cols-[minmax(15rem,1.4fr)_10rem_minmax(12rem,2.2fr)_5.5rem_8.5rem_11rem] gap-x-3 px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground xl:grid" aria-hidden="true">
+    <div class="hidden grid-cols-[minmax(15rem,1.4fr)_10rem_minmax(11rem,2.2fr)_9.5rem_8.5rem_12.5rem] gap-x-3 px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground xl:grid" aria-hidden="true">
         <div class="pl-10">{$_('withdrawals.listCard.colCustomer', {locale: $lang})}</div>
         <div>{$_('withdrawals.listCard.colAmount', {locale: $lang})}</div>
         <div>{$_('withdrawals.listCard.colParts', {locale: $lang})}</div>
