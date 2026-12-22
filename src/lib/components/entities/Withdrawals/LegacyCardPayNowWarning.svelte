@@ -14,11 +14,15 @@
     import type {CardRefundPreviewFragmentRes} from "$lib/api/core/data-contracts";
 
     export let withdrawalId: string;
+    /** the list page already read the preview: use its flagged refunds and read nothing */
+    export let preloaded: CardRefundPreviewFragmentRes[] | null = null;
 
     let flagged: CardRefundPreviewFragmentRes[] = [];
     const t = (key: string, values?: Record<string, string | number>) => $_(key, {locale: $lang, values});
 
+    $: if (preloaded) flagged = preloaded;
     onMount(async () => {
+        if (preloaded) return;
         const call = await callPieces(() => $api.vAdminWithdrawalCardRefundPreview(withdrawalId, "1.0", {cache: 'no-store'}), '');
         if (call.kind === 'ok') flagged = nonCardFragments(parseCardRefundPreview(call.data));
     });
