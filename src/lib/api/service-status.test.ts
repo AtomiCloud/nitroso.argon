@@ -126,3 +126,35 @@ describe('closing a switch from what the screens already learn', () => {
     expect(get(serviceStatus)).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
   });
 });
+
+describe('a refusal wins over an older status read', () => {
+  it('a read that started before a refusal cannot reopen the switch the refusal closed', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(r => (release = r));
+    const api = {
+      vPaymentLimitsList: vi.fn(async () => {
+        await gate;
+        return ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: true });
+      }),
+      vBookingAvailabilityList: vi.fn(async () => {
+        await gate;
+        return ok({ newBookingsEnabled: true });
+      }),
+    };
+    const pending = refreshServiceStatus(asApi(api as unknown as ReturnType<typeof fakeApi>));
+    applyRefusal('deposits_disabled'); // the 409 lands while the read is still in flight
+    release();
+    const s = await pending;
+    expect(s).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+    expect(get(serviceStatus).depositsEnabled).toBe(false);
+  });
+
+  it('a read that starts after the refusal decides again (zinc may have reopened the switch)', async () => {
+    applyRefusal('bookings_disabled');
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD' }),
+      () => ok({ newBookingsEnabled: true }),
+    );
+    expect((await refreshServiceStatus(asApi(api))).newBookingsEnabled).toBe(true);
+  });
+});
