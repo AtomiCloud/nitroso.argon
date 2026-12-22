@@ -3256,7 +3256,8 @@
       "fees": "Fees & settings",
       "bookings": "Bookings",
       "pricing": "Pricing",
-      "roles": "Roles"
+      "roles": "Roles",
+      "cashFloat": "Cash float"
     },
     "outcome": {
       "approved": "Approved",
@@ -3317,7 +3318,9 @@
       "pricing_extra_role_grant": "Gave a user an extra role",
       "pricing_extra_role_remove": "Removed a user's extra role",
       "role_grant": "Granted a staff role",
-      "role_revoke": "Revoked a staff role"
+      "role_revoke": "Revoked a staff role",
+      "cash_float_exclude": "Left a wallet out of the cash float",
+      "cash_float_include": "Put a wallet back into the cash float"
     },
     "linkBy": "Audit trail: this user's actions"
   },
@@ -3334,13 +3337,13 @@
     "loadError": "Could not load the cash float.",
     "intro": "What customers hold in their wallets, without the wallets you excluded below. Usable and being-withdrawn money can be asked back; money in bookings is tied to open bookings.",
     "customers": "Customer wallets",
-    "wallets": "{count} wallets",
+    "wallets": "{count, plural, one {# wallet} other {# wallets}}",
     "usable": "Usable",
     "withdrawReserve": "Being withdrawn",
     "bookingReserve": "In bookings",
     "total": "Total",
     "airwallex": "Airwallex balance",
-    "asOf": "As of {at} (refreshes every minute)",
+    "asOf": "As of {at}",
     "airwallexDown": "Could not read the Airwallex balance right now. The float above is still right.",
     "available": "Available",
     "pending": "Pending",
@@ -3379,6 +3382,8 @@
       "noteRequired": "Please say why.",
       "actorNotOwner": "You are no longer an owner."
     },
-    "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown."
+    "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown.",
+    "walletsMoney": "{count, plural, one {# wallet holds money} other {# wallets hold money}}",
+    "staleError": "Could not refresh. The numbers below are from the last successful load."
   }
 }

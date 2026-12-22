@@ -1,7 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { canAddExclusion, cashFloatCode, cashFloatErrorKey, coverState, exclusionLabel, partRows } from './cash-float';
+import {
+  canAddExclusion,
+  cashFloatCode,
+  cashFloatErrorKey,
+  coverState,
+  createSequencer,
+  exclusionLabel,
+  partRows,
+} from './cash-float';
 
-const totals = { walletCount: 2, usable: 30.5, withdrawReserve: 1, bookingReserve: 5.25, total: 36.75 };
+const totals = {
+  walletCount: 3,
+  usableWallets: 2,
+  withdrawingWallets: 1,
+  inBookingsWallets: 2,
+  anyMoneyWallets: 2,
+  usable: 30.5,
+  withdrawReserve: 1,
+  bookingReserve: 5.25,
+  total: 36.75,
+};
 
 describe('partRows', () => {
   it('lists usable, being withdrawn, in bookings in that order', () => {
@@ -9,6 +27,14 @@ describe('partRows', () => {
       ['usable', 30.5],
       ['withdrawReserve', 1],
       ['bookingReserve', 5.25],
+    ]);
+  });
+  it('carries each part non-zero wallet count for a group, and none for a single wallet', () => {
+    expect(partRows(totals).map(r => r.wallets)).toEqual([2, 1, 2]);
+    expect(partRows({ usable: 1, withdrawReserve: 0, bookingReserve: 0 }).map(r => r.wallets)).toEqual([
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 });
@@ -58,5 +84,22 @@ describe('form helpers', () => {
   it('labels by username, else id', () => {
     expect(exclusionLabel({ username: 'boss', userId: 'u1' })).toBe('@boss');
     expect(exclusionLabel({ username: null, userId: 'u1' })).toBe('u1');
+  });
+});
+
+describe('createSequencer', () => {
+  it('only the newest ticket is current (a slow older answer is dropped)', () => {
+    const s = createSequencer();
+    const first = s.next();
+    const second = s.next();
+    expect(s.isCurrent(first)).toBe(false);
+    expect(s.isCurrent(second)).toBe(true);
+  });
+  it('supersede() invalidates the tickets already out (a cancelled dialog)', () => {
+    const s = createSequencer();
+    const t = s.next();
+    s.supersede();
+    expect(s.isCurrent(t)).toBe(false);
+    expect(s.isCurrent(s.next())).toBe(true);
   });
 });

@@ -76,6 +76,10 @@ describe('type → label', () => {
     expect(groupOf('booking.refund')).toBe('bookings');
     expect(groupOf('pricing.extra_role.grant')).toBe('pricing');
     expect(groupOf('role.revoke')).toBe('roles');
+    expect(groupOf('cash_float.exclude')).toBe('cashFloat');
+    expect(groupOf('cash_float.include')).toBe('cashFloat');
+    expect(groupTypes('cashFloat')).toEqual(['cash_float.exclude', 'cash_float.include']);
+    expect(typeLabelKey('cash_float.include')).toBe('audit.type.cash_float_include');
   });
 });
 

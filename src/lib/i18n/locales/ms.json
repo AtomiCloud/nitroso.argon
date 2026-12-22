@@ -32,7 +32,7 @@
     "fundingLosses": "Kerugian pembiayaan",
     "roles": "Pentadbir & pemilik",
     "audit": "Jejak audit",
-    "cashFloat": "Lantai tunai"
+    "cashFloat": "Float tunai"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -3256,7 +3256,8 @@
       "fees": "Yuran & tetapan",
       "bookings": "Tempahan",
       "pricing": "Harga",
-      "roles": "Peranan"
+      "roles": "Peranan",
+      "cashFloat": "Float tunai"
     },
     "outcome": {
       "approved": "Diluluskan",
@@ -3317,7 +3318,9 @@
       "pricing_extra_role_grant": "Memberi peranan tambahan kepada pengguna",
       "pricing_extra_role_remove": "Membuang peranan tambahan pengguna",
       "role_grant": "Memberi peranan kakitangan",
-      "role_revoke": "Menarik balik peranan kakitangan"
+      "role_revoke": "Menarik balik peranan kakitangan",
+      "cash_float_exclude": "Mengecualikan dompet daripada float tunai",
+      "cash_float_include": "Memasukkan semula dompet ke dalam float tunai"
     },
     "linkBy": "Jejak audit: tindakan pengguna ini"
   },
@@ -3328,10 +3331,10 @@
     "singaporeDatePlaceholder": "Tarikh (Singapura)"
   },
   "cashFloat": {
-    "title": "Lantai tunai",
+    "title": "Float tunai",
     "reload": "Muat semula",
     "cancel": "Batal",
-    "loadError": "Tidak dapat memuatkan lantai tunai.",
+    "loadError": "Tidak dapat memuatkan float tunai.",
     "intro": "Wang yang dipegang pelanggan dalam dompet mereka, tanpa dompet yang anda kecualikan di bawah. Wang boleh guna dan sedang dikeluarkan boleh diminta semula; wang dalam tempahan terikat pada tempahan yang belum selesai.",
     "customers": "Dompet pelanggan",
     "wallets": "{count} dompet",
@@ -3340,8 +3343,8 @@
     "bookingReserve": "Dalam tempahan",
     "total": "Jumlah",
     "airwallex": "Baki Airwallex",
-    "asOf": "Setakat {at} (dikemas kini setiap minit)",
-    "airwallexDown": "Tidak dapat membaca baki Airwallex sekarang. Angka lantai tunai di atas masih betul.",
+    "asOf": "Setakat {at}",
+    "airwallexDown": "Tidak dapat membaca baki Airwallex sekarang. Angka float tunai di atas masih betul.",
     "available": "Tersedia",
     "pending": "Belum selesai",
     "cover": {
@@ -3350,7 +3353,7 @@
       "explain": "Airwallex tersedia {available} berbanding boleh guna + sedang dikeluarkan {owed}. Wang dalam tempahan tidak dikira.",
       "unknown": "Tidak pasti sama ada Airwallex mencukupi (baki S$ tidak dibaca)."
     },
-    "excludedTitle": "Dikecualikan daripada lantai tunai",
+    "excludedTitle": "Dikecualikan daripada float tunai",
     "excludedSummary": "{count} dompet, jumlah {total}, tidak dikira di atas",
     "excludedEmpty": "Belum ada dompet dikecualikan. Tambah dompet anda sendiri dan dompet ujian.",
     "addedLine": "Ditambah oleh {by} pada {at}",
@@ -3367,7 +3370,7 @@
     "remove": {
       "open": "Letak semula",
       "title": "Letak semula dompet?",
-      "description": "Kira {name} semula dalam lantai tunai?",
+      "description": "Kira {name} semula dalam float tunai?",
       "confirm": "Letak semula",
       "success": "{name} dikira semula.",
       "error": "Tidak dapat meletakkan semula dompet itu."
@@ -3379,6 +3382,8 @@
       "noteRequired": "Sila nyatakan sebab.",
       "actorNotOwner": "Anda bukan lagi pemilik."
     },
-    "noTrend": "Tiada trend harian: lejar tidak dapat membahagikan sehari dengan tepat kepada tiga bahagian ini, jadi tiada dipaparkan."
+    "noTrend": "Tiada trend harian: lejar tidak dapat membahagikan sehari dengan tepat kepada tiga bahagian ini, jadi tiada dipaparkan.",
+    "walletsMoney": "{count} dompet ada wang",
+    "staleError": "Tidak dapat memuat semula. Angka di bawah daripada muatan berjaya yang terakhir."
   }
 }

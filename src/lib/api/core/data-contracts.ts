@@ -2177,6 +2177,14 @@ export interface AdminAuditPageRes {
 export interface CashFloatTotalsRes {
   /** @format int32 */
   walletCount: number;
+  /** @format int32 */
+  usableWallets: number;
+  /** @format int32 */
+  withdrawingWallets: number;
+  /** @format int32 */
+  inBookingsWallets: number;
+  /** @format int32 */
+  anyMoneyWallets: number;
   /** @format double */
   usable: number;
   /** @format double */

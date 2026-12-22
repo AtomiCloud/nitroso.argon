@@ -17,7 +17,7 @@
     import {Input} from "$lib/components/ui/input";
     import {Label} from "$lib/components/ui/label";
     import Loader from "$lib/components/complex/loader.svelte";
-    import {canAddExclusion, cashFloatCode, cashFloatErrorKey, coverState, exclusionLabel, partRows} from "./cash-float";
+    import {canAddExclusion, cashFloatCode, cashFloatErrorKey, coverState, exclusionLabel, createSequencer, partRows} from "./cash-float";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     //@ts-ignore
@@ -29,19 +29,26 @@
     let loading = true;
     let failed = false;
 
+    // a slow older answer must never overwrite a newer one (Reload, then an add before it returns)
+    const loads = createSequencer();
+
     async function load() {
+        const ticket = loads.next();
         loading = true;
         await toResult(() => $api.vAdminCashFloatList("1"), $_("cashFloat.loadError", {locale: $lang})).match({
             ok: (r: CashFloatRes) => {
+                if (!loads.isCurrent(ticket)) return;
                 data = r;
                 failed = false;
             },
             err: (e) => {
                 console.error(e);
+                if (!loads.isCurrent(ticket)) return;
+                // the last good snapshot stays on screen, with the error above it
                 failed = true;
             },
         });
-        loading = false;
+        if (loads.isCurrent(ticket)) loading = false;
     }
 
     onMount(load);
@@ -59,61 +66,83 @@
     let note = "";
     let submitting = false;
     let addError = "";
+    // a cancelled in-flight add must not close or error the next dialog
+    const adds = createSequencer();
 
     function openAdd() {
+        adds.supersede();
+        submitting = false;
         identifier = "";
         note = "";
         addError = "";
         addOpen = true;
     }
 
+    function closeAdd() {
+        adds.supersede();
+        submitting = false;
+        addOpen = false;
+    }
+
     async function add() {
+        const ticket = adds.next();
         submitting = true;
         addError = "";
         await toResult(() => $api.vAdminCashFloatExclusionsCreate("1", {identifier: identifier.trim(), note: note.trim()}),
             $_("cashFloat.add.error", {locale: $lang})).match({
             ok: (x: CashFloatExclusionRes) => {
                 toast.success($_("cashFloat.add.success", {locale: $lang, values: {name: exclusionLabel(x)}}));
-                addOpen = false;
+                // the list changed on the server whatever happened to the dialog
                 load();
+                if (adds.isCurrent(ticket)) addOpen = false;
             },
             err: (e) => {
                 console.error(e);
-                addError = err(e, $_("cashFloat.add.error", {locale: $lang}));
+                if (adds.isCurrent(ticket)) addError = err(e, $_("cashFloat.add.error", {locale: $lang}));
             },
         });
-        submitting = false;
+        if (adds.isCurrent(ticket)) submitting = false;
     }
 
     // ---- remove ----
     let removeOpen = false;
     let removeTarget: CashFloatExclusionRes | null = null;
     let removeError = "";
+    const removes = createSequencer();
 
     function confirmRemove(x: CashFloatExclusionRes) {
+        removes.supersede();
+        submitting = false;
         removeTarget = x;
         removeError = "";
         removeOpen = true;
     }
 
+    function closeRemove() {
+        removes.supersede();
+        submitting = false;
+        removeOpen = false;
+    }
+
     async function remove() {
         if (removeTarget == null) return;
         const t = removeTarget;
+        const ticket = removes.next();
         submitting = true;
         removeError = "";
         await toResult(() => $api.vAdminCashFloatExclusionsDelete(t.userId, "1"),
             $_("cashFloat.remove.error", {locale: $lang})).match({
             ok: () => {
                 toast.success($_("cashFloat.remove.success", {locale: $lang, values: {name: exclusionLabel(t)}}));
-                removeOpen = false;
                 load();
+                if (removes.isCurrent(ticket)) removeOpen = false;
             },
             err: (e) => {
                 console.error(e);
-                removeError = err(e, $_("cashFloat.remove.error", {locale: $lang}));
+                if (removes.isCurrent(ticket)) removeError = err(e, $_("cashFloat.remove.error", {locale: $lang}));
             },
         });
-        submitting = false;
+        if (removes.isCurrent(ticket)) submitting = false;
     }
 </script>
 
@@ -136,23 +165,39 @@
                 <Button variant="outline" size="sm" on:click={load}>{$_("cashFloat.reload", {locale: $lang})}</Button>
             </div>
         {:else if data}
+            {#if failed}
+                <Alert.Root variant="destructive" data-testid="stale-error">
+                    <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
+                        <span>{$_("cashFloat.staleError", {locale: $lang})}</span>
+                        <Button variant="outline" size="sm" disabled={loading} on:click={load}>{$_("cashFloat.reload", {locale: $lang})}</Button>
+                    </Alert.Description>
+                </Alert.Root>
+            {/if}
             <!-- customers: the float -->
             <Card.Root>
                 <Card.Header class="p-4 pb-2">
                     <Card.Title class="text-lg">{$_("cashFloat.customers", {locale: $lang})}</Card.Title>
                     <span class="text-xs text-muted-foreground" data-testid="customer-count">
-                        {$_("cashFloat.wallets", {locale: $lang, values: {count: formatNumber(data.customers.walletCount, $lang)}})}
+                        {$_("cashFloat.wallets", {locale: $lang, values: {count: data.customers.walletCount}})}
                     </span>
                 </Card.Header>
                 <Card.Content class="p-4 pt-0 flex flex-col gap-2">
                     {#each partRows(data.customers) as r (r.key)}
                         <div class="flex justify-between gap-3 text-sm" data-testid="part-{r.key}">
-                            <span>{$_(r.label, {locale: $lang})}</span>
+                            <div class="flex flex-col">
+                                <span>{$_(r.label, {locale: $lang})}</span>
+                                {#if r.wallets != null}
+                                    <span class="text-xs text-muted-foreground" data-testid="part-count-{r.key}">{$_("cashFloat.wallets", {locale: $lang, values: {count: r.wallets}})}</span>
+                                {/if}
+                            </div>
                             <span class="tabular-nums">{formatSgd(r.amount, $lang)}</span>
                         </div>
                     {/each}
                     <div class="flex justify-between gap-3 border-t pt-2 font-semibold" data-testid="part-total">
-                        <span>{$_("cashFloat.total", {locale: $lang})}</span>
+                        <div class="flex flex-col">
+                            <span>{$_("cashFloat.total", {locale: $lang})}</span>
+                            <span class="text-xs font-normal text-muted-foreground" data-testid="part-count-total">{$_("cashFloat.walletsMoney", {locale: $lang, values: {count: data.customers.anyMoneyWallets}})}</span>
+                        </div>
                         <span class="tabular-nums">{formatSgd(data.customers.total, $lang)}</span>
                     </div>
                 </Card.Content>
@@ -232,10 +277,13 @@
                                 </div>
                                 <Button variant="outline" size="sm" on:click={() => confirmRemove(x)}>{$_("cashFloat.remove.open", {locale: $lang})}</Button>
                             </div>
-                            <div class="grid grid-cols-3 gap-2 text-xs tabular-nums">
-                                <div class="flex flex-col"><span class="text-muted-foreground">{$_("cashFloat.usable", {locale: $lang})}</span>{formatSgd(x.usable, $lang)}</div>
-                                <div class="flex flex-col"><span class="text-muted-foreground">{$_("cashFloat.withdrawReserve", {locale: $lang})}</span>{formatSgd(x.withdrawReserve, $lang)}</div>
-                                <div class="flex flex-col"><span class="text-muted-foreground">{$_("cashFloat.bookingReserve", {locale: $lang})}</span>{formatSgd(x.bookingReserve, $lang)}</div>
+                            <div class="flex flex-col gap-1 text-xs" data-testid="excluded-parts-{x.userId}">
+                                {#each partRows(x) as r (r.key)}
+                                    <div class="flex justify-between gap-3">
+                                        <span class="text-muted-foreground">{$_(r.label, {locale: $lang})}</span>
+                                        <span class="tabular-nums">{formatSgd(r.amount, $lang)}</span>
+                                    </div>
+                                {/each}
                             </div>
                             <span class="text-xs text-muted-foreground">
                                 {$_("cashFloat.addedLine", {locale: $lang, values: {by: x.addedBy, at: formatEventDateTime(x.addedAt, $lang, $viewerTz)}})}
@@ -250,7 +298,7 @@
     </div>
 </div>
 
-<Dialog.Root bind:open={addOpen}>
+<Dialog.Root bind:open={addOpen} onOpenChange={(o) => { if (!o) closeAdd(); }}>
     <Dialog.Content class="max-w-md">
         <Dialog.Header>
             <Dialog.Title>{$_("cashFloat.add.title", {locale: $lang})}</Dialog.Title>
@@ -270,13 +318,13 @@
             {/if}
         </div>
         <Dialog.Footer>
-            <Button variant="outline" on:click={() => (addOpen = false)}>{$_("cashFloat.cancel", {locale: $lang})}</Button>
+            <Button variant="outline" on:click={closeAdd}>{$_("cashFloat.cancel", {locale: $lang})}</Button>
             <Button disabled={submitting || !canAddExclusion(identifier, note)} on:click={add}>{$_("cashFloat.add.confirm", {locale: $lang})}</Button>
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
 
-<Dialog.Root bind:open={removeOpen}>
+<Dialog.Root bind:open={removeOpen} onOpenChange={(o) => { if (!o) closeRemove(); }}>
     <Dialog.Content class="max-w-md">
         <Dialog.Header>
             <Dialog.Title>{$_("cashFloat.remove.title", {locale: $lang})}</Dialog.Title>
@@ -288,7 +336,7 @@
             <Alert.Root variant="destructive"><Alert.Description>{removeError}</Alert.Description></Alert.Root>
         {/if}
         <Dialog.Footer>
-            <Button variant="outline" on:click={() => (removeOpen = false)}>{$_("cashFloat.cancel", {locale: $lang})}</Button>
+            <Button variant="outline" on:click={closeRemove}>{$_("cashFloat.cancel", {locale: $lang})}</Button>
             <Button variant="destructive" disabled={submitting} on:click={remove}>{$_("cashFloat.remove.confirm", {locale: $lang})}</Button>
         </Dialog.Footer>
     </Dialog.Content>

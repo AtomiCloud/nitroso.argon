@@ -3256,7 +3256,8 @@
       "fees": "费用与设置",
       "bookings": "订票",
       "pricing": "定价",
-      "roles": "角色"
+      "roles": "角色",
+      "cashFloat": "现金池"
     },
     "outcome": {
       "approved": "已批准",
@@ -3317,7 +3318,9 @@
       "pricing_extra_role_grant": "授予用户额外角色",
       "pricing_extra_role_remove": "移除用户的额外角色",
       "role_grant": "授予员工角色",
-      "role_revoke": "撤销员工角色"
+      "role_revoke": "撤销员工角色",
+      "cash_float_exclude": "将钱包排除出现金池",
+      "cash_float_include": "将钱包重新计入现金池"
     },
     "linkBy": "审计记录：此用户的操作"
   },
@@ -3340,7 +3343,7 @@
     "bookingReserve": "预订中",
     "total": "合计",
     "airwallex": "Airwallex 余额",
-    "asOf": "截至 {at}（每分钟刷新）",
+    "asOf": "截至 {at}",
     "airwallexDown": "暂时无法读取 Airwallex 余额。上方现金池数字仍然正确。",
     "available": "可用",
     "pending": "待处理",
@@ -3379,6 +3382,8 @@
       "noteRequired": "请说明原因。",
       "actorNotOwner": "你已不再是所有者。"
     },
-    "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。"
+    "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。",
+    "walletsMoney": "{count} 个钱包有资金",
+    "staleError": "无法刷新。下方数字来自上一次成功加载。"
   }
 }

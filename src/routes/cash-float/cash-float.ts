@@ -6,12 +6,29 @@ export type PartKey = 'usable' | 'withdrawReserve' | 'bookingReserve';
 
 export const PARTS: PartKey[] = ['usable', 'withdrawReserve', 'bookingReserve'];
 
-/** The three parts of a total, in display order, with their i18n label keys. */
-export function partRows(t: CashFloatTotalsRes): { key: PartKey; label: string; amount: number }[] {
+/** Money parts of a wallet or of a group; the per-part wallet counts exist on a group only. */
+export type PartSource = Pick<CashFloatTotalsRes, 'usable' | 'withdrawReserve' | 'bookingReserve'> &
+  Partial<Pick<CashFloatTotalsRes, 'usableWallets' | 'withdrawingWallets' | 'inBookingsWallets'>>;
+
+/**
+ * The three parts of a total, in display order, with their i18n label keys and, for a group, how many
+ * wallets hold a non-zero amount in that part (undefined for a single wallet).
+ */
+export function partRows(t: PartSource): { key: PartKey; label: string; amount: number; wallets?: number }[] {
   return [
-    { key: 'usable', label: 'cashFloat.usable', amount: t.usable },
-    { key: 'withdrawReserve', label: 'cashFloat.withdrawReserve', amount: t.withdrawReserve },
-    { key: 'bookingReserve', label: 'cashFloat.bookingReserve', amount: t.bookingReserve },
+    { key: 'usable', label: 'cashFloat.usable', amount: t.usable, wallets: t.usableWallets },
+    {
+      key: 'withdrawReserve',
+      label: 'cashFloat.withdrawReserve',
+      amount: t.withdrawReserve,
+      wallets: t.withdrawingWallets,
+    },
+    {
+      key: 'bookingReserve',
+      label: 'cashFloat.bookingReserve',
+      amount: t.bookingReserve,
+      wallets: t.inBookingsWallets,
+    },
   ];
 }
 
@@ -58,4 +75,20 @@ export function exclusionLabel(e: { username?: string | null; userId: string }):
 /** Whether the add form can be sent (an identifier and a note are both required). */
 export function canAddExclusion(identifier: string, note: string): boolean {
   return identifier.trim() !== '' && note.trim() !== '';
+}
+
+/**
+ * A request counter: `next()` starts a request and returns its ticket, `isCurrent(ticket)` is true only for the
+ * newest one. `supersede()` invalidates every ticket handed out so far (a dialog was cancelled) without starting
+ * a request. Used to drop a slow older answer (reloads) and to keep a cancelled add/remove from touching the next dialog.
+ */
+export function createSequencer() {
+  let n = 0;
+  return {
+    next: () => ++n,
+    supersede: () => {
+      n++;
+    },
+    isCurrent: (ticket: number) => ticket === n,
+  };
 }
