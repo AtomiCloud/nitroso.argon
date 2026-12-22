@@ -1,113 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { get } from 'svelte/store';
-import { createDetailCache, loadListDetail, principalVersion, type ListApi } from './list-detail';
-
-const deferred = <T>() => {
-  let resolve!: (v: T) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((a, b) => ((resolve = a), (reject = b)));
-  return { promise, resolve, reject };
-};
-const tick = () => new Promise(r => setTimeout(r, 0));
-
-describe('createDetailCache', () => {
-  it('reads at most 4 at a time and the rest as slots free up', async () => {
-    const pending = new Map<string, ReturnType<typeof deferred<string>>>();
-    let running = 0;
-    let peak = 0;
-    const cache = createDetailCache<string>({
-      load: id => {
-        running++;
-        peak = Math.max(peak, running);
-        const d = deferred<string>();
-        pending.set(id, d);
-        return d.promise.finally(() => running--);
-      },
-    });
-    const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-    cache.sync(ids.map(id => ({ id, version: '1' })));
-    await tick();
-    expect(pending.size).toBe(4);
-    expect(peak).toBe(4);
-    pending.get('a')!.resolve('A');
-    await tick();
-    expect(pending.size).toBe(5);
-    for (const id of ids) pending.get(id)?.resolve(id.toUpperCase());
-    await tick();
-    for (const id of ids) pending.get(id)?.resolve(id.toUpperCase());
-    await tick();
-    expect(peak).toBe(4);
-    expect(Object.values(get(cache.entries)).every(e => e.state === 'ready')).toBe(true);
-  });
-
-  it('caches by id and version: a second sync reads nothing again', async () => {
-    const load = vi.fn(async (id: string) => id);
-    const cache = createDetailCache<string>({ load });
-    cache.sync([{ id: 'a', version: '1' }]);
-    await tick();
-    cache.sync([{ id: 'a', version: '1' }]);
-    await tick();
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads again when the version changes and keeps the old data meanwhile', async () => {
-    const d = deferred<string>();
-    const load = vi.fn().mockResolvedValueOnce('old').mockReturnValueOnce(d.promise);
-    const cache = createDetailCache<string>({ load });
-    cache.sync([{ id: 'a', version: '1' }]);
-    await tick();
-    cache.sync([{ id: 'a', version: '2' }]);
-    await tick();
-    expect(get(cache.entries).a).toMatchObject({ state: 'loading', data: 'old', version: '2' });
-    d.resolve('new');
-    await tick();
-    expect(get(cache.entries).a).toMatchObject({ state: 'ready', data: 'new' });
-  });
-
-  it('a failed row is an error entry; it is not retried on its own, only by retry()', async () => {
-    let aCalls = 0;
-    const load = vi.fn(async (id: string) => {
-      if (id === 'a' && aCalls++ === 0) throw new Error('x');
-      return 'ok';
-    });
-    const cache = createDetailCache<string>({ load });
-    cache.sync([
-      { id: 'a', version: '1' },
-      { id: 'b', version: '1' },
-    ]);
-    await tick();
-    expect(get(cache.entries).a.state).toBe('error');
-    cache.sync([{ id: 'a', version: '1' }]);
-    await tick();
-    expect(load).toHaveBeenCalledTimes(2);
-    cache.retry('a', '1');
-    await tick();
-    expect(get(cache.entries).a).toMatchObject({ state: 'ready', data: 'ok' });
-  });
-
-  it('drops queued rows that left the page and ignores a stale answer', async () => {
-    const first = deferred<string>();
-    const loaded: string[] = [];
-    const cache = createDetailCache<string>({
-      concurrency: 1,
-      load: id => {
-        loaded.push(id);
-        return id === 'a' ? first.promise : Promise.resolve(id);
-      },
-    });
-    cache.sync([
-      { id: 'a', version: '1' },
-      { id: 'b', version: '1' },
-    ]);
-    await tick();
-    // the user went to the next page: b is no longer wanted
-    cache.sync([{ id: 'c', version: '1' }]);
-    first.resolve('A');
-    await tick();
-    await tick();
-    expect(loaded).toEqual(['a', 'c']);
-  });
-});
+import { loadListDetail, type ListApi } from './list-detail';
 
 const detailBody = (id: string, over: Record<string, unknown> = {}) => ({
   principal: {
@@ -122,7 +14,7 @@ const detailBody = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe('loadListDetail', () => {
+describe('loadListDetail (the on-demand PayNow-card check of one expanded row)', () => {
   const api = (over: Partial<ListApi> = {}): ListApi => ({
     detail: async id => ({ data: detailBody(id) }),
     refundable: async () => ({ data: { pool: 30, windowDays: 180 } }),
@@ -150,7 +42,7 @@ describe('loadListDetail', () => {
     expect(r.check).toBeNull();
   });
 
-  it('a failed or odd detail read fails the row', async () => {
+  it('a failed or odd detail read fails', async () => {
     await expect(
       loadListDetail(
         api({
@@ -177,7 +69,7 @@ describe('loadListDetail', () => {
     expect(r.preview).toBeNull();
   });
 
-  it('old-style card refund Pending reads the preview', async () => {
+  it('old-style card refund Pending reads the exact preview', async () => {
     const body = detailBody('w1');
     (body.principal.record as Record<string, unknown>).method = 'CardRefund';
     const preview = vi.fn(async () => ({
@@ -201,14 +93,5 @@ describe('loadListDetail', () => {
     const r = await loadListDetail(api({ detail: async () => ({ data: body }), preview }), 'w1');
     expect(preview).toHaveBeenCalledOnce();
     expect(r.preview?.fragments).toHaveLength(1);
-  });
-});
-
-describe('principalVersion', () => {
-  it('changes when the status or payout moves', () => {
-    const p = { status: { status: 'Pending' }, record: { amount: 5 }, payout: null } as never;
-    const q = { status: { status: 'Processing' }, record: { amount: 5 }, payout: null } as never;
-    expect(principalVersion(p)).not.toBe(principalVersion(q));
-    expect(principalVersion(p)).toBe(principalVersion({ ...(p as object) } as never));
   });
 });
