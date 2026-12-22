@@ -2590,6 +2590,39 @@
       "payNowPreparing": "Pindahan PayNow anda sedang disediakan.",
       "payNowApproval": "PayNow menunggu kelulusan sebelum boleh dihantar.",
       "payNowPreparingTitle": "Menyediakan pindahan PayNow anda"
+    },
+    "listCard": {
+      "customer": "Pelanggan",
+      "userId": "ID pengguna",
+      "copyUserId": "Salin ID pengguna",
+      "copied": "ID pengguna disalin",
+      "wallet": "Dompet",
+      "amount": "Jumlah",
+      "fee": "Yuran",
+      "net": "Pelanggan terima",
+      "feeAtApproval": "Yuran ditetapkan semasa kelulusan",
+      "flowPieces": "Kepingan",
+      "flowClassic": "Klasik",
+      "created": "Dibuat",
+      "ago": {
+        "justNow": "baru sahaja",
+        "minutes": "{count} min lalu",
+        "hours": "{count} j lalu",
+        "days": "{count} hari lalu"
+      },
+      "legs": "Ke mana wang pergi",
+      "payNowTo": "PayNow kepada {name}",
+      "payNowNoPayee": "PayNow (penerima belum diberi)",
+      "phoneEnding": "telefon {phone}",
+      "cardRefund": "Bayaran balik kad",
+      "notCard": "Bukan bayaran kad",
+      "refundStatus": "Bayaran balik {status}",
+      "noLegs": "Belum ada bahagian",
+      "windowCloses": "Tetingkap kad tutup {date} ({days, plural, =0 {hari ini} other {# hari}})",
+      "windowClosed": "Tetingkap kad telah tutup {date}",
+      "loadFailed": "Tidak dapat memuatkan butiran pengeluaran ini",
+      "retry": "Cuba semula",
+      "loading": "Memuatkan butiran"
     }
   },
   "status": {
