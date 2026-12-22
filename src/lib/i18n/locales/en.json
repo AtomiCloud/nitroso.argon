@@ -1907,7 +1907,14 @@
       "previewNote": "Planned by the same rule Approve uses. If a refund is made elsewhere in the meantime, the final plan can differ.",
       "previewUnavailable": "Could not check which cards Approve will refund. It decides when you press Approve.",
       "notCardPayment": "This top-up was PayNow: it cannot be refunded to a card",
-      "payNowBlocked": "Use \"Remake as new withdrawal\" or PayNow instead"
+      "payNowBlocked": "Use \"Remake as new withdrawal\" or PayNow instead",
+      "cardCheck": {
+        "loading": "Checking whether card money is involved…",
+        "unavailable": "Card check unavailable",
+        "warning": "{amount} of this PayNow payout could be refunded to the customer's card(s) instead. Card money leaving by PayNow is a stolen-card cash-out pattern: check before approving.",
+        "numbers": "Card money (last {days} days): {card} · other money: {other}",
+        "numbersNoWindow": "Card money: {card} · other money: {other}"
+      }
     },
     "cancel": {
       "title": "Cancel withdrawal",

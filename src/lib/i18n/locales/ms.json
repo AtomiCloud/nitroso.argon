@@ -1907,7 +1907,14 @@
       "previewNote": "Dirancang dengan peraturan yang sama seperti Lulus. Jika bayaran balik dibuat di tempat lain sementara itu, pelan akhir mungkin berbeza.",
       "previewUnavailable": "Tidak dapat menyemak kad yang akan dibayar balik oleh Lulus. Ia ditentukan apabila anda tekan Lulus.",
       "notCardPayment": "Tambah nilai ini ialah PayNow: ia tidak boleh dibayar balik ke kad",
-      "payNowBlocked": "Gunakan \"Buat semula sebagai pengeluaran baharu\" atau PayNow sebaliknya"
+      "payNowBlocked": "Gunakan \"Buat semula sebagai pengeluaran baharu\" atau PayNow sebaliknya",
+      "cardCheck": {
+        "loading": "Menyemak sama ada wang kad terlibat…",
+        "unavailable": "Semakan kad tidak tersedia",
+        "warning": "{amount} daripada bayaran PayNow ini boleh dikembalikan ke kad pelanggan sebaliknya. Wang kad yang keluar melalui PayNow ialah corak pengeluaran tunai kad curi: semak sebelum meluluskan.",
+        "numbers": "Wang kad ({days} hari lepas): {card} · wang lain: {other}",
+        "numbersNoWindow": "Wang kad: {card} · wang lain: {other}"
+      }
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
