@@ -114,6 +114,10 @@ export interface StatusView {
    * Empty for a single card, PayNow, legacy, or a withdrawal that was rejected / cancelled.
    */
   refunds: RefundLine[];
+  /** every card refund's bank reference (ARN), known or pending: one line each, new-style and old-style */
+  arns: ArnLine[];
+  /** the withdrawal is final: the receipt (PDF) of the whole withdrawal can be downloaded */
+  receiptDownload: boolean;
 }
 
 /** Where one card refund is: Pending (not started), Sending, Done, Failed, or back in the wallet (refused). */
@@ -637,6 +641,75 @@ export function refundLines(w: WithdrawalRes, outcome: Outcome): RefundLine[] {
   });
 }
 
+/**
+ * One card refund's bank reference for the customer: "Bank reference (ARN): <arn>", or "pending" until the card
+ * network publishes it. Shown for every card refund that is not failed / returned (zinc sends the ARN to the
+ * owner of the withdrawal; it usually lands once the refund is accepted, before it settles).
+ */
+export interface ArnLine {
+  id: string;
+  /** what goes to this card */
+  amount: number;
+  /** the leg's card (new-style); null for an old-style refund, which only knows its payment */
+  card: RefundCard | null;
+  /** the ARN, trimmed; null = pending */
+  arn: string | null;
+}
+
+const arnOf = (r: WithdrawalRefundRes | null | undefined): string | null => {
+  const v = r?.acquirerReferenceNumber?.trim();
+  return v ? v : null;
+};
+
+export function arnLines(w: WithdrawalRes): ArnLine[] {
+  if (isPiecesFlow(w.principal)) {
+    return legsOf(w)
+      .filter(
+        l =>
+          l.rail === 'Card' &&
+          !l.absorbedByFee &&
+          l.refund != null &&
+          l.refund.status !== 'Failed' &&
+          !['ReturnedToWallet', 'Cancelled', 'Skipped', 'SwitchedToPayNow', 'Failed'].includes(l.status),
+      )
+      .map(l => {
+        const via = walletVia(l.via);
+        return {
+          id: l.id,
+          amount: l.net,
+          card: { brand: cardBrand(l.card), last4: via ? '' : cardLast4(l.card), via },
+          arn: arnOf(l.refund),
+        };
+      });
+  }
+  if (!isCardRefund(w.principal.record)) return [];
+  return (w.refunds ?? [])
+    .filter(r => r.status !== 'Failed')
+    .map((r, i) => ({
+      id: r.airwallexRefundId ?? `${r.paymentIntentId}-${i}`,
+      amount: r.amount,
+      card: null,
+      arn: arnOf(r),
+    }));
+}
+
+/**
+ * zinc issues the withdrawal receipt (PDF) only for a FINAL withdrawal: completed, or rejected / cancelled with
+ * money that came back from a refused card. Mirrors zinc's rule so the button is not offered when it would only
+ * answer 409 (zinc still decides: a 409 shows its message).
+ */
+export function receiptDownloadable(w: WithdrawalRes): boolean {
+  const p = w.principal;
+  const status = p.status?.status ?? '';
+  const legs = legsOf(w);
+  if (status === 'Completed') {
+    return p.payout?.postSettlementFailure !== true && !legs.some(l => l.postSettlementFailure === true);
+  }
+  if (status !== 'Rejected' && status !== 'Cancel') return false;
+  if (isPiecesFlow(p)) return legs.some(l => l.status === 'ReturnedToWallet' && !l.absorbedByFee);
+  const refunds = w.refunds ?? [];
+  return isCardRefund(p.record) && refunds.length > 0 && refunds.every(r => r.status === 'Failed');
+}
 /** Everything the customer status page shows for one withdrawal. */
 export function buildStatusView(w: WithdrawalRes): StatusView {
   const p = w.principal;
@@ -683,5 +756,7 @@ export function buildStatusView(w: WithdrawalRes): StatusView {
     receiptPending,
     withdrawByPayNow: canWithdraw ? t.back : null,
     refunds: rail === 'paynow' ? [] : refundLines(w, outcome),
+    arns: arnLines(w),
+    receiptDownload: receiptDownloadable(w),
   };
 }
