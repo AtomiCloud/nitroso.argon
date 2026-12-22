@@ -1,4 +1,4 @@
-// Pure helpers for the ADMIN withdrawals list cards: who asked, the money, every leg, and the card-refund deadline.
+// Pure helpers for the ADMIN withdrawals list rows: the leg lines, the phone mask and the relative age. (The deadline, the money and the sort order come from zinc: admin-list.ts.)
 // Nothing here decides whether anything may be paid: the gates stay in pieces/legs.ts and approval.ts.
 import type {
   CardRefundPreviewFragmentRes,
@@ -10,90 +10,15 @@ import type {
 import { isPiecesFlow } from './approval';
 import { cardLabel } from './pieces/badges';
 import { legBeneficiary, legView, legsOf } from './pieces/legs';
-import { legTone, withdrawalTotals, type Tone } from './pieces/admin-panel';
+import { legTone, type Tone } from './pieces/admin-panel';
 import { shortenId, isCardRefund } from './withdrawal';
-
-const DAY_MS = 86_400_000;
-
-/**
- * zinc's rule (Domain/Withdrawal/Pieces/Model.cs `PieceSettings.CardRailWindow`): a card piece stays on the card rail
- * while it is younger than CardRefundMaxAgeDays (180) - CardRefundSafetyDays (3) = 177 days, counted from the TOP-UP
- * date (the piece's CreatedAt = the slice's `pieceCreatedAt`). After that its money goes by PayNow.
- */
-export const CARD_RAIL_DAYS = 177;
-/** old-style card refunds: zinc `Withdrawal:RefundWindowDays` (180), counted from the payment's top-up date */
-export const LEGACY_REFUND_WINDOW_DAYS = 180;
-/** a deadline closer than this many days is shown in red */
-export const URGENT_DAYS = 7;
-
-export interface CardDeadline {
-  /** ISO instant the card window closes */
-  at: string;
-  /** whole days left, rounded up (0 = closes today, negative = closed already) */
-  daysLeft: number;
-  /** closed, or closing in fewer than {@link URGENT_DAYS} days */
-  urgent: boolean;
-  closed: boolean;
-}
 
 const time = (v: string | null | undefined): number => {
   const t = v ? Date.parse(v) : NaN;
   return Number.isFinite(t) ? t : NaN;
 };
 
-/** The window that opens on the OLDEST top-up closes first. Null when there is no usable top-up date. */
-export function cardDeadline(
-  topUps: (string | null | undefined)[],
-  windowDays: number,
-  now: Date,
-): CardDeadline | null {
-  const times = topUps.map(time).filter(Number.isFinite);
-  if (times.length === 0) return null;
-  const at = Math.min(...times) + windowDays * DAY_MS;
-  const remaining = at - now.getTime();
-  // urgency is judged on the unrounded time left (6.5 days left is red); the rounded days are only for display
-  const closed = remaining <= 0;
-  return {
-    at: new Date(at).toISOString(),
-    daysLeft: Math.ceil(remaining / DAY_MS),
-    urgent: closed || remaining < URGENT_DAYS * DAY_MS,
-    closed,
-  };
-}
-
 const isPending = (p: Pick<WithdrawalPrincipalRes, 'status'>) => p.status?.status === 'Pending';
-
-/**
- * New-style (Pieces) withdrawal: the card window of the Pending card legs (those still waiting to be sent to a card).
- * A leg zinc already flags `railChanged` (no longer qualifies for the card rail) counts as closed.
- */
-export function piecesCardDeadline(w: Pick<WithdrawalRes, 'principal' | 'legs'>, now: Date): CardDeadline | null {
-  // the legs decide: a Processing withdrawal can still hold a Pending card leg
-  const waiting = legsOf(w).filter(l => l.rail === 'Card' && l.status === 'Pending' && !l.absorbedByFee);
-  if (waiting.length === 0) return null;
-  const d = cardDeadline(
-    waiting.flatMap(l => (l.slices ?? []).map(s => s.pieceCreatedAt)),
-    CARD_RAIL_DAYS,
-    now,
-  );
-  if (!waiting.some(l => l.railChanged === true)) return d;
-  return d ? { ...d, urgent: true, closed: true } : { at: now.toISOString(), daysLeft: 0, urgent: true, closed: true };
-}
-
-/** Old-style "back to card" withdrawal still Pending: the window from the planned refunds' top-up dates (card payments only). */
-export function legacyCardDeadline(
-  principal: Pick<WithdrawalPrincipalRes, 'status' | 'record'>,
-  preview: Pick<CardRefundPreviewRes, 'fragments'> | null,
-  now: Date,
-): CardDeadline | null {
-  if (!isPending(principal) || !isCardRefund(principal.record) || !preview) return null;
-  const cards = preview.fragments.filter(f => f.source == null || f.source === 'card');
-  return cardDeadline(
-    cards.map(f => f.topUpAt),
-    LEGACY_REFUND_WINDOW_DAYS,
-    now,
-  );
-}
 
 /** "+65 9123 4567" / "91234567" / "9123-4567" -> "•••• 4567". Only the last 4 digits ever leave this function. */
 export function maskPhone(phone: string | null | undefined): string {
@@ -113,41 +38,6 @@ export function relativeAge(iso: string | null | undefined, now: Date): Relative
   if (s < 3600) return { unit: 'minutes', value: Math.floor(s / 60) };
   if (s < 48 * 3600) return { unit: 'hours', value: Math.floor(s / 3600) };
   return { unit: 'days', value: Math.floor(s / 86400) };
-}
-
-/** Pending first, oldest first (the queue the owner works through); every other status after them, newest first. */
-export function sortPendingFirst<T extends Pick<WithdrawalPrincipalRes, 'id' | 'status' | 'createAt'>>(rows: T[]): T[] {
-  const at = (r: T) => time(r.createAt) || 0;
-  return [...rows].sort((a, b) => {
-    const pa = isPending(a);
-    const pb = isPending(b);
-    if (pa !== pb) return pa ? -1 : 1;
-    return (pa ? at(a) - at(b) : at(b) - at(a)) || a.id.localeCompare(b.id);
-  });
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Money and legs
-// ---------------------------------------------------------------------------------------------------------------------
-
-export interface ListMoney {
-  amount: number;
-  /** null while it is not known (an old-style payout's fee is set at approval) */
-  fee: number | null;
-  net: number | null;
-}
-
-const cents = (n: number) => Math.round(n * 100);
-
-/** amount / fee / net of one withdrawal: from the legs when it has them, else from the payout record. */
-export function listMoney(w: Pick<WithdrawalRes, 'principal' | 'legs'>): ListMoney {
-  const amount = w.principal.record.amount;
-  const totals = isPiecesFlow(w.principal) ? withdrawalTotals(w as WithdrawalRes) : null;
-  if (totals) return { amount: totals.requested, fee: totals.fee, net: totals.receives };
-  const fee = w.principal.payout?.fee;
-  if (typeof fee === 'number' && Number.isFinite(fee) && fee >= 0)
-    return { amount, fee, net: (cents(amount) - cents(fee)) / 100 };
-  return { amount, fee: null, net: null };
 }
 
 export interface ListLine {
@@ -267,14 +157,4 @@ export function legacyLines(
       notCard: f.source != null && f.source !== 'card',
     }));
   return [];
-}
-
-/** every leg / refund of the withdrawal, whichever flow it is */
-export function listLines(w: WithdrawalRes, preview: CardRefundPreviewRes | null): ListLine[] {
-  return isPiecesFlow(w.principal) ? piecesLines(w) : legacyLines(w, preview);
-}
-
-/** the card window warning of any flow (null when it does not apply) */
-export function listDeadline(w: WithdrawalRes, preview: CardRefundPreviewRes | null, now: Date): CardDeadline | null {
-  return isPiecesFlow(w.principal) ? piecesCardDeadline(w, now) : legacyCardDeadline(w.principal, preview, now);
 }

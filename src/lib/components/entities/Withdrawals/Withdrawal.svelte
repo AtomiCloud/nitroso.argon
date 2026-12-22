@@ -289,7 +289,7 @@
                     <!-- Approve pays NOW: a PayNow withdrawal is sent through
                          Airwallex the moment the admin confirms the payee name -->
                     {#key withdrawal.principal.id}
-                        <ApproveWithdrawal withdrawal={withdrawal.principal} refunds={withdrawal.refunds} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
+                        <ApproveWithdrawal withdrawal={withdrawal.principal} refunds={withdrawal.refunds} customer={withdrawal.user?.username} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
                     {/key}
                     {#if pendingActions}
                         <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>

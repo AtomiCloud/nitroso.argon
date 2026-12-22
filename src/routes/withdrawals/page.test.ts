@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock('../../store', () => ({ NewApi: () => ({ vWithdrawalDetail: request }) }));
+const adminList = vi.hoisted(() => vi.fn());
+vi.mock('../../store', () => ({
+  NewApi: () => ({ vWithdrawalDetail: request, vAdminWithdrawalsListDetail: adminList }),
+}));
 vi.mock('$lib/i18n', () => ({ loadError: async () => 'Could not load withdrawals' }));
 
 import { load } from './+page';
@@ -19,6 +22,7 @@ const run = (query: string) =>
 
 beforeEach(() => {
   request.mockReset();
+  adminList.mockReset();
 });
 
 describe('withdrawal list from the wallet outgoing link', () => {
@@ -106,5 +110,55 @@ describe('merged open withdrawal history', () => {
             : [],
     }));
     expect((await run('inProgress=true')).result).toEqual(['ok', [newest]]);
+  });
+});
+
+describe('admin list: one server-side call per page', () => {
+  const runAdmin = (query: string) =>
+    load({
+      parent: async () => ({ session: { roles: ['admin'] }, locale: 'en' }),
+      url: new URL(`https://example.test/withdrawals?${query}`),
+      fetch: vi.fn(),
+    } as unknown as Parameters<typeof load>[0]);
+  const row = (id: string) => ({
+    principal: { id, status: { status: 'Pending' }, record: { amount: 10, method: 'PayNow' } },
+    user: { id: 'u', username: 'testuser' },
+    walletId: 'w',
+    amount: 10,
+    legs: [] as unknown[],
+    refunds: [] as unknown[],
+    plannedCards: [] as unknown[],
+    flags: [] as unknown[],
+  });
+
+  it('reads the list ONCE with the URL filters, the search and the page, and never the per-withdrawal endpoints', async () => {
+    adminList.mockResolvedValue({ ok: true, data: { total: 1, limit: 50, skip: 50, rows: [row('a')] } });
+    const result = await runAdmin('status=Pending&search=ali&page=2&min=5');
+    expect(adminList).toHaveBeenCalledTimes(1);
+    expect(adminList).toHaveBeenCalledWith('1', { Limit: 50, Skip: 50, Status: 'Pending', Min: 5, Q: 'ali' });
+    expect(request).not.toHaveBeenCalled();
+    expect(result.admin?.[0]).toBe('ok');
+    expect((result.admin?.[1] as { rows: unknown[] }).rows).toHaveLength(1);
+  });
+
+  it('inProgress replaces the status', async () => {
+    adminList.mockResolvedValue({ ok: true, data: { total: 0, limit: 50, skip: 0, rows: [] } });
+    await runAdmin('inProgress=true&status=Pending');
+    expect(adminList).toHaveBeenCalledWith('1', { Limit: 50, Skip: 0, InProgress: true });
+  });
+
+  it('a failed call or an answer that is not a list is an error, not an empty list', async () => {
+    adminList.mockRejectedValueOnce(new Error('offline'));
+    expect((await runAdmin('')).admin?.[0]).toBe('err');
+    adminList.mockResolvedValueOnce({ ok: true, data: { nonsense: true } });
+    expect((await runAdmin('')).admin?.[0]).toBe('err');
+  });
+
+  it('a customer still gets the principals list and never calls the admin endpoint', async () => {
+    request.mockResolvedValue({ ok: true, data: [{ id: 'mine' }] });
+    const result = await run('status=Completed');
+    expect(result.admin).toBeUndefined();
+    expect(adminList).not.toHaveBeenCalled();
+    expect(result.result).toEqual(['ok', [{ id: 'mine' }]]);
   });
 });
