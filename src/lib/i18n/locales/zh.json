@@ -2197,7 +2197,9 @@
         "pieces_required": "该钱包的付款记录尚未就绪，暂时无法处理此提现。请联系客服。",
         "leg_required": "此操作需要提现分段。请重新加载后再试。",
         "paynow_requires_admin": "只有管理员才能批准 PayNow 提现。",
-        "payee_name_required": "请输入您的 PayNow 账户登记的全名。"
+        "payee_name_required": "请输入您的 PayNow 账户登记的全名。",
+        "deposits_disabled": "充值已关闭。您仍然可以提取您的余额。",
+        "bookings_disabled": "新预订已关闭。您仍然可以查看和取消现有预订，并提取您的余额。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -3385,5 +3387,13 @@
     "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。",
     "walletsMoney": "{count} 个钱包有资金",
     "staleError": "无法刷新。下方数字来自上一次成功加载。"
+  },
+  "serviceClosed": {
+    "depositsTitle": "充值已关闭",
+    "depositsBody": "您不能再向钱包充值。您仍然可以提取您的余额。",
+    "bookingsTitle": "新预订已关闭",
+    "bookingsBody": "您不能再创建新的预订。您仍然可以查看和取消现有预订，并提取您的余额。",
+    "viewWallet": "前往我的钱包",
+    "viewBookings": "查看我的预订"
   }
 }

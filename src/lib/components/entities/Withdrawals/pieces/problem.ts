@@ -78,6 +78,10 @@ export const ABUSE_PROBLEM_STATUS = {
   leg_required: 409,
   paynow_requires_admin: 403,
   payee_name_required: 400,
+  // wind-down kill switches (zinc Payment:DepositsEnabled / Booking:NewBookingsEnabled): 409 on the
+  // create that STARTS a top-up / a booking; everything else stays open
+  deposits_disabled: 409,
+  bookings_disabled: 409,
 } as const;
 
 export type AbuseProblemCode = keyof typeof ABUSE_PROBLEM_STATUS;

@@ -1,0 +1,160 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import {
+  applyLimits,
+  applyRefusal,
+  depositsEnabledOf,
+  newBookingsEnabledOf,
+  refreshServiceStatus,
+  resetServiceStatus,
+  serviceStatus,
+} from './service-status';
+
+const ok = (data: unknown) => ({ ok: true, status: 200, data });
+const fail = (status: number) => ({ ok: false, status, json: async () => ({}), headers: new Headers() });
+
+function fakeApi(limits: () => unknown, availability: () => unknown) {
+  return {
+    vPaymentLimitsList: vi.fn(async () => limits()),
+    vBookingAvailabilityList: vi.fn(async () => availability()),
+  };
+}
+const asApi = (a: ReturnType<typeof fakeApi>) => a as unknown as Parameters<typeof refreshServiceStatus>[0];
+
+beforeEach(() => resetServiceStatus());
+
+describe('wind-down kill switches: reading the flags', () => {
+  it('only an explicit false closes a switch; a missing, null or odd field means enabled', () => {
+    expect(depositsEnabledOf({ depositsEnabled: false })).toBe(false);
+    expect(depositsEnabledOf({ depositsEnabled: true })).toBe(true);
+    expect(depositsEnabledOf({})).toBe(true); // older zinc: no such field
+    expect(depositsEnabledOf({ depositsEnabled: null })).toBe(true);
+    expect(depositsEnabledOf(undefined)).toBe(true);
+    expect(depositsEnabledOf(null)).toBe(true);
+    expect(newBookingsEnabledOf({ newBookingsEnabled: false })).toBe(false);
+    expect(newBookingsEnabledOf({ newBookingsEnabled: true })).toBe(true);
+    expect(newBookingsEnabledOf({})).toBe(true);
+    expect(newBookingsEnabledOf(undefined)).toBe(true);
+  });
+
+  it('starts open, so nothing changes until zinc says otherwise', () => {
+    expect(get(serviceStatus)).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
+  });
+});
+
+describe('refreshServiceStatus', () => {
+  it('publishes both switches from the two zinc reads', async () => {
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: false }),
+      () => ok({ newBookingsEnabled: false }),
+    );
+    const s = await refreshServiceStatus(asApi(api));
+    expect(s).toEqual({ depositsEnabled: false, newBookingsEnabled: false });
+    expect(get(serviceStatus)).toEqual(s);
+  });
+
+  it('closes only the switch that is off', async () => {
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: false }),
+      () => ok({ newBookingsEnabled: true }),
+    );
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+  });
+
+  it('an older zinc (no field, no availability endpoint) leaves everything enabled', async () => {
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD' }),
+      () => fail(404),
+    );
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
+  });
+
+  it('a failed read keeps what was known: it never locks the customer out and never reopens a closed switch', async () => {
+    applyRefusal('deposits_disabled');
+    const api = fakeApi(
+      () => {
+        throw new Error('network');
+      },
+      () => fail(500),
+    );
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+  });
+
+  it('is cached for a minute and runs one request at a time', async () => {
+    let t = 1_000_000;
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD' }),
+      () => ok({ newBookingsEnabled: true }),
+    );
+    const [a, b] = await Promise.all([
+      refreshServiceStatus(asApi(api), () => t),
+      refreshServiceStatus(asApi(api), () => t),
+    ]);
+    expect(a).toEqual(b);
+    expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(1);
+    t += 59_000;
+    await refreshServiceStatus(asApi(api), () => t);
+    expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(1);
+    t += 2_000;
+    await refreshServiceStatus(asApi(api), () => t);
+    expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(2);
+    expect(api.vBookingAvailabilityList).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('closing a switch from what the screens already learn', () => {
+  it('the top-up sheet limits read closes deposits (and reopens them when zinc says so)', () => {
+    applyLimits({ depositsEnabled: false });
+    expect(get(serviceStatus).depositsEnabled).toBe(false);
+    applyLimits({ depositsEnabled: true });
+    expect(get(serviceStatus).depositsEnabled).toBe(true);
+    applyLimits({});
+    expect(get(serviceStatus).depositsEnabled).toBe(true);
+  });
+
+  it('a refused create (409 deposits_disabled / bookings_disabled) closes that switch at once', () => {
+    applyRefusal('deposits_disabled');
+    expect(get(serviceStatus)).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+    applyRefusal('bookings_disabled');
+    expect(get(serviceStatus)).toEqual({ depositsEnabled: false, newBookingsEnabled: false });
+  });
+
+  it('any other problem code changes nothing', () => {
+    applyRefusal('rate_limited');
+    applyRefusal(null);
+    applyRefusal(undefined);
+    expect(get(serviceStatus)).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
+  });
+});
+
+describe('a refusal wins over an older status read', () => {
+  it('a read that started before a refusal cannot reopen the switch the refusal closed', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(r => (release = r));
+    const api = {
+      vPaymentLimitsList: vi.fn(async () => {
+        await gate;
+        return ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: true });
+      }),
+      vBookingAvailabilityList: vi.fn(async () => {
+        await gate;
+        return ok({ newBookingsEnabled: true });
+      }),
+    };
+    const pending = refreshServiceStatus(asApi(api as unknown as ReturnType<typeof fakeApi>));
+    applyRefusal('deposits_disabled'); // the 409 lands while the read is still in flight
+    release();
+    const s = await pending;
+    expect(s).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+    expect(get(serviceStatus).depositsEnabled).toBe(false);
+  });
+
+  it('a read that starts after the refusal decides again (zinc may have reopened the switch)', async () => {
+    applyRefusal('bookings_disabled');
+    const api = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD' }),
+      () => ok({ newBookingsEnabled: true }),
+    );
+    expect((await refreshServiceStatus(asApi(api))).newBookingsEnabled).toBe(true);
+  });
+});

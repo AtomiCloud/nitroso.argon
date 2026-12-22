@@ -2197,7 +2197,9 @@
         "pieces_required": "This withdrawal cannot be processed yet because the wallet's payment records are not ready. Please contact support.",
         "leg_required": "This action needs a withdrawal leg. Reload and try again.",
         "paynow_requires_admin": "Only an admin can approve a PayNow withdrawal.",
-        "payee_name_required": "Enter the full name registered with your PayNow account."
+        "payee_name_required": "Enter the full name registered with your PayNow account.",
+        "deposits_disabled": "Top-ups are closed. You can still withdraw your balance.",
+        "bookings_disabled": "New bookings are closed. You can still view and cancel your bookings, and withdraw your balance."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -3385,5 +3387,13 @@
     "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown.",
     "walletsMoney": "{count, plural, one {# wallet holds money} other {# wallets hold money}}",
     "staleError": "Could not refresh. The numbers below are from the last successful load."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Top-ups are closed",
+    "depositsBody": "You can no longer add money to your wallet. You can still withdraw your balance.",
+    "bookingsTitle": "New bookings are closed",
+    "bookingsBody": "You can no longer start a new booking. You can still view and cancel your bookings, and withdraw your balance.",
+    "viewWallet": "Go to my wallet",
+    "viewBookings": "View my bookings"
   }
 }
