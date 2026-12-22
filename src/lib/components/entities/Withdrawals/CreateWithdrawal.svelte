@@ -243,6 +243,9 @@
     // reload page data after a create; a failing reload must not surface as an
     // unhandled rejection from the dialog
     function refresh() {
+        // the refundable pool and the PayNow room just changed: read them again the next time the sheet opens
+        // (kept in place meanwhile, so nothing flips while the sheet is closed)
+        poolRequested = false;
         // wrapped so a synchronous throw is caught too, not just a rejection
         Promise.resolve().then(() => invalidateAll()).catch((e) => console.error(e));
     }

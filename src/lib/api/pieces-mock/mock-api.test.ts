@@ -563,7 +563,11 @@ describe('classic scenarios (zinc #145): the legacy form reads the PayNow room',
     const [, settings] = await out(() => room.vWithdrawalSettingsCurrentDetail('1.0'));
     expect(settings).toMatchObject({ payNowMode: 'FallbackOnly' });
 
-    const [, old] = await out(() => make({ scenario: 'classicOldZinc' }).api.vWithdrawalRefundableDetail('u1', '1.0'));
+    const [oldKind, old] = await out(() =>
+      make({ scenario: 'classicOldZinc' }).api.vWithdrawalRefundableDetail('u1', '1.0'),
+    );
+    expect(oldKind).toBe('ok');
+    expect(old).toMatchObject({ pool: 100, windowDays: 90 });
     expect(old).not.toHaveProperty('payNowRoom');
   });
 
@@ -585,5 +589,13 @@ describe('classic scenarios (zinc #145): the legacy form reads the PayNow room',
     expect(k2).toBe('ok');
     const [k3] = await out(() => api.vWithdrawalCreate('u1', '1.0', { amount: 50, method: 'CardRefund' } as never));
     expect(k3).toBe('ok');
+  });
+
+  it('a forced create problem also applies to a classic create', async () => {
+    const { api } = make({ scenario: 'classicRoom', problems: { create: 'amount_invalid' } });
+    const [k] = await out(() =>
+      api.vWithdrawalCreate('u1', '1.0', { amount: 5, method: 'PayNow', payNowNumber: '91234567' } as never),
+    );
+    expect(k).toBe('err');
   });
 });

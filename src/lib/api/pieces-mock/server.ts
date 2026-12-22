@@ -374,6 +374,8 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
       if (method === 'GET' && path.startsWith('/Withdrawal/refundable/')) return json(200, classic);
       // POST Withdrawal/{userId}: the classic create
       if (method === 'POST' && /^\/Withdrawal\/[^/]+$/.test(path) && path !== '/Withdrawal/quote') {
+        const f = forced('create');
+        if (f) return f;
         const req = body as { amount: number; method?: string };
         const ceiling = Math.max(classic.payNowRoom ?? 0, classic.refundRejectedByCard ?? 0);
         if (req.method === 'PayNow' && classic.payNowRoom != null && cents(req.amount) > cents(ceiling))

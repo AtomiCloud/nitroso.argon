@@ -15,6 +15,7 @@ import type { RefundablePoolRes, WithdrawalSettingsRes } from '$lib/api/core/dat
 const mocks = vi.hoisted(() => ({
   settings: null as unknown,
   pool: null as unknown,
+  poolReads: 0,
   fee: { percentage: 0, flatAmount: 0, cap: null } as unknown,
   create: null as unknown as Mock<unknown[], Promise<unknown>>,
   toastInfo: null as unknown as Mock<unknown[], void>,
@@ -42,7 +43,10 @@ vi.mock('../../../../store', async () => {
     api: readable({
       vFeeDetail: () => ok(mocks.fee),
       vWithdrawalSettingsCurrentDetail: () => ok(mocks.settings),
-      vWithdrawalRefundableDetail: () => ok(mocks.pool),
+      vWithdrawalRefundableDetail: () => {
+        mocks.poolReads++;
+        return ok(mocks.pool);
+      },
       vWithdrawalCreate: (...a: unknown[]) => mocks.create(...a),
     }),
   };
@@ -118,7 +122,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mocks.fee = { percentage: 0, flatAmount: 0, cap: null };
-  mocks.create = vi.fn((..._a: unknown[]) => ok({}));
+  mocks.poolReads = 0;
+  mocks.create = vi.fn((..._a: unknown[]) => ok({ id: 'w1' }));
   mocks.toastInfo = vi.fn((..._a: unknown[]) => undefined);
 });
 
@@ -277,6 +282,26 @@ describe('CreateWithdrawal — PayNow room rule (zinc #145)', () => {
     await type(amountInput(), '30');
     expect(radio('PayNow').disabled).toBe(false);
     expect(note()).toBeNull();
+  });
+
+  it('after a PayNow withdrawal the pool and room are read again when the sheet reopens', async () => {
+    await openDialog({ pool: 100, windowDays: 90, payNowRoom: 5 });
+    expect(mocks.poolReads).toBe(1);
+    await type(amountInput(), '5');
+    radio('PayNow').click();
+    await settle();
+    await type(payNowInput(), '91234567');
+    await type(payeeInput(), 'Tan Ah Kow');
+    requestButton().click();
+    await settle();
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    // the room was used up: zinc now answers 0
+    mocks.pool = { pool: 100, windowDays: 90, payNowRoom: 0 };
+    component!.$set({ open: true });
+    await settle();
+    expect(mocks.poolReads).toBe(2);
+    await type(amountInput(), '5');
+    expect(radio('PayNow').disabled).toBe(true);
   });
 
   it('old zinc (no payNowRoom): the old rule and no room note', async () => {
