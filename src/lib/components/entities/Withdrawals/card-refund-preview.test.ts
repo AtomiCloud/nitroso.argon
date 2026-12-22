@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fragmentCardLabel, parseCardRefundPreview, previewFailure } from './card-refund-preview';
+import {
+  fragmentCardLabel,
+  isNonCardFragment,
+  nonCardFragments,
+  parseCardRefundPreview,
+  previewFailure,
+} from './card-refund-preview';
 
 const t = (key: string, v?: Record<string, string | number>) =>
   ({
@@ -51,5 +57,29 @@ describe('card refund preview', () => {
     ).toEqual({ kind: 'pool', required: 20, available: 5 });
     expect(previewFailure({ status: 404 })).toEqual({ kind: 'missing' });
     expect(previewFailure({ type: 'https://x/problems/refund_gateway_unavailable', status: 503 }).kind).toBe('other');
+  });
+});
+
+describe('planned refunds that are not card payments', () => {
+  it('flags pay_now and unknown, never card (googlepay and applepay arrive as card)', () => {
+    expect(isNonCardFragment(frag({ source: 'card' }) as never)).toBe(false);
+    expect(isNonCardFragment(frag({ source: 'pay_now' }) as never)).toBe(true);
+    expect(isNonCardFragment(frag({ source: 'unknown' }) as never)).toBe(true);
+  });
+  it('flags nothing on an older zinc that sends no source field', () => {
+    expect(isNonCardFragment(frag() as never)).toBe(false);
+    expect(isNonCardFragment(frag({ source: null }) as never)).toBe(false);
+    const old = parseCardRefundPreview(res({ fragments: [frag(), frag({ paymentId: 'b' })] }));
+    expect(nonCardFragments(old)).toEqual([]);
+  });
+  it('lists only the PayNow ones of a mixed plan, and nothing for no preview', () => {
+    const mixed = parseCardRefundPreview(
+      res({ fragments: [frag({ source: 'card' }), frag({ paymentId: 'p2', source: 'pay_now', amount: 5 })] }),
+    );
+    expect(nonCardFragments(mixed).map(f => f.paymentId)).toEqual(['p2']);
+    expect(nonCardFragments(null)).toEqual([]);
+  });
+  it('refuses a source that is not a string', () => {
+    expect(parseCardRefundPreview(res({ fragments: [frag({ source: 3 })] }))).toBeNull();
   });
 });

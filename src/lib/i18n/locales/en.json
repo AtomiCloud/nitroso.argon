@@ -1905,7 +1905,9 @@
       "cardDecided": "Which cards? Decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts.",
       "willRefund": "Will refund:",
       "previewNote": "Planned by the same rule Approve uses. If a refund is made elsewhere in the meantime, the final plan can differ.",
-      "previewUnavailable": "Could not check which cards Approve will refund. It decides when you press Approve."
+      "previewUnavailable": "Could not check which cards Approve will refund. It decides when you press Approve.",
+      "notCardPayment": "This top-up was PayNow: it cannot be refunded to a card",
+      "payNowBlocked": "Use \"Remake as new withdrawal\" or PayNow instead"
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -2557,7 +2559,7 @@
       "paymentRef": "Payment ref {ref}",
       "comesFromCard": "Refund comes from",
       "comesFromPayNow": "Paid out of",
-      "sendsTotal": "Sent now (after fee)",
+      "sendsTotal": "Total to customer (after fee)",
       "legacyCardTitle": "Back to card",
       "legacyCardNote": "The exact cards and top-ups are only decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts.",
       "legacyCardNoteDone": "The cards were chosen at approval (oldest payment first). The refunds are listed below."

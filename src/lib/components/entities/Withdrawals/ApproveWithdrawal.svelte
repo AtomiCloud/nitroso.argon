@@ -22,7 +22,7 @@
     import {readablePhone} from "./pieces/where-money";
     import {callPieces} from "./pieces/call";
     import {CARD_UNKNOWN_KEY} from "./pieces/badges";
-    import {fragmentCardLabel, parseCardRefundPreview, previewFailure, type PreviewFailure} from "./card-refund-preview";
+    import {fragmentCardLabel, isNonCardFragment, nonCardFragments, parseCardRefundPreview, previewFailure, type PreviewFailure} from "./card-refund-preview";
     import type {CardRefundPreviewRes} from "$lib/api/core/data-contracts";
     import {viewerTz} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
@@ -155,7 +155,9 @@
     $: fee = feeInfo != null ? calcFee(feeInfo, amount) : null;
     $: net = withdrawalNet(amount, fee);
     $: blocked = isPostSettlementFailure(withdrawal);
-    $: canSubmit = !submitting && !blocked && approvalState === 'ready' && safety.canSubmit(withdrawal) && (!payNow || (payeeError == null && net != null && net > 0));
+    // zinc says a planned refund sits on a payment that is not a card payment (PayNow top-up): Approve cannot refund it to a card
+    $: payNowBlocked = !payNow && nonCardFragments(preview).length > 0;
+    $: canSubmit = !submitting && !blocked && !payNowBlocked && approvalState === 'ready' && safety.canSubmit(withdrawal) && (!payNow || (payeeError == null && net != null && net > 0));
 
     // Triggers the Airwallex payout for the net amount (amount − fee) NOW: a
     // PayNow transfer (sent immediately; carries the confirmed payee name), or
@@ -266,7 +268,7 @@
                             <div class="font-medium text-foreground">{$_('withdrawals.approve.willRefund', { locale: $lang })}</div>
                             <ul class="flex flex-col gap-2">
                                 {#each preview.fragments as f (f.paymentId)}
-                                    <li class="flex flex-col gap-0.5 rounded-lg border p-3" data-testid="approve-card-fragment">
+                                    <li class="flex flex-col gap-0.5 rounded-lg border p-3 {isNonCardFragment(f) ? 'border-destructive' : ''}" data-testid="approve-card-fragment">
                                         <div class="flex justify-between gap-2">
                                             <span class="min-w-0 break-words font-medium text-foreground">{fragmentCardLabel(f, t) || $_(CARD_UNKNOWN_KEY, { locale: $lang })}</span>
                                             <span class="shrink-0 font-semibold tabular-nums">{formatMoney(f.amount, $lang)}</span>
@@ -276,6 +278,9 @@
                                             <EventTime value={f.topUpAt} reserve={formatEventDate(f.topUpAt, $lang, null)}>{formatEventDate(f.topUpAt, $lang, $viewerTz)}</EventTime>
                                             {#if f.paymentRef} · {$_('withdrawals.admin.paymentRef', { locale: $lang, values: { ref: f.paymentRef } })}{/if}
                                         </div>
+                                        {#if isNonCardFragment(f)}
+                                            <div class="text-xs font-medium text-destructive" role="alert" data-testid="approve-card-fragment-not-card">{$_('withdrawals.approve.notCardPayment', { locale: $lang })}</div>
+                                        {/if}
                                     </li>
                                 {/each}
                             </ul>
@@ -289,6 +294,9 @@
                                 <dt class="font-semibold">{$_('withdrawals.admin.sendsTotal', { locale: $lang })}</dt>
                                 <dd class="text-right font-bold">{formatMoney(preview.net, $lang)}</dd>
                             </dl>
+                            {#if payNowBlocked}
+                                <p class="text-sm font-medium text-destructive" role="alert" data-testid="approve-card-paynow-blocked">{$_('withdrawals.approve.payNowBlocked', { locale: $lang })}</p>
+                            {/if}
                             <p class="text-xs text-muted-foreground">{$_('withdrawals.approve.previewNote', { locale: $lang })}</p>
                         </div>
                     {:else if !payNow}

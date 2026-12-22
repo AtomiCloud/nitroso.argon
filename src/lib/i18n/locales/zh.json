@@ -1905,7 +1905,9 @@
       "cardDecided": "退到哪些卡？点击“批准”时才确定：先退最早的付款，且在可退款期限内。每笔银行卡退款开始后会列在本页。",
       "willRefund": "将退款到：",
       "previewNote": "按“批准”使用的同一规则制定。若期间在别处已做过退款，最终方案可能不同。",
-      "previewUnavailable": "无法查看“批准”将退到哪些卡。点击“批准”时才会确定。"
+      "previewUnavailable": "无法查看“批准”将退到哪些卡。点击“批准”时才会确定。",
+      "notCardPayment": "这笔充值是通过 PayNow 付款的：无法退回银行卡",
+      "payNowBlocked": "请改用“重新创建为新的提现”或 PayNow"
     },
     "cancel": {
       "title": "取消提款",
@@ -2557,7 +2559,7 @@
       "paymentRef": "支付编号 {ref}",
       "comesFromCard": "退款来自",
       "comesFromPayNow": "付款来自",
-      "sendsTotal": "现在发出（扣费后）",
+      "sendsTotal": "支付给客户的总额（扣费后）",
       "legacyCardTitle": "退回银行卡",
       "legacyCardNote": "具体退到哪些卡、对应哪些充值，要等您点击“批准”时才确定：先退最早的付款，且在可退款期限内。每笔银行卡退款开始后会列在本页。",
       "legacyCardNoteDone": "银行卡已在批准时选定（先退最早的付款）。退款列在下方。"

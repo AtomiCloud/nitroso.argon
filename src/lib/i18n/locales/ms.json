@@ -1905,7 +1905,9 @@
       "cardDecided": "Kad yang mana? Ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula.",
       "willRefund": "Akan dibayar balik:",
       "previewNote": "Dirancang dengan peraturan yang sama seperti Lulus. Jika bayaran balik dibuat di tempat lain sementara itu, pelan akhir mungkin berbeza.",
-      "previewUnavailable": "Tidak dapat menyemak kad yang akan dibayar balik oleh Lulus. Ia ditentukan apabila anda tekan Lulus."
+      "previewUnavailable": "Tidak dapat menyemak kad yang akan dibayar balik oleh Lulus. Ia ditentukan apabila anda tekan Lulus.",
+      "notCardPayment": "Tambah nilai ini ialah PayNow: ia tidak boleh dibayar balik ke kad",
+      "payNowBlocked": "Gunakan \"Buat semula sebagai pengeluaran baharu\" atau PayNow sebaliknya"
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2557,7 +2559,7 @@
       "paymentRef": "Rujukan bayaran {ref}",
       "comesFromCard": "Bayaran balik datang daripada",
       "comesFromPayNow": "Dibayar daripada",
-      "sendsTotal": "Dihantar sekarang (selepas yuran)",
+      "sendsTotal": "Jumlah kepada pelanggan (selepas yuran)",
       "legacyCardTitle": "Kembali ke kad",
       "legacyCardNote": "Kad dan tambah nilai yang tepat hanya ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula.",
       "legacyCardNoteDone": "Kad dipilih semasa kelulusan (bayaran paling lama dahulu). Bayaran balik disenaraikan di bawah."

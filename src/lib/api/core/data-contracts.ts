@@ -2276,6 +2276,8 @@ export interface CardRefundPreviewFragmentRes {
   amount: number;
   card?: { brand?: string | null; last4?: string | null } | null;
   via?: string | null;
+  /** how the payment was made: card (card, googlepay, applepay) / pay_now / unknown; absent on an older zinc */
+  source?: string | null;
 }
 
 export interface CardRefundPreviewRes {

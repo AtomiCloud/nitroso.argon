@@ -19,6 +19,7 @@ export function parseCardRefundPreview(v: unknown): CardRefundPreviewRes | null 
     if (!object(f) || typeof f.paymentId !== 'string' || !money(f.amount) || f.amount <= 0) return null;
     if (typeof f.topUpAt !== 'string' || !Number.isFinite(Date.parse(f.topUpAt))) return null;
     if (f.card != null && !object(f.card)) return null;
+    if (f.source != null && typeof f.source !== 'string') return null;
   }
   return v as unknown as CardRefundPreviewRes;
 }
@@ -45,4 +46,17 @@ export function previewFailure(problem: ProblemLike): PreviewFailure {
   }
   if (problem.status === 404 || problem.status === 405 || problem.status === 0) return { kind: 'missing' };
   return { kind: 'other', problem };
+}
+
+/**
+ * A planned refund whose payment zinc says is NOT a card payment (PayNow, or no method stored): it cannot be refunded to
+ * a card. An older zinc sends no `source`: nothing is flagged, the dialog behaves as before.
+ */
+export function isNonCardFragment(f: CardRefundPreviewFragmentRes): boolean {
+  return typeof f.source === 'string' && f.source !== 'card';
+}
+
+/** The planned refunds that cannot go back to a card. */
+export function nonCardFragments(p: CardRefundPreviewRes | null): CardRefundPreviewFragmentRes[] {
+  return p ? p.fragments.filter(isNonCardFragment) : [];
 }
