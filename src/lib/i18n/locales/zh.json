@@ -2770,7 +2770,7 @@
       "listHolds": "本页有 {held} 笔被占用、等待人工支付",
       "listHoldsStale": "{stale} 笔占用超过一天",
       "heldChip": "占用中",
-      "heldChipStale": "占用超过一天"
+      "heldChipStale": "占用>1天"
     }
   },
   "status": {

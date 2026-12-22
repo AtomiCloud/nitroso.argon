@@ -2770,7 +2770,7 @@
       "listHolds": "{held} di halaman ini ditahan untuk dibayar secara manual",
       "listHoldsStale": "{stale} ditahan lebih sehari",
       "heldChip": "Ditahan",
-      "heldChipStale": "Ditahan lebih sehari"
+      "heldChipStale": "Ditahan >1 hari"
     }
   },
   "status": {

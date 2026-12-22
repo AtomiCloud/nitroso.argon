@@ -152,7 +152,7 @@
                         {#if c.rail === 'Card'}<CreditCard class="hidden h-3 w-3 shrink-0 text-blue-700 dark:text-blue-300 sm:block"/>{:else}<Landmark class="hidden h-3 w-3 shrink-0 text-violet-700 dark:text-violet-300 sm:block"/>{/if}
                         <span class="truncate">{c.label}</span>
                         <span class="font-semibold tabular-nums">{c.estimate ? '~' : ''}{formatSgd(c.amount, $lang)}</span>
-                        {#if c.held}<span class="font-semibold" data-testid="admin-row-held">· {$_(c.held === 'stale' ? 'withdrawals.payByHand.heldChipStale' : 'withdrawals.payByHand.heldChip', {locale: $lang})}</span>{/if}
+                        {#if c.held}<span class="whitespace-nowrap font-semibold" data-testid="admin-row-held">· {$_(c.held === 'stale' ? 'withdrawals.payByHand.heldChipStale' : 'withdrawals.payByHand.heldChip', {locale: $lang})}</span>{/if}
                     </span>
                 {/each}
                 {#if hidden > 0}<span class="text-xs text-muted-foreground">{$_('withdrawals.listCard.moreParts', {locale: $lang, values: {count: hidden}})}</span>{/if}

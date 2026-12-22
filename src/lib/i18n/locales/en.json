@@ -2770,7 +2770,7 @@
       "listHolds": "{held} on this page held to be paid by hand",
       "listHoldsStale": "{stale} held for over a day",
       "heldChip": "Held",
-      "heldChipStale": "Held over a day"
+      "heldChipStale": "Held >1 day"
     }
   },
   "status": {
