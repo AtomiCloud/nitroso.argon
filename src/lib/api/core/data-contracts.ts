@@ -1842,6 +1842,8 @@ export interface WithdrawalLegSliceRes {
   source: PieceSource;
   /** @format date-time */
   pieceCreatedAt: string;
+  /** OPTIONAL (zinc follow-up): the whole top-up this slice was cut from; older zinc omits it */
+  topUpAmount?: number | null;
 }
 
 export interface WithdrawalLegRes {

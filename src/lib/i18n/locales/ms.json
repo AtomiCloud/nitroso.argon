@@ -1901,7 +1901,8 @@
       "refreshed": "Status telah dimuat semula.",
       "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi.",
       "liveStalled": "Kemas kini langsung dijeda.",
-      "notMoving": "Tak bergerak?"
+      "notMoving": "Tak bergerak?",
+      "cardDecided": "Kad yang mana? Ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",
@@ -2546,7 +2547,17 @@
       "activityLoading": "Memuatkan aktiviti…",
       "activityEmpty": "Belum ada aktiviti direkodkan.",
       "activityMore": "Lihat jejak audit penuh",
-      "requestedBy": "Diminta oleh {name}"
+      "requestedBy": "Diminta oleh {name}",
+      "topUp": "Tambah nilai",
+      "used": "{amount} digunakan",
+      "ofTopUp": "daripada tambah nilai {total}",
+      "paymentRef": "Rujukan bayaran {ref}",
+      "comesFromCard": "Bayaran balik datang daripada",
+      "comesFromPayNow": "Dibayar daripada",
+      "sendsTotal": "Dihantar sekarang (selepas yuran)",
+      "legacyCardTitle": "Kembali ke kad",
+      "legacyCardNote": "Kad dan tambah nilai yang tepat hanya ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula.",
+      "legacyCardNoteDone": "Kad dipilih semasa kelulusan (bayaran paling lama dahulu). Bayaran balik disenaraikan di bawah."
     },
     "waiting": {
       "card": "Bayaran balik kad telah dihantar. Mungkin mengambil masa sehingga {max} hari untuk diterima, bergantung pada bank anda.",
@@ -3322,7 +3333,21 @@
       "cash_float_exclude": "Mengecualikan dompet daripada float tunai",
       "cash_float_include": "Memasukkan semula dompet ke dalam float tunai"
     },
-    "linkBy": "Jejak audit: tindakan pengguna ini"
+    "linkBy": "Jejak audit: tindakan pengguna ini",
+    "sent": {
+      "title": "Ke mana wang pergi",
+      "loading": "Mencari kad dan penerima…",
+      "unavailable": "Tidak dapat memuatkan butiran kad dan penerima.",
+      "open": "Buka pengeluaran",
+      "amount": "Jumlah",
+      "net": "Dihantar",
+      "fee": "Yuran",
+      "total": "Jumlah dihantar",
+      "payNowTo": "PayNow kepada {name}, {phone}",
+      "cardLegacy": "Kembali ke kad: kad dipilih semasa kelulusan, bayaran paling lama dahulu.",
+      "refund": "Bayaran balik {amount} · {status}",
+      "note": "Kad dan penerima dibaca daripada pengeluaran seperti sekarang. Log audit hanya menyimpan bahagian dan jumlah."
+    }
   },
   "time": {
     "singapore": "Waktu Singapura",

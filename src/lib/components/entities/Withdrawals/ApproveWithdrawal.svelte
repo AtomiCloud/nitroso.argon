@@ -102,7 +102,8 @@
     let feeRequested = false;
     let feeLoadFailed = false;
     let feeGeneration = 0;
-    $: if (dialogOpen && payNow && !feeRequested) {
+    // card refunds load it too: the admin sees the net before pressing Approve (a failed load never blocks a card refund)
+    $: if (dialogOpen && !feeRequested) {
         feeRequested = true;
         loadFeeInfo();
     }
@@ -224,6 +225,23 @@
                             {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: maskPayNow(withdrawal.record.payNowNumber) } })}
                         {/if}
                     </p>
+                    {#if !payNow}
+                        <div class="flex flex-col gap-1 text-sm" data-testid="approve-card-money">
+                            <div>{$_('withdrawals.approve.amountLine', { locale: $lang, values: { amount: formatMoney(amount, $lang) } })}</div>
+                            {#if fee != null && net != null}
+                                {#if fee !== 0}
+                                    <div>{$_('withdrawals.approve.feeLine', { locale: $lang, values: { fee: formatMoney(fee, $lang) } })}</div>
+                                {/if}
+                                <div class="font-bold">{$_('withdrawals.approve.netLine', { locale: $lang, values: { net: formatMoney(net, $lang) } })}</div>
+                            {:else if !feeLoadFailed}
+                                <div class="flex items-center gap-2 text-muted-foreground">
+                                    <LucideLoader class="h-4 w-4 animate-spin"/>
+                                    {$_('withdrawals.completeManual.feeLoading', { locale: $lang })}
+                                </div>
+                            {/if}
+                            <p class="text-muted-foreground" data-testid="approve-card-decided">{$_('withdrawals.approve.cardDecided', { locale: $lang })}</p>
+                        </div>
+                    {/if}
                     {#if payNow}
                         <div class="flex flex-col gap-1 text-sm">
                             <div>{$_('withdrawals.approve.amountLine', { locale: $lang, values: { amount: formatMoney(amount, $lang) } })}</div>

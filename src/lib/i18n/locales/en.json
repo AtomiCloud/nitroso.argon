@@ -1901,7 +1901,8 @@
       "refreshed": "Status refreshed.",
       "refreshFailed": "Could not refresh the status. Try again.",
       "liveStalled": "Live updates paused.",
-      "notMoving": "Not moving?"
+      "notMoving": "Not moving?",
+      "cardDecided": "Which cards? Decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts."
     },
     "cancel": {
       "title": "Cancel withdrawal",
@@ -2546,7 +2547,17 @@
       "activityLoading": "Loading activity…",
       "activityEmpty": "No activity recorded yet.",
       "activityMore": "See the full audit trail",
-      "requestedBy": "Requested by {name}"
+      "requestedBy": "Requested by {name}",
+      "topUp": "Top-up",
+      "used": "{amount} used",
+      "ofTopUp": "of the {total} top-up",
+      "paymentRef": "Payment ref {ref}",
+      "comesFromCard": "Refund comes from",
+      "comesFromPayNow": "Paid out of",
+      "sendsTotal": "Sent now (after fee)",
+      "legacyCardTitle": "Back to card",
+      "legacyCardNote": "The exact cards and top-ups are only decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts.",
+      "legacyCardNoteDone": "The cards were chosen at approval (oldest payment first). The refunds are listed below."
     },
     "waiting": {
       "card": "Card refund sent. It can take up to {max} days to arrive, depending on your bank.",
@@ -3322,7 +3333,21 @@
       "cash_float_exclude": "Left a wallet out of the cash float",
       "cash_float_include": "Put a wallet back into the cash float"
     },
-    "linkBy": "Audit trail: this user's actions"
+    "linkBy": "Audit trail: this user's actions",
+    "sent": {
+      "title": "Where the money went",
+      "loading": "Looking up the cards and payee…",
+      "unavailable": "Could not load the card and payee details.",
+      "open": "Open the withdrawal",
+      "amount": "Amount",
+      "net": "Sent",
+      "fee": "Fee",
+      "total": "Total sent",
+      "payNowTo": "PayNow to {name}, {phone}",
+      "cardLegacy": "Back to card: the cards were chosen at approval, oldest payment first.",
+      "refund": "Refund {amount} · {status}",
+      "note": "Cards and payee are read from the withdrawal as it is now. The audit log itself keeps the legs and amounts only."
+    }
   },
   "time": {
     "singapore": "Singapore time",

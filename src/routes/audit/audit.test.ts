@@ -10,6 +10,7 @@ import {
   appendPage,
   auditHref,
   buildQuery,
+  detailMoney,
   detailRows,
   EMPTY_FILTERS,
   filterProblem,
@@ -19,6 +20,7 @@ import {
   groupTypes,
   moneyOf,
   nextCursorOf,
+  parseApproveLegs,
   viewerDayEndExclusiveIso,
   viewerDayStartIso,
   shortId,
@@ -210,5 +212,29 @@ describe('viewer calendar-day filters', () => {
   });
   it('ignores invalid zones instead of throwing or sending an incorrect range', () => {
     expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19' }, 'Invalid/Zone')).toEqual({ limit: 50 });
+  });
+});
+
+describe('parseApproveLegs', () => {
+  const L1 = 'dddddddd-0000-4000-8000-0000000000c1';
+  const L2 = 'dddddddd-0000-4000-8000-0000000000e1';
+  it('reads the legs zinc writes into an approve event', () => {
+    expect(parseApproveLegs({ legs: `${L1}:1:Card:20.00:19.20:1;${L2}:2:PayNow:25.00:24.00:2` })).toEqual([
+      { legId: L1, legNo: 1, rail: 'Card', gross: 20, net: 19.2, attempt: 1 },
+      { legId: L2, legNo: 2, rail: 'PayNow', gross: 25, net: 24, attempt: 2 },
+    ]);
+  });
+  it('returns null for anything it cannot read, never a guess', () => {
+    expect(parseApproveLegs(null)).toBeNull();
+    expect(parseApproveLegs({})).toBeNull();
+    expect(parseApproveLegs({ legs: `${L1}:1:Card:20.00:19.20` })).toBeNull();
+    expect(parseApproveLegs({ legs: `${L1}:1:Cash:20.00:19.20:1` })).toBeNull();
+    expect(parseApproveLegs({ legs: `nope:1:Card:20.00:19.20:1` })).toBeNull();
+    expect(parseApproveLegs({ legs: `${L1}:1:Card:-20:19.20:1` })).toBeNull();
+  });
+  it('reads a decimal detail', () => {
+    expect(detailMoney('57.60')).toBe(57.6);
+    expect(detailMoney('x')).toBeNull();
+    expect(detailMoney(null)).toBeNull();
   });
 });

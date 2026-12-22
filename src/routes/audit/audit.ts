@@ -281,3 +281,41 @@ export function filterProblem(f: AuditFilters): 'badId' | 'badRange' | null {
   if (f.from && f.to && f.from > f.to) return 'badRange'; // yyyy-MM-dd compares as text
   return null;
 }
+
+// ---------------------------------------------------------------- approve legs
+
+export interface ApproveLeg {
+  legId: string;
+  legNo: number;
+  rail: 'Card' | 'PayNow';
+  gross: number;
+  net: number;
+  attempt: number;
+}
+
+const MONEY = /^\d+(\.\d{1,2})?$/;
+
+/**
+ * The legs of a `withdrawal.approve` event. zinc writes `details.legs` as `legId:legNo:rail:gross:net:attempt`
+ * joined by `;` (Domain/Withdrawal/LegExecution.cs). Anything that does not parse returns null (never a guess),
+ * so an older or newer zinc simply shows the plain Details.
+ */
+export function parseApproveLegs(details: Record<string, string | null> | null | undefined): ApproveLeg[] | null {
+  const raw = details?.legs;
+  if (!raw) return null;
+  const out: ApproveLeg[] = [];
+  for (const part of raw.split(';')) {
+    const f = part.split(':');
+    if (f.length !== 6) return null;
+    const [legId, legNo, rail, gross, net, attempt] = f;
+    if (!GUID.test(legId) || (rail !== 'Card' && rail !== 'PayNow')) return null;
+    if (!/^\d+$/.test(legNo) || !/^\d+$/.test(attempt) || !MONEY.test(gross) || !MONEY.test(net)) return null;
+    out.push({ legId, legNo: Number(legNo), rail, gross: Number(gross), net: Number(net), attempt: Number(attempt) });
+  }
+  return out.length > 0 ? out : null;
+}
+
+/** A decimal string such as "57.60" from the details, or null. */
+export function detailMoney(v: string | null | undefined): number | null {
+  return v != null && MONEY.test(v) ? Number(v) : null;
+}

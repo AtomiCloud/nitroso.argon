@@ -135,6 +135,23 @@ describe('header and legs', () => {
     expect(legs.textContent).toContain('PROCESSING');
   });
 
+  it('shows where each leg comes from on screen (never behind a fold) and the PayNow payee with the full phone', async () => {
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    const legs = q('legs')!;
+    expect(legs.querySelector('details')).toBeNull();
+    const sources = legs.querySelectorAll('[data-testid="leg-source"]');
+    expect(sources).toHaveLength(2);
+    expect(sources[0].textContent).toContain('Refund comes from');
+    expect(sources[0].textContent).toContain('Top-up 1 Oct 2026');
+    expect(sources[0].textContent).toContain('S$20.00 used');
+    expect(sources[1].textContent).toContain('Paid out of');
+    // admin reads the real phone (the dialog always did), not the masked one
+    expect(legs.textContent).toContain('+65 9123 4567');
+    expect(legs.textContent).not.toContain('XXXX');
+    expect(legs.textContent).toContain('TAN AH KOW');
+  });
+
   it('keeps every testid the page relied on (pieces-withdrawal, legs, pieces-admin)', async () => {
     mount({ withdrawal: mixed(), currentUserId: null });
     await flush();
