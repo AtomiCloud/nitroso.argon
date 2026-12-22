@@ -7,18 +7,22 @@
      */
     import {onMount} from "svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDate} from "$lib/i18n";
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import {api} from "../../store";
     import {LucideLoader} from "lucide-svelte";
     import type {AdminAuditEventRes, WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
-    import {cardLabel, CARD_UNKNOWN_KEY} from "$lib/components/entities/Withdrawals/pieces/badges";
+    import {cardBrand, cardLabel, CARD_UNKNOWN_KEY} from "$lib/components/entities/Withdrawals/pieces/badges";
     import {readablePhone} from "$lib/components/entities/Withdrawals/pieces/where-money";
-    import {detailMoney, parseApproveLegs} from "./audit";
+    import {detailMoney, parseApproveLegs, parseLegDetail} from "./audit";
     import {lookupWithdrawal} from "./withdrawal-lookup";
 
     export let event: AdminAuditEventRes;
 
     $: legs = parseApproveLegs(event.details);
+    // newer zinc also writes the card brand, the top-up date and the exact fee per leg (never the last4 or a payee)
+    $: legDetail = parseLegDetail(event.details);
     $: fee = event.fee ?? null;
     $: gross = detailMoney(event.details?.sendingGross);
     $: net = detailMoney(event.details?.sendingNet);
@@ -48,12 +52,15 @@
             <ul class="flex flex-col gap-2">
                 {#each legs as l (l.legId)}
                     {@const leg = legOf(withdrawal, l.legId)}
+                    {@const d = legDetail?.get(l.legNo) ?? null}
                     <li class="flex flex-col gap-0.5" data-testid="approve-sent-leg">
                         <div class="flex items-start justify-between gap-3">
                             <span class="min-w-0 break-words font-medium">
                                 {#if l.rail === 'Card'}
                                     {#if leg}
                                         {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: cardLabel(leg.card) || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
+                                    {:else if d?.cardBrand}
+                                        {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: cardBrand({brand: d.cardBrand, last4: ''}) || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                                     {:else}
                                         #{l.legNo} · {$_('withdrawals.pieces.source.Card', {locale: $lang})}
                                     {/if}
@@ -68,8 +75,14 @@
                             <span class="shrink-0 font-semibold tabular-nums">{formatMoney(l.net, $lang)}</span>
                         </div>
                         <div class="text-xs text-muted-foreground tabular-nums">
-                            {$_('audit.sent.amount', {locale: $lang})} {formatMoney(l.gross, $lang)} · {$_('audit.sent.fee', {locale: $lang})} −{formatMoney(Math.round((l.gross - l.net) * 100) / 100, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(l.net, $lang)}
+                            {$_('audit.sent.amount', {locale: $lang})} {formatMoney(l.gross, $lang)} · {$_('audit.sent.fee', {locale: $lang})} −{formatMoney(d?.fee ?? Math.round((l.gross - l.net) * 100) / 100, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(l.net, $lang)}
                         </div>
+                        {#if d?.topUpAt}
+                            <div class="text-xs text-muted-foreground" data-testid="approve-sent-topup">
+                                {$_('withdrawals.admin.topUp', {locale: $lang})}
+                                <EventTime value={d.topUpAt} reserve={formatEventDate(d.topUpAt, $lang, null)}>{formatEventDate(d.topUpAt, $lang, $viewerTz)}</EventTime>
+                            </div>
+                        {/if}
                     </li>
                 {/each}
             </ul>

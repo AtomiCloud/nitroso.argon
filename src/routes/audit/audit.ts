@@ -319,3 +319,50 @@ export function parseApproveLegs(details: Record<string, string | null> | null |
 export function detailMoney(v: string | null | undefined): number | null {
   return v != null && MONEY.test(v) ? Number(v) : null;
 }
+
+export interface ApproveLegDetail {
+  legNo: number;
+  rail: 'Card' | 'PayNow';
+  /** card brand as zinc stores it ("visa"); null for PayNow or unknown. Never the last4 and never a payee. */
+  cardBrand: string | null;
+  paymentId: string | null;
+  /** when the refunded payment topped the wallet up (ISO), null when unknown */
+  topUpAt: string | null;
+  gross: number;
+  fee: number;
+  net: number;
+}
+
+/**
+ * `details.legDetail` of a `withdrawal.approve` event (zinc approve-audit PR): entries joined by `;`, in the order
+ * of `details.legs`, each `legNo|rail|cardBrand|paymentId|topUpAt|gross|fee|net` (empty = unknown). Older rows
+ * have no such key and anything unreadable returns null, so the row falls back to what `legs` and the live
+ * withdrawal show.
+ */
+export function parseLegDetail(
+  details: Record<string, string | null> | null | undefined,
+): Map<number, ApproveLegDetail> | null {
+  const raw = details?.legDetail;
+  if (!raw) return null;
+  const out = new Map<number, ApproveLegDetail>();
+  for (const part of raw.split(';')) {
+    const f = part.split('|');
+    if (f.length !== 8) return null;
+    const [legNo, rail, brand, paymentId, topUpAt, gross, fee, net] = f;
+    if (!/^\d+$/.test(legNo) || (rail !== 'Card' && rail !== 'PayNow')) return null;
+    if (!MONEY.test(gross) || !MONEY.test(fee) || !MONEY.test(net)) return null;
+    if (topUpAt !== '' && !Number.isFinite(Date.parse(topUpAt))) return null;
+    if (paymentId !== '' && !GUID.test(paymentId)) return null;
+    out.set(Number(legNo), {
+      legNo: Number(legNo),
+      rail,
+      cardBrand: brand || null,
+      paymentId: paymentId || null,
+      topUpAt: topUpAt || null,
+      gross: Number(gross),
+      fee: Number(fee),
+      net: Number(net),
+    });
+  }
+  return out.size > 0 ? out : null;
+}

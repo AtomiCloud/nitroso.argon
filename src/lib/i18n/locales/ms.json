@@ -1902,7 +1902,10 @@
       "refreshFailed": "Tidak dapat memuat semula status. Cuba lagi.",
       "liveStalled": "Kemas kini langsung dijeda.",
       "notMoving": "Tak bergerak?",
-      "cardDecided": "Kad yang mana? Ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula."
+      "cardDecided": "Kad yang mana? Ditentukan apabila anda tekan Lulus: bayaran paling lama dahulu, dalam tempoh bayaran balik. Setiap bayaran balik kad disenaraikan di halaman ini apabila ia bermula.",
+      "willRefund": "Akan dibayar balik:",
+      "previewNote": "Dirancang dengan peraturan yang sama seperti Lulus. Jika bayaran balik dibuat di tempat lain sementara itu, pelan akhir mungkin berbeza.",
+      "previewUnavailable": "Tidak dapat menyemak kad yang akan dibayar balik oleh Lulus. Ia ditentukan apabila anda tekan Lulus."
     },
     "cancel": {
       "title": "Batalkan pengeluaran",

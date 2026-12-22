@@ -21,6 +21,7 @@ import {
   moneyOf,
   nextCursorOf,
   parseApproveLegs,
+  parseLegDetail,
   viewerDayEndExclusiveIso,
   viewerDayStartIso,
   shortId,
@@ -236,5 +237,38 @@ describe('parseApproveLegs', () => {
     expect(detailMoney('57.60')).toBe(57.6);
     expect(detailMoney('x')).toBeNull();
     expect(detailMoney(null)).toBeNull();
+  });
+});
+
+describe('parseLegDetail', () => {
+  const P = 'abcdef01-2345-6789-abcd-ef0123456789';
+  it('reads the legDetail zinc writes, with empty = unknown', () => {
+    const m = parseLegDetail({
+      legDetail: `1|Card|visa|${P}|2026-12-19T03:00:00Z|20.00|0.50|19.50;2|PayNow|||2026-12-20T03:00:00Z|20.00|0.50|19.50`,
+    })!;
+    expect(m.get(1)).toEqual({
+      legNo: 1,
+      rail: 'Card',
+      cardBrand: 'visa',
+      paymentId: P,
+      topUpAt: '2026-12-19T03:00:00Z',
+      gross: 20,
+      fee: 0.5,
+      net: 19.5,
+    });
+    expect(m.get(2)).toMatchObject({
+      rail: 'PayNow',
+      cardBrand: null,
+      paymentId: null,
+      topUpAt: '2026-12-20T03:00:00Z',
+    });
+    expect(parseLegDetail({ legDetail: '1|Card||||20.00|0.50|19.50' })!.get(1)).toMatchObject({ topUpAt: null });
+  });
+  it('is null for an old row or anything unreadable', () => {
+    expect(parseLegDetail({})).toBeNull();
+    expect(parseLegDetail({ legDetail: '1|Card|visa' })).toBeNull();
+    expect(parseLegDetail({ legDetail: `1|Cash|visa|${P}|2026-12-19T03:00:00Z|20.00|0.50|19.50` })).toBeNull();
+    expect(parseLegDetail({ legDetail: `1|Card|visa|nope|2026-12-19T03:00:00Z|20.00|0.50|19.50` })).toBeNull();
+    expect(parseLegDetail({ legDetail: `1|Card|visa|${P}|not-a-date|20.00|0.50|19.50` })).toBeNull();
   });
 });

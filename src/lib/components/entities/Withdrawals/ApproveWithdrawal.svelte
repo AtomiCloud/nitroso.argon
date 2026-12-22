@@ -20,8 +20,14 @@
     import {createEventDispatcher} from "svelte";
     import {isPayeeNameInvalid, isPayeeNameRequired, normalizePayeeName, validatePayeeName} from "./payout";
     import {readablePhone} from "./pieces/where-money";
+    import {callPieces} from "./pieces/call";
+    import {CARD_UNKNOWN_KEY} from "./pieces/badges";
+    import {fragmentCardLabel, parseCardRefundPreview, previewFailure, type PreviewFailure} from "./card-refund-preview";
+    import type {CardRefundPreviewRes} from "$lib/api/core/data-contracts";
+    import {viewerTz} from "$lib/time/viewer-store";
+    import EventTime from "$lib/time/EventTime.svelte";
     import {_} from "svelte-i18n";
-    import {lang, formatMoney} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDate} from "$lib/i18n";
 
     export let withdrawal: WithdrawalPrincipalRes;
     export let refunds: WithdrawalRefundRes[] = [];
@@ -91,8 +97,37 @@
         feeInfo = null;
         feeLoadFailed = false;
         feeRequested = false;
+        // the card refund list is read again on every open (read-only, on demand, one withdrawal)
+        previewGeneration++;
+        previewRequested = false;
+        preview = null;
+        previewFailed = null;
     }
     $: payeeError = payNow ? validatePayeeName(payeeName) : null;
+
+    // Old-style back to card, Pending only: the exact cards Approve would refund, from the same planner Approve uses.
+    // Shown instead of "chosen at approval" when zinc has the route; any failure keeps the plain wording.
+    let preview: CardRefundPreviewRes | null = null;
+    let previewRequested = false;
+    let previewFailed: PreviewFailure | null = null;
+    let previewGeneration = 0;
+    $: if (dialogOpen && !payNow && !previewRequested && withdrawal.status.status === 'Pending') {
+        previewRequested = true;
+        void loadPreview();
+    }
+    async function loadPreview() {
+        const generation = previewGeneration;
+        const call = await callPieces(() => $api.vAdminWithdrawalCardRefundPreview(withdrawal.id, "1.0", {cache: 'no-store'}), $_('withdrawals.approve.previewUnavailable', { locale: $lang }));
+        if (generation !== previewGeneration) return;
+        if (call.kind === 'ok') {
+            preview = parseCardRefundPreview(call.data);
+            previewFailed = preview ? null : {kind: 'missing'};
+        } else {
+            preview = null;
+            previewFailed = previewFailure(call.problem);
+        }
+    }
+    const t = (key: string, values?: Record<string, string | number>) => $_(key, { locale: $lang, values });
 
     // The fee the user is charged: always the LIVE rate, because zinc
     // recalculates the fee on every fresh approval (a snapshot from an earlier
@@ -226,7 +261,37 @@
                             {$_('withdrawals.approve.instructions', { locale: $lang, values: { amount: formatMoney(withdrawal.record.amount, $lang), payNowNumber: readablePhone(withdrawal.record.payNowNumber) } })}
                         {/if}
                     </p>
-                    {#if !payNow}
+                    {#if !payNow && preview}
+                        <div class="flex flex-col gap-2 text-sm" data-testid="approve-card-preview">
+                            <div class="font-medium text-foreground">{$_('withdrawals.approve.willRefund', { locale: $lang })}</div>
+                            <ul class="flex flex-col gap-2">
+                                {#each preview.fragments as f (f.paymentId)}
+                                    <li class="flex flex-col gap-0.5 rounded-lg border p-3" data-testid="approve-card-fragment">
+                                        <div class="flex justify-between gap-2">
+                                            <span class="min-w-0 break-words font-medium text-foreground">{fragmentCardLabel(f, t) || $_(CARD_UNKNOWN_KEY, { locale: $lang })}</span>
+                                            <span class="shrink-0 font-semibold tabular-nums">{formatMoney(f.amount, $lang)}</span>
+                                        </div>
+                                        <div class="text-xs text-muted-foreground">
+                                            {$_('withdrawals.admin.topUp', { locale: $lang })}
+                                            <EventTime value={f.topUpAt} reserve={formatEventDate(f.topUpAt, $lang, null)}>{formatEventDate(f.topUpAt, $lang, $viewerTz)}</EventTime>
+                                            {#if f.paymentRef} · {$_('withdrawals.admin.paymentRef', { locale: $lang, values: { ref: f.paymentRef } })}{/if}
+                                        </div>
+                                    </li>
+                                {/each}
+                            </ul>
+                            <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 tabular-nums" data-testid="approve-card-preview-totals">
+                                <dt class="text-muted-foreground">{$_('withdrawals.admin.requested', { locale: $lang })}</dt>
+                                <dd class="text-right">{formatMoney(preview.gross, $lang)}</dd>
+                                {#if preview.fee !== 0}
+                                    <dt class="text-muted-foreground">{$_('withdrawals.pieces.quote.fee', { locale: $lang })}</dt>
+                                    <dd class="text-right">−{formatMoney(preview.fee, $lang)}</dd>
+                                {/if}
+                                <dt class="font-semibold">{$_('withdrawals.admin.sendsTotal', { locale: $lang })}</dt>
+                                <dd class="text-right font-bold">{formatMoney(preview.net, $lang)}</dd>
+                            </dl>
+                            <p class="text-xs text-muted-foreground">{$_('withdrawals.approve.previewNote', { locale: $lang })}</p>
+                        </div>
+                    {:else if !payNow}
                         <div class="flex flex-col gap-1 text-sm" data-testid="approve-card-money">
                             <div>{$_('withdrawals.approve.amountLine', { locale: $lang, values: { amount: formatMoney(amount, $lang) } })}</div>
                             {#if fee != null && net != null}
@@ -239,6 +304,11 @@
                                     <LucideLoader class="h-4 w-4 animate-spin"/>
                                     {$_('withdrawals.completeManual.feeLoading', { locale: $lang })}
                                 </div>
+                            {/if}
+                            {#if previewFailed?.kind === 'pool'}
+                                <p class="text-destructive" role="alert" data-testid="approve-card-pool">{$_('withdrawals.approve.poolShrank', { locale: $lang, values: { required: formatMoney(previewFailed.required, $lang), available: formatMoney(previewFailed.available, $lang) } })}</p>
+                            {:else if previewFailed?.kind === 'other'}
+                                <p class="text-destructive" data-testid="approve-card-preview-error">{describeProblem(previewFailed.problem, t, $_('withdrawals.approve.previewUnavailable', { locale: $lang }))}</p>
                             {/if}
                             <p class="text-muted-foreground" data-testid="approve-card-decided">{$_('withdrawals.approve.cardDecided', { locale: $lang })}</p>
                         </div>

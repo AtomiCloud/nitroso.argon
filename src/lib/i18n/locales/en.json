@@ -1902,7 +1902,10 @@
       "refreshFailed": "Could not refresh the status. Try again.",
       "liveStalled": "Live updates paused.",
       "notMoving": "Not moving?",
-      "cardDecided": "Which cards? Decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts."
+      "cardDecided": "Which cards? Decided when you press Approve: oldest payment first, inside the refund window. Each card refund is listed on this page once it starts.",
+      "willRefund": "Will refund:",
+      "previewNote": "Planned by the same rule Approve uses. If a refund is made elsewhere in the meantime, the final plan can differ.",
+      "previewUnavailable": "Could not check which cards Approve will refund. It decides when you press Approve."
     },
     "cancel": {
       "title": "Cancel withdrawal",
