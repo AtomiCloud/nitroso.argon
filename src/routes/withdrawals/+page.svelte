@@ -3,7 +3,7 @@
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import Page from "$lib/components/complex/page.svelte";
-    import type {WithdrawalPrincipalRes, WithdrawalRes} from "$lib/api/core/data-contracts";
+    import type {AdminWithdrawalListRowRes, WithdrawalPrincipalRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import type {ProblemDetails} from "../../errors/problem_details";
     import {Res} from "$lib/core/result";
     import {api, problem} from "../../store";
@@ -11,9 +11,8 @@
     import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
     import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
     import {LucideLoader} from "lucide-svelte";
-    import WithdrawalListSummary from "$lib/components/entities/Withdrawals/WithdrawalListSummary.svelte";
-    import {createDetailCache, loadListDetail, principalVersion, type ListDetail} from "$lib/components/entities/Withdrawals/list-detail";
-    import {sortPendingFirst} from "$lib/components/entities/Withdrawals/list-card";
+    import AdminWithdrawalList from "$lib/components/entities/Withdrawals/AdminWithdrawalList.svelte";
+    import {ADMIN_PAGE_SIZE, withPrincipal} from "$lib/components/entities/Withdrawals/admin-list";
     import {toast} from "svelte-sonner";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
@@ -84,9 +83,26 @@
     let rows: WithdrawalPrincipalRes[] = [];
     let loaded = false;
     let loadSeq = 0;
-    $: void adoptRows(data.result);
-    async function adoptRows(result: PageData['result']) {
+    // ADMIN: the rows are the one-call list's page (customer, legs, deadline joined by zinc); `rows` keeps their principals
+    // so the live poll below works on both views. The page, filters and search are server-side.
+    let adminRows: AdminWithdrawalListRowRes[] = [];
+    let adminTotal = 0;
+    $: void adoptRows(data.result, data.admin);
+    async function adoptRows(result: PageData['result'], admin: PageData['admin']) {
         const seq = ++loadSeq;
+        if (admin) {
+            const a = await Res.fromSerial<{total: number; rows: AdminWithdrawalListRowRes[]}, ProblemDetails>(admin as never)
+                .match({
+                    ok: (a) => { problem.set(null); return a; },
+                    err: (e) => { console.error(e); problem.set(e); return null; },
+                });
+            if (seq !== loadSeq) return;
+            adminRows = a?.rows ?? [];
+            adminTotal = a?.total ?? 0;
+            rows = adminRows.map(r => r.principal);
+            loaded = true;
+            return;
+        }
         const a = await (Res.fromSerial<WithdrawalPrincipalRes[], ProblemDetails>(result)
             .match({
                 ok: (a: WithdrawalPrincipalRes[]): WithdrawalPrincipalRes[] | null => {
@@ -108,7 +124,8 @@
     let userId = $page.url.searchParams.get("userId") ?? "";
 
     function updateWithdrawal(fresh: WithdrawalPrincipalRes) {
-        rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true');
+        if (adminRows.length > 0) adminRows = withPrincipal(adminRows, fresh);
+        rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true' && adminRows.length === 0);
     }
 
     // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
@@ -158,20 +175,9 @@
         return () => {
             clearInterval(tick);
             pollBatch.stop();
-            detailCache.stop();
         };
     });
 
-    // ADMIN cards: the list endpoint returns only the principal, so each row on the page being looked at reads its
-    // detail (customer, wallet, legs, refunds): 4 at a time, cached by id, read again when the row changes.
-    const detailCache = createDetailCache<ListDetail>({
-        load: id => loadListDetail({
-            detail: rid => $api.vWithdrawalDetail2(rid, "1.0", undefined, {cache: 'no-store'}),
-            refundable: uid => $api.vWithdrawalRefundableDetail(uid, "1.0", {cache: 'no-store'}),
-            preview: rid => $api.vAdminWithdrawalCardRefundPreview(rid, "1.0", {cache: 'no-store'}),
-        }, id),
-    });
-    const detailEntries = detailCache.entries;
     let completerId = $page.url.searchParams.get("completerId") ?? "";
     let withdrawalId = $page.url.searchParams.get("id") ?? "";
     let min = $page.url.searchParams.get("min");
@@ -365,11 +371,8 @@
     $: exportFilters = withdrawalFiltersFromUrl($page.url);
 
     // the rows on the page being looked at (same filter + slice as the list below)
-    // admins work through the queue: Pending first, oldest first
-    $: sortedRows = isAdmin ? sortPendingFirst(rows) : rows;
-    $: filteredRows = sortedRows.filter(w => withdrawalMatchesSearch(w, searchTerm));
-    $: visibleRows = paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
-    $: if (mounted && isAdmin) detailCache.sync(visibleRows.map(w => ({id: w.id, version: principalVersion(w)})));
+    $: filteredRows = rows.filter(w => withdrawalMatchesSearch(w, searchTerm));
+    $: visibleRows = isAdmin ? rows : paginateWithdrawals(filteredRows, Math.min(currentPage, computeTotalPages(filteredRows, WITHDRAWAL_PAGE_SIZE)), WITHDRAWAL_PAGE_SIZE);
     $: if (mounted) pollBatch.sync(visibleRows.filter(w => principalInFlight(w)).map(w => ({id: w.id, value: w})));
 
 </script>
@@ -401,7 +404,7 @@
              number, or the row's amount as a string. Username / email
              are not searchable here because the list endpoint does not
              surface them on the row. -->
-        <Input class="h-11" placeholder={$_('withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
+        <Input class="h-11" placeholder={$_(isAdmin ? 'withdrawals.list.searchPlaceholderAdmin' : 'withdrawals.list.searchPlaceholder', { locale: $lang })} bind:value={searchTerm} on:input={debouncedTriggerSearch}/>
         {#if session?.roles?.includes("admin")}
             <div class="grid gap-4 lg:grid-cols-3">
                 <Input class="h-11" placeholder={$_('withdrawals.list.filterById', { locale: $lang })} bind:value={withdrawalId} on:input={debouncedTriggerSearch}/>
@@ -464,8 +467,27 @@
         {/if}
         {#if !loaded}
             <Loader/>
+        {:else if isAdmin}
+            {@const maxAdminPage = Math.max(1, Math.ceil(adminTotal / ADMIN_PAGE_SIZE))}
+            {@const adminPage = Math.min(currentPage, maxAdminPage)}
+            <Page notFoundMessage={$_('withdrawals.list.notFound', { locale: $lang })} empty={adminRows.length === 0}>
+                <div class="my-4">
+                    <AdminWithdrawalList rows={adminRows} {now} isAdmin={true} currentUserId={$page.data.user?.principal?.id ?? null} onUpdated={updateWithdrawal}/>
+                </div>
+            </Page>
+            {#if adminTotal > ADMIN_PAGE_SIZE}
+                <div class="flex flex-col items-center gap-2 my-6" data-testid="admin-pagination">
+                    <div class="text-sm text-muted-foreground">
+                        {$_('withdrawals.list.pageInfo', {locale: $lang, values: {from: (adminPage - 1) * ADMIN_PAGE_SIZE + 1, to: Math.min(adminPage * ADMIN_PAGE_SIZE, adminTotal), total: adminTotal}})}
+                    </div>
+                    <div class="flex justify-center items-center gap-2 flex-wrap">
+                        <Button variant="outline" size="sm" disabled={adminPage <= 1} on:click={() => gotoPage(adminPage - 1)}>{$_('withdrawals.list.prevPage', { locale: $lang })}</Button>
+                        <Button variant="outline" size="sm" disabled={adminPage >= maxAdminPage} on:click={() => gotoPage(adminPage + 1)}>{$_('withdrawals.list.nextPage', { locale: $lang })}</Button>
+                    </div>
+                </div>
+            {/if}
         {:else}
-            {@const ws = sortedRows}
+            {@const ws = rows}
             <!-- Apply client-side search, then slice the visible page.
                  Pagination is 20/page — matches the bookings list convention. -->
             {@const filtered = ws.filter(w => withdrawalMatchesSearch(w, searchTerm))}
@@ -494,7 +516,7 @@
                                     {/if}
                                 </Card.Title>
                                 <div class="flex justify-between py-2">
-                                    {#if isAdmin}<span></span>{:else}<Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>{/if}
+                                    <Card.Description><EventTime value={w.createAt} reserve={reserveEventTime(formatEventDateTime(w.createAt, $lang, null))}>{formatEventDateTime(w.createAt, $lang, $viewerTz)}</EventTime></Card.Description>
                                     <Badge class="{WITHDRAWAL_STATUS_BADGE[w.status.status ?? ''].color}">{$_(`withdrawals.status.${w.status.status ?? ''}`, { locale: $lang })}</Badge>
                                 </div>
                                 {#if w.payout}
@@ -506,11 +528,6 @@
 
                             </Card.Header>
                             <Card.Content>
-                                {#if isAdmin}
-                                    <div class="mb-4">
-                                        <WithdrawalListSummary {w} entry={$detailEntries[w.id]} {now} onRetry={() => detailCache.retry(w.id, principalVersion(w))}/>
-                                    </div>
-                                {/if}
 
                                 <div class="flex flex-wrap justify-between gap-4">
                                     <div class="flex flex-1 flex-wrap gap-4">

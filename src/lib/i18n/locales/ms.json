@@ -1814,7 +1814,8 @@
       "searchPlaceholder": "Cari mengikut id, nombor PayNow, id pengesahan, atau jumlah",
       "pageInfo": "Memaparkan {from}–{to} daripada {total}",
       "prevPage": "Halaman sebelumnya",
-      "nextPage": "Halaman berikutnya"
+      "nextPage": "Halaman berikutnya",
+      "searchPlaceholderAdmin": "Cari mengikut nama pengguna, id, nombor PayNow, id pengesahan atau jumlah"
     },
     "method": {
       "PayNow": "PayNow",
@@ -2628,9 +2629,23 @@
       "noLegs": "Belum ada bahagian",
       "windowCloses": "Tetingkap kad tutup {date} ({days, plural, =0 {hari ini} other {# hari}})",
       "windowClosed": "Tetingkap kad telah tutup {date}",
-      "loadFailed": "Tidak dapat memuatkan butiran pengeluaran ini",
-      "retry": "Cuba semula",
-      "loading": "Memuatkan butiran"
+      "copyWithdrawalId": "Salin ID pengeluaran",
+      "copiedWithdrawal": "ID pengeluaran disalin",
+      "feeNet": "yuran {fee} · terima {net}",
+      "moreParts": "+{count} lagi",
+      "expand": "Tunjuk butiran",
+      "collapse": "Sembunyi butiran",
+      "colCustomer": "Pelanggan",
+      "colAmount": "Jumlah",
+      "colParts": "Pergi ke",
+      "colAge": "Umur",
+      "colWindow": "Tetingkap kad",
+      "windowShort": "{days, plural, =0 {tutup hari ini} other {# hari lagi}}",
+      "windowClosedShort": "Tetingkap tutup",
+      "checkLoading": "Menyemak wang kad",
+      "createdAt": "Dibuat",
+      "completeManually": "Tindakan lain",
+      "plannedEstimate": "Anggaran daripada rekod kami. Kad sebenar dipilih semasa kelulusan."
     },
     "receipt": {
       "unavailable": "Resit ini tidak tersedia.",

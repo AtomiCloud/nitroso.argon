@@ -1,0 +1,27 @@
+<script lang="ts">
+    /** The admin withdrawals list: a column header (desktop only) and one compact AdminWithdrawalRow per withdrawal. */
+    import {_} from "svelte-i18n";
+    import {lang} from "$lib/i18n";
+    import type {AdminWithdrawalListRowRes} from "$lib/api/core/data-contracts";
+    import AdminWithdrawalRow from "./AdminWithdrawalRow.svelte";
+
+    export let rows: AdminWithdrawalListRowRes[];
+    export let now: Date;
+    export let isAdmin = true;
+    export let currentUserId: string | null = null;
+    export let onUpdated: (principal: AdminWithdrawalListRowRes['principal']) => void = () => {};
+</script>
+
+<div class="flex flex-col gap-2" data-testid="admin-list">
+    <div class="hidden grid-cols-[minmax(15rem,1.4fr)_10rem_minmax(12rem,2.2fr)_5.5rem_8.5rem_11rem] gap-x-3 px-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground xl:grid" aria-hidden="true">
+        <div class="pl-10">{$_('withdrawals.listCard.colCustomer', {locale: $lang})}</div>
+        <div>{$_('withdrawals.listCard.colAmount', {locale: $lang})}</div>
+        <div>{$_('withdrawals.listCard.colParts', {locale: $lang})}</div>
+        <div>{$_('withdrawals.listCard.colAge', {locale: $lang})}</div>
+        <div>{$_('withdrawals.listCard.colWindow', {locale: $lang})}</div>
+        <div></div>
+    </div>
+    {#each rows as row (row.principal.id)}
+        <AdminWithdrawalRow {row} {now} {isAdmin} {currentUserId} {onUpdated}/>
+    {/each}
+</div>

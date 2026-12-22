@@ -1814,7 +1814,8 @@
       "searchPlaceholder": "Search by id, PayNow number, confirmation id, or amount",
       "pageInfo": "Showing {from}–{to} of {total}",
       "prevPage": "Previous page",
-      "nextPage": "Next page"
+      "nextPage": "Next page",
+      "searchPlaceholderAdmin": "Search by username, id, PayNow number, confirmation id, or amount"
     },
     "method": {
       "PayNow": "PayNow",
@@ -2628,9 +2629,23 @@
       "noLegs": "No legs yet",
       "windowCloses": "Card window closes {date} ({days, plural, =0 {today} one {# day} other {# days}})",
       "windowClosed": "Card window closed {date}",
-      "loadFailed": "Could not load the details of this withdrawal",
-      "retry": "Retry",
-      "loading": "Loading details"
+      "copyWithdrawalId": "Copy withdrawal ID",
+      "copiedWithdrawal": "Withdrawal ID copied",
+      "feeNet": "fee {fee} · net {net}",
+      "moreParts": "+{count} more",
+      "expand": "Show details",
+      "collapse": "Hide details",
+      "colCustomer": "Customer",
+      "colAmount": "Amount",
+      "colParts": "Goes to",
+      "colAge": "Age",
+      "colWindow": "Card window",
+      "windowShort": "{days, plural, =0 {closes today} one {# day left} other {# days left}}",
+      "windowClosedShort": "Window closed",
+      "checkLoading": "Checking card money",
+      "createdAt": "Created",
+      "completeManually": "Other actions",
+      "plannedEstimate": "Estimated from our records. The exact cards are chosen when you approve."
     },
     "receipt": {
       "unavailable": "This receipt is not available.",
