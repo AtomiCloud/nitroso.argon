@@ -21,6 +21,7 @@
     import {LINE_AMOUNT} from "../Wallets/money-type";
     import {sgdNumber} from "./status-money";
     import PayoutReceiptLink from "./PayoutReceiptLink.svelte";
+    import DownloadWithdrawalReceipt from "./DownloadWithdrawalReceipt.svelte";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
     import PayNowDetailsForm from "./pieces/PayNowDetailsForm.svelte";
     import {approvalStateFor, approvalStates, isPiecesFlow, pendingNonPaymentActionsAllowed} from "./approval";
@@ -218,6 +219,25 @@
         </section>
     {/if}
 
+    {#if view.arns.length > 0}
+        <!-- the bank reference of every card refund: the number the customer's bank traces the refund with -->
+        <section class="flex flex-col gap-3 border-t border-border pt-5" data-testid="status-arns">
+            {#each view.arns as a (a.id)}
+                <div class="flex flex-col gap-0.5" data-testid="status-arn" data-known={a.arn ? 'yes' : 'no'}>
+                    {#if view.arns.length > 1}
+                        <p class="break-words text-sm text-muted-foreground">{formatSgd(a.amount, $lang)}{#if a.card}{" · "}{cardTitle(a.card)}{/if}</p>
+                    {/if}
+                    <p class="break-words text-base font-medium text-foreground">
+                        {a.arn ? $_('withdrawals.timeline.arn.line', {locale: $lang, values: {arn: a.arn}}) : $_('withdrawals.timeline.arn.pending', {locale: $lang})}
+                    </p>
+                    {#if a.arn}
+                        <p class="text-xs text-muted-foreground">{$_('withdrawals.timeline.arn.hint', {locale: $lang})}</p>
+                    {/if}
+                </div>
+            {/each}
+        </section>
+    {/if}
+
     <div class="flex flex-col gap-3 border-t border-border pt-5">
         <dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-base" data-testid="status-rows">
             {#each view.rows as r}
@@ -256,9 +276,15 @@
                 {$_('withdrawals.timeline.withdrawByPayNow', {locale: $lang, values: {amount: formatSgd(view.withdrawByPayNow, $lang)}})}
             </a>
         {/if}
+        {#if view.receiptDownload}
+            <!-- the receipt of the WHOLE withdrawal (every card refund with its ARN, every PayNow payout, money back in the wallet) -->
+            <DownloadWithdrawalReceipt withdrawalId={p.id} large/>
+        {/if}
         {#each view.receipts as url, i}
             <PayoutReceiptLink {url} large
-                               label={view.receipts.length > 1 ? $_('withdrawals.timeline.receiptNumbered', {locale: $lang, values: {n: i + 1}}) : null}/>
+                               label={view.receiptDownload
+                                   ? (view.receipts.length > 1 ? $_('withdrawals.timeline.payNowTransferReceiptNumbered', {locale: $lang, values: {n: i + 1}}) : $_('withdrawals.timeline.payNowTransferReceipt', {locale: $lang}))
+                                   : (view.receipts.length > 1 ? $_('withdrawals.timeline.receiptNumbered', {locale: $lang, values: {n: i + 1}}) : null)}/>
         {/each}
         {#if view.receiptPending}
             <Button variant="outline" disabled class="h-14 w-full gap-2 rounded-2xl text-base font-semibold" data-testid="receipt-pending">
