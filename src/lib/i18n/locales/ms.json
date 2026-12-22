@@ -1916,7 +1916,8 @@
         "warning": "{amount} daripada bayaran PayNow ini boleh dikembalikan ke kad pelanggan sebaliknya. Wang kad yang keluar melalui PayNow ialah corak pengeluaran tunai kad curi: semak sebelum meluluskan.",
         "numbers": "Wang kad ({days} hari lepas): {card} · wang lain: {other}",
         "numbersNoWindow": "Wang kad: {card} · wang lain: {other}"
-      }
+      },
+      "forCustomer": "Untuk @{username} · {amount}"
     },
     "cancel": {
       "title": "Batalkan pengeluaran",

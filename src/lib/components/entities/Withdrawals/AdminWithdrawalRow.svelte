@@ -15,7 +15,7 @@
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatSgd, formatEventDate, formatEventDateTime} from "$lib/i18n";
-    import type {AdminWithdrawalListRowRes} from "$lib/api/core/data-contracts";
+    import type {AdminWithdrawalListRowRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {api} from "../../../../store";
     import {WITHDRAWAL_STATUS_BADGE} from "../../../../routes/withdrawals/withdrawal_status";
     import {approvalStates, approvalStateFor, isPiecesFlow, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "./approval";
@@ -41,6 +41,8 @@
     /** the signed-in user: Cancel is the owner's own action */
     export let currentUserId: string | null = null;
     export let onUpdated: (principal: AdminWithdrawalListRowRes['principal']) => void = () => {};
+    /** the whole fresh read an Approve answered with: the row is updated from it, not kept stale until a reload */
+    export let onFresh: (fresh: WithdrawalRes) => void = () => {};
     export let open = false;
 
     const MAX_CHIPS = 4;
@@ -157,11 +159,11 @@
             <!-- an approval that needs attention (unknown / blocked / sending) shows its notice: that takes its own line -->
             <div class="flex justify-end {state === 'ready' || state === 'complete' ? 'shrink-0 xl:order-6' : 'w-full xl:order-7 xl:col-span-6'}" data-testid="admin-row-actions">
                 {#if actions.approve}
-                    <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-48' : 'w-full max-w-md'}" data-no-toggle><ApproveWithdrawal withdrawal={p} refunds={row.refunds} on:updated={e => onUpdated(e.detail)}/></div>
+                    <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-48' : 'w-full max-w-md'}" data-no-toggle><ApproveWithdrawal withdrawal={p} refunds={row.refunds} customer={username} on:updated={e => onUpdated(e.detail)}/></div>
                 {:else if actions.approvePieces}
                     <!-- the SAME dialog the detail page uses (preview, warnings, locks); it re-reads the list when it is done -->
                     <div class="{state === 'ready' || state === 'complete' ? 'w-auto xl:w-48' : 'w-full max-w-md'}" data-no-toggle data-testid="admin-row-approve-pieces">
-                        {#key p.id}<ApprovePiecesWithdrawal withdrawal={asWithdrawal} on:updated={e => onUpdated(e.detail.principal)}/>{/key}
+                        {#key p.id}<ApprovePiecesWithdrawal withdrawal={asWithdrawal} on:updated={e => { onUpdated(e.detail.principal); onFresh(e.detail); }}/>{/key}
                     </div>
                 {/if}
             </div>

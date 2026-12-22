@@ -9,7 +9,7 @@
     import {api, problem} from "../../store";
     import {onMount} from "svelte";
     import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
-    import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal} from "$lib/components/entities/Withdrawals/live-status";
+    import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal, validFreshWithdrawal} from "$lib/components/entities/Withdrawals/live-status";
     import {LucideLoader} from "lucide-svelte";
     import AdminWithdrawalList from "$lib/components/entities/Withdrawals/AdminWithdrawalList.svelte";
     import {ADMIN_PAGE_SIZE, pageToClamp, withFresh, withPrincipal} from "$lib/components/entities/Withdrawals/admin-list";
@@ -140,6 +140,11 @@
         rows = updateWithdrawalRows(rows, fresh, $page.url.searchParams.get('inProgress') === 'true' && adminRows.length === 0);
     }
 
+    // an Approve answered with the whole fresh read: lay it over the row (legs, refunds, money), not only its principal
+    function freshRead(fresh: WithdrawalRes) {
+        if (adminRows.length > 0) adminRows = withFresh(adminRows, fresh);
+    }
+
     // Live status: the rows on THIS page that are still moving money (Processing) are re-read together by ONE
     // shared timer (3 s, then 10 s), at most 4 reads at a time, and swapped in place. A read that an action overtook
     // is dropped; a fresh read that an Approve lock is waiting for is judged by the existing policy (never looser).
@@ -161,7 +166,10 @@
                 updateWithdrawal(fresh);
                 // admin rows show legs, refunds and money too: lay the whole read over the row, not only its principal
                 if (data && adminRows.length > 0) adminRows = withFresh(adminRows, {principal: fresh, legs: data.legs, refunds: data.refunds});
-                rejudgeLockFromPoll({principal: fresh} as WithdrawalRes);
+                // the lock is judged on the WHOLE validated read (legs and all): a principal alone has no legs, which the
+                // pieces policy cannot prove safe (it would show 'unknown'). No valid whole read = no re-judge (fail closed).
+                const whole = validFreshWithdrawal(data, id);
+                if (whole) rejudgeLockFromPoll(whole);
                 // a withdrawal that moved on (Processing -> Completed ...) also changes the card window zinc computes:
                 // read the page again (one call) so every badge is zinc's, not ours
                 if (adminRows.length > 0 && before.status?.status !== fresh.status?.status) void invalidateAll().catch(() => {});
@@ -488,7 +496,7 @@
             {@const adminPage = Math.min(currentPage, maxAdminPage)}
             <Page notFoundMessage={$_('withdrawals.list.notFound', { locale: $lang })} empty={adminRows.length === 0}>
                 <div class="my-4">
-                    <AdminWithdrawalList rows={adminRows} {now} isAdmin={true} currentUserId={$page.data.user?.principal?.id ?? null} onUpdated={updateWithdrawal}/>
+                    <AdminWithdrawalList rows={adminRows} {now} isAdmin={true} currentUserId={$page.data.user?.principal?.id ?? null} onUpdated={updateWithdrawal} onFresh={freshRead}/>
                 </div>
             </Page>
             {#if adminTotal > ADMIN_PAGE_SIZE}
