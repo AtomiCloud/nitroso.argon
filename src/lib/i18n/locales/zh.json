@@ -1901,7 +1901,13 @@
       "refreshed": "状态已刷新。",
       "refreshFailed": "无法刷新状态，请重试。",
       "liveStalled": "实时更新已暂停。",
-      "notMoving": "没有动静？"
+      "notMoving": "没有动静？",
+      "cardDecided": "退到哪些卡？点击“批准”时才确定：先退最早的付款，且在可退款期限内。每笔银行卡退款开始后会列在本页。",
+      "willRefund": "将退款到：",
+      "previewNote": "按“批准”使用的同一规则制定。若期间在别处已做过退款，最终方案可能不同。",
+      "previewUnavailable": "无法查看“批准”将退到哪些卡。点击“批准”时才会确定。",
+      "notCardPayment": "这笔充值是通过 PayNow 付款的：无法退回银行卡",
+      "payNowBlocked": "请改用“重新创建为新的提现”或 PayNow"
     },
     "cancel": {
       "title": "取消提款",
@@ -2546,7 +2552,17 @@
       "activityLoading": "正在加载动态…",
       "activityEmpty": "暂无记录。",
       "activityMore": "查看完整审计记录",
-      "requestedBy": "{name} 提交了申请"
+      "requestedBy": "{name} 提交了申请",
+      "topUp": "充值",
+      "used": "已用 {amount}",
+      "ofTopUp": "（该笔充值共 {total}）",
+      "paymentRef": "支付编号 {ref}",
+      "comesFromCard": "退款来自",
+      "comesFromPayNow": "付款来自",
+      "sendsTotal": "支付给客户的总额（扣费后）",
+      "legacyCardTitle": "退回银行卡",
+      "legacyCardNote": "具体退到哪些卡、对应哪些充值，要等您点击“批准”时才确定：先退最早的付款，且在可退款期限内。每笔银行卡退款开始后会列在本页。",
+      "legacyCardNoteDone": "银行卡已在批准时选定（先退最早的付款）。退款列在下方。"
     },
     "waiting": {
       "card": "银行卡退款已发送。到账可能需要长达 {max} 天，具体取决于您的银行。",
@@ -3322,7 +3338,21 @@
       "cash_float_exclude": "将钱包排除出现金池",
       "cash_float_include": "将钱包重新计入现金池"
     },
-    "linkBy": "审计记录：此用户的操作"
+    "linkBy": "审计记录：此用户的操作",
+    "sent": {
+      "title": "钱去了哪里",
+      "loading": "正在查找银行卡和收款人…",
+      "unavailable": "无法加载银行卡和收款人信息。",
+      "open": "打开该提现",
+      "amount": "金额",
+      "net": "实发",
+      "fee": "手续费",
+      "total": "实发合计",
+      "payNowTo": "PayNow 付给 {name}，{phone}",
+      "cardLegacy": "退回银行卡：具体的卡在批准时选定，先退最早的付款。",
+      "refund": "退款 {amount} · {status}",
+      "note": "银行卡和收款人读取自该提现的当前内容。审计日志本身只记录各部分和金额。"
+    }
   },
   "time": {
     "singapore": "新加坡时间",

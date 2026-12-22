@@ -11,11 +11,13 @@
     import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDate, formatEventDateTime} from "$lib/i18n";
-    import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N, maskPayNow} from "../payout";
+    import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N} from "../payout";
     import {legBeneficiary, legReceiptUrl, legView} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
     import {legTone, type Tone} from "./admin-panel";
     import {LINE_AMOUNT} from "../../Wallets/money-type";
+    import LegSources from "./LegSources.svelte";
+    import {readablePhone} from "./where-money";
 
     import WaitingStatus from "../WaitingStatus.svelte";
     import {createWaitingObserver} from "../waiting";
@@ -64,7 +66,7 @@
                         {#if v.rail === 'Card'}
                             {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
                         {:else}
-                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})}{#if beneficiary}{' · '}{maskPayNow(beneficiary.phone)}{/if}
+                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})}{#if beneficiary}{' · '}{readablePhone(beneficiary.phone)}{/if}
                         {/if}
                     </div>
                     {#if v.rail === 'Card'}
@@ -119,16 +121,11 @@
             {$_('withdrawals.payout.downloadReceipt', {locale: $lang})}
         </a>
     {/if}
-    {#if v.slices.length > 0}
-        <details class="text-xs text-muted-foreground">
-            <summary class="min-h-[44px] cursor-pointer py-3">{$_('withdrawals.pieces.leg.slices', {locale: $lang})}</summary>
-            <ul class="flex flex-col gap-0.5">
-                {#each v.slices as s}
-                    <li>{formatMoney(s.amount, $lang)} · {$_(`withdrawals.pieces.source.${s.source}`, {locale: $lang, default: s.source})} <EventTime value={s.pieceCreatedAt} reserve={formatEventDate(s.pieceCreatedAt, $lang, null)}>{formatEventDate(s.pieceCreatedAt, $lang, $viewerTz)}</EventTime></li>
-                {/each}
-            </ul>
-        </details>
-    {/if}
+    <!-- where the money comes from: always on screen, never behind a fold -->
+    <div class="flex flex-col gap-1" data-testid="leg-source">
+        <div class="text-xs font-medium text-foreground">{$_(v.rail === "Card" ? "withdrawals.admin.comesFromCard" : "withdrawals.admin.comesFromPayNow", {locale: $lang})}</div>
+        <LegSources slices={v.slices} paymentRef={v.rail === "Card" ? (leg.paymentRef ?? null) : null}/>
+    </div>
     {#if hasDiagnostics}
         <div class="flex flex-col gap-0.5 rounded-lg border border-dashed p-2 text-xs" data-testid="leg-diagnostics">
             <div class="font-medium">{$_('withdrawals.pieces.leg.diagnostics', {locale: $lang})}</div>

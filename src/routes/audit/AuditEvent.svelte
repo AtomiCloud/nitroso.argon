@@ -8,6 +8,7 @@
     import {formatRelativeDate} from "$lib/utility";
     import {Badge} from "$lib/components/ui/badge";
     import type {AdminAuditEventRes} from "$lib/api/core/data-contracts";
+    import ApproveSent from "./ApproveSent.svelte";
     import {actorOf, detailRows, moneyOf, shortId, typeLabelKey} from "./audit";
 
     export let event: AdminAuditEventRes;
@@ -87,6 +88,10 @@
                 </a>
             {/if}
         </div>
+    {/if}
+
+    {#if event.type === "withdrawal.approve"}
+        <ApproveSent {event}/>
     {/if}
 
     {#if event.reason}
