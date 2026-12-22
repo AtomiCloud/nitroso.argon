@@ -18,6 +18,7 @@
     import {approvalNotice, noteAction, principalInFlight, withdrawalAmbiguous} from "./live-status";
     import ApprovalNotice from "./ApprovalNotice.svelte";
     import {createEventDispatcher} from "svelte";
+    import ApproveFor from "./ApproveFor.svelte";
     import {isPayeeNameInvalid, isPayeeNameRequired, normalizePayeeName, validatePayeeName} from "./payout";
     import {readablePhone} from "./pieces/where-money";
     import {callPieces} from "./pieces/call";
@@ -33,6 +34,8 @@
 
     export let withdrawal: WithdrawalPrincipalRes;
     export let refunds: WithdrawalRefundRes[] = [];
+    /** the customer's username, shown under the dialog title (who is being paid) */
+    export let customer: string | null | undefined = null;
 
     let dialogOpen = false;
 
@@ -308,6 +311,7 @@
         {/if}
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.approve.title', { locale: $lang })}</Dialog.Title>
+            <ApproveFor username={customer} amount={withdrawal.record.amount}/>
             <Dialog.Description>
                 <div class="flex flex-col gap-4">
                     <p class="text-justify py-2">

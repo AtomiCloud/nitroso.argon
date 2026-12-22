@@ -20,6 +20,8 @@
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import AdminLegRow from "./AdminLegRow.svelte";
     import AdminActivity from "./AdminActivity.svelte";
+    import DownloadWithdrawalReceipt from "../DownloadWithdrawalReceipt.svelte";
+    import {receiptDownloadable} from "../status-view";
     import LegActions from "./LegActions.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
@@ -120,6 +122,10 @@
                     {/if}
                     {#if hasPayNowDetails}
                         <p class="break-words">{$_('withdrawals.pieces.detail.payNowTo', {locale: $lang, values: {name: p.payNowFullName, phone: readablePhone(p.payNowPhone)}})}</p>
+                    {/if}
+                    {#if receiptDownloadable(withdrawal)}
+                        <!-- the same PDF the customer downloads: every leg, the ARN of each card refund -->
+                        <DownloadWithdrawalReceipt withdrawalId={p.id}/>
                     {/if}
                 </Card.Content>
             </Card.Root>

@@ -23,6 +23,8 @@
     import WithdrawalPayoutDetails from "$lib/components/entities/Withdrawals/WithdrawalPayoutDetails.svelte";
     import PayoutStatus from "$lib/components/entities/Withdrawals/PayoutStatus.svelte";
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
+    import DownloadWithdrawalReceipt from "$lib/components/entities/Withdrawals/DownloadWithdrawalReceipt.svelte";
+    import {receiptDownloadable} from "$lib/components/entities/Withdrawals/status-view";
     import {canRefreshPayout, canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
     import {readablePhone} from "$lib/components/entities/Withdrawals/pieces/where-money";
@@ -218,6 +220,12 @@
                     </div>
                 </div>
             {/if}
+            {#if receiptDownloadable(withdrawal)}
+                <div class="pb-4 flex flex-wrap gap-4">
+                    <!-- one PDF for the whole withdrawal (each card refund with its ARN, or the PayNow payout) -->
+                    <DownloadWithdrawalReceipt withdrawalId={withdrawal.principal.id}/>
+                </div>
+            {/if}
             {#if admin && isCardRefund(withdrawal.principal.record) && canRefreshPayout(withdrawal.principal)}
                 <div class="pb-4">
                     <!-- a fallback: the server re-checks by itself and this page updates on its own -->
@@ -281,7 +289,7 @@
                     <!-- Approve pays NOW: a PayNow withdrawal is sent through
                          Airwallex the moment the admin confirms the payee name -->
                     {#key withdrawal.principal.id}
-                        <ApproveWithdrawal withdrawal={withdrawal.principal} refunds={withdrawal.refunds} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
+                        <ApproveWithdrawal withdrawal={withdrawal.principal} refunds={withdrawal.refunds} customer={withdrawal.user?.username} on:updated={(event) => withdrawal = {...withdrawal, principal: event.detail}}/>
                     {/key}
                     {#if pendingActions}
                         <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>

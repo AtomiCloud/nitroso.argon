@@ -10,7 +10,14 @@ import {
   samplePrincipal,
   sampleWithdrawal,
 } from '$lib/api/pieces-mock/fixtures';
-import { buildStatusView, formatPhone, type StepState, type StatusView } from './status-view';
+import {
+  arnLines,
+  buildStatusView,
+  formatPhone,
+  receiptDownloadable,
+  type StepState,
+  type StatusView,
+} from './status-view';
 
 const states = (v: StatusView): StepState[] => v.steps.map(s => s.state);
 const ids = (v: StatusView): string[] => v.steps.map(s => s.id);
@@ -762,5 +769,210 @@ describe('review fixes: a SwitchedToPayNow leg keeps its fee', () => {
     expect(v.outcome).toBe('review');
     expect(v.rows.map(r => r.label.split('.').pop())).toEqual(['withdrawn']);
     expect(v.rows.some(r => r.label.endsWith('youReceive'))).toBe(false);
+  });
+});
+
+describe('card refund ARN lines and the receipt download (customer page)', () => {
+  const arnRefund = (over: Record<string, unknown> = {}) => ({
+    ...settledRefund,
+    airwallexRefundId: 'rf_1',
+    acquirerReferenceNumber: '74123456789012345678901',
+    ...over,
+  });
+
+  it('a settled new-style card refund shows its ARN, a refund without one is pending', () => {
+    const known = card('Completed', 'Completed', { refund: arnRefund() });
+    expect(arnLines(known).map(a => a.arn)).toEqual(['74123456789012345678901']);
+    const unknown = card('Completed', 'Completed', { refund: arnRefund({ acquirerReferenceNumber: null }) });
+    expect(arnLines(unknown).map(a => a.arn)).toEqual([null]);
+    const blank = card('Completed', 'Completed', { refund: arnRefund({ acquirerReferenceNumber: '  ' }) });
+    expect(arnLines(blank).map(a => a.arn)).toEqual([null]);
+    expect(buildStatusView(known).arns).toHaveLength(1);
+  });
+
+  it('the ARN is trimmed and shows while the refund is still on its way (the network issues it on accept)', () => {
+    const w = card('Processing', 'Processing', {
+      refund: arnRefund({ status: 'Created', acquirerReferenceNumber: ' 700000000000000000000009 ' }),
+    });
+    expect(arnLines(w).map(a => a.arn)).toEqual(['700000000000000000000009']);
+  });
+
+  it('a failed, returned or never-created refund has no ARN line', () => {
+    expect(arnLines(card('Processing', 'Pending'))).toEqual([]);
+    expect(arnLines(card('Rejected', 'ReturnedToWallet', { refund: arnRefund({ status: 'Failed' }) }))).toEqual([]);
+    expect(arnLines(card('Processing', 'Failed', { refund: arnRefund({ status: 'Failed' }) }))).toEqual([]);
+    expect(arnLines(card('Completed', 'Completed', { absorbedByFee: true, refund: arnRefund() }))).toEqual([]);
+  });
+
+  it('a PayNow withdrawal has no ARN line', () => {
+    expect(arnLines(payNow('Completed', 'Completed'))).toEqual([]);
+  });
+
+  it('one line per refund over several cards, each with its own card and amount', () => {
+    const w = WITHDRAWALS[WID.completed]();
+    w.legs = [
+      { ...w.legs![0], id: 'a', net: 20, refund: arnRefund() as never },
+      {
+        ...w.legs![0],
+        id: 'b',
+        net: 10,
+        card: { brand: 'mastercard', last4: '1111' },
+        refund: arnRefund({ acquirerReferenceNumber: null }) as never,
+      },
+    ];
+    const lines = arnLines(w);
+    expect(lines.map(a => [a.amount, a.card?.brand, a.arn])).toEqual([
+      [20, 'Visa', '74123456789012345678901'],
+      [10, 'Mastercard', null],
+    ]);
+  });
+
+  it('a Google Pay card never carries its last 4', () => {
+    const w = card('Completed', 'Completed', { via: 'googlepay', refund: arnRefund() });
+    expect(arnLines(w)[0].card).toMatchObject({ via: 'googlepay', last4: '' });
+  });
+
+  it('an old-style card refund shows the ARN of each of its refunds', () => {
+    const legacy = {
+      principal: samplePrincipal(
+        WID.legacy,
+        {
+          flow: 'Legacy',
+          status: { status: 'Completed' },
+          record: { amount: 50, method: 'CardRefund', payNowNumber: null },
+        },
+        { gross: 50 },
+      ),
+      user: { id: 'u' },
+      refunds: [
+        arnRefund({ amount: 30 }),
+        arnRefund({ amount: 18, airwallexRefundId: 'rf_2', acquirerReferenceNumber: null }),
+        arnRefund({ status: 'Failed', airwallexRefundId: 'rf_3' }),
+      ],
+    } as unknown as WithdrawalRes;
+    expect(arnLines(legacy).map(a => [a.amount, a.arn])).toEqual([
+      [30, '74123456789012345678901'],
+      [18, null],
+    ]);
+  });
+
+  it('the receipt download is offered when the withdrawal is final, never while it is open', () => {
+    expect(receiptDownloadable(card('Completed', 'Completed'))).toBe(true);
+    expect(receiptDownloadable(payNow('Completed', 'Completed'))).toBe(true);
+    for (const open of ['Pending', 'Processing', 'RequireManualIntervention']) {
+      expect(receiptDownloadable(card(open, 'Pending'))).toBe(false);
+    }
+    expect(buildStatusView(card('Processing', 'Processing')).receiptDownload).toBe(false);
+    expect(buildStatusView(card('Completed', 'Completed')).receiptDownload).toBe(true);
+  });
+
+  it('a refused card whose money is back in the wallet has a receipt; a plain rejection or cancel does not', () => {
+    expect(receiptDownloadable(card('Rejected', 'ReturnedToWallet'))).toBe(true);
+    expect(receiptDownloadable(card('Rejected', 'Cancelled'))).toBe(false);
+    expect(receiptDownloadable(card('Cancel', 'Cancelled'))).toBe(false);
+  });
+
+  it('a payout that failed after settlement has no receipt', () => {
+    expect(receiptDownloadable(payNow('Completed', 'Completed', { postSettlementFailure: true }))).toBe(false);
+  });
+
+  it('an old-style card refund the card refused (all refunds failed, rejected) has a receipt', () => {
+    const mk = (status: string, refundStatuses: string[]) =>
+      ({
+        principal: samplePrincipal(
+          WID.legacy,
+          { flow: 'Legacy', status: { status }, record: { amount: 50, method: 'CardRefund', payNowNumber: null } },
+          { gross: 50 },
+        ),
+        user: { id: 'u' },
+        refunds: refundStatuses.map((s, i) => ({ ...settledRefund, airwallexRefundId: `rf_${i}`, status: s })),
+      }) as unknown as WithdrawalRes;
+    expect(receiptDownloadable(mk('Rejected', ['Failed', 'Failed']))).toBe(true);
+    expect(receiptDownloadable(mk('Rejected', ['Failed', 'Settled']))).toBe(false);
+    expect(receiptDownloadable(mk('Rejected', []))).toBe(false);
+    expect(receiptDownloadable(mk('Completed', ['Settled']))).toBe(true);
+  });
+});
+
+describe('finalFee: the page says what the ledger says (zinc settled fee, not the legs quoted fee)', () => {
+  // S$100 = leg 1 S$60 (refused, back in the wallet) + leg 2 S$40 carrying the whole quoted 4% = 4.00.
+  // zinc settles the fee at 4% of what was paid: 1.60, and returns the other 2.40 on no leg.
+  const z1 = (finalFee: number | null) => {
+    const w = card('Completed', 'Completed', { gross: 40, fee: 4, net: 36, refund: settledRefund } as never, {
+      record: { amount: 100, method: 'Pieces', payNowNumber: null },
+      finalFee,
+      complete: { completedAt: '2026-12-19T01:00:00Z', note: 'ok', receipt: null },
+    });
+    w.legs!.unshift({
+      ...w.legs![0],
+      id: 'leg-1',
+      status: 'ReturnedToWallet',
+      gross: 60,
+      fee: 0,
+      net: 60,
+      feeRetained: 0,
+      refund: { ...settledRefund, status: 'Failed', amount: 60 },
+    } as never);
+    return w;
+  };
+
+  it('with finalFee: fee 1.60, 62.40 back in the wallet, paid 36.00', () => {
+    const v = buildStatusView(z1(1.6));
+    expect(v.outcome).toBe('partial');
+    expect(v.withdrawByPayNow).toBe(62.4);
+    const rows = v.rows.map(r => [r.label, r.money]);
+    expect(rows).toContainEqual(['withdrawals.timeline.rows.fee', 1.6]);
+    expect(v.rows.find(r => r.label === 'withdrawals.timeline.rows.backInWallet')?.money).toBe(62.4);
+  });
+
+  it('an older row without finalFee keeps the legs figures', () => {
+    const v = buildStatusView(z1(null));
+    expect(v.withdrawByPayNow).toBe(60);
+    expect(v.rows.map(r => [r.label, r.money])).toContainEqual(['withdrawals.timeline.rows.fee', 4]);
+  });
+
+  it('a final fee that cannot be covered is not trusted (review state)', () => {
+    expect(buildStatusView(z1(80)).outcome).toBe('review');
+  });
+});
+
+describe('ARN on an old-style PayNow withdrawal that the refund reconciliation attached card refunds to', () => {
+  it('shows the ARN of each attached card refund', () => {
+    const w = {
+      principal: samplePrincipal(
+        WID.legacy,
+        {
+          flow: 'Legacy',
+          status: { status: 'Completed' },
+          record: { amount: 50, method: 'PayNow', payNowNumber: '+65-91234567' },
+        },
+        { gross: 50 },
+      ),
+      user: { id: 'u' },
+      refunds: [{ ...settledRefund, airwallexRefundId: 'rf_9', acquirerReferenceNumber: '70000000000000000000009' }],
+    } as unknown as WithdrawalRes;
+    expect(arnLines(w).map(a => a.arn)).toEqual(['70000000000000000000009']);
+    expect(arnLines({ ...w, refunds: [] } as WithdrawalRes)).toEqual([]);
+  });
+});
+
+describe('refused withdrawal with a settled fee lower than the legs retained fee', () => {
+  it('the fee row is the settled fee and fee + wallet add up to the amount', () => {
+    const w = card(
+      'Completed',
+      'Completed',
+      { gross: 30, fee: 1, net: 29, refund: { ...settledRefund, status: 'Failed' } } as never,
+      {
+        record: { amount: 30, method: 'Pieces', payNowNumber: null },
+        finalFee: 0.5,
+        complete: { completedAt: '2026-12-19T01:00:00Z', note: 'ok', receipt: null },
+      },
+    );
+    w.legs![0] = { ...w.legs![0], status: 'ReturnedToWallet', fee: 0, net: 29, feeRetained: 1 } as never;
+    const v = buildStatusView(w);
+    expect(v.outcome).toBe('refused');
+    const rows = v.rows.map(r => [r.label, r.money]);
+    expect(rows).toContainEqual(['withdrawals.timeline.rows.fee', 0.5]);
+    expect(v.rows.find(r => r.label === 'withdrawals.timeline.rows.backInWallet')?.money).toBe(29.5);
   });
 });

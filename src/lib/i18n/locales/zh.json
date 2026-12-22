@@ -1617,6 +1617,7 @@
       "tickets": "车票数",
       "revenue": "车票收入",
       "deposits": "总充值",
+      "depositsGap": "本月总充值少了 {amount}（{count, plural, other {# 笔银行卡充值的记录状态被回退}}；所有者选择保留现状，2026 年 12 月 22 日）。支付手续费和 KTMB 充值是正确的。{rate, select, none {} other {因此处理费率大约高出 {pct}%（相对值）。}}",
       "fees": "支付手续费",
       "topups": "KTMB 充值",
       "topupsHint": "本月充入 KTMB 卡的金额及其新币成本。两者之比即为换算全部票价所用的汇率。",
@@ -1813,7 +1814,8 @@
       "searchPlaceholder": "按 ID、PayNow 编号、确认号或金额搜索",
       "pageInfo": "显示第 {from}–{to} 条，共 {total} 条",
       "prevPage": "上一页",
-      "nextPage": "下一页"
+      "nextPage": "下一页",
+      "searchPlaceholderAdmin": "按 @用户名、ID（或其中一部分）、PayNow 号码、确认编号或金额搜索"
     },
     "method": {
       "PayNow": "PayNow",
@@ -1914,7 +1916,8 @@
         "warning": "这笔 PayNow 付款中有 {amount} 本可退回客户的银行卡。银行卡资金经 PayNow 转出是盗刷套现的典型手法：批准前请先核查。",
         "numbers": "银行卡资金（近 {days} 天）：{card} · 其他资金：{other}",
         "numbersNoWindow": "银行卡资金：{card} · 其他资金：{other}"
-      }
+      },
+      "forCustomer": "用户 @{username} · {amount}"
     },
     "cancel": {
       "title": "取消提款",
@@ -2517,7 +2520,14 @@
           "failed": "失败",
           "back": "已退回钱包"
         }
-      }
+      },
+      "arn": {
+        "line": "银行参考编号 (ARN)：{arn}",
+        "pending": "银行参考编号 (ARN)：待定",
+        "hint": "您的银行可凭此编号追查这笔退款。"
+      },
+      "payNowTransferReceipt": "下载 PayNow 转账收据（PDF）",
+      "payNowTransferReceiptNumbered": "下载第 {n} 张 PayNow 转账收据（PDF）"
     },
     "sheet": {
       "title": "提款",
@@ -2620,9 +2630,30 @@
       "noLegs": "暂无分段",
       "windowCloses": "退卡期限 {date} 截止（{days, plural, =0 {今天} other {# 天}}）",
       "windowClosed": "退卡期限已于 {date} 截止",
-      "loadFailed": "无法加载此提款的详情",
-      "retry": "重试",
-      "loading": "正在加载详情"
+      "windowClosedEarly": "退卡期限已截止",
+      "copyFailed": "复制失败，浏览器不允许。",
+      "copyWithdrawalId": "复制提款 ID",
+      "copiedWithdrawal": "已复制提款 ID",
+      "feeNet": "手续费 {fee} · 实收 {net}",
+      "moreParts": "另 {count} 项",
+      "expand": "展开详情",
+      "collapse": "收起详情",
+      "colCustomer": "客户",
+      "colAmount": "金额",
+      "colParts": "去向",
+      "colAge": "时间",
+      "colWindow": "退卡期限",
+      "windowShort": "{days, plural, =0 {今天截止} other {剩 # 天}}",
+      "windowClosedShort": "期限已过",
+      "checkLoading": "正在检查银行卡资金",
+      "createdAt": "创建于",
+      "completeManually": "其他操作",
+      "plannedEstimate": "根据记录估算。批准时才会确定具体的银行卡。"
+    },
+    "receipt": {
+      "unavailable": "无法提供这张收据。",
+      "notFinal": "提现完成后即可下载收据。",
+      "failed": "无法下载收据，请稍后再试。"
     }
   },
   "status": {

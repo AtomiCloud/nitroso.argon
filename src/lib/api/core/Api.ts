@@ -106,6 +106,7 @@ import type {
   SetPayNowDetailsReq,
   AdminWalletPiecesRes,
   CardRefundPreviewRes,
+  AdminWithdrawalListRes,
   WithdrawalSourcesRes,
   WithdrawalSourceQuoteReq,
   CreateSourceWithdrawalReq,
@@ -2556,6 +2557,25 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (zinc PR #147): the PDF receipt of one FINAL withdrawal, every leg on it (card refunds with their
+   * ARN, PayNow payouts, money back in the wallet). Owner or staff only (404 for anyone else), rendered on demand;
+   * 409 receipt_not_final / receipt_not_available. The app downloads it with a hand-made fetch (see
+   * DownloadWithdrawalReceipt.svelte), like the CSV export; this method is for completeness.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalReceiptDetail
+   * @request GET:/api/v{version}/Withdrawal/{id}/receipt
+   * @secure
+   */
+  vWithdrawalReceiptDetail = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<File, any>({
+      path: `/api/v${version}/Withdrawal/${id}/receipt`,
+      method: 'GET',
+      secure: true,
+      format: 'blob',
+      ...params,
+    });
+  /**
    * No description
    *
    * @tags Withdrawal
@@ -3071,6 +3091,46 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     this.request<CardRefundPreviewRes, any>({
       path: `/api/v${version}/admin/withdrawals/${id}/card-refund-preview`,
       method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc admin list PR) — the admin withdrawals list in ONE call (customer, money, every leg, card-window
+   * deadline). Same filters as GET Withdrawal, plus InProgress and Q (free text). Pending first, oldest first.
+   *
+   * @tags Withdrawal
+   * @name VAdminWithdrawalsListDetail
+   * @request GET:/api/v{version}/admin/withdrawals/list
+   * @secure
+   */
+  vAdminWithdrawalsListDetail = (
+    version: string,
+    query?: {
+      /** @format uuid */
+      Id?: string;
+      UserId?: string;
+      CompleterId?: string;
+      /** @format double */
+      Min?: number;
+      /** @format double */
+      Max?: number;
+      Status?: string;
+      InProgress?: boolean;
+      Before?: string;
+      After?: string;
+      Q?: string;
+      /** @format int32 */
+      Limit?: number;
+      /** @format int32 */
+      Skip?: number;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<AdminWithdrawalListRes, any>({
+      path: `/api/v${version}/admin/withdrawals/list`,
+      method: 'GET',
+      query: query,
       secure: true,
       format: 'json',
       ...params,
