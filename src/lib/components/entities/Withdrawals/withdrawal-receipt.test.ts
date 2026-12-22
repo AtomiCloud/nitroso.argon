@@ -127,3 +127,25 @@ describe('receiptErrorMessage', () => {
     expect(await receiptErrorMessage(new Response('<html>', { status: 502 }), messages)).toBe('FAILED');
   });
 });
+
+describe('409 codes', () => {
+  const nine = (code: string) => new Response(JSON.stringify({ status: 409, title: 't', code }), { status: 409 });
+  it('receipt_not_final: the receipt is ready once the withdrawal is finished', async () => {
+    expect(await receiptErrorMessage(nine('receipt_not_final'), messages)).toBe('NOT-FINAL');
+  });
+  it('receipt_not_available on a finished withdrawal says not available, never "wait"', async () => {
+    expect(await receiptErrorMessage(nine('receipt_not_available'), messages)).toBe('UNAVAILABLE');
+    const r = await requestWithdrawalReceipt({
+      baseUrl: 'https://a.b',
+      withdrawalId: WID,
+      accessToken: 't',
+      messages,
+      fetch: vi.fn().mockResolvedValue(nine('receipt_not_available')),
+      download: vi.fn(),
+    });
+    expect(r).toEqual({ ok: false, message: 'UNAVAILABLE' });
+  });
+  it('a 409 with an empty or unreadable body is still the not-final message', async () => {
+    expect(await receiptErrorMessage(new Response('', { status: 409 }), messages)).toBe('NOT-FINAL');
+  });
+});

@@ -45,12 +45,18 @@ export function fallbackReceiptFilename(withdrawalId: string): string {
 
 export async function receiptErrorMessage(res: Response, messages: WithdrawalReceiptMessages): Promise<string> {
   if (res.status === 404 || res.status === 403) return messages.unavailable;
-  if (res.status === 409) return messages.notFinal;
   try {
     const body = await res.json();
+    if (res.status === 409) {
+      // receipt_not_available = a FINISHED withdrawal with nothing to receipt: waiting would never help
+      return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'receipt_not_available'
+        ? messages.unavailable
+        : messages.notFinal;
+    }
     if (isProblemDetails(body) && typeof body.detail === 'string' && body.detail !== '') return body.detail;
   } catch {
     // an empty or non-JSON body: the generic localized message below
+    if (res.status === 409) return messages.notFinal;
   }
   return messages.failed;
 }

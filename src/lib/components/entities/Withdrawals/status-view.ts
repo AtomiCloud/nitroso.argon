@@ -182,6 +182,26 @@ function piecesTotals(w: WithdrawalRes): Totals {
       net += c(l.net);
     }
   }
+  // zinc stores the fee it really charged when the withdrawal settled (finalFee). It can be lower than the legs'
+  // quoted fees: the part no longer due after a leg was refused went back to the wallet as well, on no leg. The
+  // receipt PDF reads the same figure, so the page and the PDF agree.
+  const final = w.principal.finalFee;
+  if (w.principal.status?.status === 'Completed' && typeof final === 'number' && Number.isFinite(final)) {
+    const finalCents = c(final);
+    const returnedLegs = legsOf(w)
+      .filter(l => l.status === 'ReturnedToWallet')
+      .reduce((sum, l) => sum + c(l.gross) - Math.min(c(l.feeRetained ?? 0), c(l.gross)), 0);
+    const wallet = gross - finalCents - net;
+    return {
+      gross: money(gross),
+      fee: money(finalCents),
+      net: money(net),
+      back: money(wallet),
+      retained: money(retained),
+      // what the wallet got back must at least cover the legs that went back
+      consistent: legsOf(w).length > 0 && finalCents >= 0 && wallet >= returnedLegs,
+    };
+  }
   return {
     gross: money(gross),
     fee: money(fee),
@@ -682,7 +702,8 @@ export function arnLines(w: WithdrawalRes): ArnLine[] {
         };
       });
   }
-  if (!isCardRefund(w.principal.record)) return [];
+  // an old-style PayNow withdrawal has refunds only when the refund reconciliation attached card refunds to it
+  // (they carry their ARN as well)
   return (w.refunds ?? [])
     .filter(r => r.status !== 'Failed')
     .map((r, i) => ({

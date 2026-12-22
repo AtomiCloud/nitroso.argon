@@ -893,3 +893,65 @@ describe('card refund ARN lines and the receipt download (customer page)', () =>
     expect(receiptDownloadable(mk('Completed', ['Settled']))).toBe(true);
   });
 });
+
+describe('finalFee: the page says what the ledger says (zinc settled fee, not the legs quoted fee)', () => {
+  // S$100 = leg 1 S$60 (refused, back in the wallet) + leg 2 S$40 carrying the whole quoted 4% = 4.00.
+  // zinc settles the fee at 4% of what was paid: 1.60, and returns the other 2.40 on no leg.
+  const z1 = (finalFee: number | null) => {
+    const w = card('Completed', 'Completed', { gross: 40, fee: 4, net: 36, refund: settledRefund } as never, {
+      record: { amount: 100, method: 'Pieces', payNowNumber: null },
+      finalFee,
+      complete: { completedAt: '2026-12-19T01:00:00Z', note: 'ok', receipt: null },
+    });
+    w.legs!.unshift({
+      ...w.legs![0],
+      id: 'leg-1',
+      status: 'ReturnedToWallet',
+      gross: 60,
+      fee: 0,
+      net: 60,
+      feeRetained: 0,
+      refund: { ...settledRefund, status: 'Failed', amount: 60 },
+    } as never);
+    return w;
+  };
+
+  it('with finalFee: fee 1.60, 62.40 back in the wallet, paid 36.00', () => {
+    const v = buildStatusView(z1(1.6));
+    expect(v.outcome).toBe('partial');
+    expect(v.withdrawByPayNow).toBe(62.4);
+    const rows = v.rows.map(r => [r.label, r.money]);
+    expect(rows).toContainEqual(['withdrawals.timeline.rows.fee', 1.6]);
+    expect(v.rows.find(r => r.label === 'withdrawals.timeline.rows.backInWallet')?.money).toBe(62.4);
+  });
+
+  it('an older row without finalFee keeps the legs figures', () => {
+    const v = buildStatusView(z1(null));
+    expect(v.withdrawByPayNow).toBe(60);
+    expect(v.rows.map(r => [r.label, r.money])).toContainEqual(['withdrawals.timeline.rows.fee', 4]);
+  });
+
+  it('a final fee that cannot be covered is not trusted (review state)', () => {
+    expect(buildStatusView(z1(80)).outcome).toBe('review');
+  });
+});
+
+describe('ARN on an old-style PayNow withdrawal that the refund reconciliation attached card refunds to', () => {
+  it('shows the ARN of each attached card refund', () => {
+    const w = {
+      principal: samplePrincipal(
+        WID.legacy,
+        {
+          flow: 'Legacy',
+          status: { status: 'Completed' },
+          record: { amount: 50, method: 'PayNow', payNowNumber: '+65-91234567' },
+        },
+        { gross: 50 },
+      ),
+      user: { id: 'u' },
+      refunds: [{ ...settledRefund, airwallexRefundId: 'rf_9', acquirerReferenceNumber: '70000000000000000000009' }],
+    } as unknown as WithdrawalRes;
+    expect(arnLines(w).map(a => a.arn)).toEqual(['70000000000000000000009']);
+    expect(arnLines({ ...w, refunds: [] } as WithdrawalRes)).toEqual([]);
+  });
+});
