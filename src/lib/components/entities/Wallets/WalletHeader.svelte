@@ -14,6 +14,7 @@
     import mascot from "$lib/assets/wallet-mascot-160.png";
     import {loadOpenWithdrawals, openWithdrawalsHref, bookingsHref, walletTotals, type OpenWithdrawal} from "./wallet-home";
     import {api} from "../../../../store";
+    import {serviceStatus} from "$lib/api/service-status";
 
     export let wallet: Pick<WalletPrincipalRes, 'usable' | 'withdrawReserve' | 'bookingReserve'>;
     export let userId: string | null | undefined = undefined;
@@ -25,6 +26,8 @@
     export let withdrawHref: string | null = null;
     /** false: read-only header (an admin looking at someone else's wallet): no Top up / Withdraw */
     export let showActions = true;
+    /** the "Top-ups are closed" line shown when zinc has deposits switched off (the deposit page shows its own notice) */
+    export let showClosedNote = true;
 
     const dispatch = createEventDispatcher<{ topup: void; withdraw: void }>();
 
@@ -82,7 +85,8 @@
         </div>
 
         {#if showActions}
-        <div class="mt-4 grid grid-cols-2 gap-2.5 sm:max-w-sm lg:mt-0 lg:mr-32 lg:w-96 lg:shrink-0">
+        <div class="mt-4 grid {$serviceStatus.depositsEnabled ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5 sm:max-w-sm lg:mt-0 lg:mr-32 lg:w-96 lg:shrink-0">
+            {#if $serviceStatus.depositsEnabled}
             <button type="button"
                     class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-[#0f172a] hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
                     data-testid="wallet-topup"
@@ -90,6 +94,7 @@
                 <Plus class="h-5 w-5 shrink-0 max-[359px]:hidden" aria-hidden="true"/>
                 <span>{$_('wallets.home.topUp', { locale: $lang })}</span>
             </button>
+            {/if}
             {#if withdrawHref}
                 <a href={withdrawHref}
                    class="flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-white/15 px-3 text-[15px] max-[359px]:gap-1 max-[359px]:px-2 max-[359px]:text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f5b324] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0f172a]"
@@ -109,4 +114,11 @@
         </div>
         {/if}
     </div>
+
+    {#if showActions && showClosedNote && !$serviceStatus.depositsEnabled}
+        <p class="relative mt-4 text-sm text-white/85" data-testid="wallet-topups-closed">
+            <span class="block font-semibold text-white">{$_('serviceClosed.depositsTitle', { locale: $lang })}</span>
+            <span>{$_('serviceClosed.depositsBody', { locale: $lang })}</span>
+        </p>
+    {/if}
 </section>

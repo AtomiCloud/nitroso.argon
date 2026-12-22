@@ -8,7 +8,8 @@
     import logo from "$lib/assets/nitroso-logo-fs8.png"
     import {Footer} from "$lib/components/custom/footer";
     import Error from "$lib/components/complex/error.svelte";
-    import {loading, problem, showContent, showLoading, showProblem} from "../store";
+    import {api, loading, problem, showContent, showLoading, showProblem} from "../store";
+    import {refreshServiceStatus, serviceStatus} from "$lib/api/service-status";
     import {afterNavigate, beforeNavigate} from "$app/navigation";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Toaster} from "$lib/components/ui/sonner";
@@ -41,6 +42,8 @@
     });
     onMount(() => {
         detectViewerTimeZone();
+        // wind-down kill switches: read once per minute at most; a failed read leaves everything open
+        if ($page.data.session && !$page.data.auth.signIn) void refreshServiceStatus($api);
         if ($page.data.auth.signIn) {
             signIn("descope");
         }
@@ -83,7 +86,7 @@
 
 
             <div class="flex items-center space-x-4 lg:space-x-6">
-                {#if $page.data.session}
+                {#if $page.data.session && $serviceStatus.newBookingsEnabled}
                     <Button href="/schedules">
                         {$_('nav.bookNow', { locale: $lang })}
                     </Button>

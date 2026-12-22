@@ -60,6 +60,7 @@ import type {
   MilestoneRes,
   PassengerPrincipalRes,
   PassengerRes,
+  BookingAvailabilityRes,
   PaymentLimitsRes,
   PaymentPrincipalRes,
   PaymentRes,
@@ -847,6 +848,23 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       body: data,
       secure: true,
       type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc wind-down kill switches) pending swagger regeneration —
+   * whether customers can start new bookings (any signed-in caller).
+   *
+   * @tags Booking
+   * @name VBookingAvailabilityList
+   * @request GET:/api/v{version}/Booking/availability
+   * @secure
+   */
+  vBookingAvailabilityList = (version: string, params: RequestParams = {}) =>
+    this.request<BookingAvailabilityRes, any>({
+      path: `/api/v${version}/Booking/availability`,
+      method: 'GET',
+      secure: true,
       format: 'json',
       ...params,
     });
