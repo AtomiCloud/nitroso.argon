@@ -1617,6 +1617,7 @@
       "tickets": "车票数",
       "revenue": "车票收入",
       "deposits": "总充值",
+      "depositsGap": "本月总充值少了 {amount}（{count, plural, other {# 笔银行卡充值的记录状态被回退}}；所有者选择保留现状，2026 年 12 月 22 日）。支付手续费和 KTMB 充值是正确的。{rate, select, none {} other {因此处理费率大约高出 {pct}%（相对值）。}}",
       "fees": "支付手续费",
       "topups": "KTMB 充值",
       "topupsHint": "本月充入 KTMB 卡的金额及其新币成本。两者之比即为换算全部票价所用的汇率。",
