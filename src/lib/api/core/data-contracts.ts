@@ -1842,6 +1842,8 @@ export interface WithdrawalLegSliceRes {
   source: PieceSource;
   /** @format date-time */
   pieceCreatedAt: string;
+  /** OPTIONAL (zinc follow-up): the whole top-up this slice was cut from; older zinc omits it */
+  topUpAmount?: number | null;
 }
 
 export interface WithdrawalLegRes {
@@ -2255,4 +2257,37 @@ export interface ExcludeWalletReq {
   /** a user id or an email */
   identifier?: string | null;
   note?: string | null;
+}
+
+/**
+ * HAND-ADDED (zinc approve-audit PR): GET admin/withdrawals/{id}/card-refund-preview — the exact card refunds an
+ * old-style "back to card" Approve would start, planned by the same code Approve uses (read-only: it asks
+ * Airwallex for the refunds already made, never writes). `card` is null when the payment's card is not stored;
+ * `via` is "googlepay" | "applepay" for a phone-wallet payment (last4 is then the device's, not the card's).
+ */
+export interface CardRefundPreviewFragmentRes {
+  /** @format uuid */
+  paymentId: string;
+  /** short reference of the payment */
+  paymentRef: string;
+  /** @format date-time — when the payment topped the wallet up */
+  topUpAt: string;
+  /** @format double */
+  amount: number;
+  card?: { brand?: string | null; last4?: string | null } | null;
+  via?: string | null;
+  /** how the payment was made: card (card, googlepay, applepay) / pay_now / unknown; absent on an older zinc */
+  source?: string | null;
+}
+
+export interface CardRefundPreviewRes {
+  /** @format uuid */
+  withdrawalId: string;
+  /** @format double */
+  gross: number;
+  /** @format double */
+  fee: number;
+  /** @format double */
+  net: number;
+  fragments: CardRefundPreviewFragmentRes[];
 }

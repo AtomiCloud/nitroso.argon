@@ -105,6 +105,7 @@ import type {
   CreatePiecesWithdrawalReq,
   SetPayNowDetailsReq,
   AdminWalletPiecesRes,
+  CardRefundPreviewRes,
   WithdrawalSourcesRes,
   WithdrawalSourceQuoteReq,
   CreateSourceWithdrawalReq,
@@ -3053,6 +3054,23 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       path: `/api/v${version}/admin/wallets/${walletId}/pieces`,
       method: 'GET',
       query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc approve-audit PR) — the card refunds an old-style back-to-card Approve would start (admin,
+   * read-only, on demand for ONE withdrawal: it makes read-only Airwallex calls).
+   *
+   * @tags Withdrawal
+   * @name VAdminWithdrawalCardRefundPreview
+   * @request GET:/api/v{version}/admin/withdrawals/{id}/card-refund-preview
+   * @secure
+   */
+  vAdminWithdrawalCardRefundPreview = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<CardRefundPreviewRes, any>({
+      path: `/api/v${version}/admin/withdrawals/${id}/card-refund-preview`,
+      method: 'GET',
       secure: true,
       format: 'json',
       ...params,
