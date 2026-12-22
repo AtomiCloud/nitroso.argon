@@ -25,7 +25,9 @@
     import PayoutReceiptLink from "$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte";
     import {canRefreshPayout, canResolveFailedPayNow, isPostSettlementFailure, payoutError} from "$lib/components/entities/Withdrawals/payout";
     import {approvalStates, approvalStateFor, pendingActionsAllowed, pendingNonPaymentActionsAllowed} from "$lib/components/entities/Withdrawals/approval";
+    import {readablePhone} from "$lib/components/entities/Withdrawals/pieces/where-money";
     import WithdrawalRefunds from "$lib/components/entities/Withdrawals/WithdrawalRefunds.svelte";
+    import LegacyCardPayNowWarning from "$lib/components/entities/Withdrawals/LegacyCardPayNowWarning.svelte";
     import {canRejectParkedCardRefund, cardRefundTitleI18nKey, isCardRefund, rmiActions, sliceErrors} from "$lib/components/entities/Withdrawals/withdrawal";
     import CustomerWithdrawalStatus from "$lib/components/entities/Withdrawals/CustomerWithdrawalStatus.svelte";
     import AdminWithdrawal from "$lib/components/entities/Withdrawals/pieces/AdminWithdrawal.svelte";
@@ -175,6 +177,24 @@
                     <div class="pt-1 text-sm text-muted-foreground">
                         {$_(`withdrawals.method.${isCardRefund(withdrawal.principal.record) ? 'CardRefund' : 'PayNow'}`, { locale: $lang })}
                     </div>
+                    {#if admin}
+                        <!-- where this legacy withdrawal goes: the payee for PayNow, and for a card refund what is (not yet) known -->
+                        {#if isCardRefund(withdrawal.principal.record)}
+                            <p class="pt-2 text-sm" data-testid="legacy-card-note">
+                                <span class="font-medium">{$_('withdrawals.admin.legacyCardTitle', { locale: $lang })}.</span>
+                                {$_(withdrawal.refunds?.length > 0 ? 'withdrawals.admin.legacyCardNoteDone' : 'withdrawals.admin.legacyCardNote', { locale: $lang })}
+                            </p>
+                            {#if withdrawal.principal.status.status === 'Pending' && !(withdrawal.refunds?.length > 0)}
+                                {#key withdrawal.principal.id}
+                                    <LegacyCardPayNowWarning withdrawalId={withdrawal.principal.id}/>
+                                {/key}
+                            {/if}
+                        {:else if withdrawal.principal.payeeName || withdrawal.principal.record.payNowNumber}
+                            <p class="pt-2 text-sm break-words" data-testid="legacy-paynow-payee">
+                                {$_('withdrawals.pieces.detail.payNowTo', { locale: $lang, values: { name: withdrawal.principal.payeeName ?? '', phone: readablePhone(withdrawal.principal.record.payNowNumber) } })}
+                            </p>
+                        {/if}
+                    {/if}
                 </div>
                 <div>
                     <Badge class="{WITHDRAWAL_STATUS_BADGE[withdrawal.principal.status.status ?? ''].color}">{$_(`withdrawals.status.${withdrawal.principal.status.status ?? ''}`, { locale: $lang })}</Badge>

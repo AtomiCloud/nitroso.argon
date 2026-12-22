@@ -568,7 +568,7 @@ export interface LegView {
   completedAt: string | null;
   refund: RefundProgress | null;
   payout: PayoutStage | null;
-  slices: { lotId: string; amount: number; source: string; pieceCreatedAt: string }[];
+  slices: { lotId: string; amount: number; source: string; pieceCreatedAt: string; topUpAmount?: number | null }[];
   /** Only ever set for admins. Customers get null, not an empty object. */
   diagnostics: LegDiagnostics | null;
 }
@@ -613,6 +613,7 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
       amount: s.amount,
       source: s.source,
       pieceCreatedAt: s.pieceCreatedAt,
+      ...(typeof s.topUpAmount === 'number' ? { topUpAmount: s.topUpAmount } : {}),
     })),
     diagnostics: null,
   };

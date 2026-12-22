@@ -16,7 +16,6 @@
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {page} from "$app/stores";
     import {isOwner} from "$lib/roles/roles";
-    import {maskPayNow} from "../payout";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import AdminLegRow from "./AdminLegRow.svelte";
@@ -26,6 +25,7 @@
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
     import {CARD_REFUND_RETURN_STUCK, isReturningToWallet, lateSettlementOpenLegs, legsOf, legsSignature, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
+    import {readablePhone} from "./where-money";
     import {initials, statusTone, withdrawalTotals, type Tone} from "./admin-panel";
     import {withdrawalInFlight} from "../live-status";
     import {shortId} from "../../../../../routes/audit/audit";
@@ -119,7 +119,7 @@
                         </p>
                     {/if}
                     {#if hasPayNowDetails}
-                        <p class="break-words">{$_('withdrawals.pieces.detail.payNowTo', {locale: $lang, values: {name: p.payNowFullName, phone: maskPayNow(p.payNowPhone)}})}</p>
+                        <p class="break-words">{$_('withdrawals.pieces.detail.payNowTo', {locale: $lang, values: {name: p.payNowFullName, phone: readablePhone(p.payNowPhone)}})}</p>
                     {/if}
                 </Card.Content>
             </Card.Root>

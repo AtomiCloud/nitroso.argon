@@ -28,6 +28,8 @@
     import {withdrawalSource, expectedLegsFor, legBeneficiary, legsOf, legsSignature, executableLegs, isExecutableLeg, legView, piecesApprovalPolicy, piecesApproveAvailability, piecesApproveGate} from "./legs";
     import {describeProblem, type ProblemLike} from "./problem";
     import {approvePayAmount} from "./admin-panel";
+    import LegSources from "./LegSources.svelte";
+    import {approveTotals, readablePhone} from "./where-money";
     import {approvalNotice, noteAction, withdrawalAmbiguous, withdrawalInFlight} from "../live-status";
     import ApprovalNotice from "../ApprovalNotice.svelte";
 
@@ -115,6 +117,7 @@
     $: redriveIds = review.redriveIds;
     $: payNowLegs = views.filter(v => v.rail === 'PayNow' && !v.absorbedByFee);
     $: payNowLeg = review.payNow;
+    $: totals = approveTotals(views);
 
     // a Switch / Mark paid in progress (or unresolved) on ANY leg changes what Approve would pay
     $: legBusy = legsOf(withdrawal).some(l => isLegLocked(legLockKey(id, l.id), $legLocks));
@@ -267,29 +270,43 @@
                                 <p class="text-xs text-muted-foreground">{$_('withdrawals.sources.detailsReadOnly', {locale: $lang})}</p>
                             </div>
                         {/if}
-                        <ul class="flex flex-col gap-1 text-sm" data-testid="approve-legs">
+                        <ul class="flex flex-col gap-3 text-sm" data-testid="approve-legs">
                             {#each views as v (v.id)}
-                                <li class="flex justify-between gap-2">
-                                    <span>
-                                        {#if v.rail === 'Card'}
-                                            {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
-                                        {:else}
-                                            {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {review.beneficiaries.get(v.id)?.fullName ?? ''} {review.beneficiaries.get(v.id)?.phone ?? ''}
-                                        {/if}
-                                    </span>
+                                <li class="flex flex-col gap-1 rounded-lg border p-3" data-testid="approve-leg">
+                                    <div class="flex justify-between gap-2">
+                                        <span class="min-w-0 break-words font-medium text-foreground">
+                                            {#if v.rail === 'Card'}
+                                                {$_('withdrawals.pieces.leg.cardTitle', {locale: $lang, values: {card: v.cardLabel || $_(CARD_UNKNOWN_KEY, {locale: $lang})}})}
+                                            {:else}
+                                                {$_('withdrawals.pieces.leg.payNowTitle', {locale: $lang})} · {review.beneficiaries.get(v.id)?.fullName ?? ''} {readablePhone(review.beneficiaries.get(v.id)?.phone)}
+                                            {/if}
+                                        </span>
+                                        <span class="shrink-0 font-semibold tabular-nums">
+                                            {#if v.absorbedByFee}{$_('withdrawals.pieces.quote.absorbed', {locale: $lang})}{:else}{formatMoney(v.net, $lang)}{/if}
+                                        </span>
+                                    </div>
+                                    <div class="text-xs text-muted-foreground tabular-nums" data-testid="approve-leg-money">
+                                        {$_('withdrawals.pieces.leg.gross', {locale: $lang})} {formatMoney(v.gross, $lang)} · {$_('withdrawals.pieces.quote.fee', {locale: $lang})} −{formatMoney(v.fee, $lang)} · {$_('withdrawals.pieces.leg.net', {locale: $lang})} {formatMoney(v.net, $lang)}
+                                    </div>
+                                    <LegSources slices={v.slices} testid="approve-leg-sources"/>
                                     {#if redriveIds.has(v.id)}
                                         <span class="text-xs text-muted-foreground" data-testid="redrive-note">{$_('withdrawals.pieces.approve.redriveNote', {locale: $lang})}</span>
                                     {/if}
-                                    <span class="shrink-0 font-semibold tabular-nums">
-                                        {#if v.absorbedByFee}{$_('withdrawals.pieces.quote.absorbed', {locale: $lang})}{:else}{formatMoney(v.net, $lang)}{/if}
-                                    </span>
                                 </li>
                             {/each}
                         </ul>
+                        <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm tabular-nums" data-testid="approve-totals">
+                            <dt class="text-muted-foreground">{$_('withdrawals.admin.requested', {locale: $lang})}</dt>
+                            <dd class="text-right">{formatMoney(totals.gross, $lang)}</dd>
+                            <dt class="text-muted-foreground">{$_('withdrawals.pieces.quote.fee', {locale: $lang})}</dt>
+                            <dd class="text-right">−{formatMoney(totals.fee, $lang)}</dd>
+                            <dt class="font-semibold">{$_('withdrawals.admin.sendsTotal', {locale: $lang})}</dt>
+                            <dd class="text-right font-bold">{formatMoney(totals.net, $lang)}</dd>
+                        </dl>
                         {#if payNowLeg}
                             {#each payNowLegs as l (l.id)}
                                 <p class="text-destructive font-medium text-sm" data-testid="sends-now">
-                                    {$_('withdrawals.pieces.approve.sendsTo', {locale: $lang, values: {net: formatMoney(l.net, $lang), name: review.beneficiaries.get(l.id)?.fullName ?? '', phone: review.beneficiaries.get(l.id)?.phone ?? ''}})}
+                                    {$_('withdrawals.pieces.approve.sendsTo', {locale: $lang, values: {net: formatMoney(l.net, $lang), name: review.beneficiaries.get(l.id)?.fullName ?? '', phone: readablePhone(review.beneficiaries.get(l.id)?.phone)}})}
                                 </p>
                             {/each}
                         {/if}
