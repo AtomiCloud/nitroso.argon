@@ -553,3 +553,37 @@ describe('contract v1.11: idempotent create and the reviewed beneficiary', () =>
     );
   });
 });
+
+describe('classic scenarios (zinc #145): the legacy form reads the PayNow room', () => {
+  it('serve the refundable pool with payNowRoom and the FallbackOnly policy; old zinc has no field', async () => {
+    const room = make({ scenario: 'classicRoom' }).api;
+    const [k, pool] = await out(() => room.vWithdrawalRefundableDetail('u1', '1.0'));
+    expect(k).toBe('ok');
+    expect(pool).toMatchObject({ pool: 100, payNowRoom: 5, refundRejectedByCard: 0 });
+    const [, settings] = await out(() => room.vWithdrawalSettingsCurrentDetail('1.0'));
+    expect(settings).toMatchObject({ payNowMode: 'FallbackOnly' });
+
+    const [, old] = await out(() => make({ scenario: 'classicOldZinc' }).api.vWithdrawalRefundableDetail('u1', '1.0'));
+    expect(old).not.toHaveProperty('payNowRoom');
+  });
+
+  it('still answers pieces_not_enabled, so the classic form opens', async () => {
+    const [k, e] = await out(() => make({ scenario: 'classicRoom' }).api.vWithdrawalPiecesDetail('1.0'));
+    expect(k).toBe('err');
+    expect(shouldUseLegacyForm(e as ProblemLike)).toBe(true);
+  });
+
+  it('a classic PayNow create above the ceiling is refused, within it is created', async () => {
+    const { api } = make({ scenario: 'classicRoom' });
+    const [k1] = await out(() =>
+      api.vWithdrawalCreate('u1', '1.0', { amount: 50, method: 'PayNow', payNowNumber: '91234567' } as never),
+    );
+    expect(k1).toBe('err');
+    const [k2] = await out(() =>
+      api.vWithdrawalCreate('u1', '1.0', { amount: 5, method: 'PayNow', payNowNumber: '91234567' } as never),
+    );
+    expect(k2).toBe('ok');
+    const [k3] = await out(() => api.vWithdrawalCreate('u1', '1.0', { amount: 50, method: 'CardRefund' } as never));
+    expect(k3).toBe('ok');
+  });
+});

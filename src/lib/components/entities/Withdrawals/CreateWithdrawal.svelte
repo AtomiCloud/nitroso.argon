@@ -24,8 +24,10 @@
     import {
         DEFAULT_WITHDRAWAL_SETTINGS,
         makeCreateWithdrawalSchema,
+        amountAboveCeiling,
         methodAvailability,
         methodSubmittable,
+        payNowCeiling,
         reconcileMethod,
         classifyCreateWithdrawalFailure,
         isCreatedWithdrawal,
@@ -252,7 +254,13 @@
     // settings are loading, zinc's defaults keep the layout stable (card on,
     // PayNow fallback-locked).
     $: availability = methodAvailability(settings ?? DEFAULT_WITHDRAWAL_SETTINGS,
-        refundable?.pool ?? null, amountNum);
+        refundable?.pool ?? null, amountNum, refundable);
+
+    // zinc #145: under FallbackOnly a classic PayNow may take only the money the cards cannot take (plus money a card
+    // refused). `payNowCeiling` is that exact amount, or null on an older zinc (the old rule then stays untouched).
+    $: ceiling = payNowCeiling(settings ?? DEFAULT_WITHDRAWAL_SETTINGS, refundable);
+    // the typed amount is above it: PayNow stays locked, and the form says why and offers the amount that fits
+    $: overRoom = amountAboveCeiling(ceiling, amountNum);
 
     // reconcile the selection with the (re)computed availability (see
     // reconcileMethod): flip PayNow back to card when the fallback re-locks,
@@ -273,7 +281,7 @@
     function reconcileSelection(a: ReturnType<typeof methodAvailability>): WithdrawalMethod {
         const r = reconcileMethod(method, a);
         if (r.announceBackToCard) {
-            toast.info($_('withdrawals.create.backToCard', { locale: $lang }));
+            toast.info($_(ceiling != null ? 'withdrawals.create.backToCardRoom' : 'withdrawals.create.backToCard', { locale: $lang }));
         }
         return r.method;
     }
@@ -331,10 +339,21 @@
         val.amount = amountText as unknown as number;
         onChange("amount")();
     }
-    // Max = everything this method can take right now (card: within the refundable pool)
+    // Max = everything this method can take right now (card: within the refundable pool; PayNow under the room rule: within the room)
     $: maxCents = method === "CardRefund" && refundable != null
         ? Math.min(toCents(wallet.usable), toCents(Math.max(0, refundable.pool)))
-        : toCents(wallet.usable);
+        : method === "PayNow" && ceiling != null
+            ? Math.min(toCents(wallet.usable), toCents(ceiling))
+            : toCents(wallet.usable);
+
+    // "Withdraw S$X by PayNow": fill in the amount PayNow can take and pick PayNow. The assignment to `method` is
+    // visible to Svelte, and the amount flows through the same keypad text → val.amount → availability chain, so
+    // reconcile sees PayNow open in the same flush and leaves the choice alone.
+    function useRoomAmount() {
+        if (ceiling == null || ceiling <= 0) return;
+        amountText = ceiling.toFixed(2);
+        method = "PayNow";
+    }
     $: chips = [
         ...WITHDRAW_CHIPS.map(d => ({label: formatSgd(d, $lang, {whole: true}), cents: d * 100, disabled: d * 100 > maxCents, testid: `withdraw-chip-${d}`})),
         {label: $_('withdrawals.sheet.max', {locale: $lang}), cents: maxCents, disabled: maxCents <= 0, testid: 'withdraw-all'},
@@ -405,6 +424,10 @@
                     <span class="text-xs text-muted-foreground">
                         {#if availability.payNow === "selectable"}
                             {$_('withdrawals.create.methodPayNowDesc', { locale: $lang })}
+                        {:else if ceiling != null}
+                            {ceiling > 0
+                                ? $_('withdrawals.create.methodPayNowRoom', { locale: $lang, values: { room: formatSgd(ceiling, $lang) } })
+                                : $_('withdrawals.create.methodPayNowNoRoom', { locale: $lang })}
                         {:else}
                             {$_('withdrawals.create.methodPayNowFallback', { locale: $lang })}
                         {/if}
@@ -413,6 +436,21 @@
             {/if}
         </div>
         <p class="text-xs text-muted-foreground">{$_('withdrawals.sheet.explainer', { locale: $lang })}</p>
+        {#if overRoom && ceiling != null}
+            <!-- zinc #145: PayNow takes only the money the cards cannot take; say so and offer the amount that fits -->
+            <div class="flex flex-col items-start gap-2 rounded-2xl border border-border bg-muted/40 p-3 text-sm" data-testid="paynow-room-note" aria-live="polite">
+                <p>
+                    {ceiling > 0
+                        ? $_('withdrawals.create.payNowRoomLimit', { locale: $lang, values: { room: formatSgd(ceiling, $lang) } })
+                        : $_('withdrawals.create.payNowRoomNone', { locale: $lang })}
+                </p>
+                {#if ceiling > 0}
+                    <Button type="button" variant="outline" class="h-10 rounded-xl" data-testid="paynow-room-use" disabled={submitting} on:click={useRoomAmount}>
+                        {$_('withdrawals.create.payNowRoomUse', { locale: $lang, values: { room: formatSgd(ceiling, $lang) } })}
+                    </Button>
+                {/if}
+            </div>
+        {/if}
     {/if}
 
     {#if method === "CardRefund" && availability.card === "selectable"}

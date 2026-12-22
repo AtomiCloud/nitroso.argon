@@ -21,6 +21,7 @@ import type {
 import { roundToEvenCents } from '$lib/api/rounding';
 import { PIECES_PROBLEM_STATUS, type PiecesProblemCode } from '$lib/components/entities/Withdrawals/pieces/problem';
 import {
+  CLASSIC_POOLS,
   NOW,
   SCENARIOS,
   WALLET_ID,
@@ -30,6 +31,7 @@ import {
   samplePrincipal,
   sampleWithdrawal,
   cardSourceKey,
+  isClassicScenario,
   pieceVia,
   sourcesOf,
   type PiecesScenario,
@@ -342,7 +344,12 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         body = init.body;
       }
     } else if (init?.body) body = '[form-data]';
+    const classic = isClassicScenario(opts.scenario) ? CLASSIC_POOLS[opts.scenario] : null;
     const own =
+      (classic != null &&
+        method === 'GET' &&
+        (path === '/Withdrawal/settings/current' || /^\/Withdrawal\/refundable\/[^/]+$/.test(path))) ||
+      (classic != null && method === 'POST' && /^\/Withdrawal\/[^/]+$/.test(path) && path !== '/Withdrawal/quote') ||
       path === '/Withdrawal/sources' ||
       path === '/Withdrawal/pieces' ||
       path === '/Withdrawal/quote' ||
@@ -354,6 +361,31 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
         ? opts.passthrough(input, init)
         : json(404, { title: 'Not Found', status: 404, type: 'about:blank' });
     opts.calls?.push({ method, path, body });
+
+    // classic form (zinc #145): the refundable pool with the PayNow room, the policy, and a create that enforces the room
+    if (classic) {
+      if (method === 'GET' && path === '/Withdrawal/settings/current')
+        return json(200, {
+          cardRefundEnabled: true,
+          payNowMode: 'FallbackOnly',
+          sweepEnabled: false,
+          minWithdrawalAmount: 1,
+        });
+      if (method === 'GET' && path.startsWith('/Withdrawal/refundable/')) return json(200, classic);
+      // POST Withdrawal/{userId}: the classic create
+      if (method === 'POST' && /^\/Withdrawal\/[^/]+$/.test(path) && path !== '/Withdrawal/quote') {
+        const req = body as { amount: number; method?: string };
+        const ceiling = Math.max(classic.payNowRoom ?? 0, classic.refundRejectedByCard ?? 0);
+        if (req.method === 'PayNow' && classic.payNowRoom != null && cents(req.amount) > cents(ceiling))
+          return json(400, {
+            type: 'about:blank',
+            title: 'Bad Request',
+            status: 400,
+            detail: `PayNow can carry up to SGD ${ceiling.toFixed(2)} of this wallet`,
+          });
+        return json(201, { id: `dddddddd-0000-4000-8000-${String(++created).padStart(12, '0')}` });
+      }
+    }
 
     if (method === 'GET' && path === '/Withdrawal/sources') {
       const f = forced('sources');
@@ -473,7 +505,7 @@ export function createPiecesMockFetch(opts: MockOptions): typeof fetch {
     if (method === 'GET' && path === '/Withdrawal/pieces') {
       const f = forced('pieces');
       if (f) return f;
-      if (opts.scenario === 'notEnabled') return json(400, problemBody('pieces_not_enabled'));
+      if (opts.scenario === 'notEnabled' || classic) return json(400, problemBody('pieces_not_enabled'));
       if (opts.scenario === 'notDeployed') return json(404, { type: 'about:blank', title: 'Not Found', status: 404 });
       if (opts.scenario === 'serverError')
         return json(503, { type: 'about:blank', title: 'Service Unavailable', status: 503 });
