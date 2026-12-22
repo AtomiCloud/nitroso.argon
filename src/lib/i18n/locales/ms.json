@@ -1617,6 +1617,7 @@
       "tickets": "Tiket",
       "revenue": "Hasil tiket",
       "deposits": "Jumlah deposit",
+      "depositsGap": "Jumlah deposit bulan ini kurang sebanyak {amount} ({count, plural, one {# tambah nilai kad yang status yang direkod telah berundur} other {# tambah nilai kad yang status yang direkod telah berundur}}; pemilik memilih untuk membiarkannya, 22 Dis 2026). Yuran pembayaran dan tambah nilai KTMB adalah betul.{rate, select, none {} other { Jadi kadar yuran pemprosesan kira-kira {pct}% terlalu tinggi (relatif).}}",
       "fees": "Yuran pembayaran",
       "topups": "Tambah nilai KTMB",
       "topupsHint": "Jumlah yang dimuatkan ke kad KTMB bulan ini dan kosnya dalam SGD. Nisbahnya ialah kadar untuk menukar setiap tambang tiket.",

@@ -1617,6 +1617,7 @@
       "tickets": "Tickets",
       "revenue": "Ticket revenue",
       "deposits": "Gross deposits",
+      "depositsGap": "Gross deposits for this month are low by {amount} ({count, plural, one {# card top-up whose stored status went backwards} other {# card top-ups whose stored status went backwards}}; the owner chose to leave them, 22 Dec 2026). Payment fees and KTMB top-ups are correct.{rate, select, none {} other { So the processing-fee rate is about {pct}% too high (relative).}}",
       "fees": "Payment fees",
       "topups": "KTMB top-ups",
       "topupsHint": "What was loaded onto the KTMB card this month, and what it cost in SGD. The ratio is the rate every ticket fare is converted at.",
