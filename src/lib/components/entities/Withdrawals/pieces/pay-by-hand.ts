@@ -1,24 +1,39 @@
 // Pay by hand: an admin pays ONE part of a new-style withdrawal outside Airwallex and uploads its receipt.
-// Pure rules only: which parts may be offered, why a part is disabled (in plain words), what the form must hold.
-// Nothing here moves money: zinc decides (and re-checks the gateway of a stuck part) when the form is sent.
+// Two steps, like the manual claim: 1) "Start paying by hand" HOLDS the part for this admin (zinc reads Airwallex first
+// for a stuck or failed part, and Approve, a cancel, a reject and every other admin leave the part alone while it is
+// held); 2) pay it, then upload the receipt. Pure rules only: which parts may be started, why a part cannot be, what
+// the form must hold. Nothing here moves money: zinc decides every step.
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from '../approval';
-import { isSingleSource, legsOf } from './legs';
+import { legsOf } from './legs';
 
 export type HandVia = 'paynow' | 'bank' | 'card_manual_refund';
 
 /** zinc: a card part paid out as PayNow / bank cash needs a typed reason of at least this many characters */
 export const CASH_OUT_NOTE_MIN = 10;
 export const NOTE_MAX = 500;
-/** a part still Processing after this long counts as stuck: the button is on it (zinc checks the gateway on click) */
-export const STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
 
 const TERMINAL = new Set(['Completed', 'Rejected', 'Cancel']);
 const GONE = new Set(['Completed', 'SwitchedToPayNow', 'Cancelled', 'Skipped', 'ReturnedToWallet']);
 
-export type PartReason = 'frozen' | 'finance' | 'notPending' | 'approveStarted' | 'claimFirst' | 'notProven';
+/** who is looking: the signed-in admin's id (a hold names the admin by id) and whether they are an owner */
+export interface Viewer {
+  id: string | null;
+  owner: boolean;
+}
+export const NO_VIEWER: Viewer = { id: null, owner: false };
 
-export type PartState = { kind: 'hidden' } | { kind: 'ready' } | { kind: 'disabled'; reason: PartReason };
+export type PartReason = 'frozen' | 'finance' | 'notPending' | 'approveStarted' | 'notProven' | 'heldOther';
+
+export type PartState =
+  | { kind: 'hidden' }
+  /** can be STARTED (taken for this admin) */
+  | { kind: 'ready' }
+  /** held by the viewer: pay it, then upload the receipt (or release it) */
+  | { kind: 'holding' }
+  /** held by somebody else: only they (or an owner) can release it */
+  | { kind: 'heldByOther'; by: string | null; canRelease: boolean }
+  | { kind: 'disabled'; reason: PartReason };
 
 const at = (v: string | null | undefined): number => {
   const t = v ? Date.parse(v) : NaN;
@@ -26,25 +41,33 @@ const at = (v: string | null | undefined): number => {
 };
 
 /**
- * Processing for more than a day. A card refund says when it was created; a PayNow transfer carries no start time in the
- * contract, so every Processing PayNow part is offered (zinc asks Airwallex first and refuses a payment that is paid or
- * still in flight, so offering it early can never pay twice).
+ * A Processing part may be paid by hand only from `handPayableFrom` (zinc: a day after Airwallex was asked to send it;
+ * before that Airwallex may still pay it) and only if Airwallex did not pay it (zinc reads the gateway on Start).
+ * Without that time (an older zinc, or nothing to count from) it is never offered.
  */
-export function isStuck(leg: Pick<WithdrawalLegRes, 'status' | 'rail' | 'refund'>, now: Date): boolean {
+export function isStuck(leg: Pick<WithdrawalLegRes, 'status' | 'handPayableFrom'>, now: Date): boolean {
   if (leg.status !== 'Processing') return false;
-  if (leg.rail === 'PayNow') return true;
-  const t = at((leg.refund as { createdAt?: string | null } | null | undefined)?.createdAt);
-  return Number.isFinite(t) && now.getTime() - t > STUCK_AFTER_MS;
+  const from = at(leg.handPayableFrom);
+  return Number.isFinite(from) && now.getTime() >= from;
 }
 
 /**
- * Is this part offered, and if it is shown but cannot be used right now, why. Hidden = nothing to pay (done, returned,
- * not needed) or too early to call it stuck. A part that cannot be used stays VISIBLE and disabled with a reason.
+ * What can be done with this part now. Hidden = nothing to pay (done, returned, not needed) or too early to call it
+ * stuck. A part that cannot be used stays VISIBLE and disabled with a reason.
  */
-export function legHandPayState(w: WithdrawalRes, leg: WithdrawalLegRes, now: Date): PartState {
+export function legHandPayState(
+  w: WithdrawalRes,
+  leg: WithdrawalLegRes,
+  now: Date,
+  viewer: Viewer = NO_VIEWER,
+): PartState {
   if (!isPiecesFlow(w.principal)) return { kind: 'hidden' };
   const status = w.principal.status?.status ?? '';
   if (TERMINAL.has(status) || leg.absorbedByFee || GONE.has(leg.status)) return { kind: 'hidden' };
+  if (leg.handHeld === true) {
+    if (viewer.id != null && leg.handHeldBy === viewer.id) return { kind: 'holding' };
+    return { kind: 'heldByOther', by: leg.handHeldBy ?? null, canRelease: viewer.owner };
+  }
   const legs = legsOf(w);
   if (leg.lateSettlementOpen === true || legs.some(l => l.lateSettlementOpen === true))
     return { kind: 'disabled', reason: 'frozen' };
@@ -53,16 +76,14 @@ export function legHandPayState(w: WithdrawalRes, leg: WithdrawalLegRes, now: Da
     if (status !== 'Pending') return { kind: 'disabled', reason: 'notPending' };
     const touched = (l: WithdrawalLegRes) =>
       l.handPaidVia == null &&
+      l.handHeld !== true &&
       (['Processing', 'Failed', 'ReturnedToWallet', 'SwitchedToPayNow'].includes(l.status) || !!l.payout || !!l.refund);
     if (legs.some(touched)) return { kind: 'disabled', reason: 'approveStarted' };
     return { kind: 'ready' };
   }
   if (leg.status === 'Failed') {
-    if (leg.definitivelyFailed !== true) return { kind: 'disabled', reason: 'notProven' };
-    // a failed single-source card leg goes back to the wallet by itself: claim it first (the claim button is on the leg)
-    if (isSingleSource(w) && leg.rail === 'Card' && leg.manualClaimed !== true)
-      return { kind: 'disabled', reason: 'claimFirst' };
-    return { kind: 'ready' };
+    // zinc takes the hold only after Airwallex confirmed the failure (and a hold suppresses the automatic return)
+    return leg.definitivelyFailed === true ? { kind: 'ready' } : { kind: 'disabled', reason: 'notProven' };
   }
   if (leg.status === 'Processing') return isStuck(leg, now) ? { kind: 'ready' } : { kind: 'hidden' };
   return { kind: 'hidden' };
@@ -73,10 +94,10 @@ export interface PayablePart {
   state: PartState;
 }
 
-/** Every part the dialog lists (ready or disabled), in leg order. */
-export function payableParts(w: WithdrawalRes, now: Date): PayablePart[] {
+/** Every part the dialog lists (anything but hidden), in leg order. */
+export function payableParts(w: WithdrawalRes, now: Date, viewer: Viewer = NO_VIEWER): PayablePart[] {
   return legsOf(w)
-    .map(leg => ({ leg, state: legHandPayState(w, leg, now) }))
+    .map(leg => ({ leg, state: legHandPayState(w, leg, now, viewer) }))
     .filter(p => p.state.kind !== 'hidden');
 }
 
@@ -84,23 +105,34 @@ export function payableParts(w: WithdrawalRes, now: Date): PayablePart[] {
 export function actionCardOffer(
   w: WithdrawalRes,
   now: Date,
+  viewer: Viewer = NO_VIEWER,
 ): { show: boolean; enabled: boolean; reason: PartReason | 'nothing' | null } {
   if (!isPiecesFlow(w.principal)) return { show: false, enabled: false, reason: null };
   const status = w.principal.status?.status ?? '';
   if (TERMINAL.has(status)) return { show: false, enabled: false, reason: null };
-  const parts = payableParts(w, now);
-  const ready = parts.some(p => p.state.kind === 'ready');
-  if (ready) return { show: true, enabled: true, reason: null };
-  const first = parts.find(p => p.state.kind === 'disabled');
-  const reason = first && first.state.kind === 'disabled' ? first.state.reason : 'nothing';
+  const parts = payableParts(w, now, viewer);
+  // a part the viewer holds keeps the button live so the receipt can be uploaded; so does a hold an owner may release
+  const live = parts.some(
+    p =>
+      p.state.kind === 'ready' || p.state.kind === 'holding' || (p.state.kind === 'heldByOther' && p.state.canRelease),
+  );
+  if (live) return { show: true, enabled: true, reason: null };
+  const first = parts.find(p => p.state.kind === 'disabled' || p.state.kind === 'heldByOther');
+  const reason: PartReason | 'nothing' =
+    first?.state.kind === 'disabled'
+      ? first.state.reason
+      : first?.state.kind === 'heldByOther'
+        ? 'heldOther'
+        : 'nothing';
   // a Pending withdrawal always shows it (disabled, with the reason); a busy one only when a part is waiting
   return { show: status === 'Pending' || parts.length > 0, enabled: false, reason };
 }
 
-/** A small button on a leg that failed, needs attention or is stuck (always shown there, disabled when it cannot be used). */
-export function showOnLeg(w: WithdrawalRes, leg: WithdrawalLegRes, now: Date): boolean {
-  const s = legHandPayState(w, leg, now);
+/** A small button on a leg that failed, is stuck or needs attention, and on any part that is held (always shown there). */
+export function showOnLeg(w: WithdrawalRes, leg: WithdrawalLegRes, now: Date, viewer: Viewer = NO_VIEWER): boolean {
+  const s = legHandPayState(w, leg, now, viewer);
   if (s.kind === 'hidden') return false;
+  if (s.kind === 'holding' || s.kind === 'heldByOther') return true;
   return (
     leg.status === 'Failed' ||
     leg.status === 'Processing' ||
@@ -193,17 +225,21 @@ export function formFields(
 export const viaLabelKey = (via: string | null | undefined): string | null =>
   via === 'paynow' || via === 'bank' || via === 'card_manual_refund' ? `withdrawals.payByHand.via.${via}` : null;
 
-export type DialogPart = { leg: WithdrawalLegRes; state: PartState | { kind: 'done' } };
+export type DialogPart = { leg: WithdrawalLegRes; state: PartState | { kind: 'done'; hand: boolean } };
 
-/** What the dialog lists: parts already paid (shown as done, so progress is visible) and parts that can still be paid. */
-export function dialogParts(w: WithdrawalRes, now: Date): DialogPart[] {
+/**
+ * What the dialog lists: parts already paid (shown as done, so progress is visible; "by hand" only when an admin paid
+ * it by hand, plain "paid" when Airwallex did) and every part that can still be started, held or is blocked.
+ */
+export function dialogParts(w: WithdrawalRes, now: Date, viewer: Viewer = NO_VIEWER): DialogPart[] {
   if (!isPiecesFlow(w.principal)) return [];
   return legsOf(w)
     .filter(l => !l.absorbedByFee)
     .map(
       (leg): DialogPart => ({
         leg,
-        state: leg.status === 'Completed' ? { kind: 'done' } : legHandPayState(w, leg, now),
+        state:
+          leg.status === 'Completed' ? { kind: 'done', hand: !!leg.handPaidVia } : legHandPayState(w, leg, now, viewer),
       }),
     )
     .filter(p => p.state.kind !== 'hidden');

@@ -134,9 +134,9 @@
                     {#each legList as leg (leg.id)}
                         <AdminLegRow {withdrawal} {leg}>
                             <LegActions {withdrawal} {leg} on:updated={(e) => (withdrawal = e.detail)}/>
-                            {#if showOnLeg(withdrawal, leg, new Date())}
+                            {#if showOnLeg(withdrawal, leg, new Date(), {id: currentUserId, owner})}
                                 <div class="border-t pt-2" data-testid="leg-pay-by-hand-{leg.id}">
-                                    <PayByHandDialog {withdrawal} onlyLegId={leg.id} compact on:updated={(e) => (withdrawal = e.detail)}/>
+                                    <PayByHandDialog {withdrawal} {currentUserId} onlyLegId={leg.id} compact on:updated={(e) => (withdrawal = e.detail)}/>
                                 </div>
                             {/if}
                         </AdminLegRow>

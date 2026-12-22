@@ -567,6 +567,10 @@ export interface LegView {
   handPaid: boolean;
   handPaidVia: string | null;
   handPaidBy: string | null;
+  /** an admin holds this part to pay it by hand (customers never see who): the id and since when */
+  handHeld: boolean;
+  handHeldBy: string | null;
+  handHeldAt: string | null;
   /** v2.0: the card refund failed and the money went back to the customer's wallet */
   returnedToWallet: boolean;
   completedAt: string | null;
@@ -614,6 +618,10 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
     handPaid: leg.status === 'Completed' && !!leg.handPaidVia,
     handPaidVia: leg.status === 'Completed' ? (leg.handPaidVia ?? null) : null,
     handPaidBy: leg.status === 'Completed' && leg.handPaidVia ? (leg.handPaidBy ?? null) : null,
+    // who is holding a part is staff business: customers never see it
+    handHeld: opts.admin && leg.handHeld === true,
+    handHeldBy: opts.admin && leg.handHeld === true ? (leg.handHeldBy ?? null) : null,
+    handHeldAt: opts.admin && leg.handHeld === true ? (leg.handHeldAt ?? null) : null,
     returnedToWallet: leg.status === 'ReturnedToWallet',
     completedAt: leg.completedAt ?? null,
     refund,

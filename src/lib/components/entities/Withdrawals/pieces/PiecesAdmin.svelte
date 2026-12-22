@@ -122,7 +122,7 @@
         {/if}
         <!-- always on screen on a pending withdrawal: disabled with the reason when it cannot be used -->
         <div class="order-2 min-w-0" data-testid="pay-by-hand">
-            <PayByHandDialog {withdrawal} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
+            <PayByHandDialog {withdrawal} {currentUserId} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
         </div>
         {#if showReject || plan.showCancel}
             <div class="order-3 grid grid-cols-1 gap-2 {showReject && plan.showCancel ? 'min-[420px]:grid-cols-2' : ''}">

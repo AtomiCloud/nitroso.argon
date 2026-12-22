@@ -2936,6 +2936,39 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (pay by hand, step 1) — admin: HOLD one part before paying it outside Airwallex. zinc reads Airwallex
+   * once for a stuck or failed part. While held, Approve, a customer cancel, a reject and every other admin leave it alone.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandStartCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand/start
+   * @secure
+   */
+  vWithdrawalLegPayByHandStartCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/start`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pay by hand) — admin: give a held part back (the holder, or an owner).
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandReleaseCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand/release
+   * @secure
+   */
+  vWithdrawalLegPayByHandReleaseCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/release`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
    * HAND-ADDED (zinc #106, #13) — admin: durably claim a definitively failed single-source card leg
    * for manual resolution BEFORE paying it by hand. Suppresses the automatic return to the wallet.
    *

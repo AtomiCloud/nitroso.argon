@@ -2211,7 +2211,7 @@
         "late_unverified": "We could not verify the settled refund with the payment provider yet. Please try again.",
         "late_probe_ambiguous": "The payment provider's answer about this refund was unclear. Check it in Airwallex, then try again.",
         "late_check_unavailable": "We could not check the card refund history right now. Please try again shortly.",
-        "withdrawal_in_flight": "This withdrawal cannot change right now: it has ended, or a leg is held for manual payment (release the claim first).",
+        "withdrawal_in_flight": "This withdrawal cannot be cancelled or rejected right now: a part is held to be paid by hand, or money may still be moving.",
         "paynow_details_locked": "The PayNow details can no longer be changed.",
         "pieces_required": "This withdrawal cannot be processed yet because the wallet's payment records are not ready. Please contact support.",
         "leg_required": "This action needs a withdrawal leg. Reload and try again.",
@@ -2238,7 +2238,12 @@
         "airwallex_unconfirmed": "Airwallex has not confirmed what happened to this payment. Check the Airwallex dashboard first.",
         "leg_unverified": "Could not check this payment with Airwallex just now. Nothing was changed. Try again.",
         "leg_changed": "This part changed while you were working. Refresh the page and check it again.",
-        "leg_not_payable": "This part cannot be paid by hand. Finance has to look at it."
+        "leg_not_payable": "This part cannot be paid by hand. Finance has to look at it.",
+        "hand_hold_held": "Another admin holds this part to pay it by hand. Only that admin, or an owner, can release it.",
+        "hand_hold_required": "Start paying this part by hand first, then pay it and upload the receipt.",
+        "hand_hold_not_held": "Nobody holds this part any more.",
+        "hand_pay_too_early": "Airwallex was asked to pay this part less than a day ago, so it may still pay it. Wait, or cancel it in the Airwallex dashboard and try again tomorrow.",
+        "refund_too_old": "That refund was made before this withdrawal was requested, so it cannot pay it."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2650,7 +2655,7 @@
     "payByHand": {
       "button": "Pay by hand instead (upload receipt)",
       "title": "Pay by hand",
-      "intro": "Pay each part yourself, outside Airwallex, then upload its receipt. One part at a time.",
+      "intro": "Pay a part yourself, outside Airwallex. First start it: this holds the part for you. Then pay it and upload the receipt.",
       "progress": "{done} of {total} parts paid",
       "part": {
         "card": "Card refund · {card}",
@@ -2691,22 +2696,39 @@
       "submit": "Mark {amount} paid",
       "submitting": "Saving…",
       "done": "Saved: this part is paid by hand.",
-      "failed": "Could not save. Nothing was paid twice. Refresh and check.",
+      "failed": "Could not save. Do not pay again. Refresh and check this part first.",
       "reason": {
         "frozen": "Not now: a refund that settled late is waiting for an admin to resolve it.",
         "finance": "Not now: a payment was rejected after it was paid. Finance has to reconcile it by hand.",
         "notPending": "Not now: this withdrawal is not waiting for payment.",
         "approveStarted": "Not now: Approve already started paying this withdrawal. You can pay a part by hand when it fails or gets stuck.",
-        "claimFirst": "Claim the failed card part first (button on the part).",
         "notProven": "Not yet: Airwallex has not confirmed this part failed.",
-        "nothing": "Nothing here can be paid by hand right now."
+        "nothing": "Nothing here can be paid by hand right now.",
+        "heldOther": "Another admin is holding this part to pay it by hand."
       },
       "badge": "Paid by hand",
       "by": "by {who}",
       "customer": {
         "title": "Paid by our team — receipt",
-        "alt": "Receipt of the payment our team made by hand"
-      }
+        "alt": "Receipt of the payment our team made by hand",
+        "open": "Open the receipt"
+      },
+      "startButton": "Start paying by hand",
+      "starting": "Holding…",
+      "startHelpFresh": "Nothing is paid yet. Starting holds this part for you: Approve, a cancel by the customer, a reject and other admins leave it alone until you upload the receipt or release it.",
+      "startHelpChecked": "Nothing is paid yet. Starting first checks Airwallex that it did not pay this part, then holds it for you. Approve, cancels, rejects and other admins leave it alone until you upload the receipt or release it.",
+      "holdingTitle": "You are now holding this part",
+      "holdingBody": "Pay it now, then upload the receipt. Nothing else can send, cancel or pay it while you hold it.",
+      "release": "Release this part",
+      "releaseConfirm": "Give this part back? Do this only if you have NOT paid it.",
+      "started": "You now hold this part. Pay it, then upload the receipt.",
+      "released": "Released. The part is free again.",
+      "heldBy": "Held by ",
+      "heldOwnerHint": "You are an owner: you can release it.",
+      "heldOtherHint": "Only that admin, or an owner, can release it.",
+      "heldBadge": "Held to pay by hand",
+      "partPaid": "Paid",
+      "submitRefusedExtra": "If you already paid this part, do NOT pay it again: tell the owner."
     }
   },
   "status": {

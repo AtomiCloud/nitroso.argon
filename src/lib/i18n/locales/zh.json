@@ -2211,7 +2211,7 @@
         "late_unverified": "我们暂时无法向支付服务商核实已结算的退款。请重试。",
         "late_probe_ambiguous": "支付服务商对这笔退款的回复不明确。请在 Airwallex 中查看，然后重试。",
         "late_check_unavailable": "我们暂时无法检查银行卡退款记录。请稍后再试。",
-        "withdrawal_in_flight": "该提现目前无法更改：它已结束，或有分段被认领为手动支付（请先取消认领）。",
+        "withdrawal_in_flight": "这笔提现现在不能取消或拒绝：有部分正被持有以人工支付，或资金可能仍在流动。",
         "paynow_details_locked": "PayNow 资料已无法再更改。",
         "pieces_required": "该钱包的付款记录尚未就绪，暂时无法处理此提现。请联系客服。",
         "leg_required": "此操作需要提现分段。请重新加载后再试。",
@@ -2238,7 +2238,12 @@
         "airwallex_unconfirmed": "Airwallex 尚未确认这笔付款的结果。请先查看 Airwallex 后台。",
         "leg_unverified": "暂时无法向 Airwallex 核对这笔付款。未做任何更改，请重试。",
         "leg_changed": "你操作期间该部分发生了变化。请刷新页面后重新检查。",
-        "leg_not_payable": "该部分不能人工支付，需由财务处理。"
+        "leg_not_payable": "该部分不能人工支付，需由财务处理。",
+        "hand_hold_held": "另一位管理员正持有该部分以人工支付。只有该管理员或店主可以释放。",
+        "hand_hold_required": "请先点「开始人工支付」，然后付款并上传收据。",
+        "hand_hold_not_held": "已没有人持有该部分。",
+        "hand_pay_too_early": "Airwallex 不到一天前才被要求支付该部分，可能仍会付出。请等待，或先在 Airwallex 后台取消，明天再试。",
+        "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2650,7 +2655,7 @@
     "payByHand": {
       "button": "改为人工支付（上传收据）",
       "title": "人工支付",
-      "intro": "自行在 Airwallex 之外支付每个部分，然后上传收据。一次一个部分。",
+      "intro": "自行在 Airwallex 之外支付一个部分。先点「开始」：这会为你持有该部分。然后付款并上传收据。",
       "progress": "已支付 {done} / {total} 个部分",
       "part": {
         "card": "信用卡退款 · {card}",
@@ -2691,22 +2696,39 @@
       "submit": "标记 {amount} 已支付",
       "submitting": "保存中…",
       "done": "已保存：该部分已人工支付。",
-      "failed": "无法保存。不会重复付款。请刷新后检查。",
+      "failed": "无法保存。请不要再付款。请先刷新并检查该部分。",
       "reason": {
         "frozen": "暂不可用：一笔延迟到账的退款正等待管理员处理。",
         "finance": "暂不可用：一笔付款在支付后被退回，需由财务人工核对。",
         "notPending": "暂不可用：这笔提现不在等待付款。",
         "approveStarted": "暂不可用：「批准」已开始支付这笔提现。某部分失败或卡住时，才可人工支付。",
-        "claimFirst": "请先认领失败的信用卡部分（该部分上的按钮）。",
         "notProven": "暂不可用：Airwallex 尚未确认该部分失败。",
-        "nothing": "目前没有可以人工支付的部分。"
+        "nothing": "目前没有可以人工支付的部分。",
+        "heldOther": "另一位管理员正持有该部分以人工支付。"
       },
       "badge": "人工支付",
       "by": "由 {who}",
       "customer": {
         "title": "由我们的团队支付 — 收据",
-        "alt": "我们团队人工付款的收据"
-      }
+        "alt": "我们团队人工付款的收据",
+        "open": "打开收据"
+      },
+      "startButton": "开始人工支付",
+      "starting": "持有中…",
+      "startHelpFresh": "尚未付款。开始后会为你持有该部分：在你上传收据或释放之前，「批准」、客户取消、拒绝和其他管理员都不会动它。",
+      "startHelpChecked": "尚未付款。开始时会先向 Airwallex 确认它没有付出该部分，然后为你持有。在你上传收据或释放之前，「批准」、取消、拒绝和其他管理员都不会动它。",
+      "holdingTitle": "你现在持有该部分",
+      "holdingBody": "现在付款，然后上传收据。你持有期间，其他人无法发送、取消或支付它。",
+      "release": "释放该部分",
+      "releaseConfirm": "要归还该部分吗？仅在你「尚未」付款时才这样做。",
+      "started": "你现在持有该部分。请付款，然后上传收据。",
+      "released": "已释放，该部分恢复空闲。",
+      "heldBy": "持有者：",
+      "heldOwnerHint": "你是店主：你可以释放它。",
+      "heldOtherHint": "只有该管理员或店主可以释放。",
+      "heldBadge": "已持有以人工支付",
+      "partPaid": "已支付",
+      "submitRefusedExtra": "如果你已经付了该部分，请「不要」再付：告诉店主。"
     }
   },
   "status": {

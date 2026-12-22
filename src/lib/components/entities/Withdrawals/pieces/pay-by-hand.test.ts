@@ -93,14 +93,10 @@ describe('legHandPayState', () => {
       reason: 'notProven',
     });
   });
-  it('asks for the claim first on a failed single-source card part', () => {
+  it('a failed single-source card part is offered without a claim: the hold replaces it', () => {
     const failed = card({ status: 'Failed', definitivelyFailed: true });
     const w = wd([failed], 'Processing', { source: { key: 'card:1' } });
-    expect(legHandPayState(w, failed, NOW)).toEqual({ kind: 'disabled', reason: 'claimFirst' });
-    const claimed = { ...failed, manualClaimed: true };
-    expect(legHandPayState(wd([claimed], 'Processing', { source: { key: 'card:1' } }), claimed, NOW)).toEqual({
-      kind: 'ready',
-    });
+    expect(legHandPayState(w, failed, NOW)).toEqual({ kind: 'ready' });
   });
   it('freezes on an open late settlement and on a post-settlement failure', () => {
     const late = card({ status: 'Failed', definitivelyFailed: true, lateSettlementOpen: true });
@@ -108,15 +104,38 @@ describe('legHandPayState', () => {
     const post = leg({ status: 'Failed', postSettlementFailure: true });
     expect(legHandPayState(wd([post], 'Processing'), post, NOW)).toEqual({ kind: 'disabled', reason: 'finance' });
   });
-  it('a Processing card part is stuck after a day, a Processing PayNow part is always offered (zinc checks the gateway)', () => {
-    const fresh = card({ status: 'Processing', refund: { createdAt: hoursAgo(2) } as never });
-    const old = card({ status: 'Processing', refund: { createdAt: hoursAgo(30) } as never });
+  it('a Processing part is offered only from the time zinc names (a day after it was sent)', () => {
+    const fresh = card({ status: 'Processing', handPayableFrom: hoursAgo(-22) });
+    const old = card({ status: 'Processing', handPayableFrom: hoursAgo(1) });
     expect(isStuck(fresh, NOW)).toBe(false);
     expect(isStuck(old, NOW)).toBe(true);
     expect(legHandPayState(wd([fresh], 'Processing'), fresh, NOW).kind).toBe('hidden');
     expect(legHandPayState(wd([old], 'Processing'), old, NOW)).toEqual({ kind: 'ready' });
-    const pn = leg({ status: 'Processing' });
-    expect(legHandPayState(wd([pn], 'Processing'), pn, NOW)).toEqual({ kind: 'ready' });
+  });
+  it('a just-sent Processing PayNow part is never offered, and one with no time from zinc is not either', () => {
+    const justSent = leg({ status: 'Processing', handPayableFrom: hoursAgo(-23) });
+    const unknown = leg({ status: 'Processing' });
+    expect(legHandPayState(wd([justSent], 'Processing'), justSent, NOW).kind).toBe('hidden');
+    expect(legHandPayState(wd([unknown], 'Processing'), unknown, NOW).kind).toBe('hidden');
+    const later = leg({ status: 'Processing', handPayableFrom: hoursAgo(2) });
+    expect(legHandPayState(wd([later], 'Processing'), later, NOW)).toEqual({ kind: 'ready' });
+  });
+  it('a held part is "holding" for the admin who holds it, "held by another" for everyone else (an owner may release)', () => {
+    const held = leg({ handHeld: true, handHeldBy: 'admin-1', handHeldAt: hoursAgo(1) });
+    const w = wd([held, card()]);
+    expect(legHandPayState(w, held, NOW, { id: 'admin-1', owner: false })).toEqual({ kind: 'holding' });
+    expect(legHandPayState(w, held, NOW, { id: 'admin-2', owner: false })).toEqual({
+      kind: 'heldByOther',
+      by: 'admin-1',
+      canRelease: false,
+    });
+    expect(legHandPayState(w, held, NOW, { id: 'admin-2', owner: true })).toEqual({
+      kind: 'heldByOther',
+      by: 'admin-1',
+      canRelease: true,
+    });
+    // the other, untouched part can still be started
+    expect(legHandPayState(w, card(), NOW)).toEqual({ kind: 'ready' });
   });
   it('is never offered on the old flow', () => {
     const w = wd([leg()], 'Pending', { flow: 'Legacy' });
@@ -138,8 +157,32 @@ describe('the Action card button', () => {
     expect(actionCardOffer(wd([leg()], 'Pending', { flow: 'Legacy' }), NOW).show).toBe(false);
   });
   it('shows on a Processing withdrawal only while a part waits', () => {
-    expect(actionCardOffer(wd([leg({ status: 'Processing' })], 'Processing'), NOW).enabled).toBe(true);
+    expect(
+      actionCardOffer(wd([leg({ status: 'Processing', handPayableFrom: hoursAgo(2) })], 'Processing'), NOW).enabled,
+    ).toBe(true);
     expect(actionCardOffer(wd([leg({ status: 'Completed' })], 'Processing'), NOW).show).toBe(false);
+  });
+  it('stays live for the admin who holds a part (to upload the receipt) and for an owner who may release another admin hold', () => {
+    const held = leg({ handHeld: true, handHeldBy: 'admin-1' });
+    const w = wd([held, card({ status: 'Completed', handPaidVia: 'card_manual_refund' })]);
+    expect(actionCardOffer(w, NOW, { id: 'admin-1', owner: false })).toEqual({
+      show: true,
+      enabled: true,
+      reason: null,
+    });
+    const other = actionCardOffer(w, NOW, { id: 'admin-2', owner: false });
+    expect([other.enabled, other.reason]).toEqual([false, 'heldOther']);
+    expect(actionCardOffer(w, NOW, { id: 'admin-2', owner: true }).enabled).toBe(true);
+  });
+  it('shows plain "paid" for a part Airwallex paid and "by hand" only for one an admin paid', () => {
+    const w = wd(
+      [leg({ status: 'Completed' }), card({ status: 'Completed', handPaidVia: 'card_manual_refund' })],
+      'Processing',
+    );
+    expect(dialogParts(w, NOW).map(p => p.state)).toEqual([
+      { kind: 'done', hand: false },
+      { kind: 'done', hand: true },
+    ]);
   });
   it('lists paid parts as done so progress shows, and the small button sits on failed / stuck parts only', () => {
     const w = wd([leg({ status: 'Completed', handPaidVia: 'paynow' }), card()]);
@@ -150,6 +193,8 @@ describe('the Action card button', () => {
     const failed = leg({ status: 'Failed', definitivelyFailed: true });
     expect(showOnLeg(wd([failed], 'Processing'), failed, NOW)).toBe(true);
     expect(showOnLeg(wd([leg()]), leg(), NOW)).toBe(false);
+    const held = leg({ handHeld: true, handHeldBy: 'admin-1' });
+    expect(showOnLeg(wd([held]), held, NOW, { id: 'admin-1', owner: false })).toBe(true);
   });
 });
 
@@ -242,6 +287,11 @@ describe('after a part is paid by hand', () => {
     const lines = piecesLines(wd([paid, card()]));
     expect(lines[0]).toMatchObject({ handPaidVia: 'paynow', handPaidBy: 'admin-1', handPaidAt: paid.completedAt });
     expect(lines[1]).toMatchObject({ handPaidVia: null, handPaidBy: null, handPaidAt: null });
+  });
+  it('customers never see who holds a part', () => {
+    const held = leg({ handHeld: true, handHeldBy: 'admin-1', handHeldAt: hoursAgo(1) });
+    expect(legView(held, { admin: false })).toMatchObject({ handHeld: false, handHeldBy: null, handHeldAt: null });
+    expect(legView(held, { admin: true })).toMatchObject({ handHeld: true, handHeldBy: 'admin-1' });
   });
   it('the customer sees the uploaded receipt picture, not a PDF link', () => {
     const v = buildStatusView(wd([paid], 'Completed'));

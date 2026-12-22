@@ -101,6 +101,11 @@ export const ABUSE_PROBLEM_STATUS = {
   leg_unverified: 502,
   leg_changed: 409,
   leg_not_payable: 409,
+  hand_hold_held: 409,
+  hand_hold_required: 409,
+  hand_hold_not_held: 409,
+  hand_pay_too_early: 409,
+  refund_too_old: 409,
 } as const;
 
 export type AbuseProblemCode = keyof typeof ABUSE_PROBLEM_STATUS;

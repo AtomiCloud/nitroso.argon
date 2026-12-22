@@ -1,21 +1,24 @@
 <script lang="ts">
     /**
-     * Pay by hand: an admin pays a part of a new-style withdrawal OUTSIDE Airwallex and uploads its receipt. One form and
-     * one submit per part; zinc decides each one (it re-checks the gateway of a stuck part, and refuses a part Approve
-     * already took). The button is always on screen; when it cannot be used it says why in plain words.
-     * `onlyLegId` = the small button on one failed / stuck part: the same dialog with just that part.
+     * Pay by hand, in TWO steps (like the manual claim): an admin pays a part of a new-style withdrawal OUTSIDE Airwallex.
+     *   1. "Start paying by hand" BEFORE paying: zinc reads Airwallex once for a stuck or failed part, then HOLDS the part
+     *      for this admin. While it is held Approve, a customer cancel, a reject and every other admin leave it alone.
+     *   2. Pay it, then upload the receipt (one submit per part). "Release" gives the part back.
+     * The pay-to details and the upload form show only after step 1 succeeded. The button is always on screen on a pending
+     * withdrawal; when it cannot be used it says why in plain words. `onlyLegId` = the small button on one part.
      */
     import {createEventDispatcher} from "svelte";
     import {Button, buttonVariants} from "$lib/components/ui/button";
     //@ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
-    import {LucideLoader, AlertTriangle, Check} from "lucide-svelte";
+    import {LucideLoader, AlertTriangle, Check, Lock} from "lucide-svelte";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
     import {page} from "$app/stores";
     import {invalidateAll} from "$app/navigation";
     import {isOwner} from "$lib/roles/roles";
-    import {lang, formatMoney} from "$lib/i18n";
+    import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
+    import {viewerTz} from "$lib/time/viewer-store";
     import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {api} from "../../../../../store";
     import {callPieces} from "./call";
@@ -23,6 +26,7 @@
     import {legBeneficiary, parsePiecesWithdrawal, reevaluatePiecesApproval} from "./legs";
     import {readablePhone} from "./where-money";
     import {cardLabel, CARD_UNKNOWN_KEY} from "./badges";
+    import AdminName from "./AdminName.svelte";
     import {noteAction} from "../live-status";
     import {
         NOTE_MAX,
@@ -38,12 +42,15 @@
         reasonKey,
         type HandVia,
         type PartForm,
+        type Viewer,
     } from "./pay-by-hand";
 
     export let withdrawal: WithdrawalRes;
     export let onlyLegId: string | null = null;
     /** the Action card's wide button, or the small one under a part */
     export let compact = false;
+    /** the signed-in admin's user id: a hold names its admin by id */
+    export let currentUserId: string | null = null;
     /** the viewer is an owner; null = read it from the signed-in session */
     export let viewerIsOwner: boolean | null = null;
 
@@ -52,25 +59,30 @@
 
     let open = false;
     let forms: Record<string, PartForm> = {};
-    let busy: Record<string, boolean> = {};
-    let problems: Record<string, string> = {};
+    let busy: Record<string, 'start' | 'submit' | 'release' | null> = {};
     let touched: Record<string, boolean> = {};
+    /** the last refusal, kept at dialog level so it stays visible when the part moved or the whole dialog went away */
+    let notice = '';
 
     $: wid = withdrawal.principal.id;
     $: owner = viewerIsOwner ?? isOwner($page.data.session);
+    $: viewer = {id: currentUserId, owner} satisfies Viewer;
     $: now = new Date();
-    $: parts = dialogParts(withdrawal, now).filter(p => onlyLegId == null || p.leg.id === onlyLegId);
+    $: parts = dialogParts(withdrawal, now, viewer).filter(p => onlyLegId == null || p.leg.id === onlyLegId);
     $: total = parts.length;
     $: paid = parts.filter(p => p.state.kind === 'done').length;
-    $: offer = actionCardOffer(withdrawal, now);
+    $: offer = actionCardOffer(withdrawal, now, viewer);
     $: single = onlyLegId != null ? withdrawal.legs?.find(l => l.id === onlyLegId) : null;
-    $: singleState = single ? legHandPayState(withdrawal, single, now) : null;
-    $: enabled = onlyLegId != null ? singleState?.kind === 'ready' : offer.enabled;
-    $: reason = onlyLegId != null ? (singleState?.kind === 'disabled' ? singleState.reason : 'nothing') : offer.reason;
+    $: singleState = single ? legHandPayState(withdrawal, single, now, viewer) : null;
+    $: enabled =
+        onlyLegId != null
+            ? singleState?.kind === 'ready' || singleState?.kind === 'holding' || (singleState?.kind === 'heldByOther' && singleState.canRelease)
+            : offer.enabled;
+    $: reason = onlyLegId != null ? (singleState?.kind === 'disabled' ? singleState.reason : singleState?.kind === 'heldByOther' ? 'heldOther' : 'nothing') : offer.reason;
     $: for (const p of parts) if (!forms[p.leg.id]) forms[p.leg.id] = emptyForm(p.leg);
-    $: show = onlyLegId != null ? singleState != null && singleState.kind !== 'hidden' : offer.show;
+    // an open dialog stays on screen even when the withdrawal moved (cancelled, taken by Approve): its message must be read
+    $: show = open || (onlyLegId != null ? singleState != null && singleState.kind !== 'hidden' : offer.show);
 
-    // `all` is passed in so the template re-reads a form whenever `forms` changes
     const form = (leg: WithdrawalLegRes, all: Record<string, PartForm> = forms): PartForm => all[leg.id] ?? emptyForm(leg);
     const set = (leg: WithdrawalLegRes, patch: Partial<PartForm>) => {
         forms[leg.id] = {...form(leg), ...patch};
@@ -92,12 +104,45 @@
         void invalidateAll().catch(() => {});
     }
 
+    const refuse = (problem: Parameters<typeof describeProblem>[0], extra = '') => {
+        notice = describeProblem(problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed')) + (extra ? ` ${extra}` : '');
+        toast.error(notice);
+    };
+
+    async function start(leg: WithdrawalLegRes) {
+        if (busy[leg.id]) return;
+        busy[leg.id] = 'start';
+        notice = '';
+        noteAction();
+        const r = await callPieces(() => $api.vWithdrawalLegPayByHandStartCreate(wid, leg.id, "1.0"), t('withdrawals.payByHand.failed'));
+        if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.started'));
+        else refuse(r.problem);
+        // read it again whatever happened: a refused part may have moved, a lost answer may have worked
+        await reload().catch(() => {});
+        busy[leg.id] = null;
+        noteAction();
+    }
+
+    async function release(leg: WithdrawalLegRes) {
+        if (busy[leg.id]) return;
+        if (!window.confirm(t('withdrawals.payByHand.releaseConfirm'))) return;
+        busy[leg.id] = 'release';
+        notice = '';
+        noteAction();
+        const r = await callPieces(() => $api.vWithdrawalLegPayByHandReleaseCreate(wid, leg.id, "1.0"), t('withdrawals.payByHand.failed'));
+        if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.released'));
+        else refuse(r.problem);
+        await reload().catch(() => {});
+        busy[leg.id] = null;
+        noteAction();
+    }
+
     async function submit(leg: WithdrawalLegRes) {
         const f = form(leg);
         touched[leg.id] = true;
         if (busy[leg.id] || formErrors(leg, f, owner).length > 0 || !f.file) return;
-        busy[leg.id] = true;
-        problems[leg.id] = '';
+        busy[leg.id] = 'submit';
+        notice = '';
         noteAction();
         const fields = formFields(leg, f, owner);
         const file = f.file;
@@ -110,11 +155,11 @@
             forms[leg.id] = emptyForm(leg);
             touched[leg.id] = false;
         } else {
-            problems[leg.id] = describeProblem(r.problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed'));
+            // the admin has probably paid already: say so, and never leave them without a word if the part moved
+            refuse(r.problem, t('withdrawals.payByHand.submitRefusedExtra'));
         }
-        // whatever happened, read the withdrawal again: a refused part may have moved (Approve took it), a lost answer may have worked
         await reload().catch(() => {});
-        busy[leg.id] = false;
+        busy[leg.id] = null;
         noteAction();
     }
 
@@ -144,6 +189,9 @@
                     <Dialog.Description>{t('withdrawals.payByHand.intro')}</Dialog.Description>
                 </Dialog.Header>
                 <div class="flex flex-col gap-4" data-testid="pay-by-hand-dialog">
+                    {#if notice}
+                        <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice">{notice}</p>
+                    {/if}
                     <p class="text-sm font-medium" role="status" data-testid="pay-by-hand-progress">
                         {t('withdrawals.payByHand.progress', {done: paid, total})}
                     </p>
@@ -154,7 +202,7 @@
                         {@const errs = touched[leg.id] ? formErrors(leg, f, owner) : []}
                         {@const ben = legBeneficiary(leg)}
                         {@const choices = choicesFor(leg, owner)}
-                        <section class="flex flex-col gap-3 rounded-2xl border p-3.5" data-testid="pbh-part-{leg.id}" data-state={p.state.kind}>
+                        <section class="flex flex-col gap-3 rounded-2xl border p-3.5 {p.state.kind === 'holding' ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20' : ''}" data-testid="pbh-part-{leg.id}" data-state={p.state.kind}>
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <div class="font-semibold">
@@ -164,12 +212,15 @@
                                             {t('withdrawals.payByHand.part.payNow')}
                                         {/if}
                                     </div>
-                                    {#if leg.rail === 'PayNow'}
-                                        <div class="break-words text-sm text-muted-foreground" data-testid="pbh-where">
-                                            {#if ben}{t('withdrawals.payByHand.payTo', {name: ben.fullName, phone: readablePhone(ben.phone)})}{:else}{t('withdrawals.payByHand.noPayee')}{/if}
-                                        </div>
-                                    {:else}
-                                        <div class="text-sm text-muted-foreground" data-testid="pbh-where">{t('withdrawals.payByHand.cardWhere')}</div>
+                                    <!-- where to pay shows only once the part is held for this admin (step 1 done) -->
+                                    {#if p.state.kind === 'holding'}
+                                        {#if leg.rail === 'PayNow'}
+                                            <div class="break-words text-sm font-medium" data-testid="pbh-where">
+                                                {#if ben}{t('withdrawals.payByHand.payTo', {name: ben.fullName, phone: readablePhone(ben.phone)})}{:else}{t('withdrawals.payByHand.noPayee')}{/if}
+                                            </div>
+                                        {:else}
+                                            <div class="text-sm font-medium" data-testid="pbh-where">{t('withdrawals.payByHand.cardWhere')}</div>
+                                        {/if}
                                     {/if}
                                 </div>
                                 <span class="shrink-0 text-lg font-bold tabular-nums" data-testid="pbh-amount">{formatMoney(leg.net, $lang)}</span>
@@ -177,12 +228,39 @@
 
                             {#if p.state.kind === 'done'}
                                 <p class="flex items-center gap-1.5 text-sm font-medium text-green-700 dark:text-green-300" data-testid="pbh-done">
-                                    <Check class="h-4 w-4"/>{t('withdrawals.payByHand.partDone')}
+                                    <Check class="h-4 w-4"/>{t(p.state.hand ? 'withdrawals.payByHand.partDone' : 'withdrawals.payByHand.partPaid')}
                                 </p>
                             {:else if p.state.kind === 'disabled'}
                                 <p class="text-sm text-muted-foreground" data-testid="pbh-disabled">{t(reasonKey(p.state.reason))}</p>
-                            {:else}
-                                <fieldset class="flex flex-col gap-2" disabled={busy[leg.id]}>
+                            {:else if p.state.kind === 'ready'}
+                                <p class="text-sm text-muted-foreground" data-testid="pbh-explain">
+                                    {t(leg.status === 'Pending' ? 'withdrawals.payByHand.startHelpFresh' : 'withdrawals.payByHand.startHelpChecked')}
+                                </p>
+                                <Button class="min-h-[44px]" on:click={() => start(leg)} disabled={busy[leg.id] != null} data-testid="pbh-start-{leg.id}">
+                                    {#if busy[leg.id] === 'start'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                    {t(busy[leg.id] === 'start' ? 'withdrawals.payByHand.starting' : 'withdrawals.payByHand.startButton')}
+                                </Button>
+                            {:else if p.state.kind === 'heldByOther'}
+                                <p class="flex items-start gap-1.5 text-sm" data-testid="pbh-held-other">
+                                    <Lock class="mt-0.5 h-4 w-4 shrink-0"/>
+                                    <span>
+                                        {t('withdrawals.payByHand.heldBy', {who: ''})}<AdminName id={p.state.by}/>
+                                        {#if leg.handHeldAt} · {formatEventDateTime(leg.handHeldAt, $lang, $viewerTz)}{/if}
+                                        <br>{t(p.state.canRelease ? 'withdrawals.payByHand.heldOwnerHint' : 'withdrawals.payByHand.heldOtherHint')}
+                                    </span>
+                                </p>
+                                {#if p.state.canRelease}
+                                    <Button variant="outline" class="min-h-[44px]" on:click={() => release(leg)} disabled={busy[leg.id] != null} data-testid="pbh-release-{leg.id}">
+                                        {#if busy[leg.id] === 'release'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                        {t('withdrawals.payByHand.release')}
+                                    </Button>
+                                {/if}
+                            {:else if p.state.kind === 'holding'}
+                                <div class="rounded-lg bg-blue-100 p-3 text-sm dark:bg-blue-900/30" data-testid="pbh-holding">
+                                    <p class="font-semibold">{t('withdrawals.payByHand.holdingTitle')}</p>
+                                    <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                </div>
+                                <fieldset class="flex flex-col gap-2" disabled={busy[leg.id] != null}>
                                     <legend class="mb-1 text-sm font-medium">{t('withdrawals.payByHand.how')}</legend>
                                     {#each choices as c (c.via + c.cashOut)}
                                         <label class="flex min-h-[44px] items-center gap-2 text-sm">
@@ -235,12 +313,13 @@
                                         {#each errs as e}<li>{t(errorKey(e), {min: CASH_OUT_NOTE_MIN})}</li>{/each}
                                     </ul>
                                 {/if}
-                                {#if problems[leg.id]}
-                                    <p class="text-sm font-medium text-destructive" role="alert" data-testid="pbh-problem">{problems[leg.id]}</p>
-                                {/if}
-                                <Button class="min-h-[44px]" on:click={() => submit(leg)} disabled={busy[leg.id]} data-testid="pbh-submit-{leg.id}">
-                                    {#if busy[leg.id]}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
-                                    {t(busy[leg.id] ? 'withdrawals.payByHand.submitting' : 'withdrawals.payByHand.submit', {amount: formatMoney(leg.net, $lang)})}
+                                <Button class="min-h-[44px]" on:click={() => submit(leg)} disabled={busy[leg.id] != null} data-testid="pbh-submit-{leg.id}">
+                                    {#if busy[leg.id] === 'submit'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                    {t(busy[leg.id] === 'submit' ? 'withdrawals.payByHand.submitting' : 'withdrawals.payByHand.submit', {amount: formatMoney(leg.net, $lang)})}
+                                </Button>
+                                <Button variant="link" class="min-h-[44px] self-start px-0 text-muted-foreground" on:click={() => release(leg)} disabled={busy[leg.id] != null} data-testid="pbh-release-{leg.id}">
+                                    {#if busy[leg.id] === 'release'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
+                                    {t('withdrawals.payByHand.release')}
                                 </Button>
                             {/if}
                         </section>

@@ -1929,6 +1929,14 @@ export interface WithdrawalLegRes {
   handPaidVia?: string | null;
   /** pay by hand, admin callers only: the id of the admin who paid it (completedAt says when) */
   handPaidBy?: string | null;
+  /** pay by hand step 1: an admin holds this part (Approve skips it, a cancel / reject is refused) */
+  handHeld?: boolean;
+  /** admin callers only: the id of the admin who holds it */
+  handHeldBy?: string | null;
+  /** @format date-time */
+  handHeldAt?: string | null;
+  /** @format date-time — a Processing part may only be paid by hand from this time on (a day after it was sent) */
+  handPayableFrom?: string | null;
 }
 
 /** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */

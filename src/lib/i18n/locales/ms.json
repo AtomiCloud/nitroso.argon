@@ -2211,7 +2211,7 @@
         "late_unverified": "Kami belum dapat mengesahkan bayaran balik yang diselesaikan dengan penyedia pembayaran. Sila cuba lagi.",
         "late_probe_ambiguous": "Jawapan penyedia pembayaran tentang bayaran balik ini tidak jelas. Semak dalam Airwallex, kemudian cuba lagi.",
         "late_check_unavailable": "Kami tidak dapat menyemak sejarah bayaran balik kad sekarang. Sila cuba lagi sebentar lagi.",
-        "withdrawal_in_flight": "Pengeluaran ini tidak boleh diubah sekarang: ia sudah tamat, atau satu bahagian ditahan untuk pembayaran manual (lepaskan tuntutan dahulu).",
+        "withdrawal_in_flight": "Pengeluaran ini tidak boleh dibatalkan atau ditolak sekarang: satu bahagian dipegang untuk dibayar secara manual, atau wang mungkin masih bergerak.",
         "paynow_details_locked": "Butiran PayNow tidak lagi boleh diubah.",
         "pieces_required": "Pengeluaran ini belum dapat diproses kerana rekod pembayaran dompet belum sedia. Sila hubungi sokongan.",
         "leg_required": "Tindakan ini memerlukan satu bahagian pengeluaran. Muat semula dan cuba lagi.",
@@ -2238,7 +2238,12 @@
         "airwallex_unconfirmed": "Airwallex belum mengesahkan apa berlaku pada bayaran ini. Semak papan pemuka Airwallex dahulu.",
         "leg_unverified": "Tidak dapat menyemak bayaran ini dengan Airwallex sekarang. Tiada apa diubah. Cuba lagi.",
         "leg_changed": "Bahagian ini berubah semasa anda bekerja. Muat semula halaman dan semak semula.",
-        "leg_not_payable": "Bahagian ini tidak boleh dibayar secara manual. Pihak kewangan perlu menyemaknya."
+        "leg_not_payable": "Bahagian ini tidak boleh dibayar secara manual. Pihak kewangan perlu menyemaknya.",
+        "hand_hold_held": "Admin lain memegang bahagian ini untuk membayarnya secara manual. Hanya admin itu, atau pemilik, boleh melepaskannya.",
+        "hand_hold_required": "Mula membayar bahagian ini secara manual dahulu, kemudian bayar dan muat naik resit.",
+        "hand_hold_not_held": "Tiada sesiapa memegang bahagian ini lagi.",
+        "hand_pay_too_early": "Airwallex diminta membayar bahagian ini kurang sehari lalu, jadi ia mungkin masih membayarnya. Tunggu, atau batalkannya di papan pemuka Airwallex dan cuba lagi esok.",
+        "refund_too_old": "Bayaran balik itu dibuat sebelum pengeluaran ini diminta, jadi ia tidak boleh membayarnya."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2650,7 +2655,7 @@
     "payByHand": {
       "button": "Bayar secara manual (muat naik resit)",
       "title": "Bayar secara manual",
-      "intro": "Bayar setiap bahagian sendiri, di luar Airwallex, kemudian muat naik resitnya. Satu bahagian pada satu masa.",
+      "intro": "Bayar satu bahagian sendiri, di luar Airwallex. Mula dahulu: ini memegang bahagian itu untuk anda. Kemudian bayar dan muat naik resit.",
       "progress": "{done} daripada {total} bahagian dibayar",
       "part": {
         "card": "Bayaran balik kad · {card}",
@@ -2691,22 +2696,39 @@
       "submit": "Tanda {amount} dibayar",
       "submitting": "Menyimpan…",
       "done": "Disimpan: bahagian ini dibayar secara manual.",
-      "failed": "Tidak dapat disimpan. Tiada bayaran berganda. Muat semula dan semak.",
+      "failed": "Tidak dapat disimpan. Jangan bayar lagi. Muat semula dan semak bahagian ini dahulu.",
       "reason": {
         "frozen": "Bukan sekarang: bayaran balik yang selesai lewat menunggu admin menyelesaikannya.",
         "finance": "Bukan sekarang: satu bayaran ditolak selepas dibayar. Pihak kewangan perlu menyelaraskannya secara manual.",
         "notPending": "Bukan sekarang: pengeluaran ini tidak menunggu bayaran.",
         "approveStarted": "Bukan sekarang: Lulus sudah mula membayar pengeluaran ini. Anda boleh membayar bahagian secara manual apabila ia gagal atau tersekat.",
-        "claimFirst": "Tuntut bahagian kad yang gagal dahulu (butang pada bahagian itu).",
         "notProven": "Belum lagi: Airwallex belum mengesahkan bahagian ini gagal.",
-        "nothing": "Tiada apa di sini yang boleh dibayar secara manual sekarang."
+        "nothing": "Tiada apa di sini yang boleh dibayar secara manual sekarang.",
+        "heldOther": "Admin lain sedang memegang bahagian ini untuk dibayar secara manual."
       },
       "badge": "Dibayar secara manual",
       "by": "oleh {who}",
       "customer": {
         "title": "Dibayar oleh pasukan kami — resit",
-        "alt": "Resit bayaran yang dibuat pasukan kami secara manual"
-      }
+        "alt": "Resit bayaran yang dibuat pasukan kami secara manual",
+        "open": "Buka resit"
+      },
+      "startButton": "Mula bayar secara manual",
+      "starting": "Memegang…",
+      "startHelpFresh": "Belum ada bayaran. Memulakan memegang bahagian ini untuk anda: Lulus, pembatalan pelanggan, penolakan dan admin lain tidak menyentuhnya sehingga anda muat naik resit atau melepaskannya.",
+      "startHelpChecked": "Belum ada bayaran. Memulakan akan menyemak Airwallex dahulu bahawa ia tidak membayar bahagian ini, kemudian memegangnya untuk anda. Lulus, pembatalan, penolakan dan admin lain tidak menyentuhnya sehingga anda muat naik resit atau melepaskannya.",
+      "holdingTitle": "Anda kini memegang bahagian ini",
+      "holdingBody": "Bayar sekarang, kemudian muat naik resit. Tiada apa lain boleh menghantar, membatalkan atau membayarnya semasa anda memegangnya.",
+      "release": "Lepaskan bahagian ini",
+      "releaseConfirm": "Pulangkan bahagian ini? Buat hanya jika anda BELUM membayarnya.",
+      "started": "Anda kini memegang bahagian ini. Bayar, kemudian muat naik resit.",
+      "released": "Dilepaskan. Bahagian itu bebas semula.",
+      "heldBy": "Dipegang oleh ",
+      "heldOwnerHint": "Anda pemilik: anda boleh melepaskannya.",
+      "heldOtherHint": "Hanya admin itu, atau pemilik, boleh melepaskannya.",
+      "heldBadge": "Dipegang untuk bayar manual",
+      "partPaid": "Dibayar",
+      "submitRefusedExtra": "Jika anda sudah membayar bahagian ini, JANGAN bayar lagi: beritahu pemilik."
     }
   },
   "status": {
