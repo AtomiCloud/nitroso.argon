@@ -11,6 +11,10 @@ import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contrac
 import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 import { RESOLVE_NOTE_MIN, isPaidAfterFailure, isParkedHeldPayNow, resolveNoteOk } from './pay-by-hand';
 import { manualLegActionGate } from './legs';
+import { ABUSE_PROBLEM_STATUS, PIECES_PROBLEM_CODES } from './problem';
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const m = vi.hoisted(() => ({
@@ -304,20 +308,23 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
 });
 
 describe('refund_outcome_pending, refund_outcome_changed and late_settlement_open are plain words in every language', () => {
-  it('maps both codes (zinc answers 409) to a message in en, ms and zh', async () => {
-    const { ABUSE_PROBLEM_STATUS, PIECES_PROBLEM_CODES } = await import('./problem');
+  it('maps both codes (zinc answers 409) to a message in en, ms and zh', () => {
+    // problem + the three catalogs are imported at the top: loading them inside the test could pass its
+    // 5 s limit when the whole suite runs at once
     expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_pending).toBe(409);
     expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_changed).toBe(409);
     expect([...Object.keys(ABUSE_PROBLEM_STATUS), ...(PIECES_PROBLEM_CODES as string[])]).toContain(
       'late_settlement_open',
     );
-    for (const lang of ['en', 'ms', 'zh']) {
-      const cat = (await import(`../../../../i18n/locales/${lang}.json`)).default as {
-        withdrawals: { pieces: { problem: Record<string, string> } };
-      };
-      expect(cat.withdrawals.pieces.problem.refund_outcome_pending, lang).toMatch(/\S{8,}/);
-      expect(cat.withdrawals.pieces.problem.refund_outcome_changed, lang).toMatch(/\S{8,}/);
-      expect(cat.withdrawals.pieces.problem.late_settlement_open, lang).toMatch(/\S{8,}/);
+    for (const [lang, catalog] of Object.entries({ en, ms, zh })) {
+      const problems = (catalog as unknown as { withdrawals: { pieces: { problem: Record<string, unknown> } } })
+        .withdrawals.pieces.problem;
+      for (const code of ['refund_outcome_pending', 'refund_outcome_changed', 'late_settlement_open']) {
+        // a string check first: toMatch(/\S{8,}/) alone passes for a MISSING key (it tests the text "undefined")
+        const text = problems[code];
+        expect(typeof text, `${lang} ${code}`).toBe('string');
+        expect(text as string, `${lang} ${code}`).toMatch(/\S{8,}/);
+      }
     }
   });
 });
