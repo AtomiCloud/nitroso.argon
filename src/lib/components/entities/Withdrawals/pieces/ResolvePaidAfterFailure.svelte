@@ -47,7 +47,10 @@
         const wid = withdrawal.principal.id;
         const r = await callPieces(() => $api.vWithdrawalLegResolvePaidAfterFailureCreate(wid, leg.id, "1.0", {note: note.trim()}), t('withdrawals.payByHand.resolvePaid.failed'));
         if (r.kind === 'ok') {
-            toast.info(t('withdrawals.payByHand.resolvePaid.done'));
+            // what zinc returns decides what to say: a part that is now Completed was paid by Airwallex; one still Failed was given back
+            // to be paid by hand, so the customer has NOT been paid (never say "paid by Airwallex" then)
+            const after = parsePiecesWithdrawal(r.data)?.legs?.find(l => l.id === leg.id);
+            toast.info(t(after?.status === 'Completed' ? 'withdrawals.payByHand.resolvePaid.done' : 'withdrawals.payByHand.resolvePaid.doneFailed'));
             open = false;
             note = "";
         } else {
@@ -69,10 +72,10 @@
     <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{t(paidWord ? 'withdrawals.payByHand.resolvePaid.parked' : 'withdrawals.payByHand.resolvePaid.parkedFailedAgain', {amount: formatMoney(leg.net, $lang)})}</p>
     {#if owner}
         <Dialog.Root bind:open>
-            <Dialog.Trigger class="min-h-[44px] {buttonVariants({variant: 'outline'})}" data-testid="resolve-paid-trigger">{t('withdrawals.payByHand.resolvePaid.button')}</Dialog.Trigger>
+            <Dialog.Trigger class="min-h-[44px] {buttonVariants({variant: 'outline'})}" data-testid="resolve-paid-trigger">{t(paidWord ? 'withdrawals.payByHand.resolvePaid.button' : 'withdrawals.payByHand.resolvePaid.buttonCheck')}</Dialog.Trigger>
             <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
                 <Dialog.Header>
-                    <Dialog.Title>{t('withdrawals.payByHand.resolvePaid.title')}</Dialog.Title>
+                    <Dialog.Title>{t(paidWord ? 'withdrawals.payByHand.resolvePaid.title' : 'withdrawals.payByHand.resolvePaid.titleCheck')}</Dialog.Title>
                     <Dialog.Description>{t('withdrawals.payByHand.resolvePaid.intro', {amount: formatMoney(leg.net, $lang)})}</Dialog.Description>
                 </Dialog.Header>
                 <div class="flex flex-col gap-3">

@@ -2254,7 +2254,8 @@
         "resolve_note_required": "Write a reason of at least 10 characters.",
         "not_paid_after_failure": "This part is not parked as paid after failing. Reload the page.",
         "paid_not_confirmed": "Airwallex shows this transfer neither paid nor failed right now. Nothing was changed.",
-        "transfer_failed_after_proof": "Airwallex reported this transfer FAILED after it was checked. Nothing was changed. Check it again."
+        "transfer_failed_after_proof": "Airwallex reported this transfer FAILED after it was checked. Nothing was changed. Check it again.",
+        "hand_refund_on_record": "A refund was made by hand for this part and may still settle, so it cannot be switched to PayNow."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2782,13 +2783,16 @@
         "parked": "Airwallex paid this part ({amount}) after it had failed, while it was held to pay by hand. Do not pay it twice: an owner confirms it here.",
         "button": "Resolve: Airwallex paid it",
         "title": "Resolve a part Airwallex paid after failing",
-        "intro": "The system checks with Airwallex that this transfer ({amount}) is really PAID, then counts the part as paid by Airwallex. If you also paid it by hand, say how you recovered that money.",
+        "intro": "The system checks with Airwallex what happened to this transfer ({amount}). If it was PAID, the part counts as paid by Airwallex. If it FAILED, the customer has NOT been paid: the part goes back to be paid by hand. If you also paid it by hand, say how you recovered that money.",
         "note": "Reason (at least {min} characters)",
         "submit": "Resolve",
         "ownerOnly": "Only an owner can resolve this. Do not pay it by hand.",
         "done": "Resolved: this part is paid by Airwallex.",
         "failed": "Outcome unknown: reload, and check Airwallex before trying again.",
-        "parkedFailedAgain": "Airwallex reported this part ({amount}) paid and then failed again, while it was held to pay by hand. An owner checks it here before anyone pays it."
+        "parkedFailedAgain": "Airwallex reported this part ({amount}) paid and then failed again, while it was held to pay by hand. An owner checks it here before anyone pays it.",
+        "buttonCheck": "Check with Airwallex and resolve",
+        "titleCheck": "Check a part that failed again",
+        "doneFailed": "Airwallex says this transfer FAILED. The customer has not been paid: pay this part by hand."
       },
       "latePayNowHint": "Airwallex paid this part after an admin had already paid it by hand. The customer was paid twice. Finance must recover or book it, then resolve it here.",
       "latePayNowConfirm": "Airwallex paid {amount} after this part was already paid by hand, so the customer was paid twice. Resolve this only once finance has handled it. It moves no money and unfreezes the wallet."

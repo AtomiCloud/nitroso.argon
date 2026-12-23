@@ -107,6 +107,8 @@ export const ABUSE_PROBLEM_STATUS = {
   not_paid_after_failure: 409,
   paid_not_confirmed: 409,
   transfer_failed_after_proof: 409,
+  // switching a card part to PayNow while a refund made by hand for it may still settle
+  hand_refund_on_record: 409,
   leg_changed: 409,
   leg_not_payable: 409,
   hand_hold_held: 409,

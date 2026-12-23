@@ -4,6 +4,7 @@
  * transfer PAID with a fresh read); a plain admin only sees why it is parked.
  */
 import { afterEach, beforeAll, describe, expect, it, vi, type Mock } from 'vitest';
+import { toast } from 'svelte-sonner';
 import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
@@ -201,5 +202,67 @@ describe('the parked family and the late settlement of a PayNow part (combined r
     const text = q('resolve-paid-problem')!.textContent ?? '';
     expect(text).toContain('Outcome unknown');
     expect(text).not.toContain('Nothing was changed');
+  });
+});
+describe('R3: after FAILED-again the page never says the customer was paid', () => {
+  const open = async (owner: boolean, word: 'PAID' | 'FAILED') => {
+    const { w, leg } = parked();
+    leg.payout = { ...leg.payout!, gatewayStatus: word };
+    return { w, leg };
+  };
+  it('the neutral button and title are used when the word is FAILED, the PAID ones when it is PAID', async () => {
+    const f = await open(true, 'FAILED');
+    mount({ withdrawal: f.w, leg: f.leg, viewerIsOwner: true });
+    await settle();
+    expect(q('resolve-paid-trigger')!.textContent).toContain('Check with Airwallex');
+    expect(q('resolve-paid-trigger')!.textContent).not.toContain('Airwallex paid it');
+  });
+  it('a resolve that returns the part still Failed says the customer has NOT been paid', async () => {
+    const { w, leg } = await open(true, 'PAID');
+    const back = structuredClone(w);
+    Object.assign(back.legs!.find(l => l.id === leg.id)!, { postSettlementFailure: false });
+    m.resolve = vi.fn(() => Promise.resolve({ data: back, status: 200 }));
+    m.detail = vi.fn(() => Promise.resolve({ ok: true, data: back }));
+    vi.mocked(toast.info).mockClear();
+    mount({ withdrawal: w, leg, viewerIsOwner: true });
+    await settle();
+    q('resolve-paid-trigger')!.click();
+    await settle();
+    type('resolve-paid-note', 'Airwallex failed it again, I checked');
+    await settle();
+    (q('resolve-paid-submit') as HTMLButtonElement).click();
+    await settle();
+    const said = vi
+      .mocked(toast.info)
+      .mock.calls.map(c => String(c[0]))
+      .join(' | ');
+    expect(said).toContain('has not been paid');
+    expect(said).not.toContain('is paid by Airwallex');
+  });
+  it('a resolve that completes the part says it is paid by Airwallex', async () => {
+    const { w, leg } = await open(true, 'PAID');
+    const done = structuredClone(w);
+    Object.assign(done.legs!.find(l => l.id === leg.id)!, {
+      status: 'Completed',
+      postSettlementFailure: false,
+      handHeld: false,
+    });
+    m.resolve = vi.fn(() => Promise.resolve({ data: done, status: 200 }));
+    m.detail = vi.fn(() => Promise.resolve({ ok: true, data: done }));
+    vi.mocked(toast.info).mockClear();
+    mount({ withdrawal: w, leg, viewerIsOwner: true });
+    await settle();
+    q('resolve-paid-trigger')!.click();
+    await settle();
+    type('resolve-paid-note', 'Airwallex paid it, confirmed in the dashboard');
+    await settle();
+    (q('resolve-paid-submit') as HTMLButtonElement).click();
+    await settle();
+    expect(
+      vi
+        .mocked(toast.info)
+        .mock.calls.map(c => String(c[0]))
+        .join(' | '),
+    ).toContain('paid by Airwallex');
   });
 });

@@ -2254,7 +2254,8 @@
         "resolve_note_required": "Tulis sebab sekurang-kurangnya 10 aksara.",
         "not_paid_after_failure": "Bahagian ini tidak ditahan sebagai dibayar selepas gagal. Muat semula halaman.",
         "paid_not_confirmed": "Airwallex tidak menunjukkan pemindahan ini dibayar atau gagal sekarang. Tiada apa diubah.",
-        "transfer_failed_after_proof": "Airwallex melaporkan pemindahan ini GAGAL selepas disemak. Tiada apa diubah. Semak semula."
+        "transfer_failed_after_proof": "Airwallex melaporkan pemindahan ini GAGAL selepas disemak. Tiada apa diubah. Semak semula.",
+        "hand_refund_on_record": "Bayaran balik telah dibuat secara manual untuk bahagian ini dan mungkin masih diselesaikan, jadi ia tidak boleh ditukar kepada PayNow."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2782,13 +2783,16 @@
         "parked": "Airwallex telah membayar bahagian ini ({amount}) selepas ia gagal, semasa ia ditahan untuk dibayar secara manual. Jangan bayar dua kali: pemilik mengesahkannya di sini.",
         "button": "Selesaikan: Airwallex sudah bayar",
         "title": "Selesaikan bahagian yang dibayar Airwallex selepas gagal",
-        "intro": "Sistem menyemak dengan Airwallex bahawa pemindahan ini ({amount}) benar-benar DIBAYAR, kemudian mengira bahagian itu dibayar oleh Airwallex. Jika anda juga membayarnya secara manual, nyatakan bagaimana wang itu diperoleh semula.",
+        "intro": "Sistem menyemak dengan Airwallex apa yang berlaku pada pemindahan ini ({amount}). Jika DIBAYAR, bahagian itu dikira dibayar oleh Airwallex. Jika GAGAL, pelanggan BELUM dibayar: bahagian itu kembali untuk dibayar secara manual. Jika anda juga membayarnya secara manual, nyatakan bagaimana wang itu diperoleh semula.",
         "note": "Sebab (sekurang-kurangnya {min} aksara)",
         "submit": "Selesaikan",
         "ownerOnly": "Hanya pemilik boleh menyelesaikan ini. Jangan bayar secara manual.",
         "done": "Selesai: bahagian ini dibayar oleh Airwallex.",
         "failed": "Hasil tidak diketahui: muat semula, dan semak Airwallex sebelum cuba lagi.",
-        "parkedFailedAgain": "Airwallex melaporkan bahagian ini ({amount}) dibayar kemudian gagal lagi, semasa ia ditahan untuk dibayar secara manual. Pemilik menyemaknya di sini sebelum sesiapa membayarnya."
+        "parkedFailedAgain": "Airwallex melaporkan bahagian ini ({amount}) dibayar kemudian gagal lagi, semasa ia ditahan untuk dibayar secara manual. Pemilik menyemaknya di sini sebelum sesiapa membayarnya.",
+        "buttonCheck": "Semak dengan Airwallex dan selesaikan",
+        "titleCheck": "Semak bahagian yang gagal lagi",
+        "doneFailed": "Airwallex berkata pemindahan ini GAGAL. Pelanggan belum dibayar: bayar bahagian ini secara manual."
       },
       "latePayNowHint": "Airwallex membayar bahagian ini selepas admin sudah membayarnya secara manual. Pelanggan dibayar dua kali. Kewangan mesti menuntut semula atau merekodkannya, kemudian selesaikan di sini.",
       "latePayNowConfirm": "Airwallex membayar {amount} selepas bahagian ini sudah dibayar secara manual, jadi pelanggan dibayar dua kali. Selesaikan hanya selepas kewangan menguruskannya. Ia tidak memindahkan wang dan menyahbeku dompet."
