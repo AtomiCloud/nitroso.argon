@@ -82,8 +82,9 @@ export const ABUSE_PROBLEM_STATUS = {
   paid_via_invalid: 400,
   // zinc round 4: Start needs the way of paying up front, and fresh funding backing for a card-money cash-out
   paid_via_required: 400,
-  hand_pay_funding_reversed: 409,
-  hand_pay_funding_unverified: 409,
+  card_funding_not_backed: 409,
+  card_funding_unverified: 409,
+  hand_hold_paid_via_differs: 409,
   hand_pay_note_too_long: 400,
   receipt_required: 400,
   leg_not_found: 404,

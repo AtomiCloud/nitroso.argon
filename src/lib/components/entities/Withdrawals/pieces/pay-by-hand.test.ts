@@ -586,7 +586,20 @@ describe("zinc round 4: the way of paying (and a cash-out's tick + reason) is de
     });
   });
   it('every new Start problem code is known with its status and has a text in en, ms and zh', () => {
-    const codes = { paid_via_required: 400, hand_pay_funding_reversed: 409, hand_pay_funding_unverified: 409 } as const;
+    const codes = {
+      paid_via_required: 400,
+      card_funding_not_backed: 409,
+      card_funding_unverified: 409,
+      hand_hold_paid_via_differs: 409,
+      hand_pay_note_too_long: 400,
+      card_cash_out_owner_only: 403,
+      card_cash_out_ack_required: 409,
+      card_cash_out_note_required: 409,
+      withdrawals_frozen: 409,
+      late_check_unavailable: 409,
+      card_money_unverified: 409,
+      paid_via_invalid: 400,
+    } as const;
     for (const [code, status] of Object.entries(codes)) {
       expect(PROBLEM_STATUS[code as keyof typeof PROBLEM_STATUS], code).toBe(status);
       for (const cat of [en, ms, zh]) {
