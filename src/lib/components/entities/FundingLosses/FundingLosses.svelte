@@ -139,7 +139,7 @@
                         {:else}
                             <div>{$_('fundingLosses.walletUnknown', {locale: $lang})}</div>
                         {/if}
-                        <div>{$_('fundingLosses.lastEvent', {locale: $lang})}: {l.lastEventName} <EventTime value={l.lastSeenAt} reserve={reserveEventTime(formatEventDateTime(l.lastSeenAt, $lang, null))}>{formatEventDateTime(l.lastSeenAt, $lang, $viewerTz)}</EventTime></div>
+                        <div>{$_('fundingLosses.lastEvent', {locale: $lang})}: {l.lastEventName} · <EventTime value={l.lastSeenAt} reserve={reserveEventTime(formatEventDateTime(l.lastSeenAt, $lang, null))}>{formatEventDateTime(l.lastSeenAt, $lang, $viewerTz)}</EventTime></div>
                         <div>{$_('fundingLosses.firstSeen', {locale: $lang})}: <EventTime value={l.firstSeenAt} reserve={reserveEventTime(formatEventDateTime(l.firstSeenAt, $lang, null))}>{formatEventDateTime(l.firstSeenAt, $lang, $viewerTz)}</EventTime></div>
                         {#if l.resolvedAt}
                             <div data-testid="resolution"><EventTime value={l.resolvedAt} reserve={reserveEventTime($_('fundingLosses.resolution', {locale: $lang, values: {by: l.resolvedBy ?? '-', at: formatEventDateTime(l.resolvedAt, $lang, null), note: l.resolutionNote ?? '-'}}))}>{$_('fundingLosses.resolution', {locale: $lang, values: {by: l.resolvedBy ?? '-', at: formatEventDateTime(l.resolvedAt, $lang, $viewerTz), note: l.resolutionNote ?? '-'}})}</EventTime></div>

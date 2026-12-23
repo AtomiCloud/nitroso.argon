@@ -124,7 +124,7 @@ export function boxMuted(
     parts.push(t('withdrawals.sheet.refundUntil', { date: formatEventDate(b.availableUntil, locale, zone) }));
   if (parts.length === 0) return t('withdrawals.sheet.toCard');
   // older zinc may start the line with the deadline part: keep it a sentence
-  const line = parts.join(' ');
+  const line = parts.join(' · ');
   return line.charAt(0).toLocaleUpperCase(locale) + line.slice(1);
 }
 

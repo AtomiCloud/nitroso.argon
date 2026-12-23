@@ -115,7 +115,7 @@
                             {label(e)}{#if money.amount != null} · {money.sign}{formatMoney(money.amount, $lang)}{/if}
                         </div>
                         <div class="break-words text-sm text-muted-foreground">
-                            {$_('audit.by', {locale: $lang})} {who(e, names)} <EventTime value={e.occurredAt} reserve={reserveEventTime(formatEventDateTime(e.occurredAt, $lang, null))}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>
+                            {$_('audit.by', {locale: $lang})} {who(e, names)} · <EventTime value={e.occurredAt} reserve={reserveEventTime(formatEventDateTime(e.occurredAt, $lang, null))}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>
                         </div>
                         {#if e.reason}
                             <div class="mt-1 whitespace-pre-wrap break-words rounded-md bg-muted px-2.5 py-1.5 text-sm">{e.reason}</div>

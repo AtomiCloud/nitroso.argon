@@ -587,7 +587,7 @@
                                 <span class="{LINE_AMOUNT} {l.absorbed ? 'text-muted-foreground' : 'text-foreground'}">{formatSgd(l.net, $lang)}</span>
                                 <span class="text-muted-foreground" aria-hidden="true">→</span>
                                 <span class="sr-only">{$_('withdrawals.sheet.splitTo', {locale: $lang})}</span>
-                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} <span class="whitespace-nowrap"><EventTime value={l.topUpAt} reserve={formatEventDate(l.topUpAt, $lang, null)}>{formatEventDate(l.topUpAt, $lang, $viewerTz)}</EventTime></span></span>
+                                <span class="text-sm font-medium text-foreground">{refundCardTitle(l, tr($lang))} · <span class="whitespace-nowrap"><EventTime value={l.topUpAt} reserve={formatEventDate(l.topUpAt, $lang, null)}>{formatEventDate(l.topUpAt, $lang, $viewerTz)}</EventTime></span></span>
                             </span>
                             {#if l.absorbed}
                                 <span class="text-xs text-muted-foreground" data-testid="split-absorbed">{$_('withdrawals.sheet.splitAbsorbed', {locale: $lang, values: {gross: formatSgd(l.gross, $lang)}})}</span>
