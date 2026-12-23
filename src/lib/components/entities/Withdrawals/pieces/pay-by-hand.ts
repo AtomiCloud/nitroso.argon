@@ -130,9 +130,14 @@ export function legHandPayState(
   }
   if (leg.status === 'Failed') {
     // zinc takes the hold only after Airwallex confirmed the failure (and a hold suppresses the automatic return)
-    return leg.definitivelyFailed === true ? { kind: 'ready' } : { kind: 'disabled', reason: 'notProven' };
+    if (leg.definitivelyFailed !== true) return { kind: 'disabled', reason: 'notProven' };
+    // card money paid out as cash is for owners: the same rule as a Pending part (zinc answers 403 to a plain admin at Start)
+    return needsOwner(leg) && !viewer.owner ? { kind: 'disabled', reason: 'ownerOnly' } : { kind: 'ready' };
   }
-  if (leg.status === 'Processing') return isStuck(leg, now) ? { kind: 'ready' } : { kind: 'hidden' };
+  if (leg.status === 'Processing') {
+    if (!isStuck(leg, now)) return { kind: 'hidden' };
+    return needsOwner(leg) && !viewer.owner ? { kind: 'disabled', reason: 'ownerOnly' } : { kind: 'ready' };
+  }
   return { kind: 'hidden' };
 }
 

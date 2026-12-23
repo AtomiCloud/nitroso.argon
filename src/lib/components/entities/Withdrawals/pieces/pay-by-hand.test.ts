@@ -444,6 +444,30 @@ describe('round 4: strict owner rule, the switch only gates Start', () => {
       'noteShort',
     ]);
   });
+  it('a card-funded PayNow part that Failed or is stuck is owner only to start too (not only a Pending one)', () => {
+    const slices = [{ lotId: 'l1', amount: 20, source: 'Card', pieceCreatedAt: hoursAgo(500) }] as never;
+    const plain = { id: 'a', owner: false };
+    const failed = leg({ slices, status: 'Failed', definitivelyFailed: true });
+    expect(legHandPayState(wd([failed], 'Processing'), failed, NOW, plain)).toEqual({
+      kind: 'disabled',
+      reason: 'ownerOnly',
+    });
+    expect(legHandPayState(wd([failed], 'Processing'), failed, NOW, { id: 'a', owner: true })).toEqual({
+      kind: 'ready',
+    });
+    const stuck = leg({ slices, status: 'Processing', handPayableFrom: hoursAgo(1) });
+    expect(legHandPayState(wd([stuck], 'Processing'), stuck, NOW, plain)).toEqual({
+      kind: 'disabled',
+      reason: 'ownerOnly',
+    });
+    expect(legHandPayState(wd([stuck], 'Processing'), stuck, NOW, { id: 'a', owner: true })).toEqual({ kind: 'ready' });
+    // a plain PayNow part (PayNow money) that failed stays open to a plain admin
+    const plainFailed = leg({ status: 'Failed', definitivelyFailed: true });
+    expect(legHandPayState(wd([plainFailed], 'Processing'), plainFailed, NOW, plain)).toEqual({ kind: 'ready' });
+    // a hold the plain admin already has keeps working
+    const held = { ...failed, handHeld: true, handHeldBy: 'a', handHeldAt: hoursAgo(1) } as WithdrawalLegRes;
+    expect(legHandPayState(wd([held], 'Processing'), held, NOW, plain)).toEqual({ kind: 'holding' });
+  });
   it('AT2: claim and switch are owner only, mark paid of a card-funded PayNow part too', () => {
     const failed = WITHDRAWALS[WID.singleCard]();
     const cardLegRes = failed.legs!.find(l => l.rail === 'Card')!;
