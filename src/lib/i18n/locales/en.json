@@ -33,7 +33,13 @@
     "roles": "Admins & owners",
     "audit": "Audit trail",
     "cashFloat": "Cash float",
-    "searchPayments": "Find a top-up"
+    "searchPayments": "Find a top-up",
+    "groupOperations": "Operations",
+    "groupMoney": "Money",
+    "groupPrices": "Prices",
+    "groupReports": "Reports",
+    "groupPartners": "Partners and access",
+    "groupMine": "My account"
   },
   "theme": {
     "toggle": "Toggle theme"
