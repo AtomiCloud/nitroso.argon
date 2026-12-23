@@ -2257,6 +2257,9 @@
         "transfer_failed_after_proof": "Airwallex melaporkan pemindahan ini GAGAL selepas disemak. Tiada apa diubah. Semak semula.",
         "hand_refund_on_record": "Bayaran balik telah dibuat secara manual untuk bahagian ini dan mungkin masih diselesaikan, jadi ia tidak boleh ditukar kepada PayNow.",
         "refund_outcome_pending": "Satu bayaran balik berkaitan bahagian ini belum selesai. Tunggu sehingga Airwallex menunjukkannya selesai atau gagal, kemudian selesaikan semula.",
+        "refund_outcome_unknown": "Airwallex tidak menyenaraikan bayaran balik untuk permintaan ini, jadi kami tidak pasti sama ada ia wujud. Ia terus dipantau. Semak papan pemuka Airwallex; hanya pemilik boleh menyelesaikan bahagian ini tanpa jawapan.",
+        "override_key_mismatch": "Kunci permintaan yang anda taip tidak sepadan dengan bayaran balik yang tidak diketahui. Muat semula dan taip semula.",
+        "override_reason_required": "Tulis apa yang anda semak di Airwallex (sekurang-kurangnya 10 aksara).",
         "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula."
       },
       "detail": {
@@ -2305,7 +2308,12 @@
         "resolveLateConfirm": "Bayaran balik {amount} diselesaikan selepas wangnya dikembalikan ke dompet, jadi pelanggan dibayar dua kali. Selesaikan hanya selepas kewangan menguruskannya. Ia tidak memindahkan wang dan menyahbeku dompet.",
         "resolveLateNote": "Bagaimana ia diuruskan? (wajib)",
         "resolveLateDone": "Penyelesaian lewat diselesaikan.",
-        "lateSettlementHint": "Bayaran balik kad ini diselesaikan selepas wangnya dikembalikan ke dompet. Kewangan mesti menuntut semula atau merekodkannya, kemudian selesaikan di sini."
+        "lateSettlementHint": "Bayaran balik kad ini diselesaikan selepas wangnya dikembalikan ke dompet. Kewangan mesti menuntut semula atau merekodkannya, kemudian selesaikan di sini.",
+        "unknownRefundWarning": "Hanya jika anda telah menyemak papan pemuka Airwallex dan tiada bayaran balik untuk permintaan ini.",
+        "unknownRefundKeyLabel": "Kunci permintaan",
+        "unknownRefundTypeKey": "Taip kunci permintaan untuk mengesahkan",
+        "unknownRefundOwnerOnly": "Airwallex tidak menyenaraikan bayaran balik untuk bahagian ini, jadi ia belum boleh diselesaikan. Hanya pemilik boleh menyelesaikannya, selepas menyemak papan pemuka Airwallex.",
+        "unknownRefundHint": "Bayaran balik untuk bahagian ini telah diminta, tetapi Airwallex tidak menyenaraikan satu pun. Ia terus dipantau: jika ia muncul, ia direkodkan dan kewangan dimaklumkan."
       },
       "legStatus": {
         "Pending": "Menunggu",

@@ -29,7 +29,8 @@
     import {page} from "$app/stores";
     import {isOwner} from "$lib/roles/roles";
     import {AlertTriangle} from "lucide-svelte";
-    import {CASH_OUT_NOTE_MIN} from "./pay-by-hand";
+    import {CASH_OUT_NOTE_MIN, unknownRefundOverride} from "./pay-by-hand";
+    import {Input} from "$lib/components/ui/input";
 
     type CallResult = {ok: boolean; problem?: ProblemLike};
 
@@ -48,6 +49,8 @@
     let lateOpen = false;
     let claimNote = "";
     let lateNote = "";
+    // zinc round 3: the owner's override of an UNKNOWN refund: the request key retyped exactly
+    let lateKey = "";
     // zinc caps both notes at 500 characters and requires one
     const NOTE_MAX = 500;
     let files: FileList | null = null;
@@ -79,6 +82,8 @@
     $: lateGate = manualLegActionGate(withdrawal, leg.id, 'resolveLate', state, locked);
     $: claimNoteOk = claimNote.trim().length > 0 && claimNote.trim().length <= NOTE_MAX;
     $: lateNoteOk = lateNote.trim().length > 0 && lateNote.trim().length <= NOTE_MAX;
+    // a retained refund that Airwallex lists nowhere: only an owner may resolve past it (typed key + reason of 10+)
+    $: unknownRefund = unknownRefundOverride(leg, viewerOwner, lateNote, lateKey);
     $: file = files?.[0] ?? null;
     // v2.0: a single-source withdrawal never switches a card leg to PayNow (a failed card refund goes back to the wallet)
     $: single = isSingleSource(withdrawal);
@@ -158,7 +163,7 @@
         if (result === 'done') {
             toast.info($_(DONE_KEY[action], {locale: $lang}));
             switchOpen = markOpen = claimOpen = lateOpen = false;
-            claimNote = lateNote = "";
+            claimNote = lateNote = lateKey = "";
         } else if (result === 'rejected') {
             toast.error(describeProblem(shown as ProblemLike | null, (k, values) => $_(k, {locale: $lang, values}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang})));
         } else {
@@ -200,8 +205,11 @@
     const doResolveLate = () => {
         const note = lateNote.trim();
         if (!lateNoteOk) return Promise.resolve();
+        // an unknown refund: nothing is sent until the owner has retyped the exact key and written what they checked
+        if (unknownRefund.unknown && !unknownRefund.ready) return Promise.resolve();
+        const body = unknownRefund.unknown ? {note, overrideRequestKey: unknownRefund.key} : {note};
         return run('resolveLate', () =>
-            asResult(callPieces(() => $api.vWithdrawalLegResolveLateSettlementCreate(wid, leg.id, "1.0", {note}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
+            asResult(callPieces(() => $api.vWithdrawalLegResolveLateSettlementCreate(wid, leg.id, "1.0", body), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
     };
 
     async function resolveUnclear() {
@@ -347,8 +355,18 @@
                             <Dialog.Description>
                                 <div class="flex flex-col gap-4">
                                     <p class="text-justify py-2">{$_(leg.rail === 'PayNow' ? 'withdrawals.payByHand.latePayNowConfirm' : 'withdrawals.pieces.leg.resolveLateConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                    {#if unknownRefund.unknown}
+                                        <p class="text-sm text-muted-foreground" data-testid="unknown-refund-hint">{$_('withdrawals.pieces.leg.unknownRefundHint', {locale: $lang})}</p>
+                                        {#if unknownRefund.ownerOnly}
+                                            <p class="text-sm text-destructive" data-testid="unknown-refund-owner-only">{$_('withdrawals.pieces.leg.unknownRefundOwnerOnly', {locale: $lang})}</p>
+                                        {:else}
+                                            <p class="text-sm font-semibold text-destructive" data-testid="unknown-refund-warning">{$_('withdrawals.pieces.leg.unknownRefundWarning', {locale: $lang})}</p>
+                                            <p class="text-sm" data-testid="unknown-refund-key"><span class="text-muted-foreground">{$_('withdrawals.pieces.leg.unknownRefundKeyLabel', {locale: $lang})}:</span> <code class="break-all">{unknownRefund.key}</code></p>
+                                            <Input placeholder={$_('withdrawals.pieces.leg.unknownRefundTypeKey', {locale: $lang})} bind:value={lateKey} autocomplete="off" data-testid="unknown-refund-typed-key"/>
+                                        {/if}
+                                    {/if}
                                     <Textarea placeholder={$_('withdrawals.pieces.leg.resolveLateNote', {locale: $lang})} maxlength={NOTE_MAX} bind:value={lateNote} data-testid="resolve-late-note"/>
-                                    <Button on:click={doResolveLate} disabled={!lateGate.allowed || busy || !lateNoteOk} data-testid="resolve-late-submit">
+                                    <Button on:click={doResolveLate} disabled={!lateGate.allowed || busy || !lateNoteOk || (unknownRefund.unknown && !unknownRefund.ready)} data-testid="resolve-late-submit">
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                         {$_(busyAction === 'resolveLate' ? 'actions.resolving' : 'withdrawals.pieces.leg.resolveLate', {locale: $lang})}
                                     </Button>

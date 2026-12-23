@@ -2257,6 +2257,9 @@
         "transfer_failed_after_proof": "Airwallex reported this transfer FAILED after it was checked. Nothing was changed. Check it again.",
         "hand_refund_on_record": "A refund was made by hand for this part and may still settle, so it cannot be switched to PayNow.",
         "refund_outcome_pending": "A refund tied to this part has not finished yet. Wait until Airwallex shows it as settled or failed, then resolve again.",
+        "refund_outcome_unknown": "Airwallex lists no refund for this request, so we cannot tell if one exists. It stays under watch. Check the Airwallex dashboard; only the owner can resolve this part without an answer.",
+        "override_key_mismatch": "The request key you typed does not match the refund that is unknown. Reload and retype it.",
+        "override_reason_required": "Write what you checked at Airwallex (at least 10 characters).",
         "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again."
       },
       "detail": {
@@ -2305,7 +2308,12 @@
         "resolveLateConfirm": "The refund of {amount} settled after its money went back to the wallet, so the customer was paid twice. Resolve this only once finance has handled it. It moves no money and unfreezes the wallet.",
         "resolveLateNote": "How was it handled? (required)",
         "resolveLateDone": "Late settlement resolved.",
-        "lateSettlementHint": "This card refund settled after its money was returned to the wallet. Finance must recover or book it, then resolve it here."
+        "lateSettlementHint": "This card refund settled after its money was returned to the wallet. Finance must recover or book it, then resolve it here.",
+        "unknownRefundWarning": "Only if you checked the Airwallex dashboard and there is no refund for this request.",
+        "unknownRefundKeyLabel": "Request key",
+        "unknownRefundTypeKey": "Type the request key to confirm",
+        "unknownRefundOwnerOnly": "Airwallex lists no refund for this part, so it cannot be resolved yet. Only an owner can resolve it, after checking the Airwallex dashboard.",
+        "unknownRefundHint": "A refund for this part was asked for, but Airwallex lists none. It stays under watch: if one turns up it is recorded and finance is told."
       },
       "legStatus": {
         "Pending": "Pending",

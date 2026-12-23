@@ -2257,6 +2257,9 @@
         "transfer_failed_after_proof": "Airwallex 在核对之后报告这笔转账失败。未做任何更改。请重新核对。",
         "hand_refund_on_record": "这部分已有人工退款，可能仍会结算，因此不能改为 PayNow。",
         "refund_outcome_pending": "与该部分相关的一笔退款尚未完成。请等 Airwallex 显示其已结算或失败后，再重新处理。",
+        "refund_outcome_unknown": "Airwallex 没有列出此请求的退款，所以我们无法确定它是否存在。系统会继续监视。请查看 Airwallex 后台；只有店主可以在没有答案的情况下处理这一部分。",
+        "override_key_mismatch": "您输入的请求编号与未知的退款不一致。请重新加载后再输入。",
+        "override_reason_required": "请写下您在 Airwallex 查看了什么（至少 10 个字符）。",
         "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。"
       },
       "detail": {
@@ -2305,7 +2308,12 @@
         "resolveLateConfirm": "{amount} 的退款在资金退回钱包之后才结算，客户被支付了两次。只有在财务处理后才能解决。此操作不会移动资金，并会解冻该钱包。",
         "resolveLateNote": "处理方式？（必填）",
         "resolveLateDone": "迟到结算已解决。",
-        "lateSettlementHint": "这笔银行卡退款在资金退回钱包之后才结算。财务必须追回或入账，然后在此处解决。"
+        "lateSettlementHint": "这笔银行卡退款在资金退回钱包之后才结算。财务必须追回或入账，然后在此处解决。",
+        "unknownRefundWarning": "仅当您已查看 Airwallex 后台，并且该请求没有任何退款时才可继续。",
+        "unknownRefundKeyLabel": "请求编号",
+        "unknownRefundTypeKey": "输入请求编号以确认",
+        "unknownRefundOwnerOnly": "Airwallex 没有列出这一部分的退款，所以暂时无法处理。只有店主在查看 Airwallex 后台之后才能处理。",
+        "unknownRefundHint": "这一部分的退款已被请求，但 Airwallex 没有列出。系统会继续监视：如果出现，会被记录并通知财务。"
       },
       "legStatus": {
         "Pending": "待处理",

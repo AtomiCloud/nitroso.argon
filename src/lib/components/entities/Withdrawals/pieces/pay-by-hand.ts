@@ -340,6 +340,37 @@ export const resolveNoteOk = (note: string): boolean => {
 };
 
 /**
+ * zinc round 3: a retained card refund was asked for but Airwallex lists none (its existence is UNKNOWN). Only an OWNER may resolve past
+ * it: they state they checked the Airwallex dashboard (the red warning), retype the exact request key and give a reason of 10+ characters.
+ * zinc re-checks every word (403 owner_only, override_key_mismatch, override_reason_required, refund_outcome_changed).
+ */
+export interface UnknownRefundOverride {
+  /** the part has an unknown refund */
+  unknown: boolean;
+  /** the request key to show and to retype */
+  key: string | null;
+  /** a plain admin: told why they cannot continue */
+  ownerOnly: boolean;
+  /** the owner may press Resolve: key retyped exactly, reason long enough */
+  ready: boolean;
+}
+export const unknownRefundOverride = (
+  leg: Pick<WithdrawalLegRes, 'unknownRefundRequestKey'>,
+  viewerOwner: boolean,
+  note: string,
+  typedKey: string,
+): UnknownRefundOverride => {
+  const key = leg.unknownRefundRequestKey?.trim() || null;
+  if (key == null) return { unknown: false, key: null, ownerOnly: false, ready: false };
+  return {
+    unknown: true,
+    key,
+    ownerOnly: !viewerOwner,
+    ready: viewerOwner && typedKey.trim() === key && resolveNoteOk(note),
+  };
+};
+
+/**
  * A held PayNow part whose FAILED transfer Airwallex PAID after all: zinc parks it for finance (a post-settlement failure whose payout
  * says PAID / SETTLED; a genuine PAID-then-FAILED says FAILED and is not this). An owner closes it with a reason.
  */

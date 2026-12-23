@@ -109,6 +109,10 @@ export const ABUSE_PROBLEM_STATUS = {
   transfer_failed_after_proof: 409,
   // the owner's resolve of a late settlement waits until every refund tied to the part is final
   refund_outcome_pending: 409,
+  // a retained refund was asked for but Airwallex lists none: only an owner can resolve past it (typed key + reason)
+  refund_outcome_unknown: 409,
+  override_key_mismatch: 409,
+  override_reason_required: 400,
   // a refund of the part changed state (settled after it was recorded failed) while the owner resolved: the incident stays open
   refund_outcome_changed: 409,
   // switching a card part to PayNow while a refund made by hand for it may still settle

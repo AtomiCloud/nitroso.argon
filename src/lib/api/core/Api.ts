@@ -30,6 +30,7 @@ import type {
   CancelWithdrawalReq,
   FundingLossRes,
   LegNoteReq,
+  ResolveLateReq,
   ResolveFundingLossReq,
   CapturedPaymentRes,
   CostPolicyPrincipalRes,
@@ -3093,7 +3094,7 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     id: string,
     legId: string,
     version: string,
-    data: LegNoteReq,
+    data: ResolveLateReq,
     params: RequestParams = {},
   ) =>
     this.request<WithdrawalRes, any>({
