@@ -2,6 +2,7 @@
 // The API (zinc GET /api/v1/admin/audit) is an open set of event types: every
 // KNOWN type maps to a friendly i18n label and a filter group; an unknown type
 // (a newer zinc) renders by its raw name and is never dropped.
+import { parseDate } from '@internationalized/date';
 import { zoneDayStartMs } from '$lib/time/zone-day';
 import { validTimeZone } from '$lib/time/viewer-zone';
 import type { AdminAuditEventRes } from '$lib/api/core/data-contracts';
@@ -181,13 +182,13 @@ function validDay(v: string): boolean {
 /** Start of a viewer calendar day as UTC. Invalid days or zones are ignored. */
 export function viewerDayStartIso(day: string, zone: string | null): string | undefined {
   if (!validDay(day) || !validTimeZone(zone)) return undefined;
-  return new Date(zoneDayStartMs(day, zone!)).toISOString();
+  return new Date(zoneDayStartMs(parseDate(day), zone!)).toISOString();
 }
 
 /** Exclusive end = next calendar midnight, including 23/25-hour daylight saving days. */
 export function viewerDayEndExclusiveIso(day: string, zone: string | null): string | undefined {
   if (!validDay(day) || !validTimeZone(zone)) return undefined;
-  return new Date(zoneDayStartMs(day, zone!, 1)).toISOString();
+  return new Date(zoneDayStartMs(parseDate(day).add({ days: 1 }), zone!)).toISOString();
 }
 
 /** Filters ← query string (deep links: ?withdrawalId=&walletId=&actorId=&group=&from=&to=). */
