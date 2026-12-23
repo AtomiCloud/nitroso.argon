@@ -84,6 +84,8 @@ export const ABUSE_PROBLEM_STATUS = {
   paid_via_required: 400,
   card_funding_not_backed: 409,
   card_funding_unverified: 409,
+  // zinc round 5 (1a): the money facts changed between the read and the locked decision; nothing was held (Start) or recorded (receipt)
+  hand_pay_evidence_changed: 409,
   hand_hold_paid_via_differs: 409,
   hand_pay_note_too_long: 400,
   receipt_required: 400,

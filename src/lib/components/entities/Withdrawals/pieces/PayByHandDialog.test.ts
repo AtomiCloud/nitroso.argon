@@ -52,6 +52,10 @@ vi.mock('../../../../../store', async () => {
   };
 });
 
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
+import { RECEIPT_EVIDENCE_CODES } from './pay-by-hand';
 const { default: PayByHandDialog } = await import('./PayByHandDialog.svelte');
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
@@ -447,6 +451,122 @@ describe('step 2: pay it, then upload the receipt', () => {
     const notice = q('pbh-notice')!.textContent ?? '';
     expect(notice).toMatch(/Do not pay again/i);
     expect(notice).not.toMatch(/nothing was paid twice/i);
+  });
+  describe('a receipt refused for a money-evidence reason (zinc round 5: the hold is kept, the admin may already have paid)', () => {
+    for (const code of RECEIPT_EVIDENCE_CODES) {
+      it(`${code}: shows the code's words AND "Do not pay again" on its own line, and keeps the dialog, the file and the held state`, async () => {
+        const w = heldBy('admin-1');
+        m.pay = vi.fn().mockRejectedValue(problem(409, code));
+        m.detail = vi.fn().mockResolvedValue({ ok: true, data: heldBy('admin-1') }); // zinc kept the hold
+        mount({ withdrawal: w, currentUserId: 'admin-1' });
+        await flush();
+        await open();
+        upload(part(w, 'PayNow'));
+        await flush();
+
+        q(`pbh-submit-${payNowId(w)}`)!.click();
+        await flush();
+        await flush();
+
+        const notice = q('pbh-notice')!.textContent ?? '';
+        const [first, second, ...rest] = notice.split('\n');
+        expect(first.length).toBeGreaterThan(10);
+        expect(first).not.toContain('Do not pay again');
+        expect(second).toBe(
+          'Do not pay again. Keep the receipt. You still hold this part. Finance must resolve this first; then record the receipt here.',
+        );
+        expect(rest).toEqual([]);
+        // still in the dialog, with the file chosen and the submit available again
+        expect(q(`pbh-submit-${payNowId(w)}`)).not.toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-file"]')).not.toBeNull();
+        expect(m.release).not.toHaveBeenCalled();
+      });
+    }
+    it('a refusal that is not about the money evidence (a validation 400) never says "Do not pay again. Keep the receipt"', async () => {
+      const w = heldBy('admin-1');
+      m.pay = vi.fn().mockRejectedValue(problem(400, 'paid_via_invalid'));
+      mount({ withdrawal: w, currentUserId: 'admin-1' });
+      await flush();
+      await open();
+      upload(part(w, 'PayNow'));
+      await flush();
+
+      q(`pbh-submit-${payNowId(w)}`)!.click();
+      await flush();
+      await flush();
+
+      const notice = q('pbh-notice')!.textContent ?? '';
+      expect(notice.length).toBeGreaterThan(10);
+      expect(notice).not.toContain('Keep the receipt');
+      expect(notice).not.toContain('You still hold this part');
+    });
+    describe('zinc round 6 (B4): a held part with a finance incident never says "Pay it now"', () => {
+      const incident = (kind: 'post' | 'late' | 'sibling') => {
+        const w = heldBy('admin-1');
+        const leg = w.legs!.find(l => l.rail === 'PayNow')!;
+        leg.status = 'Failed';
+        leg.handHoldPaidVia = 'paynow';
+        if (kind === 'post') leg.postSettlementFailure = true;
+        if (kind === 'late') leg.lateSettlementOpen = true;
+        if (kind === 'sibling') w.legs!.find(l => l.rail === 'Card')!.lateSettlementOpen = true;
+        return w;
+      };
+      for (const kind of ['post', 'late', 'sibling'] as const) {
+        it(`${kind}: on a fresh open the hold stays, the finance warning shows, no pay instructions, the receipt step stays`, async () => {
+          const w = incident(kind);
+          mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+          await flush();
+          await open();
+          const text = part(w, 'PayNow').textContent ?? '';
+          expect(text).not.toContain('Pay it now');
+          expect(q('pbh-holding')).not.toBeNull();
+          expect(q('pbh-holding-incident')!.textContent).toContain('Do not pay it');
+          expect(part(w, 'PayNow').querySelector('[data-testid="pbh-file"]')).not.toBeNull();
+          expect(q(`pbh-release-${payNowId(w)}`) ?? q(`pbh-submit-${payNowId(w)}`)).not.toBeNull();
+        });
+      }
+      it('after a reload that brings the incident in, the instructions are replaced by the warning', async () => {
+        const w = heldBy('admin-1');
+        const after = incident('late');
+        m.detail = vi.fn().mockResolvedValue({ ok: true, data: after });
+        m.pay = vi.fn().mockRejectedValue(problem(409, 'withdrawals_frozen'));
+        mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+        await flush();
+        await open();
+        expect(part(w, 'PayNow').textContent).toContain('Pay it now');
+        upload(part(w, 'PayNow'));
+        await flush();
+        q(`pbh-submit-${payNowId(w)}`)!.click();
+        await flush();
+        await flush();
+        const text = part(w, 'PayNow').textContent ?? '';
+        expect(text).not.toContain('Pay it now');
+        expect(q('pbh-holding-incident')).not.toBeNull();
+      });
+      it('a held part with no incident still says what to do', async () => {
+        const w = heldBy('admin-1');
+        mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+        await flush();
+        await open();
+        expect(part(w, 'PayNow').textContent).toContain('Pay it now');
+        expect(q('pbh-holding-incident')).toBeNull();
+      });
+    });
+    it('the new words exist, as text, in every language (a string is checked first: toMatch passes on undefined here)', () => {
+      const path = (o: unknown, p: string): unknown =>
+        p.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown> | undefined)?.[k], o);
+      for (const cat of [en, ms, zh]) {
+        for (const key of [
+          'withdrawals.pieces.problem.hand_pay_evidence_changed',
+          'withdrawals.payByHand.submitEvidenceRefused',
+          'withdrawals.payByHand.holdingIncident',
+        ]) {
+          const v = path(cat, key);
+          expect(typeof v === 'string').toBe(true);
+          expect((v as string).trim().length).toBeGreaterThan(10);
+        }
+      }
+    });
   });
 });
 

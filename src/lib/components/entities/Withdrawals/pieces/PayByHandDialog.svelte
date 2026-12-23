@@ -54,6 +54,8 @@
         sameClass,
         needsOwner,
         legHandPayState,
+        isReceiptEvidenceRefusal,
+        heldIncident,
         reasonKey,
         type HandVia,
         type PartForm,
@@ -142,7 +144,7 @@
     }
 
     const refuse = (problem: Parameters<typeof describeProblem>[0], extra = '') => {
-        notice = describeProblem(problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed')) + (extra ? ` ${extra}` : '');
+        notice = describeProblem(problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed')) + (extra ? `\n${extra}` : "");
         toast.error(notice);
     };
 
@@ -204,7 +206,8 @@
             touched[leg.id] = false;
         } else {
             // the admin has probably paid already: say so, and never leave them without a word if the part moved
-            refuse(r.problem, t('withdrawals.payByHand.submitRefusedExtra'));
+            // a money-evidence refusal keeps the hold: the dialog, the chosen file and the held state stay, and the words say do not pay again
+            refuse(r.problem, t(isReceiptEvidenceRefusal(r.problem) ? "withdrawals.payByHand.submitEvidenceRefused" : "withdrawals.payByHand.submitRefusedExtra"));
         }
         await reload().catch(() => {});
         busy[leg.id] = null;
@@ -238,7 +241,7 @@
                 </Dialog.Header>
                 <div class="flex flex-col gap-4" data-testid="pay-by-hand-dialog">
                     {#if notice}
-                        <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice">{notice}</p>
+                        <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice" style="white-space: pre-line">{notice}</p>
                     {/if}
                     <p class="text-sm font-medium" role="status" data-testid="pay-by-hand-progress">
                         {t('withdrawals.payByHand.progress', partsProgress(parts))}
@@ -347,7 +350,11 @@
                             {:else if p.state.kind === 'holding'}
                                 <div class="rounded-lg bg-blue-100 p-3 text-sm dark:bg-blue-900/30" data-testid="pbh-holding">
                                     <p class="font-semibold">{t('withdrawals.payByHand.holdingTitle')}</p>
-                                    <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                    {#if heldIncident(withdrawal, leg)}
+                                        <p class="font-medium text-destructive" role="alert" data-testid="pbh-holding-incident">{t('withdrawals.payByHand.holdingIncident')}</p>
+                                    {:else}
+                                        <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                    {/if}
                                     {#if heldVia(leg)}
                                         <p class="mt-1 font-medium" data-testid="pbh-held-via">{t('withdrawals.payByHand.heldVia', {via: viaLabel(heldVia(leg) ?? 'paynow', cashOut)})}</p>
                                     {/if}

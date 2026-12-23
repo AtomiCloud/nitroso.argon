@@ -6,6 +6,7 @@
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from '../approval';
 import { cardMoneyOnPayNow, legsOf } from './legs';
+import { problemCode, type ProblemLike } from './problem';
 
 /** what the form rules need of a part: its rail, and whether its money is card money */
 type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> &
@@ -453,3 +454,39 @@ export function startFields(
 
 /** i18n key of a Start error */
 export const startErrorKey = (e: StartError): string => `withdrawals.payByHand.error.${e}`;
+
+/**
+ * zinc round 5 (1b): the receipt step of a hold. A submit refused for one of these EVIDENCE reasons keeps the hold on the server and writes
+ * nothing, but the admin may ALREADY have paid cash outside: the screen says "do not pay again, keep the receipt, finance resolves it first".
+ * (A refusal for any other reason, a validation 400 for one, never says it.)
+ */
+export const RECEIPT_EVIDENCE_CODES = [
+  'card_funding_not_backed',
+  'card_funding_unverified',
+  'hand_pay_evidence_changed',
+  'withdrawals_frozen',
+  'funding_frozen',
+  'airwallex_already_paid',
+  'airwallex_in_flight',
+  'leg_unverified',
+  'late_check_unavailable',
+  'refund_failed',
+  'refund_outcome_changed',
+] as const;
+
+export const isReceiptEvidenceRefusal = (e: ProblemLike | null | undefined): boolean => {
+  const code = problemCode(e);
+  return code != null && (RECEIPT_EVIDENCE_CODES as readonly string[]).includes(code);
+};
+
+/**
+ * zinc round 6 (B4): a HELD part with a finance incident (a late settlement open on it or a sibling, a failure after settlement, a parked part)
+ * never says "Pay it now": paying it again could pay the customer twice. The hold stays visible with a finance warning; the receipt step stays
+ * (record the receipt after finance has resolved it). Decided from the withdrawal as read now, so a fresh open and a reload say the same.
+ */
+export const heldIncident = (w: WithdrawalRes, leg: WithdrawalLegRes): boolean =>
+  leg.handHeld === true &&
+  (leg.lateSettlementOpen === true ||
+    legsOf(w).some(l => l.lateSettlementOpen === true) ||
+    leg.postSettlementFailure === true ||
+    leg.payout?.postSettlementFailure === true);
