@@ -6,6 +6,8 @@ import {
   choicesFor,
   dialogParts,
   emptyForm,
+  heldBlocksActions,
+  partsProgress,
   formErrors,
   formFields,
   isCashOutVia,
@@ -482,5 +484,42 @@ describe('round 4: strict owner rule, the switch only gates Start', () => {
     const id = mixed.legs!.find(l => l.rail === 'Card')!.id;
     expect(legActionGate(mixed, id, 'switchToPayNow', 'ready', false, true)).toEqual({ allowed: true, reason: null });
     expect(legActionGate(mixed, id, 'switchToPayNow', 'ready', false, false).reason).toBe('ownerOnly');
+  });
+});
+
+describe('progress counter and the held-part rule for Reject / Cancel', () => {
+  const mixedOf = (over: (legs: WithdrawalLegRes[]) => void): WithdrawalRes => {
+    const w = WITHDRAWALS[WID.mixed]();
+    over(w.legs!);
+    return w;
+  };
+  it('counts parts paid by hand and parts paid normally, from the same list the rows come from', () => {
+    const w = mixedOf(legs => {
+      legs[0].status = 'Completed';
+      legs[0].handPaidVia = 'paynow';
+      legs[1].status = 'Completed';
+    });
+    const parts = dialogParts(w, NOW);
+    expect(partsProgress(parts)).toEqual({ done: 2, total: 2 });
+    const one = mixedOf(legs => {
+      legs[0].status = 'Completed';
+      legs[0].handPaidVia = 'paynow';
+    });
+    expect(partsProgress(dialogParts(one, NOW))).toEqual({ done: 1, total: 2 });
+    expect(partsProgress(dialogParts(WITHDRAWALS[WID.mixed](), NOW))).toEqual({ done: 0, total: 2 });
+  });
+  it('a single part paid by hand reads "1 of 1"', () => {
+    const w = WITHDRAWALS[WID.payNowOnly]();
+    for (const l of w.legs!) {
+      l.status = 'Completed';
+      l.handPaidVia = 'paynow';
+    }
+    expect(partsProgress(dialogParts(w, NOW))).toEqual({ done: 1, total: 1 });
+  });
+  it('Reject and Cancel are blocked while ANY part is held for a hand payment', () => {
+    expect(heldBlocksActions([{ handHeld: false }, { handHeld: true }])).toBe(true);
+    expect(heldBlocksActions([{ handHeld: false }, { handHeld: null }, {}])).toBe(false);
+    expect(heldBlocksActions([])).toBe(false);
+    expect(heldBlocksActions(undefined)).toBe(false);
   });
 });

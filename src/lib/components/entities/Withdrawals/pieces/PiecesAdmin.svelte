@@ -22,6 +22,7 @@
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
     import PayByHandDialog from "./PayByHandDialog.svelte";
     import RejectWithdrawal from "../RejectWithdrawal.svelte";
+    import {heldBlocksActions, HELD_BLOCKS_KEY} from "./pay-by-hand";
     import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
     import {adminActionPlan} from "./admin-panel";
     import CancelWithdrawal from "../CancelWithdrawal.svelte";
@@ -129,12 +130,12 @@
                 {#if showReject}
                     <!-- zinc's Reject (admin only) releases the reserve; same dialog + required note as the legacy screen -->
                     <div data-testid="pieces-reject" class="min-w-0 [&>*]:w-full">
-                        <RejectWithdrawal withdrawal={withdrawal.principal} secondary/>
+                        <RejectWithdrawal withdrawal={withdrawal.principal} secondary blockedReason={heldBlocksActions(withdrawal.legs) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>
                     </div>
                 {/if}
                 {#if plan.showCancel}
                     <div class="min-w-0 [&>*]:w-full">
-                        <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal.user?.id ?? ''} secondary/>
+                        <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal.user?.id ?? ''} secondary blockedReason={heldBlocksActions(withdrawal.legs) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>
                     </div>
                 {/if}
             </div>

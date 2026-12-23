@@ -3015,6 +3015,31 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (pay by hand follow-up) — OWNER only: close a held PayNow part that Airwallex PAID after its transfer had failed.
+   * One fresh Airwallex read must prove the transfer PAID; the part then counts as paid by Airwallex. Body {note}: 10+ characters.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegResolvePaidAfterFailureCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/resolve-paid-after-failure
+   * @secure
+   */
+  vWithdrawalLegResolvePaidAfterFailureCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: LegNoteReq,
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/resolve-paid-after-failure`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
    * HAND-ADDED (zinc #106, #13) — admin: durably claim a definitively failed single-source card leg
    * for manual resolution BEFORE paying it by hand. Suppresses the automatic return to the wallet.
    *

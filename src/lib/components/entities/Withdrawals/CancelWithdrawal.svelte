@@ -30,6 +30,8 @@
     export let secondary = false;
     /** the words on the button that opens the dialog; the default is "Cancel" */
     export let triggerLabel: string | null = null;
+    /** a plain-words reason this action cannot be used now (a part is held for a hand payment): the button is disabled and says why */
+    export let blockedReason: string | null = null;
 
     let dialogOpen = false;
     let submitting = false;
@@ -106,9 +108,12 @@
 
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="cancel-trigger">
+    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="cancel-trigger" disabled={blockedReason != null} aria-describedby={blockedReason != null ? "cancel-blocked-why" : undefined}>
         {triggerLabel ?? $_('actions.cancel', { locale: $lang })}
     </Dialog.Trigger>
+    {#if blockedReason != null}
+        <p id="cancel-blocked-why" class="mt-1 text-xs text-muted-foreground" data-testid="cancel-blocked-why">{blockedReason}</p>
+    {/if}
     <Dialog.Content>
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.cancel.title', { locale: $lang })}</Dialog.Title>

@@ -72,6 +72,12 @@ export function summariseHolds(ws: (WithdrawalRes | null | undefined)[], now: Da
   return { held, stale };
 }
 
+/** zinc refuses Reject and Cancel while a part is held for a hand payment (an admin may be paying it now): the screens say so up front */
+export const heldBlocksActions = (legs: ReadonlyArray<{ handHeld?: boolean | null }> | null | undefined): boolean =>
+  (legs ?? []).some(l => l.handHeld === true);
+/** i18n key of the one-line reason shown under a disabled Reject / Cancel */
+export const HELD_BLOCKS_KEY = 'withdrawals.payByHand.heldBlocksActions';
+
 export type PartState =
   | { kind: 'hidden' }
   /** can be STARTED (taken for this admin) */
@@ -308,9 +314,53 @@ export function dialogParts(w: WithdrawalRes, now: Date, viewer: Viewer = NO_VIE
     .filter(p => p.state.kind !== 'hidden');
 }
 
+/**
+ * "N of M parts paid" of the parts the dialog lists: a part counts once it is Completed, paid by hand OR by Airwallex.
+ * Computed from the SAME list the rows are drawn from, in the same render, so the counter can never disagree with a row.
+ */
+export function partsProgress(parts: DialogPart[]): { done: number; total: number } {
+  return {
+    done: parts.filter(p => p.state.kind === 'done' || p.leg.status === 'Completed').length,
+    total: parts.length,
+  };
+}
+
 /** the plain-words i18n key of a disabled part's reason */
 export const reasonKey = (reason: PartReason | 'nothing' | null): string =>
   `withdrawals.payByHand.reason.${reason ?? 'nothing'}`;
 
 /** the i18n key of a form error (the fix the admin must make) */
 export const errorKey = (e: FormError): string => `withdrawals.payByHand.error.${e}`;
+
+/** zinc: a reason of at least this many characters closes a part Airwallex paid after it had failed */
+export const RESOLVE_NOTE_MIN = 10;
+export const resolveNoteOk = (note: string): boolean => {
+  const n = note.trim().length;
+  return n >= RESOLVE_NOTE_MIN && n <= NOTE_MAX;
+};
+
+/**
+ * A held PayNow part whose FAILED transfer Airwallex PAID after all: zinc parks it for finance (a post-settlement failure whose payout
+ * says PAID / SETTLED; a genuine PAID-then-FAILED says FAILED and is not this). An owner closes it with a reason.
+ */
+export const isPaidAfterFailure = (
+  leg: Pick<WithdrawalLegRes, 'rail' | 'status' | 'postSettlementFailure' | 'payout'>,
+): boolean =>
+  leg.rail === 'PayNow' &&
+  leg.status === 'Failed' &&
+  leg.postSettlementFailure === true &&
+  ['PAID', 'SETTLED'].includes((leg.payout?.gatewayStatus ?? '').toUpperCase());
+
+/**
+ * The whole parked family of a held PayNow part (zinc IsParkedHeldPayNow): a post-settlement failure on a part an admin still holds.
+ * The word on the payout says which: PAID / SETTLED (Airwallex paid it after it had failed) or FAILED (paid, then failed AGAIN). An owner
+ * resolves both after a fresh Airwallex read; a normal post-settlement failure has no hold and stays finance's.
+ */
+export const isParkedHeldPayNow = (
+  leg: Pick<WithdrawalLegRes, 'rail' | 'status' | 'postSettlementFailure' | 'handHeld' | 'payout'>,
+): boolean =>
+  leg.rail === 'PayNow' &&
+  leg.status === 'Failed' &&
+  leg.postSettlementFailure === true &&
+  leg.handHeld === true &&
+  leg.payout?.postSettlementFailure === true;

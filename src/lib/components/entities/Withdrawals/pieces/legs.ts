@@ -442,9 +442,8 @@ export function manualLegActionGate(
   if (!leg) return no('invalid');
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (action === 'resolveLate')
-    return leg.rail === 'Card' && leg.lateSettlementOpen === true
-      ? { allowed: true, reason: null }
-      : no('noLateSettlement');
+    // any rail: a PayNow part paid by hand that Airwallex paid later is a late settlement too
+    return leg.lateSettlementOpen === true ? { allowed: true, reason: null } : no('noLateSettlement');
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
   if (action === 'releaseManual')
