@@ -264,8 +264,9 @@
                                             {t('withdrawals.payByHand.part.payNow')}
                                         {/if}
                                     </div>
-                                    <!-- where to pay shows only once the part is held for this admin (step 1 done) -->
-                                    {#if p.state.kind === 'holding'}
+                                    <!-- where to pay shows only once the part is held for this admin (step 1 done), and never while a finance
+                                         incident is open on the held part: then the finance warning below replaces every pay instruction -->
+                                    {#if p.state.kind === 'holding' && !heldIncident(withdrawal, leg)}
                                         {#if leg.rail === 'PayNow'}
                                             <div class="break-words text-sm font-medium" data-testid="pbh-where">
                                                 {#if ben}{t('withdrawals.payByHand.payTo', {name: ben.fullName, phone: readablePhone(ben.phone)})}{:else}{t('withdrawals.payByHand.noPayee')}{/if}

@@ -521,6 +521,8 @@ describe('step 2: pay it, then upload the receipt', () => {
           expect(text).not.toContain('Pay it now');
           expect(q('pbh-holding')).not.toBeNull();
           expect(q('pbh-holding-incident')!.textContent).toContain('Do not pay it');
+          // no literal pay-to / card-refund instruction either: the warning replaces every pay instruction
+          expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).toBeNull();
           expect(part(w, 'PayNow').querySelector('[data-testid="pbh-file"]')).not.toBeNull();
           expect(q(`pbh-release-${payNowId(w)}`) ?? q(`pbh-submit-${payNowId(w)}`)).not.toBeNull();
         });
@@ -542,6 +544,7 @@ describe('step 2: pay it, then upload the receipt', () => {
         const text = part(w, 'PayNow').textContent ?? '';
         expect(text).not.toContain('Pay it now');
         expect(q('pbh-holding-incident')).not.toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).toBeNull();
       });
       it('a held part with no incident still says what to do', async () => {
         const w = heldBy('admin-1');
@@ -550,6 +553,7 @@ describe('step 2: pay it, then upload the receipt', () => {
         await open();
         expect(part(w, 'PayNow').textContent).toContain('Pay it now');
         expect(q('pbh-holding-incident')).toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).not.toBeNull();
       });
     });
     it('the new words exist, as text, in every language (a string is checked first: toMatch passes on undefined here)', () => {
