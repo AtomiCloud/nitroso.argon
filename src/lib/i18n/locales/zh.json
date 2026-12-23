@@ -32,7 +32,8 @@
     "fundingLosses": "资金损失",
     "roles": "管理员与所有者",
     "audit": "审计记录",
-    "cashFloat": "现金池"
+    "cashFloat": "现金池",
+    "searchPayments": "查找充值"
   },
   "theme": {
     "toggle": "切换主题"
@@ -131,7 +132,8 @@
       "withdrawal": "获取提现失败",
       "users": "获取用户失败",
       "user": "获取用户失败",
-      "partners": "获取合作伙伴失败"
+      "partners": "获取合作伙伴失败",
+      "payments": "无法获取付款"
     }
   },
   "admin": {
@@ -458,6 +460,52 @@
         "unverified": "目前无法检查 Airwallex（请稍后再试）",
         "other": "需要检查"
       }
+    },
+    "paymentSearch": {
+      "title": "查找充值",
+      "description": "粘贴 Airwallex intent 编号（int_…），查看是哪位客户充值的。只粘贴编号的一部分会列出所有匹配项。只读。",
+      "label": "Airwallex intent 编号",
+      "placeholder": "int_…",
+      "button": "搜索",
+      "clear": "清除",
+      "badLong": "太长，不可能是 intent 编号（最多 100 个字符）。",
+      "badChars": "intent 编号只含字母、数字、“_”和“-”。请检查你粘贴的内容。",
+      "notFound": "没有充值使用这个编号。请检查，或只粘贴其中一部分来搜索。",
+      "error": "搜索失败。未做任何更改，请重试。",
+      "customer": "客户",
+      "username": "用户名",
+      "email": "电子邮件",
+      "noEmail": "没有电子邮件",
+      "openUser": "打开客户",
+      "openWallet": "打开钱包",
+      "customerFailed": "无法加载客户。请打开钱包查看。",
+      "payment": "充值",
+      "intentId": "Intent 编号",
+      "copy": "复制编号",
+      "copied": "已复制到剪贴板",
+      "amount": "支付金额",
+      "captured": "已收款项（仅店主可见）",
+      "status": "状态",
+      "created": "创建时间",
+      "paid": "付款时间",
+      "lastUpdated": "最后更新",
+      "method": "方式",
+      "gateway": "支付网关",
+      "wallet": "钱包",
+      "walletReached": "款项已进入钱包",
+      "walletNotReached": "款项尚未进入钱包",
+      "statusPaid": "已付款",
+      "statusDead": "未成功",
+      "statusPending": "仍在等待",
+      "statusUnknown": "未知",
+      "matches": "“{ref}”的匹配项",
+      "matchesHint": "点按一行即可打开。显示最新的 {count} 项匹配。",
+      "matchesMore": "可能还有更多。请粘贴更多编号以缩小范围。",
+      "colDate": "日期",
+      "colRef": "Intent 编号",
+      "colAmount": "金额",
+      "colStatus": "状态",
+      "open": "打开"
     }
   },
   "bookingActions": {

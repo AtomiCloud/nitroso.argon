@@ -32,7 +32,8 @@
     "fundingLosses": "Kerugian pembiayaan",
     "roles": "Pentadbir & pemilik",
     "audit": "Jejak audit",
-    "cashFloat": "Float tunai"
+    "cashFloat": "Float tunai",
+    "searchPayments": "Cari tambah nilai"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -131,7 +132,8 @@
       "withdrawal": "Gagal mendapatkan pengeluaran",
       "users": "Gagal mendapatkan pengguna",
       "user": "Gagal mendapatkan pengguna",
-      "partners": "Gagal mendapatkan rakan kongsi"
+      "partners": "Gagal mendapatkan rakan kongsi",
+      "payments": "Gagal mendapatkan pembayaran"
     }
   },
   "admin": {
@@ -458,6 +460,52 @@
         "unverified": "Airwallex tidak dapat disemak sekarang (cuba lagi kemudian)",
         "other": "Perlu disemak"
       }
+    },
+    "paymentSearch": {
+      "title": "Cari tambah nilai",
+      "description": "Tampal id intent Airwallex (int_…) untuk lihat pelanggan yang membuat tambah nilai itu. Sebahagian id menyenaraikan semua padanan. Baca sahaja.",
+      "label": "Id intent Airwallex",
+      "placeholder": "int_…",
+      "button": "Cari",
+      "clear": "Kosongkan",
+      "badLong": "Terlalu panjang untuk id intent (maksimum 100 aksara).",
+      "badChars": "Id intent hanya ada huruf, nombor, “_” dan “-”. Semak apa yang anda tampal.",
+      "notFound": "Tiada tambah nilai dengan id ini. Semak, atau tampal sebahagian sahaja untuk mencari.",
+      "error": "Carian gagal. Tiada apa diubah. Cuba lagi.",
+      "customer": "Pelanggan",
+      "username": "Nama pengguna",
+      "email": "E-mel",
+      "noEmail": "Tiada e-mel",
+      "openUser": "Buka pelanggan",
+      "openWallet": "Buka dompet",
+      "customerFailed": "Pelanggan tidak dapat dimuatkan. Buka dompet untuk melihatnya.",
+      "payment": "Tambah nilai",
+      "intentId": "Id intent",
+      "copy": "Salin id",
+      "copied": "Disalin ke papan keratan",
+      "amount": "Jumlah dibayar",
+      "captured": "Wang diambil (pemilik sahaja)",
+      "status": "Status",
+      "created": "Dibuat",
+      "paid": "Dibayar",
+      "lastUpdated": "Dikemas kini",
+      "method": "Kaedah",
+      "gateway": "Get laluan",
+      "wallet": "Dompet",
+      "walletReached": "Wang sudah masuk dompet",
+      "walletNotReached": "Wang BELUM masuk dompet",
+      "statusPaid": "Dibayar",
+      "statusDead": "Tidak berjaya",
+      "statusPending": "Masih menunggu",
+      "statusUnknown": "Tidak diketahui",
+      "matches": "Padanan untuk “{ref}”",
+      "matchesHint": "Ketik satu baris untuk membukanya. Menunjukkan {count} padanan terbaru.",
+      "matchesMore": "Mungkin ada lagi. Tampal lebih banyak id untuk mengecilkan.",
+      "colDate": "Tarikh",
+      "colRef": "Id intent",
+      "colAmount": "Jumlah",
+      "colStatus": "Status",
+      "open": "Buka"
     }
   },
   "bookingActions": {

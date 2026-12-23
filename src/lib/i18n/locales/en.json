@@ -32,7 +32,8 @@
     "fundingLosses": "Funding losses",
     "roles": "Admins & owners",
     "audit": "Audit trail",
-    "cashFloat": "Cash float"
+    "cashFloat": "Cash float",
+    "searchPayments": "Find a top-up"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -131,7 +132,8 @@
       "withdrawal": "Fail to get withdrawal",
       "users": "Fail to get users",
       "user": "Fail to get user",
-      "partners": "Fail to get partners"
+      "partners": "Fail to get partners",
+      "payments": "Fail to get payments"
     }
   },
   "admin": {
@@ -458,6 +460,52 @@
         "unverified": "Airwallex could not be checked right now (try again later)",
         "other": "Needs checking"
       }
+    },
+    "paymentSearch": {
+      "title": "Find a top-up",
+      "description": "Paste an Airwallex intent id (int_…) to see which customer made the top-up. A part of an id lists every match. Read only.",
+      "label": "Airwallex intent id",
+      "placeholder": "int_…",
+      "button": "Search",
+      "clear": "Clear",
+      "badLong": "That is too long to be an intent id (100 characters at most).",
+      "badChars": "An intent id only has letters, numbers, “_” and “-”. Check what you pasted.",
+      "notFound": "No top-up has this id. Check it, or paste only a part of it to search.",
+      "error": "The search failed. Nothing was changed. Try again.",
+      "customer": "Customer",
+      "username": "Username",
+      "email": "Email",
+      "noEmail": "No email",
+      "openUser": "Open customer",
+      "openWallet": "Open wallet",
+      "customerFailed": "The customer could not be loaded. Open the wallet to see them.",
+      "payment": "Top-up",
+      "intentId": "Intent id",
+      "copy": "Copy id",
+      "copied": "Copied to clipboard",
+      "amount": "Amount paid",
+      "captured": "Money taken (owner only)",
+      "status": "Status",
+      "created": "Created",
+      "paid": "Paid",
+      "lastUpdated": "Last updated",
+      "method": "Method",
+      "gateway": "Gateway",
+      "wallet": "Wallet",
+      "walletReached": "Money reached the wallet",
+      "walletNotReached": "Money has NOT reached the wallet",
+      "statusPaid": "Paid",
+      "statusDead": "Did not go through",
+      "statusPending": "Still waiting",
+      "statusUnknown": "Unknown",
+      "matches": "Matches for “{ref}”",
+      "matchesHint": "Tap a row to open it. Showing the {count} newest matches.",
+      "matchesMore": "There may be more. Paste more of the id to narrow it.",
+      "colDate": "Date",
+      "colRef": "Intent id",
+      "colAmount": "Amount",
+      "colStatus": "Status",
+      "open": "Open"
     }
   },
   "bookingActions": {
