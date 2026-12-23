@@ -440,6 +440,17 @@ export function halfFareSgd(count: number, fareRm: number, rate: number): number
 }
 
 /**
+ * From the December 2026 invoice on, zinc reads the boost fees kept on
+ * terminated bookings, the write-off and the ticket fares from its own records
+ * and ignores what a client sends for them. The page then asks for none of
+ * them. Earlier months keep the typed box: they must recompute to what was
+ * sent. zinc holds the same cut in InvoiceCutOver.FirstMonth.
+ */
+export function boostKeptFromRecords(month: Month): boolean {
+  return month.year > 2026 || (month.year === 2026 && month.month >= 12);
+}
+
+/**
  * The figures zinc genuinely cannot gather, which the operator supplies.
  *
  * These are not laziness — each one is a fact that lives outside zinc's
@@ -448,7 +459,8 @@ export function halfFareSgd(count: number, fareRm: number, rate: number): number
  *                     the document; zinc knows the amounts per booking but not
  *                     what to call them
  *   priority kept     which boosted bookings were TERMINATED (fee kept)
- *                     rather than cancelled (fee returned)
+ *                     rather than cancelled (fee returned). Until November
+ *                     2026 only, see boostKeptFromRecords
  *   promotional       marketing credits issued from the admin console
  *   netTransfers      BunnyBooker↔wallet movements made by hand
  *   duplicates        double-charges spotted and refunded out-of-band
@@ -520,6 +532,7 @@ export interface AssembleArgs {
  */
 export function assemblePreviewRequest(a: AssembleArgs): PreviewInvoiceReq {
   const rate = fxRate(a.inputs.topups);
+  const kept = boostKeptFromRecords(a.month) ? { amount: 0, count: 0 } : a.manual.priorityKept;
 
   return {
     period: {
@@ -568,8 +581,8 @@ export function assemblePreviewRequest(a: AssembleArgs): PreviewInvoiceReq {
       perRoute: Object.fromEntries(
         a.inputs.routes.map(r => [r.key, { paid: r.priority.paid, fee: r.priority.fee, free: r.priority.free }]),
       ),
-      keptOnCancelled: num(a.manual.priorityKept.amount),
-      keptOnCancelledCount: num(a.manual.priorityKept.count),
+      keptOnCancelled: num(kept.amount),
+      keptOnCancelledCount: num(kept.count),
     },
     surcharge: {
       coverage: {

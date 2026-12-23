@@ -26,6 +26,20 @@ function terminal(over: Partial<BookingTerminalPnlRowRes>): BookingTerminalPnlRo
   };
 }
 
+describe('toTerminalPnlRow ktmbRate', () => {
+  const row = (ktmbRate?: { rate: number; measuredIn: string }) =>
+    toTerminalPnlRow(terminal({ month: '12-2026', ktmbRate })).ktmbRate;
+
+  it('names the earlier month only while its rate stands in', () => {
+    expect(row({ rate: 0.31, measuredIn: '12-2026' })).toEqual({ rate: 0.31, borrowedFrom: null });
+    expect(row({ rate: 0.32, measuredIn: '11-2026' })).toEqual({ rate: 0.32, borrowedFrom: '11-2026' });
+  });
+
+  it('has none for a month priced at the typed rate, or from an older zinc', () => {
+    expect(row()).toBeUndefined();
+  });
+});
+
 describe('withdrawalLossAmount', () => {
   it('is gwRate×gross + payoutFees − feeIncome (positive = loss)', () => {
     // 0.03×340 + 8 − 40 = 10.2 + 8 − 40 = −21.8 (a gain — fee income won)

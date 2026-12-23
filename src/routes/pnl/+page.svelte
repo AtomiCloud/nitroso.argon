@@ -619,6 +619,19 @@
                                                                         </div>
                                                                     </div>
                                                                 </div>
+                                                                <!-- (c) The ringgit rate the month's KTMB cost
+                                                                     is priced at, the same one as on the partner
+                                                                     invoice. Absent before December 2026. -->
+                                                                {#if r.ktmbRate != null}
+                                                                    <div class="flex flex-col gap-1.5">
+                                                                        <p class="text-xs font-medium text-muted-foreground">{$_('pnl.earned.detailFxTitle', { locale: $lang })}</p>
+                                                                        <p class="text-sm">
+                                                                            {r.ktmbRate.borrowedFrom == null
+                                                                                ? $_('pnl.earned.detailFxOwn', { locale: $lang, values: { rate: r.ktmbRate.rate.toFixed(5) } })
+                                                                                : $_('pnl.earned.detailFxBorrowed', { locale: $lang, values: { rate: r.ktmbRate.rate.toFixed(5), month: monthLabel(r.ktmbRate.borrowedFrom) } })}
+                                                                        </p>
+                                                                    </div>
+                                                                {/if}
                                                             </div>
                                                         </div>
                                                     </Table.Cell>
