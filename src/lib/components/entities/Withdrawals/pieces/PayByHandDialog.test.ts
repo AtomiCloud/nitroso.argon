@@ -90,7 +90,12 @@ const problem = (status: number, code: string) => ({
   status,
   error: { type: `https://x/problems/${code}`, title: 'x' },
 });
+// the way of paying is chosen on purpose now (no default): a test that only wants to send a receipt picks the plain one
+const chooseVia = (root: Element, via: string) =>
+  root.querySelector<HTMLInputElement>(`[data-testid="pbh-via-${via}"]`)?.click();
 const upload = (root: Element, name = 'r.png') => {
+  if (!root.querySelector<HTMLInputElement>('input[type="radio"]:checked'))
+    chooseVia(root, root.querySelector('[data-testid="pbh-via-paynow"]') ? 'paynow' : 'card_manual_refund');
   const input = root.querySelector<HTMLInputElement>('[data-testid="pbh-file"]')!;
   Object.defineProperty(input, 'files', { value: [new File(['x'], name, { type: 'image/png' })], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -173,11 +178,13 @@ describe('step 1: start paying by hand', () => {
     await flush();
     await open();
 
+    (part(w, 'PayNow').querySelector('[data-testid="pbh-first-via-paynow"]') as HTMLInputElement).click();
+    await flush();
     (part(w, 'PayNow').querySelector('[data-testid^="pbh-start-"]') as HTMLElement).click();
     await flush();
     await flush();
 
-    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0', undefined);
+    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0', { paidVia: 'paynow' });
     expect(updated).toHaveBeenCalled();
     const held = part(w, 'PayNow');
     expect(held.querySelector('[data-testid="pbh-holding"]')!.textContent).toMatch(/You are now holding this part/);
@@ -192,6 +199,8 @@ describe('step 1: start paying by hand', () => {
     await flush();
     await open();
 
+    (part(w, 'PayNow').querySelector('[data-testid="pbh-first-via-paynow"]') as HTMLInputElement).click();
+    await flush();
     (part(w, 'PayNow').querySelector('[data-testid^="pbh-start-"]') as HTMLElement).click();
     await flush();
     await flush();
@@ -248,6 +257,10 @@ describe('step 2: pay it, then upload the receipt', () => {
     expect(card.textContent).toContain('Refund it to the same card');
     expect(card.querySelector('[data-testid="pbh-via-cashout-paynow"]')).toBeNull();
     expect(card.querySelector('[data-testid="pbh-owner-note"]')).not.toBeNull();
+    // nothing is pre-selected: the refund id box shows once the card refund is chosen
+    expect(card.querySelector('[data-testid="pbh-refund-id"]')).toBeNull();
+    chooseVia(card, 'card_manual_refund');
+    await flush();
     expect(card.querySelector('[data-testid="pbh-refund-id"]')).not.toBeNull();
     while (mounted.length) mounted.pop()!.$destroy();
     document.body.innerHTML = '';
@@ -275,6 +288,8 @@ describe('step 2: pay it, then upload the receipt', () => {
     await open();
     const cardPart = part(w, 'Card');
     const id = cardPart.getAttribute('data-testid')!.replace('pbh-part-', '');
+    chooseVia(cardPart, 'card_manual_refund');
+    await flush();
     upload(cardPart);
     const refund = cardPart.querySelector<HTMLInputElement>('[data-testid="pbh-refund-id"]')!;
     refund.value = ' rfd_123 ';
@@ -363,6 +378,13 @@ describe('step 2: pay it, then upload the receipt', () => {
 
     q(`pbh-submit-${payNowId(w)}`)!.click();
     await flush();
+    expect(m.pay).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toMatch(/how you paid/i);
+
+    chooseVia(el, 'paynow');
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
 
     expect(m.pay).not.toHaveBeenCalled();
     expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toMatch(/receipt/i);
@@ -436,27 +458,70 @@ describe('round 3', () => {
     expect(b.disabled).toBe(true);
     expect(q('pay-by-hand-why')!.textContent).toMatch(/switched off on the server/);
   });
-  it('an owner picks the way BEFORE Start on a card part and Start sends it (a frozen wallet refuses a cash-out before anything is paid)', async () => {
+  it('Start stays greyed until the way of paying is chosen, on a PayNow part too', async () => {
+    const w = pending();
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    const start = el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!;
+    expect(start.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toContain('Pick how you paid it.');
+    start.click();
+    await flush();
+    expect(m.start).not.toHaveBeenCalled();
+    (el.querySelector('[data-testid="pbh-first-via-bank"]') as HTMLInputElement).click();
+    await flush();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.disabled).toBe(false);
+    expect(el.querySelector('[data-testid="pbh-errors-start"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.click();
+    await flush();
+    expect(m.start.mock.calls.find(c => c[1] === payNowId(w))![3]).toEqual({ paidVia: 'bank' });
+  });
+  it('an owner cash-out of a card part needs the tick and a reason (10+) BEFORE Start, and Start sends them', async () => {
     const w = pending();
     mount({ withdrawal: w, currentUserId: 'owner-1', viewerIsOwner: true, switchedOn: true });
     await flush();
     await open();
     const card = part(w, 'Card');
+    const start = () => card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!;
     (card.querySelector('[data-testid="pbh-first-via-cashout-paynow"]') as HTMLInputElement).click();
     await flush();
-    (card.querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    // the red warning, the tick and the reason are on screen BEFORE Start, which stays greyed
+    expect(card.querySelector('[data-testid="pbh-first-cashout-warning"]')).not.toBeNull();
+    expect(start().disabled).toBe(true);
+    expect(card.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toMatch(/Tick the box/);
+    const note = card.querySelector<HTMLTextAreaElement>('[data-testid="pbh-first-note"]')!;
+    note.value = 'too short';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    (card.querySelector('[data-testid="pbh-first-ack"]') as HTMLInputElement).click();
+    await flush();
+    expect(start().disabled).toBe(true);
+    expect(card.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toMatch(/at least 10 characters/);
+    note.value = '  the card cannot be refunded  ';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(start().disabled).toBe(false);
+    start().click();
     await flush();
     const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
     expect(call[2]).toBe('1.0');
-    expect(call[3]).toEqual({ paidVia: 'paynow' });
+    expect(call[3]).toEqual({ paidVia: 'paynow', acknowledgeCardCashOut: true, note: 'the card cannot be refunded' });
   });
-  it('a plain admin starts a card part with the card refund (no way to pick cash)', async () => {
+  it('a plain admin cannot pick a cash-out of card money: only the card refund, with the owner-only note', async () => {
     const w = pending();
     mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
     await flush();
     await open();
-    expect(part(w, 'Card').querySelector('[data-testid="pbh-how-first"]')).toBeNull();
-    (part(w, 'Card').querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    const card = part(w, 'Card');
+    expect(card.querySelector('[data-testid="pbh-first-via-cashout-paynow"]')).toBeNull();
+    expect(card.querySelector('[data-testid="pbh-first-via-cashout-bank"]')).toBeNull();
+    expect(card.querySelector('[data-testid="pbh-owner-note"]')!.textContent).toMatch(/owners only/);
+    expect(card.querySelector('[data-testid="pbh-first-cashout-warning"]')).toBeNull();
+    expect(card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.disabled).toBe(true);
+    (card.querySelector('[data-testid="pbh-first-via-card_manual_refund"]') as HTMLInputElement).click();
+    await flush();
+    card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.click();
     await flush();
     const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
     expect(call[3]).toEqual({ paidVia: 'card_manual_refund' });

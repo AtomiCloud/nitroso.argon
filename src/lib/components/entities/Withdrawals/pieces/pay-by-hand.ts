@@ -239,8 +239,9 @@ export interface PartForm {
   file: File | null;
 }
 
-export const emptyForm = (leg: CardMoneyLeg): PartForm => ({
-  via: leg.rail === 'PayNow' ? 'paynow' : 'card_manual_refund',
+// no default way of paying: zinc round 4 wants it chosen on purpose BEFORE Start
+export const emptyForm = (_leg?: CardMoneyLeg): PartForm => ({
+  via: '',
   note: '',
   acknowledge: false,
   refundId: '',
@@ -395,3 +396,39 @@ export const isParkedHeldPayNow = (
   leg.postSettlementFailure === true &&
   leg.handHeld === true &&
   leg.payout?.postSettlementFailure === true;
+
+// ---- Step 1 (Start) now carries the decision: zinc round 4 wants the way of paying (and, for a card-money cash-out, the
+// owner's tick and reason) BEFORE the hold, never after the admin paid. The same form feeds Start and the receipt.
+
+export type StartError = 'via' | 'ack' | 'noteShort' | 'noteLong' | 'ownerOnly';
+
+/** What is missing before Start can be pressed: the way of paying, and for a card-money cash-out the owner's tick + reason (10+). */
+export function startErrors(leg: CardMoneyLeg, f: PartForm, owner: boolean): StartError[] {
+  const choice = choicesFor(leg, owner).find(c => c.via === f.via);
+  if (!choice) return [isCashOutVia(leg, f.via) && !owner ? 'ownerOnly' : 'via'];
+  const errors: StartError[] = [];
+  if (choice.cashOut) {
+    const note = f.note.trim();
+    if (!f.acknowledge) errors.push('ack');
+    if (note.length < CASH_OUT_NOTE_MIN) errors.push('noteShort');
+    if (note.length > NOTE_MAX) errors.push('noteLong');
+  }
+  return errors;
+}
+
+/** What Start sends: always paidVia; a card-money cash-out also the tick and the trimmed reason (zinc re-checks both at Submit). */
+export function startFields(
+  leg: CardMoneyLeg,
+  f: PartForm,
+  owner: boolean,
+): { paidVia: HandVia; acknowledgeCardCashOut?: boolean; note?: string } {
+  const choice = choicesFor(leg, owner).find(c => c.via === f.via);
+  const note = f.note.trim();
+  return {
+    paidVia: f.via as HandVia,
+    ...(choice?.cashOut === true ? { acknowledgeCardCashOut: f.acknowledge, ...(note ? { note } : {}) } : {}),
+  };
+}
+
+/** i18n key of a Start error */
+export const startErrorKey = (e: StartError): string => `withdrawals.payByHand.error.${e}`;

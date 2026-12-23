@@ -2717,6 +2717,7 @@
       "partDone": "已人工支付",
       "heldBlocksActions": "有一部分正在手动支付。请先释放它或完成它。",
       "how": "你是如何支付的？",
+      "howFirst": "你打算如何支付？开始之前先选择。",
       "via": {
         "paynow": "PayNow",
         "bank": "银行转账",
@@ -3545,6 +3546,7 @@
       "withdrawal_leg_resolve_paid_after_failure": "处理了失败后又被支付的转账",
       "withdrawal_leg_paid_after_hand_payment": "Airwallex 又支付了已手动支付的一部分",
       "withdrawal_leg_both_refunds_settled": "一部分的两笔银行卡退款都已结算（重复支付）",
+      "withdrawal_leg_refund_found_after_override": "所有者覆盖后，发现一部分的银行卡退款失败（没有重复支付）",
       "withdrawal_pieces_fallback": "创建了经典提现（无法建立分块）",
       "withdrawal_email_uncertain": "邮件可能没有发出（请手动确认）",
       "withdrawal_email_gave_up": "邮件无法送达",

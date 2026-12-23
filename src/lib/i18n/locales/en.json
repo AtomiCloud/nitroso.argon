@@ -2717,6 +2717,7 @@
       "partDone": "Paid by hand",
       "heldBlocksActions": "A part is being paid by hand. Release it or finish it first.",
       "how": "How did you pay it?",
+      "howFirst": "How will you pay it? Choose before you start.",
       "via": {
         "paynow": "PayNow",
         "bank": "Bank transfer",
@@ -3545,6 +3546,7 @@
       "withdrawal_leg_resolve_paid_after_failure": "Resolved a transfer that was paid after it failed",
       "withdrawal_leg_paid_after_hand_payment": "Airwallex also paid a part that was paid by hand",
       "withdrawal_leg_both_refunds_settled": "Both card refunds of a part settled (paid twice)",
+      "withdrawal_leg_refund_found_after_override": "A card refund of a part was found FAILED after an owner override (no double payment)",
       "withdrawal_pieces_fallback": "Created a classic withdrawal (pieces could not be built)",
       "withdrawal_email_uncertain": "An email may not have been sent (check by hand)",
       "withdrawal_email_gave_up": "An email could not be delivered",

@@ -2717,6 +2717,7 @@
       "partDone": "Dibayar secara manual",
       "heldBlocksActions": "Satu bahagian sedang dibayar secara manual. Lepaskan atau selesaikannya dahulu.",
       "how": "Bagaimana anda membayarnya?",
+      "howFirst": "Bagaimana anda akan membayarnya? Pilih sebelum bermula.",
       "via": {
         "paynow": "PayNow",
         "bank": "Pindahan bank",
@@ -3545,6 +3546,7 @@
       "withdrawal_leg_resolve_paid_after_failure": "Menyelesaikan pemindahan yang dibayar selepas gagal",
       "withdrawal_leg_paid_after_hand_payment": "Airwallex turut membayar bahagian yang sudah dibayar secara manual",
       "withdrawal_leg_both_refunds_settled": "Kedua-dua bayaran balik kad bagi satu bahagian selesai (dibayar dua kali)",
+      "withdrawal_leg_refund_found_after_override": "Bayaran balik kad bagi satu bahagian didapati GAGAL selepas pindaan pemilik (tiada bayaran berganda)",
       "withdrawal_pieces_fallback": "Mencipta pengeluaran klasik (kepingan tidak dapat dibina)",
       "withdrawal_email_uncertain": "E-mel mungkin tidak dihantar (semak secara manual)",
       "withdrawal_email_gave_up": "E-mel tidak dapat dihantar",

@@ -43,6 +43,9 @@
         dialogParts,
         emptyForm,
         errorKey,
+        startErrors,
+        startErrorKey,
+        startFields,
         formErrors,
         formFields,
         isCashOutVia,
@@ -139,9 +142,12 @@
         busy[leg.id] = 'start';
         notice = '';
         noteAction();
-        // a card part: say how it will be paid, so zinc can refuse a cash-out of card money on a frozen wallet BEFORE anything is paid
-        const via = leg.rail === 'Card' ? form(leg).via || undefined : undefined;
-        const r = await callPieces(() => $api.vWithdrawalLegPayByHandStartCreate(wid, leg.id, "1.0", via ? {paidVia: via} : undefined), t('withdrawals.payByHand.failed'));
+        // zinc round 4: the way of paying (and for a card-money cash-out the owner's tick + reason) is decided HERE, before the hold
+        // and before anything is paid: Start refuses without it
+        const f = form(leg);
+        if (startErrors(leg, f, owner).length > 0) { busy[leg.id] = null; return; }
+        const fields = startFields(leg, f, owner);
+        const r = await callPieces(() => $api.vWithdrawalLegPayByHandStartCreate(wid, leg.id, "1.0", fields), t('withdrawals.payByHand.failed'));
         if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.started'));
         else refuse(r.problem);
         // read it again whatever happened: a refused part may have moved, a lost answer may have worked
@@ -229,6 +235,7 @@
                         {@const errs = touched[leg.id] ? formErrors(leg, f, owner) : []}
                         {@const ben = legBeneficiary(leg)}
                         {@const choices = choicesFor(leg, owner)}
+                        {@const startErrs = p.state.kind === 'ready' ? startErrors(leg, f, owner) : []}
                         <section class="flex flex-col gap-3 rounded-2xl border p-3.5 {p.state.kind === 'holding' ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20' : ''}" data-testid="pbh-part-{leg.id}" data-state={p.state.kind}>
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
@@ -263,9 +270,9 @@
                                 <p class="text-sm text-muted-foreground" data-testid="pbh-explain">
                                     {t(leg.status === 'Pending' ? 'withdrawals.payByHand.startHelpFresh' : 'withdrawals.payByHand.startHelpChecked')}
                                 </p>
-                                {#if leg.rail === 'Card' && owner}
-                                    <fieldset class="flex flex-col gap-2" data-testid="pbh-how-first">
-                                        <legend class="mb-1 text-sm font-medium">{t('withdrawals.payByHand.how')}</legend>
+                                {#if choices.length > 0}
+                                    <fieldset class="flex flex-col gap-2" disabled={busy[leg.id] != null} data-testid="pbh-how-first">
+                                        <legend class="mb-1 text-sm font-medium">{t('withdrawals.payByHand.howFirst')}</legend>
                                         {#each choices as c (c.via + c.cashOut)}
                                             <label class="flex min-h-[44px] items-center gap-2 text-sm">
                                                 <input type="radio" name="via-first-{leg.id}" value={c.via}
@@ -275,9 +282,32 @@
                                                 {viaLabel(c.via, c.cashOut)}
                                             </label>
                                         {/each}
+                                        {#if (leg.rail === 'Card' || needsOwner(leg)) && !owner}
+                                            <p class="text-xs text-muted-foreground" data-testid="pbh-owner-note">{t('withdrawals.payByHand.ownerOnlyNote')}</p>
+                                        {/if}
                                     </fieldset>
+                                    {#if cashOut}
+                                        <div class="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm" role="alert" data-testid="pbh-first-cashout-warning">
+                                            <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{t('withdrawals.payByHand.cashOutWarning', {amount: formatMoney(leg.net, $lang)})}</p>
+                                            <label class="flex min-h-[44px] items-start gap-2">
+                                                <input type="checkbox" class="mt-1 h-4 w-4" checked={f.acknowledge}
+                                                       on:change={(e) => set(leg, {acknowledge: e.currentTarget.checked})} data-testid="pbh-first-ack"/>
+                                                <span>{t('withdrawals.payByHand.cashOutAck')}</span>
+                                            </label>
+                                        </div>
+                                        <label class="flex flex-col gap-1 text-sm">
+                                            <span class="font-medium">{t('withdrawals.payByHand.noteRequired', {min: CASH_OUT_NOTE_MIN})}</span>
+                                            <textarea class={INPUT} rows="2" maxlength={NOTE_MAX} value={f.note}
+                                                      on:input={(e) => set(leg, {note: e.currentTarget.value})} data-testid="pbh-first-note"></textarea>
+                                        </label>
+                                    {/if}
                                 {/if}
-                                <Button class="min-h-[44px]" on:click={() => start(leg)} disabled={busy[leg.id] != null} data-testid="pbh-start-{leg.id}">
+                                {#if startErrs.length > 0}
+                                    <ul class="list-disc pl-5 text-sm text-destructive" data-testid="pbh-errors-start">
+                                        {#each startErrs as e}<li>{t(startErrorKey(e), {min: CASH_OUT_NOTE_MIN})}</li>{/each}
+                                    </ul>
+                                {/if}
+                                <Button class="min-h-[44px]" on:click={() => start(leg)} disabled={busy[leg.id] != null || startErrs.length > 0} data-testid="pbh-start-{leg.id}">
                                     {#if busy[leg.id] === 'start'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                     {t(busy[leg.id] === 'start' ? 'withdrawals.payByHand.starting' : 'withdrawals.payByHand.startButton')}
                                 </Button>
