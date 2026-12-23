@@ -116,4 +116,42 @@ describe('viewer zone after mount', () => {
     expect(s.clearTimeout).toHaveBeenCalledWith(7);
     expect(s.window.__viewerTzFailsafe).toBeUndefined();
   });
+  // audit calendar days must not re-run the failing default-zone detection (the Singapore fallback has to reach the audit query too)
+  it('converts explicit audit filters after detection throws (no cookie: Singapore day bounds)', async () => {
+    pageState.zone = null;
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Asia/Singapore');
+    const { buildQuery, EMPTY_FILTERS } = await import('../../routes/audit/audit');
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19', to: '2026-12-19' }, get(s.viewerTz))).toEqual({
+      limit: 50,
+      from: '2026-12-18T16:00:00.000Z',
+      to: '2026-12-19T16:00:00.000Z',
+    });
+  });
+  it('converts explicit audit filters after detection throws (valid cookie zone: its own day bounds)', async () => {
+    pageState.zone = 'America/Los_Angeles';
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('America/Los_Angeles');
+    const { buildQuery, EMPTY_FILTERS } = await import('../../routes/audit/audit');
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19', to: '2026-12-19' }, get(s.viewerTz))).toEqual({
+      limit: 50,
+      from: '2026-12-19T08:00:00.000Z',
+      to: '2026-12-20T08:00:00.000Z',
+    });
+  });
+  it('a DST gap and an overlap day, in an explicit zone, with detection throwing', async () => {
+    pageState.zone = null;
+    await setup('intl');
+    const { viewerDayStartIso, viewerDayEndExclusiveIso } = await import('../../routes/audit/audit');
+    // 23-hour day (clocks forward) and 25-hour day (clocks back) in Los Angeles
+    expect(viewerDayStartIso('2026-03-08', 'America/Los_Angeles')).toBe('2026-03-08T08:00:00.000Z');
+    expect(viewerDayEndExclusiveIso('2026-03-08', 'America/Los_Angeles')).toBe('2026-03-09T07:00:00.000Z');
+    expect(viewerDayStartIso('2026-11-01', 'America/Los_Angeles')).toBe('2026-11-01T07:00:00.000Z');
+    expect(viewerDayEndExclusiveIso('2026-11-01', 'America/Los_Angeles')).toBe('2026-11-02T08:00:00.000Z');
+    // Havana: midnight itself is skipped on 2026-03-08 (the LATER instant) and repeated on 2026-11-01 (the EARLIER one)
+    expect(viewerDayStartIso('2026-03-08', 'America/Havana')).toBe('2026-03-08T05:00:00.000Z');
+    expect(viewerDayStartIso('2026-11-01', 'America/Havana')).toBe('2026-11-01T04:00:00.000Z');
+  });
 });
