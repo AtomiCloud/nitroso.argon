@@ -80,6 +80,13 @@ export const ABUSE_PROBLEM_STATUS = {
   payee_name_required: 400,
   // pay by hand (zinc: LegHandPay): what stops a hand payment, in the words the admin needs
   paid_via_invalid: 400,
+  // zinc round 4: Start needs the way of paying up front, and fresh funding backing for a card-money cash-out
+  paid_via_required: 400,
+  card_funding_not_backed: 409,
+  card_funding_unverified: 409,
+  // zinc round 5 (1a): the money facts changed between the read and the locked decision; nothing was held (Start) or recorded (receipt)
+  hand_pay_evidence_changed: 409,
+  hand_hold_paid_via_differs: 409,
   hand_pay_note_too_long: 400,
   receipt_required: 400,
   leg_not_found: 404,
@@ -109,6 +116,10 @@ export const ABUSE_PROBLEM_STATUS = {
   transfer_failed_after_proof: 409,
   // the owner's resolve of a late settlement waits until every refund tied to the part is final
   refund_outcome_pending: 409,
+  // a retained refund was asked for but Airwallex lists none: only an owner can resolve past it (typed key + reason)
+  refund_outcome_unknown: 409,
+  override_key_mismatch: 409,
+  override_reason_required: 400,
   // a refund of the part changed state (settled after it was recorded failed) while the owner resolved: the incident stays open
   refund_outcome_changed: 409,
   // switching a card part to PayNow while a refund made by hand for it may still settle

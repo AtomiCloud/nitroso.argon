@@ -108,6 +108,7 @@ function validLeg(leg: unknown): leg is WithdrawalLegRes {
   if (leg.lateSettlementOpen != null && typeof leg.lateSettlementOpen !== 'boolean') return false;
   if (!nullableText(leg.manualClaimedBy) || !nullableText(leg.manualClaimNote) || !nullableText(leg.lateResolutionNote))
     return false;
+  if (!nullableText(leg.unknownRefundRequestKey)) return false;
   if (!nullableDate(leg.manualClaimedAt) || !nullableDate(leg.lateSettledAt) || !nullableDate(leg.lateResolvedAt))
     return false;
   if (!('refund' in leg) || !('payout' in leg)) return false;
