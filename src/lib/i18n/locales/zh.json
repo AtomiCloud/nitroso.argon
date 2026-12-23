@@ -2249,7 +2249,13 @@
         "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。",
         "pay_by_hand_disabled": "服务器暂时关闭了人工支付。未做任何更改。",
         "refund_already_accounted": "财务已把这笔退款当作损失处理（已从钱包扣除），不能用于支付某个部分。",
-        "card_money_unverified": "无法确认这笔钱的来源。请一分钟后重试。"
+        "card_money_unverified": "无法确认这笔钱的来源。请一分钟后重试。",
+        "owner_only": "只有店主可以这样做。",
+        "resolve_note_required": "请写明原因，至少 10 个字符。",
+        "not_paid_after_failure": "该部分并未被标记为失败后已付款。请刷新页面。",
+        "paid_not_confirmed": "Airwallex 目前显示这笔转账既不是已付款也不是失败。未做任何更改。",
+        "transfer_failed_after_proof": "Airwallex 在核对之后报告这笔转账失败。未做任何更改。请重新核对。",
+        "hand_refund_on_record": "这部分已有人工退款，可能仍会结算，因此不能改为 PayNow。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2772,7 +2778,24 @@
       "listHoldsStale": "{stale} 笔占用超过一天",
       "heldChip": "占用中",
       "heldChipStale": "占用>1天",
-      "switchNote": "为什么要把信用卡资金改为 PayNow？（至少 {min} 个字符）"
+      "switchNote": "为什么要把信用卡资金改为 PayNow？（至少 {min} 个字符）",
+      "resolvePaid": {
+        "parked": "Airwallex 在这部分（{amount}）失败后又把它付了，而它正被留着人工支付。请勿重复付款：由店主在此确认。",
+        "button": "处理：Airwallex 已付款",
+        "title": "处理失败后被 Airwallex 付款的部分",
+        "intro": "系统会向 Airwallex 核对这笔转账（{amount}）的结果。若已付款，该部分算作 Airwallex 已支付。若失败，客户尚未收到款项：该部分退回，改为人工支付。若你也人工付过款，请写明如何追回那笔钱。",
+        "note": "原因（至少 {min} 个字符）",
+        "submit": "确认处理",
+        "ownerOnly": "只有店主可以处理。请勿人工支付。",
+        "done": "已处理：该部分由 Airwallex 支付。",
+        "failed": "结果未知：请刷新页面，并先在 Airwallex 核对，再重试。",
+        "parkedFailedAgain": "Airwallex 报告这部分（{amount}）已付款，随后又失败，而它正被留着人工支付。请先由店主在此核对，任何人都不要先付款。",
+        "buttonCheck": "向 Airwallex 核对并处理",
+        "titleCheck": "核对再次失败的部分",
+        "doneFailed": "Airwallex 显示这笔转账失败。客户尚未收到款项：请人工支付这部分。"
+      },
+      "latePayNowHint": "管理员已人工支付这部分之后，Airwallex 又付了一次。客户被支付了两次。财务必须追回或入账，然后在此处解决。",
+      "latePayNowConfirm": "这部分已人工支付之后，Airwallex 又支付了 {amount}，客户被支付了两次。只有在财务处理后才能解决。此操作不会移动资金，并会解冻该钱包。"
     }
   },
   "status": {

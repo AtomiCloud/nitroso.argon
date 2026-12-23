@@ -101,6 +101,14 @@ export const ABUSE_PROBLEM_STATUS = {
   leg_unverified: 502,
   // zinc could not read the wallet's pieces to tell whether a PayNow part is card money: nothing changed, try again
   card_money_unverified: 409,
+  // resolving a held PayNow part Airwallex paid after it had failed (owner only)
+  owner_only: 403,
+  resolve_note_required: 400,
+  not_paid_after_failure: 409,
+  paid_not_confirmed: 409,
+  transfer_failed_after_proof: 409,
+  // switching a card part to PayNow while a refund made by hand for it may still settle
+  hand_refund_on_record: 409,
   leg_changed: 409,
   leg_not_payable: 409,
   hand_hold_held: 409,

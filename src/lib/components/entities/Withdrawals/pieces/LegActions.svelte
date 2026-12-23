@@ -234,7 +234,7 @@
 {#if locked || failedHere || leg.lateSettlementOpen === true || (leg.rail === 'Card' && leg.railChanged === true && leg.status !== 'ReturnedToWallet')}
     <div class="flex flex-col gap-2 pt-2 border-t" data-testid="leg-actions-{leg.id}">
         {#if leg.lateSettlementOpen === true}
-            <p class="text-sm text-destructive" data-testid="late-settlement-hint">{$_('withdrawals.pieces.leg.lateSettlementHint', {locale: $lang})}</p>
+            <p class="text-sm text-destructive" data-testid="late-settlement-hint">{$_(leg.rail === 'PayNow' ? 'withdrawals.payByHand.latePayNowHint' : 'withdrawals.pieces.leg.lateSettlementHint', {locale: $lang})}</p>
         {:else if failedHere}
             <p class="text-sm text-destructive">{$_(single ? 'withdrawals.sources.failedHintSingle' : 'withdrawals.pieces.leg.failedHint', {locale: $lang})}</p>
         {:else if leg.railChanged}
@@ -346,7 +346,7 @@
                             <Dialog.Title>{$_('withdrawals.pieces.leg.resolveLate', {locale: $lang})}</Dialog.Title>
                             <Dialog.Description>
                                 <div class="flex flex-col gap-4">
-                                    <p class="text-justify py-2">{$_('withdrawals.pieces.leg.resolveLateConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
+                                    <p class="text-justify py-2">{$_(leg.rail === 'PayNow' ? 'withdrawals.payByHand.latePayNowConfirm' : 'withdrawals.pieces.leg.resolveLateConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
                                     <Textarea placeholder={$_('withdrawals.pieces.leg.resolveLateNote', {locale: $lang})} maxlength={NOTE_MAX} bind:value={lateNote} data-testid="resolve-late-note"/>
                                     <Button on:click={doResolveLate} disabled={!lateGate.allowed || busy || !lateNoteOk} data-testid="resolve-late-submit">
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
