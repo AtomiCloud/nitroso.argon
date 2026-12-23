@@ -12,6 +12,7 @@ import { isPiecesFlow } from './approval';
 import { cardBrand, cardLast4 } from './pieces/badges';
 import { isCardRefund } from './withdrawal';
 import { legacyLines, maskPhone, piecesLines, type ListLine } from './list-card';
+import { isHeldStale } from './pieces/pay-by-hand';
 import { withdrawalFiltersFromUrl } from './withdrawal-export';
 import { pageFromParam } from './withdrawal-list';
 
@@ -111,6 +112,8 @@ export interface Chip {
   amount: number;
   /** a database estimate of the card an old-style Approve would hit (the exact cards are chosen at Approve) */
   estimate?: boolean;
+  /** pay by hand: an admin holds this part to pay it ('stale' after a day: the list flags it) */
+  held?: 'held' | 'stale';
 }
 
 /** "Visa ••4242" / "Visa via Google Pay" / "Visa" / "" */
@@ -133,7 +136,7 @@ const phoneEnding = (phone: string | null | undefined): string => {
 };
 
 /** The small chips of a row: one per part the money goes to (a refund-less card refund is a single "Card refund"). */
-export function rowChips(row: AdminWithdrawalListRowRes): Chip[] {
+export function rowChips(row: AdminWithdrawalListRowRes, now: Date = new Date()): Chip[] {
   const p = row.principal;
   if (isPiecesFlow(p)) {
     return row.legs
@@ -146,6 +149,9 @@ export function rowChips(row: AdminWithdrawalListRowRes): Chip[] {
             ? cardChipLabel(l.card?.brand, l.card?.last4, l.via) || 'Card'
             : ['PayNow', phoneEnding(l.payNow?.phone)].filter(Boolean).join(' '),
         amount: l.net,
+        ...(l.handHeld === true && l.status !== 'Completed'
+          ? { held: isHeldStale(l, now) ? ('stale' as const) : ('held' as const) }
+          : {}),
       }));
   }
   if (!isCardRefund(p.record)) {

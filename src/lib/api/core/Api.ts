@@ -2667,6 +2667,9 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     data: {
       /** @format binary */
       file?: File;
+      /** HAND-ADDED: a back-to-card withdrawal holds card money: owner only, with the tick and a reason of 10+ characters */
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
     },
     params: RequestParams = {},
   ) =>
@@ -2886,11 +2889,20 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
    * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/switch-to-paynow
    * @secure
    */
-  vWithdrawalLegSwitchToPaynowCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+  vWithdrawalLegSwitchToPaynowCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    /** HAND-ADDED: switching card money to PayNow is owner only and needs a reason of 10+ characters */
+    data: { note?: string } = {},
+    params: RequestParams = {},
+  ) =>
     this.request<WithdrawalRes, any>({
       path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/switch-to-paynow`,
       method: 'POST',
+      body: data,
       secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });
@@ -2910,6 +2922,10 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     data: {
       /** @format binary */
       file?: File;
+      /** a CARD part is card money paid out as cash: owner only, paidVia paynow | bank + acknowledgeCardCashOut + note (10+ chars) */
+      paidVia?: string;
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
     },
     params: RequestParams = {},
   ) =>
@@ -2919,6 +2935,82 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       body: data,
       secure: true,
       type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pay by hand) — admin: pay ONE part outside Airwallex and upload its receipt. paidVia is paynow | bank
+   * (a PayNow part) or card_manual_refund (a card part refunded to the same card by hand: send refundId). Paying a card
+   * part out as PayNow / bank cash is owner only and needs acknowledgeCardCashOut + a note of 10+ characters.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand
+   * @secure
+   */
+  vWithdrawalLegPayByHandCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    data: {
+      /** @format binary */
+      file?: File;
+      paidVia: string;
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
+      refundId?: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.FormData,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pay by hand, step 1) — admin: HOLD one part before paying it outside Airwallex. zinc reads Airwallex
+   * once for a stuck or failed part. While held, Approve, a customer cancel, a reject and every other admin leave it alone.
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandStartCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand/start
+   * @secure
+   */
+  vWithdrawalLegPayByHandStartCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    query?: {
+      /** how the admin means to pay (lets zinc refuse a cash-out on a frozen wallet BEFORE anything is paid) */
+      paidVia?: string;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/start`,
+      query,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (pay by hand) — admin: give a held part back (the holder, or an owner).
+   *
+   * @tags Withdrawal
+   * @name VWithdrawalLegPayByHandReleaseCreate
+   * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/pay-by-hand/release
+   * @secure
+   */
+  vWithdrawalLegPayByHandReleaseCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+    this.request<WithdrawalRes, any>({
+      path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/release`,
+      method: 'POST',
+      secure: true,
       format: 'json',
       ...params,
     });

@@ -290,3 +290,15 @@ describe('Refresh status (reconcile) gate (zinc #110)', () => {
     expect(canRefreshPayout(w('Completed', 'PayNow'))).toBe(false);
   });
 });
+
+describe('card_money_unverified (zinc: the pieces could not be read to judge card money)', () => {
+  it('is a known problem code with a plain-words message and a definitive 409 (nothing changed)', () => {
+    expect(ABUSE_PROBLEM_CODES as string[]).toContain('card_money_unverified');
+    expect(ABUSE_PROBLEM_STATUS.card_money_unverified).toBe(409);
+    const problem = { type: T('card_money_unverified'), status: 409, detail: 'x' };
+    expect(isDefinitiveRejection(problem)).toBe(true);
+    expect(describeProblem(problem, tEn, 'fallback')).toBe(
+      'Could not confirm where this money came from. Try again in a minute.',
+    );
+  });
+});

@@ -222,7 +222,7 @@ describe('pieces: a failed single-source card leg is claimed before it is paid b
     const claimed = failedSingle({ claimed: true });
     m.claim = fn(() => ok(claimed));
     m.detail = fn(() => ok(claimed));
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     q('claim-trigger')!.click();
     await settle();
     const submit = q('claim-submit') as HTMLButtonElement;
@@ -244,7 +244,7 @@ describe('pieces: a failed single-source card leg is claimed before it is paid b
     const w = failedSingle();
     m.claim = fn(() => fail(409, prob('manual_claim_held', 409)));
     m.detail = fn(() => ok(w));
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     q('claim-trigger')!.click();
     await settle();
     const note = q('claim-note') as HTMLTextAreaElement;
@@ -261,7 +261,7 @@ describe('pieces: a failed single-source card leg is claimed before it is paid b
 
   it('once claimed, Mark paid is enabled and Release is offered', () => {
     const w = failedSingle({ claimed: true });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     expect((q('markpaid-trigger') as HTMLButtonElement).disabled).toBe(false);
     expect(q('release-claim')).not.toBeNull();
     expect(q('claim-trigger')).toBeNull();

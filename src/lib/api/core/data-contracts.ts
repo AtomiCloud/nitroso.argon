@@ -1608,6 +1608,8 @@ export interface WithdrawalSettingsRes {
   sweepEnabled: boolean;
   /** SGD, zinc #115: the smallest withdrawal the server accepts; absent on older zinc (argon falls back to 1.00) */
   minWithdrawalAmount?: number | null;
+  /** zinc App:PayByHand:Enabled: may an admin pay a part by hand now? Absent on an older zinc (treated as off). */
+  payByHandEnabled?: boolean | null;
 }
 
 /**
@@ -1931,6 +1933,18 @@ export interface WithdrawalLegRes {
   topUpAt?: string | null;
   /** zinc #125, card legs: short reference of the ONE payment this leg refunds */
   paymentRef?: string | null;
+  /** pay by hand: how an admin paid this leg outside Airwallex ("paynow" | "bank" | "card_manual_refund"); null otherwise */
+  handPaidVia?: string | null;
+  /** pay by hand, admin callers only: the id of the admin who paid it (completedAt says when) */
+  handPaidBy?: string | null;
+  /** pay by hand step 1: an admin holds this part (Approve skips it, a cancel / reject is refused) */
+  handHeld?: boolean;
+  /** admin callers only: the id of the admin who holds it */
+  handHeldBy?: string | null;
+  /** @format date-time */
+  handHeldAt?: string | null;
+  /** @format date-time — a Processing part may only be paid by hand from this time on (a day after it was sent) */
+  handPayableFrom?: string | null;
 }
 
 /** zinc #106: the reason an admin gives when claiming a failed card leg / resolving a late settlement. */
