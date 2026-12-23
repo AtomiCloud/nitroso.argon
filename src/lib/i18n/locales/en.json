@@ -2781,7 +2781,7 @@
         "parked": "Airwallex paid this part ({amount}) after it had failed, while it was held to pay by hand. Do not pay it twice: an owner confirms it here.",
         "button": "Resolve: Airwallex paid it",
         "title": "Resolve a part Airwallex paid after failing",
-        "intro": "zinc checks with Airwallex that this transfer ({amount}) is really PAID, then counts the part as paid by Airwallex. If you also paid it by hand, say how you recovered that money.",
+        "intro": "The system checks with Airwallex that this transfer ({amount}) is really PAID, then counts the part as paid by Airwallex. If you also paid it by hand, say how you recovered that money.",
         "note": "Reason (at least {min} characters)",
         "submit": "Resolve",
         "ownerOnly": "Only an owner can resolve this. Do not pay it by hand.",

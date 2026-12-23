@@ -2781,7 +2781,7 @@
         "parked": "Airwallex 在这部分（{amount}）失败后又把它付了，而它正被留着人工支付。请勿重复付款：由店主在此确认。",
         "button": "处理：Airwallex 已付款",
         "title": "处理失败后被 Airwallex 付款的部分",
-        "intro": "zinc 会向 Airwallex 核对这笔转账（{amount}）确实已付款，然后把该部分算作 Airwallex 已支付。若你也人工付过款，请写明如何追回那笔钱。",
+        "intro": "系统会向 Airwallex 核对这笔转账（{amount}）确实已付款，然后把该部分算作 Airwallex 已支付。若你也人工付过款，请写明如何追回那笔钱。",
         "note": "原因（至少 {min} 个字符）",
         "submit": "确认处理",
         "ownerOnly": "只有店主可以处理。请勿人工支付。",

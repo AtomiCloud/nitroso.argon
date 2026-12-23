@@ -2781,7 +2781,7 @@
         "parked": "Airwallex telah membayar bahagian ini ({amount}) selepas ia gagal, semasa ia ditahan untuk dibayar secara manual. Jangan bayar dua kali: pemilik mengesahkannya di sini.",
         "button": "Selesaikan: Airwallex sudah bayar",
         "title": "Selesaikan bahagian yang dibayar Airwallex selepas gagal",
-        "intro": "zinc menyemak dengan Airwallex bahawa pemindahan ini ({amount}) benar-benar DIBAYAR, kemudian mengira bahagian itu dibayar oleh Airwallex. Jika anda juga membayarnya secara manual, nyatakan bagaimana wang itu diperoleh semula.",
+        "intro": "Sistem menyemak dengan Airwallex bahawa pemindahan ini ({amount}) benar-benar DIBAYAR, kemudian mengira bahagian itu dibayar oleh Airwallex. Jika anda juga membayarnya secara manual, nyatakan bagaimana wang itu diperoleh semula.",
         "note": "Sebab (sekurang-kurangnya {min} aksara)",
         "submit": "Selesaikan",
         "ownerOnly": "Hanya pemilik boleh menyelesaikan ini. Jangan bayar secara manual.",
