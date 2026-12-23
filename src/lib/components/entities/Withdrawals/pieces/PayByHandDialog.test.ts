@@ -52,6 +52,10 @@ vi.mock('../../../../../store', async () => {
   };
 });
 
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
+import { RECEIPT_EVIDENCE_CODES } from './pay-by-hand';
 const { default: PayByHandDialog } = await import('./PayByHandDialog.svelte');
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
@@ -90,7 +94,12 @@ const problem = (status: number, code: string) => ({
   status,
   error: { type: `https://x/problems/${code}`, title: 'x' },
 });
+// the way of paying is chosen on purpose now (no default): a test that only wants to send a receipt picks the plain one
+const chooseVia = (root: Element, via: string) =>
+  root.querySelector<HTMLInputElement>(`[data-testid="pbh-via-${via}"]`)?.click();
 const upload = (root: Element, name = 'r.png') => {
+  if (!root.querySelector<HTMLInputElement>('input[type="radio"]:checked'))
+    chooseVia(root, root.querySelector('[data-testid="pbh-via-paynow"]') ? 'paynow' : 'card_manual_refund');
   const input = root.querySelector<HTMLInputElement>('[data-testid="pbh-file"]')!;
   Object.defineProperty(input, 'files', { value: [new File(['x'], name, { type: 'image/png' })], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -173,11 +182,13 @@ describe('step 1: start paying by hand', () => {
     await flush();
     await open();
 
+    (part(w, 'PayNow').querySelector('[data-testid="pbh-first-via-paynow"]') as HTMLInputElement).click();
+    await flush();
     (part(w, 'PayNow').querySelector('[data-testid^="pbh-start-"]') as HTMLElement).click();
     await flush();
     await flush();
 
-    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0', undefined);
+    expect(m.start).toHaveBeenCalledWith(WID.mixed, payNowId(w), '1.0', { paidVia: 'paynow' });
     expect(updated).toHaveBeenCalled();
     const held = part(w, 'PayNow');
     expect(held.querySelector('[data-testid="pbh-holding"]')!.textContent).toMatch(/You are now holding this part/);
@@ -192,6 +203,8 @@ describe('step 1: start paying by hand', () => {
     await flush();
     await open();
 
+    (part(w, 'PayNow').querySelector('[data-testid="pbh-first-via-paynow"]') as HTMLInputElement).click();
+    await flush();
     (part(w, 'PayNow').querySelector('[data-testid^="pbh-start-"]') as HTMLElement).click();
     await flush();
     await flush();
@@ -248,6 +261,10 @@ describe('step 2: pay it, then upload the receipt', () => {
     expect(card.textContent).toContain('Refund it to the same card');
     expect(card.querySelector('[data-testid="pbh-via-cashout-paynow"]')).toBeNull();
     expect(card.querySelector('[data-testid="pbh-owner-note"]')).not.toBeNull();
+    // nothing is pre-selected: the refund id box shows once the card refund is chosen
+    expect(card.querySelector('[data-testid="pbh-refund-id"]')).toBeNull();
+    chooseVia(card, 'card_manual_refund');
+    await flush();
     expect(card.querySelector('[data-testid="pbh-refund-id"]')).not.toBeNull();
     while (mounted.length) mounted.pop()!.$destroy();
     document.body.innerHTML = '';
@@ -275,6 +292,8 @@ describe('step 2: pay it, then upload the receipt', () => {
     await open();
     const cardPart = part(w, 'Card');
     const id = cardPart.getAttribute('data-testid')!.replace('pbh-part-', '');
+    chooseVia(cardPart, 'card_manual_refund');
+    await flush();
     upload(cardPart);
     const refund = cardPart.querySelector<HTMLInputElement>('[data-testid="pbh-refund-id"]')!;
     refund.value = ' rfd_123 ';
@@ -363,6 +382,13 @@ describe('step 2: pay it, then upload the receipt', () => {
 
     q(`pbh-submit-${payNowId(w)}`)!.click();
     await flush();
+    expect(m.pay).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toMatch(/how you paid/i);
+
+    chooseVia(el, 'paynow');
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
 
     expect(m.pay).not.toHaveBeenCalled();
     expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toMatch(/receipt/i);
@@ -426,6 +452,126 @@ describe('step 2: pay it, then upload the receipt', () => {
     expect(notice).toMatch(/Do not pay again/i);
     expect(notice).not.toMatch(/nothing was paid twice/i);
   });
+  describe('a receipt refused for a money-evidence reason (zinc round 5: the hold is kept, the admin may already have paid)', () => {
+    for (const code of RECEIPT_EVIDENCE_CODES) {
+      it(`${code}: shows the code's words AND "Do not pay again" on its own line, and keeps the dialog, the file and the held state`, async () => {
+        const w = heldBy('admin-1');
+        m.pay = vi.fn().mockRejectedValue(problem(409, code));
+        m.detail = vi.fn().mockResolvedValue({ ok: true, data: heldBy('admin-1') }); // zinc kept the hold
+        mount({ withdrawal: w, currentUserId: 'admin-1' });
+        await flush();
+        await open();
+        upload(part(w, 'PayNow'));
+        await flush();
+
+        q(`pbh-submit-${payNowId(w)}`)!.click();
+        await flush();
+        await flush();
+
+        const notice = q('pbh-notice')!.textContent ?? '';
+        const [first, second, ...rest] = notice.split('\n');
+        expect(first.length).toBeGreaterThan(10);
+        expect(first).not.toContain('Do not pay again');
+        expect(second).toBe(
+          'Do not pay again. Keep the receipt. You still hold this part. Finance must resolve this first; then record the receipt here.',
+        );
+        expect(rest).toEqual([]);
+        // still in the dialog, with the file chosen and the submit available again
+        expect(q(`pbh-submit-${payNowId(w)}`)).not.toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-file"]')).not.toBeNull();
+        expect(m.release).not.toHaveBeenCalled();
+      });
+    }
+    it('a refusal that is not about the money evidence (a validation 400) never says "Do not pay again. Keep the receipt"', async () => {
+      const w = heldBy('admin-1');
+      m.pay = vi.fn().mockRejectedValue(problem(400, 'paid_via_invalid'));
+      mount({ withdrawal: w, currentUserId: 'admin-1' });
+      await flush();
+      await open();
+      upload(part(w, 'PayNow'));
+      await flush();
+
+      q(`pbh-submit-${payNowId(w)}`)!.click();
+      await flush();
+      await flush();
+
+      const notice = q('pbh-notice')!.textContent ?? '';
+      expect(notice.length).toBeGreaterThan(10);
+      expect(notice).not.toContain('Keep the receipt');
+      expect(notice).not.toContain('You still hold this part');
+    });
+    describe('zinc round 6 (B4): a held part with a finance incident never says "Pay it now"', () => {
+      const incident = (kind: 'post' | 'late' | 'sibling') => {
+        const w = heldBy('admin-1');
+        const leg = w.legs!.find(l => l.rail === 'PayNow')!;
+        leg.status = 'Failed';
+        leg.handHoldPaidVia = 'paynow';
+        if (kind === 'post') leg.postSettlementFailure = true;
+        if (kind === 'late') leg.lateSettlementOpen = true;
+        if (kind === 'sibling') w.legs!.find(l => l.rail === 'Card')!.lateSettlementOpen = true;
+        return w;
+      };
+      for (const kind of ['post', 'late', 'sibling'] as const) {
+        it(`${kind}: on a fresh open the hold stays, the finance warning shows, no pay instructions, the receipt step stays`, async () => {
+          const w = incident(kind);
+          mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+          await flush();
+          await open();
+          const text = part(w, 'PayNow').textContent ?? '';
+          expect(text).not.toContain('Pay it now');
+          expect(q('pbh-holding')).not.toBeNull();
+          expect(q('pbh-holding-incident')!.textContent).toContain('Do not pay it');
+          // no literal pay-to / card-refund instruction either: the warning replaces every pay instruction
+          expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).toBeNull();
+          expect(part(w, 'PayNow').querySelector('[data-testid="pbh-file"]')).not.toBeNull();
+          expect(q(`pbh-release-${payNowId(w)}`) ?? q(`pbh-submit-${payNowId(w)}`)).not.toBeNull();
+        });
+      }
+      it('after a reload that brings the incident in, the instructions are replaced by the warning', async () => {
+        const w = heldBy('admin-1');
+        const after = incident('late');
+        m.detail = vi.fn().mockResolvedValue({ ok: true, data: after });
+        m.pay = vi.fn().mockRejectedValue(problem(409, 'withdrawals_frozen'));
+        mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+        await flush();
+        await open();
+        expect(part(w, 'PayNow').textContent).toContain('Pay it now');
+        upload(part(w, 'PayNow'));
+        await flush();
+        q(`pbh-submit-${payNowId(w)}`)!.click();
+        await flush();
+        await flush();
+        const text = part(w, 'PayNow').textContent ?? '';
+        expect(text).not.toContain('Pay it now');
+        expect(q('pbh-holding-incident')).not.toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).toBeNull();
+      });
+      it('a held part with no incident still says what to do', async () => {
+        const w = heldBy('admin-1');
+        mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+        await flush();
+        await open();
+        expect(part(w, 'PayNow').textContent).toContain('Pay it now');
+        expect(q('pbh-holding-incident')).toBeNull();
+        expect(part(w, 'PayNow').querySelector('[data-testid="pbh-where"]')).not.toBeNull();
+      });
+    });
+    it('the new words exist, as text, in every language (a string is checked first: toMatch passes on undefined here)', () => {
+      const path = (o: unknown, p: string): unknown =>
+        p.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown> | undefined)?.[k], o);
+      for (const cat of [en, ms, zh]) {
+        for (const key of [
+          'withdrawals.pieces.problem.hand_pay_evidence_changed',
+          'withdrawals.payByHand.submitEvidenceRefused',
+          'withdrawals.payByHand.holdingIncident',
+        ]) {
+          const v = path(cat, key);
+          expect(typeof v === 'string').toBe(true);
+          expect((v as string).trim().length).toBeGreaterThan(10);
+        }
+      }
+    });
+  });
 });
 
 describe('round 3', () => {
@@ -436,27 +582,70 @@ describe('round 3', () => {
     expect(b.disabled).toBe(true);
     expect(q('pay-by-hand-why')!.textContent).toMatch(/switched off on the server/);
   });
-  it('an owner picks the way BEFORE Start on a card part and Start sends it (a frozen wallet refuses a cash-out before anything is paid)', async () => {
+  it('Start stays greyed until the way of paying is chosen, on a PayNow part too', async () => {
+    const w = pending();
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    const start = el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!;
+    expect(start.disabled).toBe(true);
+    expect(el.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toContain('Pick how you paid it.');
+    start.click();
+    await flush();
+    expect(m.start).not.toHaveBeenCalled();
+    (el.querySelector('[data-testid="pbh-first-via-bank"]') as HTMLInputElement).click();
+    await flush();
+    expect(el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.disabled).toBe(false);
+    expect(el.querySelector('[data-testid="pbh-errors-start"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.click();
+    await flush();
+    expect(m.start.mock.calls.find(c => c[1] === payNowId(w))![3]).toEqual({ paidVia: 'bank' });
+  });
+  it('an owner cash-out of a card part needs the tick and a reason (10+) BEFORE Start, and Start sends them', async () => {
     const w = pending();
     mount({ withdrawal: w, currentUserId: 'owner-1', viewerIsOwner: true, switchedOn: true });
     await flush();
     await open();
     const card = part(w, 'Card');
+    const start = () => card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!;
     (card.querySelector('[data-testid="pbh-first-via-cashout-paynow"]') as HTMLInputElement).click();
     await flush();
-    (card.querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    // the red warning, the tick and the reason are on screen BEFORE Start, which stays greyed
+    expect(card.querySelector('[data-testid="pbh-first-cashout-warning"]')).not.toBeNull();
+    expect(start().disabled).toBe(true);
+    expect(card.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toMatch(/Tick the box/);
+    const note = card.querySelector<HTMLTextAreaElement>('[data-testid="pbh-first-note"]')!;
+    note.value = 'too short';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    (card.querySelector('[data-testid="pbh-first-ack"]') as HTMLInputElement).click();
+    await flush();
+    expect(start().disabled).toBe(true);
+    expect(card.querySelector('[data-testid="pbh-errors-start"]')!.textContent).toMatch(/at least 10 characters/);
+    note.value = '  the card cannot be refunded  ';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    expect(start().disabled).toBe(false);
+    start().click();
     await flush();
     const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
     expect(call[2]).toBe('1.0');
-    expect(call[3]).toEqual({ paidVia: 'paynow' });
+    expect(call[3]).toEqual({ paidVia: 'paynow', acknowledgeCardCashOut: true, note: 'the card cannot be refunded' });
   });
-  it('a plain admin starts a card part with the card refund (no way to pick cash)', async () => {
+  it('a plain admin cannot pick a cash-out of card money: only the card refund, with the owner-only note', async () => {
     const w = pending();
     mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
     await flush();
     await open();
-    expect(part(w, 'Card').querySelector('[data-testid="pbh-how-first"]')).toBeNull();
-    (part(w, 'Card').querySelector('[data-testid^="pbh-start-"]') as HTMLButtonElement).click();
+    const card = part(w, 'Card');
+    expect(card.querySelector('[data-testid="pbh-first-via-cashout-paynow"]')).toBeNull();
+    expect(card.querySelector('[data-testid="pbh-first-via-cashout-bank"]')).toBeNull();
+    expect(card.querySelector('[data-testid="pbh-owner-note"]')!.textContent).toMatch(/owners only/);
+    expect(card.querySelector('[data-testid="pbh-first-cashout-warning"]')).toBeNull();
+    expect(card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.disabled).toBe(true);
+    (card.querySelector('[data-testid="pbh-first-via-card_manual_refund"]') as HTMLInputElement).click();
+    await flush();
+    card.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.click();
     await flush();
     const call = m.start.mock.calls.find(c => c[1] === w.legs!.find(l => l.rail === 'Card')!.id)!;
     expect(call[3]).toEqual({ paidVia: 'card_manual_refund' });
@@ -468,5 +657,144 @@ describe('round 3', () => {
     await flush();
     await open();
     expect(part(w, 'PayNow').querySelector('[data-testid="pbh-held-stale"]')!.textContent).toMatch(/more than a day/);
+  });
+});
+
+describe('round 5: a held part keeps the way declared at Start', () => {
+  const holdWith = (rail: 'Card' | 'PayNow', via: string | null, by = 'admin-1'): WithdrawalRes => {
+    const w = pending();
+    const l = w.legs!.find(x => x.rail === rail)!;
+    l.handHeld = true;
+    l.handHeldBy = by;
+    l.handHeldAt = '2026-12-22T03:00:00Z';
+    l.handHoldPaidVia = via;
+    return w;
+  };
+  const ids = (el: Element) =>
+    [...el.querySelectorAll('input[type="radio"]')].map(i => (i as HTMLElement).dataset.testid);
+  const checkedVia = (el: Element) => el.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value ?? null;
+
+  it('reload of an existing PayNow hold: the declared way is restored and shown, the card class is not offered', async () => {
+    const w = holdWith('PayNow', 'bank');
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    expect(checkedVia(el)).toBe('bank');
+    expect(el.querySelector('[data-testid="pbh-held-via"]')!.textContent).toMatch(/Bank transfer|bank/i);
+    expect(ids(el)).toEqual(['pbh-via-paynow', 'pbh-via-bank']);
+    expect(ids(el)).not.toContain('pbh-via-card_manual_refund');
+  });
+  it('a hold declared as PayNow still lets the admin switch to bank (same class), and sends it', async () => {
+    const w = holdWith('PayNow', 'paynow');
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    expect(checkedVia(el)).toBe('paynow');
+    chooseVia(el, 'bank');
+    await flush();
+    upload(el);
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    expect(m.pay.mock.calls[0][3]).toMatchObject({ paidVia: 'bank' });
+  });
+  it('a card refund hold offers ONLY the card refund (no PayNow / bank cash-out), even for an owner', async () => {
+    const w = holdWith('Card', 'card_manual_refund');
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'Card');
+    expect(checkedVia(el)).toBe('card_manual_refund');
+    expect(ids(el)).toEqual(['pbh-via-card_manual_refund']);
+    expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).toBeNull();
+    expect(el.querySelector('[data-testid="pbh-held-via"]')).not.toBeNull();
+  });
+  it('a card-money cash-out hold offers only PayNow / bank cash-outs, never the card refund', async () => {
+    const w = holdWith('Card', 'paynow');
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'Card');
+    expect(checkedVia(el)).toBe('paynow');
+    expect(ids(el)).toEqual(['pbh-via-cashout-paynow', 'pbh-via-cashout-bank']);
+    expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).not.toBeNull();
+  });
+  it('release + restart: after the release every choice is back, nothing is preselected, and a new choice can be started', async () => {
+    const w = holdWith('Card', 'card_manual_refund');
+    const free = pending();
+    m.detail = vi.fn().mockResolvedValue({ ok: true, data: free });
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    expect(ids(part(w, 'Card'))).toEqual(['pbh-via-card_manual_refund']);
+    q(`pbh-release-${w.legs!.find(l => l.rail === 'Card')!.id}`)!.click();
+    await flush();
+    await flush();
+    expect(m.release).toHaveBeenCalledTimes(1);
+    const el = part(free, 'Card');
+    expect(el.dataset.state).toBe('ready');
+    expect(el.querySelector('[data-testid="pbh-held-via"]')).toBeNull();
+    // the start form offers the whole set again, none chosen
+    const first = [...el.querySelectorAll('input[type="radio"]')].map(i => (i as HTMLElement).dataset.testid);
+    expect(first).toEqual([
+      'pbh-first-via-card_manual_refund',
+      'pbh-first-via-cashout-paynow',
+      'pbh-first-via-cashout-bank',
+    ]);
+    expect(checkedVia(el)).toBeNull();
+    // and a NEW choice (the cash-out this time) starts
+    (el.querySelector('[data-testid="pbh-first-via-cashout-bank"]') as HTMLInputElement).click();
+    await flush();
+    (el.querySelector('[data-testid="pbh-first-ack"]') as HTMLInputElement).click();
+    const note = el.querySelector<HTMLTextAreaElement>('[data-testid="pbh-first-note"]')!;
+    note.value = 'the card cannot be refunded';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await flush();
+    el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!.click();
+    await flush();
+    expect(m.start.mock.calls[0][3]).toMatchObject({ paidVia: 'bank', acknowledgeCardCashOut: true });
+  });
+  it('a hold started elsewhere with another class replaces a pick of the wrong class', async () => {
+    const w = heldBy('admin-1'); // legacy first: nothing declared, a pick is allowed
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    chooseVia(el, 'bank');
+    await flush();
+    expect(checkedVia(el)).toBe('bank');
+  });
+  it('a LEGACY hold (declared way null): every choice, none preselected, no "declared" line; zinc decides', async () => {
+    const w = holdWith('Card', null);
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'Card');
+    expect(ids(el)).toEqual(['pbh-via-card_manual_refund', 'pbh-via-cashout-paynow', 'pbh-via-cashout-bank']);
+    expect(checkedVia(el)).toBeNull();
+    expect(el.querySelector('[data-testid="pbh-held-via"]')).toBeNull();
+  });
+  it('a hold without the field at all (older zinc) behaves like a legacy hold', async () => {
+    const w = heldBy('admin-1');
+    expect('handHoldPaidVia' in w.legs!.find(l => l.rail === 'PayNow')!).toBe(false);
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    expect(ids(part(w, 'PayNow'))).toEqual(['pbh-via-paynow', 'pbh-via-bank']);
+  });
+  it('the new text exists in en, ms and zh (a string first: toMatch passes on undefined)', async () => {
+    const en = (await import('$lib/i18n/locales/en.json')).default as any;
+    const ms = (await import('$lib/i18n/locales/ms.json')).default as any;
+    const zh = (await import('$lib/i18n/locales/zh.json')).default as any;
+    for (const cat of [en, ms, zh]) {
+      const s = cat.withdrawals.payByHand.heldVia;
+      expect(typeof s).toBe('string');
+      expect(s.length).toBeGreaterThan(10);
+      expect(s).toContain('{via}');
+    }
+    expect(zh.withdrawals.payByHand.heldVia).toMatch(/[\u4e00-\u9fff]/);
+    expect(ms.withdrawals.payByHand.heldVia).not.toBe(en.withdrawals.payByHand.heldVia);
   });
 });

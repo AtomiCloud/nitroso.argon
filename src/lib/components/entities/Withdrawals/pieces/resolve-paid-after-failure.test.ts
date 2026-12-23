@@ -11,6 +11,10 @@ import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contrac
 import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
 import { RESOLVE_NOTE_MIN, isPaidAfterFailure, isParkedHeldPayNow, resolveNoteOk } from './pay-by-hand';
 import { manualLegActionGate } from './legs';
+import { ABUSE_PROBLEM_STATUS, PIECES_PROBLEM_CODES } from './problem';
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const m = vi.hoisted(() => ({
@@ -239,6 +243,42 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
     expect(said).toContain('has not been paid');
     expect(said).not.toContain('is paid by Airwallex');
   });
+  // romel's final review: a success body that cannot be read, or that has no such part, is NOT a confirmed failure
+  for (const [name, body] of [
+    ['an unreadable success body', (): object => ({ not: 'a withdrawal' })],
+    [
+      'a success body without the part',
+      (w: WithdrawalRes, leg: WithdrawalLegRes) => ({
+        ...structuredClone(w),
+        legs: structuredClone(w).legs!.filter(l => l.id !== leg.id),
+      }),
+    ],
+    ['an empty success body', (): null => null],
+  ] as const) {
+    it(`${name} says the outcome is unknown, never "has not been paid" or "paid by Airwallex"`, async () => {
+      const { w, leg } = await open(true, 'PAID');
+      m.resolve = vi.fn(() =>
+        Promise.resolve({ data: (body as (w: WithdrawalRes, l: WithdrawalLegRes) => unknown)(w, leg), status: 200 }),
+      );
+      m.detail = vi.fn(() => Promise.resolve({ ok: true, data: w }));
+      vi.mocked(toast.info).mockClear();
+      mount({ withdrawal: w, leg, viewerIsOwner: true });
+      await settle();
+      q('resolve-paid-trigger')!.click();
+      await settle();
+      type('resolve-paid-note', 'Airwallex paid it, confirmed in the dashboard');
+      await settle();
+      (q('resolve-paid-submit') as HTMLButtonElement).click();
+      await settle();
+      const said = vi
+        .mocked(toast.info)
+        .mock.calls.map(c => String(c[0]))
+        .join(' | ');
+      expect(said).toContain('Outcome unknown');
+      expect(said).not.toContain('has not been paid');
+      expect(said).not.toContain('paid by Airwallex');
+    });
+  }
   it('a resolve that completes the part says it is paid by Airwallex', async () => {
     const { w, leg } = await open(true, 'PAID');
     const done = structuredClone(w);
@@ -264,5 +304,27 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
         .mock.calls.map(c => String(c[0]))
         .join(' | '),
     ).toContain('paid by Airwallex');
+  });
+});
+
+describe('refund_outcome_pending, refund_outcome_changed and late_settlement_open are plain words in every language', () => {
+  it('maps both codes (zinc answers 409) to a message in en, ms and zh', () => {
+    // problem + the three catalogs are imported at the top: loading them inside the test could pass its
+    // 5 s limit when the whole suite runs at once
+    expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_pending).toBe(409);
+    expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_changed).toBe(409);
+    expect([...Object.keys(ABUSE_PROBLEM_STATUS), ...(PIECES_PROBLEM_CODES as string[])]).toContain(
+      'late_settlement_open',
+    );
+    for (const [lang, catalog] of Object.entries({ en, ms, zh })) {
+      const problems = (catalog as unknown as { withdrawals: { pieces: { problem: Record<string, unknown> } } })
+        .withdrawals.pieces.problem;
+      for (const code of ['refund_outcome_pending', 'refund_outcome_changed', 'late_settlement_open']) {
+        // a string check first: toMatch(/\S{8,}/) alone passes for a MISSING key (it tests the text "undefined")
+        const text = problems[code];
+        expect(typeof text, `${lang} ${code}`).toBe('string');
+        expect(text as string, `${lang} ${code}`).toMatch(/\S{8,}/);
+      }
+    }
   });
 });

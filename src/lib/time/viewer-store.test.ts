@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
+// the zone the server read from the `tz` cookie; null = no (usable) cookie
+const pageState = vi.hoisted(() => ({ zone: 'Asia/Singapore' as string | null }));
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$app/stores', async () => {
   const { readable } = await import('svelte/store');
-  return { page: readable({ data: { viewerTimeZone: 'Asia/Singapore' } }) };
+  // read the zone when subscribed (the mock factory runs once, each test sets pageState.zone)
+  return {
+    page: readable<{ data: { viewerTimeZone: string | null } }>(undefined, set => {
+      set({ data: { viewerTimeZone: pageState.zone } });
+    }),
+  };
 });
 beforeEach(() => {
+  pageState.zone = 'Asia/Singapore';
   vi.resetModules();
 });
 afterEach(() => {
@@ -83,6 +91,22 @@ describe('viewer zone after mount', () => {
     expect(s.classes.has('viewer-tz-fallback')).toBe(false);
     expect(s.clearTimeout).toHaveBeenCalledWith(7);
   });
+  it('falls back to Singapore time when detection fails and there is no cookie (pages waiting for a zone never spin)', async () => {
+    pageState.zone = null;
+    const s = await setup('intl');
+    // before detection finishes the zone is unknown: pages wait (no premature Singapore render)
+    expect(get(s.viewerTz)).toBeNull();
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Asia/Singapore');
+    expect(s.classes.has('viewer-tz-pending')).toBe(false);
+    expect(s.classes.has('viewer-tz-fallback')).toBe(true);
+  });
+  it('a valid cookie zone still wins over the Singapore fallback when detection fails', async () => {
+    pageState.zone = 'Europe/London';
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Europe/London');
+  });
   it('reveals server text and clears the timer if detection fails during mount', async () => {
     const s = await setup('intl');
     await s.detectViewerTimeZone();
@@ -91,5 +115,43 @@ describe('viewer zone after mount', () => {
     expect(s.classes.has('viewer-tz-fallback')).toBe(true);
     expect(s.clearTimeout).toHaveBeenCalledWith(7);
     expect(s.window.__viewerTzFailsafe).toBeUndefined();
+  });
+  // audit calendar days must not re-run the failing default-zone detection (the Singapore fallback has to reach the audit query too)
+  it('converts explicit audit filters after detection throws (no cookie: Singapore day bounds)', async () => {
+    pageState.zone = null;
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Asia/Singapore');
+    const { buildQuery, EMPTY_FILTERS } = await import('../../routes/audit/audit');
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19', to: '2026-12-19' }, get(s.viewerTz))).toEqual({
+      limit: 50,
+      from: '2026-12-18T16:00:00.000Z',
+      to: '2026-12-19T16:00:00.000Z',
+    });
+  });
+  it('converts explicit audit filters after detection throws (valid cookie zone: its own day bounds)', async () => {
+    pageState.zone = 'America/Los_Angeles';
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('America/Los_Angeles');
+    const { buildQuery, EMPTY_FILTERS } = await import('../../routes/audit/audit');
+    expect(buildQuery({ ...EMPTY_FILTERS, from: '2026-12-19', to: '2026-12-19' }, get(s.viewerTz))).toEqual({
+      limit: 50,
+      from: '2026-12-19T08:00:00.000Z',
+      to: '2026-12-20T08:00:00.000Z',
+    });
+  });
+  it('a DST gap and an overlap day, in an explicit zone, with detection throwing', async () => {
+    pageState.zone = null;
+    await setup('intl');
+    const { viewerDayStartIso, viewerDayEndExclusiveIso } = await import('../../routes/audit/audit');
+    // 23-hour day (clocks forward) and 25-hour day (clocks back) in Los Angeles
+    expect(viewerDayStartIso('2026-03-08', 'America/Los_Angeles')).toBe('2026-03-08T08:00:00.000Z');
+    expect(viewerDayEndExclusiveIso('2026-03-08', 'America/Los_Angeles')).toBe('2026-03-09T07:00:00.000Z');
+    expect(viewerDayStartIso('2026-11-01', 'America/Los_Angeles')).toBe('2026-11-01T07:00:00.000Z');
+    expect(viewerDayEndExclusiveIso('2026-11-01', 'America/Los_Angeles')).toBe('2026-11-02T08:00:00.000Z');
+    // Havana: midnight itself is skipped on 2026-03-08 (the LATER instant) and repeated on 2026-11-01 (the EARLIER one)
+    expect(viewerDayStartIso('2026-03-08', 'America/Havana')).toBe('2026-03-08T05:00:00.000Z');
+    expect(viewerDayStartIso('2026-11-01', 'America/Havana')).toBe('2026-11-01T04:00:00.000Z');
   });
 });

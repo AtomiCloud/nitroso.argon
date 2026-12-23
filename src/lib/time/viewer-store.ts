@@ -2,14 +2,20 @@ import { browser } from '$app/environment';
 import { page } from '$app/stores';
 import { derived, writable } from 'svelte/store';
 import { tick } from 'svelte';
-import { TIME_ZONE_COOKIE, validTimeZone } from './viewer-zone';
+import { SINGAPORE_ZONE, TIME_ZONE_COOKIE, validTimeZone } from './viewer-zone';
 export { reserveEventTime } from './viewer-zone';
 
 // Only written after mount, in the browser. SSR always reads request-scoped page data.
 const clientZone = writable<string | null>(null);
+// Set once detection has finished (with or without a zone): from then on a viewer with no usable zone (detection failed and
+// no cookie) reads Singapore time, so pages that wait for a zone (e.g. /audit) never wait forever.
+const detectionDone = writable(false);
 export const viewerTz = derived(
-  [page, clientZone],
-  ([$page, $client]) => (browser ? $client : null) ?? validTimeZone($page.data.viewerTimeZone),
+  [page, clientZone, detectionDone],
+  ([$page, $client, $done]) =>
+    (browser ? $client : null) ??
+    validTimeZone($page.data.viewerTimeZone) ??
+    (browser && $done ? SINGAPORE_ZONE : null),
 );
 
 export async function detectViewerTimeZone(): Promise<void> {
@@ -41,6 +47,7 @@ export async function detectViewerTimeZone(): Promise<void> {
     if (window.__viewerTzFailsafe != null) window.clearTimeout(window.__viewerTzFailsafe);
     delete window.__viewerTzFailsafe;
     root.classList.remove('viewer-tz-pending');
+    detectionDone.set(true);
     if (applied) root.classList.remove('viewer-tz-fallback');
     else root.classList.add('viewer-tz-fallback');
   }
