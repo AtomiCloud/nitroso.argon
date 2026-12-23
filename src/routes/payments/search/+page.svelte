@@ -19,9 +19,15 @@
 
     export let data: PageData;
 
-    // the box follows the URL (a shared link, back / forward); typing alone never searches
+    // the box follows the URL (a shared link, back / forward) only when the URL's ref really changes. A bare
+    // `$: box = data.ref` re-runs on every re-render (and whenever box itself is set), wiping what was typed.
+    // Typing alone never searches.
     let box = data.ref;
-    $: box = data.ref;
+    let lastRef = data.ref;
+    $: if (data.ref !== lastRef) {
+        lastRef = data.ref;
+        box = data.ref;
+    }
 
     $: result = data.result;
 
