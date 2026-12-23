@@ -107,6 +107,8 @@ export const ABUSE_PROBLEM_STATUS = {
   not_paid_after_failure: 409,
   paid_not_confirmed: 409,
   transfer_failed_after_proof: 409,
+  // the owner's resolve of a late settlement waits until every refund tied to the part is final
+  refund_outcome_pending: 409,
   // switching a card part to PayNow while a refund made by hand for it may still settle
   hand_refund_on_record: 409,
   leg_changed: 409,

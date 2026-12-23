@@ -239,6 +239,42 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
     expect(said).toContain('has not been paid');
     expect(said).not.toContain('is paid by Airwallex');
   });
+  // romel's final review: a success body that cannot be read, or that has no such part, is NOT a confirmed failure
+  for (const [name, body] of [
+    ['an unreadable success body', (): object => ({ not: 'a withdrawal' })],
+    [
+      'a success body without the part',
+      (w: WithdrawalRes, leg: WithdrawalLegRes) => ({
+        ...structuredClone(w),
+        legs: structuredClone(w).legs!.filter(l => l.id !== leg.id),
+      }),
+    ],
+    ['an empty success body', (): null => null],
+  ] as const) {
+    it(`${name} says the outcome is unknown, never "has not been paid" or "paid by Airwallex"`, async () => {
+      const { w, leg } = await open(true, 'PAID');
+      m.resolve = vi.fn(() =>
+        Promise.resolve({ data: (body as (w: WithdrawalRes, l: WithdrawalLegRes) => unknown)(w, leg), status: 200 }),
+      );
+      m.detail = vi.fn(() => Promise.resolve({ ok: true, data: w }));
+      vi.mocked(toast.info).mockClear();
+      mount({ withdrawal: w, leg, viewerIsOwner: true });
+      await settle();
+      q('resolve-paid-trigger')!.click();
+      await settle();
+      type('resolve-paid-note', 'Airwallex paid it, confirmed in the dashboard');
+      await settle();
+      (q('resolve-paid-submit') as HTMLButtonElement).click();
+      await settle();
+      const said = vi
+        .mocked(toast.info)
+        .mock.calls.map(c => String(c[0]))
+        .join(' | ');
+      expect(said).toContain('Outcome unknown');
+      expect(said).not.toContain('has not been paid');
+      expect(said).not.toContain('paid by Airwallex');
+    });
+  }
   it('a resolve that completes the part says it is paid by Airwallex', async () => {
     const { w, leg } = await open(true, 'PAID');
     const done = structuredClone(w);
@@ -264,5 +300,22 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
         .mock.calls.map(c => String(c[0]))
         .join(' | '),
     ).toContain('paid by Airwallex');
+  });
+});
+
+describe('refund_outcome_pending and late_settlement_open are plain words in every language', () => {
+  it('maps both codes (zinc answers 409) to a message in en, ms and zh', async () => {
+    const { ABUSE_PROBLEM_STATUS, PIECES_PROBLEM_CODES } = await import('./problem');
+    expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_pending).toBe(409);
+    expect([...Object.keys(ABUSE_PROBLEM_STATUS), ...(PIECES_PROBLEM_CODES as string[])]).toContain(
+      'late_settlement_open',
+    );
+    for (const lang of ['en', 'ms', 'zh']) {
+      const cat = (await import(`../../../../i18n/locales/${lang}.json`)).default as {
+        withdrawals: { pieces: { problem: Record<string, string> } };
+      };
+      expect(cat.withdrawals.pieces.problem.refund_outcome_pending, lang).toMatch(/\S{8,}/);
+      expect(cat.withdrawals.pieces.problem.late_settlement_open, lang).toMatch(/\S{8,}/);
+    }
   });
 });
