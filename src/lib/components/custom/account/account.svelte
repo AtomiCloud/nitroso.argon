@@ -47,7 +47,7 @@
                 </Avatar.Root>
             </Button>
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content class="max-h-[calc(100vh-4rem)] w-56 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain">
+        <DropdownMenu.Content class="max-h-[calc(100dvh-4rem)] w-56 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain">
             <DropdownMenu.Label class="font-normal">
                 <div class="flex flex-col space-y-1">
                     <p class="text-sm font-medium leading-none">
@@ -68,7 +68,7 @@
                 {/if}
                 {#each group.links as l (l.id)}
                     <a href={l.href} data-testid="account-link-{l.id}">
-                        <DropdownMenu.Item class="min-h-11">
+                        <DropdownMenu.Item class="min-h-11 md:min-h-8 md:py-1">
                             {#if l.balance}
                                 {$_('account.balance', { locale: $lang, values: { amount: formatMoney($page.data.user?.wallet?.usable ?? 0, $lang) } })}
                             {:else}
@@ -78,7 +78,7 @@
                     </a>
                 {/each}
             {/each}
-            <DropdownMenu.Item class="min-h-11" data-testid="account-logout" on:click={logout}>
+            <DropdownMenu.Item class="min-h-11 md:min-h-8 md:py-1" data-testid="account-logout" on:click={logout}>
                 {$_('account.logout', { locale: $lang })}
             </DropdownMenu.Item>
         </DropdownMenu.Content>

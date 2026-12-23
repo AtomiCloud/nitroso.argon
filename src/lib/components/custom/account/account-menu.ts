@@ -50,7 +50,11 @@ export function accountMenuGroups(
   const profile = link('profile', '/profile', 'profile');
 
   if (!admin) {
-    return [{ id: 'flat', heading: null, links: [balance, bookings, passengers, withdrawals, transactions, profile] }];
+    // the thin line between the balance and the rest is part of today's customer menu
+    return [
+      { id: 'flat-balance', heading: null, links: [balance] },
+      { id: 'flat', heading: null, links: [bookings, passengers, withdrawals, transactions, profile] },
+    ];
   }
 
   const groups: MenuGroup[] = [

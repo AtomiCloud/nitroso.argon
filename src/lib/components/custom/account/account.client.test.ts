@@ -62,6 +62,30 @@ describe('account menu by role', () => {
     expect(menu.querySelector('[data-testid="account-logout"]')).not.toBeNull();
   });
 
+  it('customer: keeps the thin line between the balance and the rest, as today', async () => {
+    const { menu } = await openMenu(['user']);
+    // one under the name block, one between Balance and Manage Bookings
+    expect(menu.querySelectorAll('[role="separator"]').length).toBe(2);
+    const order = [...menu.querySelectorAll('[role="separator"], [data-testid^="account-link-"]')].map(
+      e => e.getAttribute('data-testid') ?? 'sep',
+    );
+    expect(order.slice(0, 4)).toEqual(['sep', 'account-link-balance', 'sep', 'account-link-bookings']);
+  });
+
+  it('owner role WITHOUT admin gets the customer menu: no headings, no owner or staff links', async () => {
+    const { links, headings } = await openMenu(['user', 'owner']);
+    expect(headings).toEqual([]);
+    expect(links.map(l => l[0])).toEqual([
+      'balance',
+      'bookings',
+      'passengers',
+      'withdrawals',
+      'transactions',
+      'profile',
+    ]);
+    expect(links[1][1]).toBe('/bookings?userId=user-mock-1');
+  });
+
   it('admin: five headings (no Partners and access), exact links in order, no owner links', async () => {
     const { links, headings } = await openMenu(['user', 'admin']);
     expect(headings).toEqual(['Operations', 'Money', 'Prices', 'Reports', 'My account']);
@@ -122,11 +146,15 @@ describe('account menu by role', () => {
     });
   });
 
-  it('the menu scrolls inside the screen and rows are at least 44 px tall', async () => {
+  it('the menu scrolls inside the screen and rows are 44 px on a phone and tighter (32 px) from md up', async () => {
     const { menu } = await openMenu(['user', 'admin', 'owner']);
     expect(menu.className).toContain('overflow-y-auto');
-    expect(menu.className).toContain('max-h-[calc(100vh-4rem)]');
-    for (const item of menu.querySelectorAll('a[data-testid^="account-link-"] [role="menuitem"]'))
+    expect(menu.className).toContain('max-h-[calc(100dvh-4rem)]');
+    const items = menu.querySelectorAll('a[data-testid^="account-link-"] [role="menuitem"]');
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
       expect(item.className).toContain('min-h-11');
+      expect(item.className).toContain('md:min-h-8');
+    }
   });
 });
