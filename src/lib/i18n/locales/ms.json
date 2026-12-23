@@ -2256,7 +2256,8 @@
         "paid_not_confirmed": "Airwallex tidak menunjukkan pemindahan ini dibayar atau gagal sekarang. Tiada apa diubah.",
         "transfer_failed_after_proof": "Airwallex melaporkan pemindahan ini GAGAL selepas disemak. Tiada apa diubah. Semak semula.",
         "hand_refund_on_record": "Bayaran balik telah dibuat secara manual untuk bahagian ini dan mungkin masih diselesaikan, jadi ia tidak boleh ditukar kepada PayNow.",
-        "refund_outcome_pending": "Satu bayaran balik berkaitan bahagian ini belum selesai. Tunggu sehingga Airwallex menunjukkannya selesai atau gagal, kemudian selesaikan semula."
+        "refund_outcome_pending": "Satu bayaran balik berkaitan bahagian ini belum selesai. Tunggu sehingga Airwallex menunjukkannya selesai atau gagal, kemudian selesaikan semula.",
+        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
