@@ -97,14 +97,14 @@
             <div class="flex flex-col gap-0.5" data-testid="approve-sent-paynow">
                 <span class="break-words font-medium">{$_('audit.sent.payNowTo', {locale: $lang, values: {name: withdrawal?.principal.payeeName ?? '', phone: readablePhone(record.payNowNumber)}})}</span>
                 <span class="text-xs text-muted-foreground tabular-nums">
-                    {$_('audit.sent.amount', {locale: $lang})} {formatMoney(record.amount, $lang)}{#if fee != null} · {$_('audit.sent.fee', {locale: $lang})} −{formatMoney(fee, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(Math.round((record.amount - fee) * 100) / 100, $lang)}{/if}
+                    {$_('audit.sent.amount', {locale: $lang})} {formatMoney(record.amount, $lang)}{#if fee != null}{' · '}{$_('audit.sent.fee', {locale: $lang})} −{formatMoney(fee, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(Math.round((record.amount - fee) * 100) / 100, $lang)}{/if}
                 </span>
             </div>
         {:else if legacyCard && record}
             <div class="flex flex-col gap-1" data-testid="approve-sent-card">
                 <span>{$_('audit.sent.cardLegacy', {locale: $lang})}</span>
                 <span class="text-xs text-muted-foreground tabular-nums">
-                    {$_('audit.sent.amount', {locale: $lang})} {formatMoney(record.amount, $lang)}{#if fee != null} · {$_('audit.sent.fee', {locale: $lang})} −{formatMoney(fee, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(Math.round((record.amount - fee) * 100) / 100, $lang)}{/if}
+                    {$_('audit.sent.amount', {locale: $lang})} {formatMoney(record.amount, $lang)}{#if fee != null}{' · '}{$_('audit.sent.fee', {locale: $lang})} −{formatMoney(fee, $lang)} · {$_('audit.sent.net', {locale: $lang})} {formatMoney(Math.round((record.amount - fee) * 100) / 100, $lang)}{/if}
                 </span>
                 {#each withdrawal?.refunds ?? [] as r}
                     <span class="text-xs tabular-nums" data-testid="approve-sent-refund">{$_('audit.sent.refund', {locale: $lang, values: {amount: formatMoney(r.amount, $lang), status: $_(`withdrawals.refunds.status.${r.status}`, {locale: $lang, default: r.status})}})}</span>

@@ -522,3 +522,41 @@ describe('admin funding losses page (zinc #109)', () => {
     expect(m.toastInfo).toHaveBeenCalled();
   });
 });
+
+// --- #481: the separators b7805594 dropped -----------------------------------------------------------------------
+/** the words a person reads in an element: the hidden sizing copy of an EventTime (its "reservation") is left out */
+const readText = (el: Element): string => {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll('.reservation').forEach(r => r.remove());
+  return (copy.textContent ?? '').trim();
+};
+
+describe('#481: a funding loss keeps its " · " between the event and its time (the text ran together)', () => {
+  it('"Last event" reads: the event, a dot, the time; "First seen" has no separator to lose', async () => {
+    m.losses = fn(() =>
+      ok([
+        loss(),
+        loss({
+          id: '33333333-3333-4333-8333-333333333333',
+          kind: 'dispute',
+          lastEventName: 'dispute.opened',
+          lastSeenAt: '2026-12-20T16:30:00Z',
+          firstSeenAt: '2026-12-18T22:05:00Z',
+          active: false,
+          freezes: false,
+        }),
+      ]),
+    );
+    mount(FundingLosses as never, {});
+    await settle();
+    const lastLines = (id: string) => [...q(`funding-loss-${id}`)!.querySelectorAll('div')].map(readText).slice(-2);
+    expect(lastLines('11111111-1111-4111-8111-111111111111')).toEqual([
+      'Last event: refund.settled · 19 Dec 2026, 9:00 am',
+      'First seen: 19 Dec 2026, 9:00 am',
+    ]);
+    expect(lastLines('33333333-3333-4333-8333-333333333333')).toEqual([
+      'Last event: dispute.opened · 21 Dec 2026, 12:30 am',
+      'First seen: 19 Dec 2026, 6:05 am',
+    ]);
+  });
+});

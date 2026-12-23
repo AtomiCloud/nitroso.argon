@@ -2779,7 +2779,7 @@
       "holdingTitle": "Anda kini memegang bahagian ini",
       "holdingBody": "Bayar sekarang, kemudian muat naik resit. Tiada apa lain boleh menghantar, membatalkan atau membayarnya semasa anda memegangnya.",
       "holdingIncident": "Kewangan perlu semak bahagian ini dahulu: Airwallex mungkin sudah membayarnya. Jangan bayar. Anda masih menahannya. Jika anda sudah membayar, simpan resit dan rekodkannya di sini selepas kewangan menyelesaikannya.",
-      "heldVia": "Anda menyatakan akan membayarnya: {via}. Anda hanya boleh merekod resit jenis yang sama.",
+      "heldVia": "Anda menyatakan akan membayarnya: {via}. Resit mesti jenis yang sama: PayNow dan pindahan bank kedua-duanya dikira tunai; bayaran balik ke kad yang sama ialah jenis yang satu lagi.",
       "release": "Lepaskan bahagian ini",
       "releaseConfirm": "Pulangkan bahagian ini? Buat hanya jika anda BELUM membayarnya.",
       "started": "Anda kini memegang bahagian ini. Bayar, kemudian muat naik resit.",

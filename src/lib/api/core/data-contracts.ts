@@ -1945,6 +1945,13 @@ export interface WithdrawalLegRes {
   handHeldBy?: string | null;
   /** admin callers only, HAND-ADDED (zinc #156 round 5): the way of paying the holder declared at Start ("paynow" | "bank" | "card_manual_refund"), stored with the hold; null on a legacy hold (any way: zinc decides) or no hold */
   handHoldPaidVia?: string | null;
+  /**
+   * admin callers only, HAND-ADDED (zinc, follow-up to #156): while a PayNow part is held, the server's own decision taken at Start
+   * on whether this hold pays CARD money out as cash (true) or not (false). zinc follows this stored decision at submit, never the
+   * slices as they are by then. null = not held, a card part, or a hold without it (a legacy hold, an older zinc): read the part
+   * as it is now.
+   */
+  handHoldCardMoney?: boolean | null;
   /** @format date-time */
   handHeldAt?: string | null;
   /** @format date-time — a Processing part may only be paid by hand from this time on (a day after it was sent) */

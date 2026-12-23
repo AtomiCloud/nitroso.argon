@@ -68,6 +68,24 @@ describe('rendered leg card', () => {
     const leg = { ...w.legs![1], absorbedByFee: true, net: 0, status: 'Skipped' as const };
     expect(render(LegCard, { withdrawal: w, leg, admin: false })).toContain('data-testid="leg-absorbed"');
   });
+
+  it('#481: a slice line reads "amount · source · date", with both separators', () => {
+    const w = WITHDRAWALS[WID.mixed]();
+    const card = w.legs!.find(l => l.rail === 'Card')!;
+    expect(card.slices).toEqual([
+      expect.objectContaining({ amount: 20, source: 'Card', pieceCreatedAt: '2026-10-01T09:30:00Z' }),
+    ]);
+    for (const admin of [true, false]) {
+      const html = render(LegCard, { withdrawal: w, leg: card, admin });
+      const open = html.indexOf('<li>');
+      const li = html.slice(open, html.indexOf('</li>', open));
+      // what stands before the date, then the date a person reads (EventTime's hidden sizing copy is not shown)
+      const shownDate = /<time[^>]*>([^<]*)<\/time>/.exec(li)?.[1];
+      expect(typeof shownDate, 'a date on screen').toBe('string');
+      const beforeDate = li.slice(0, li.indexOf('<span class="event-time')).replace(/<[^>]+>/g, '');
+      expect(`${beforeDate.trimEnd()} ${shownDate.trim()}`).toBe(`${money(20)} · Card · 1 Oct 2026`);
+    }
+  });
 });
 
 describe('rendered quote panel', () => {

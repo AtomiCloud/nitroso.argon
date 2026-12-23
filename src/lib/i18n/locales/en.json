@@ -2779,7 +2779,7 @@
       "holdingTitle": "You are now holding this part",
       "holdingBody": "Pay it now, then upload the receipt. Nothing else can send, cancel or pay it while you hold it.",
       "holdingIncident": "Finance has to look at this part first: Airwallex may already have paid it. Do not pay it. You still hold it. If you already paid, keep the receipt and record it here once finance has resolved this.",
-      "heldVia": "You said you would pay it: {via}. You can only record a receipt of the same kind.",
+      "heldVia": "You said you would pay it: {via}. The receipt must be of the same kind: PayNow and bank transfer both count as cash; a refund to the same card is the other kind.",
       "release": "Release this part",
       "releaseConfirm": "Give this part back? Do this only if you have NOT paid it.",
       "started": "You now hold this part. Pay it, then upload the receipt.",
