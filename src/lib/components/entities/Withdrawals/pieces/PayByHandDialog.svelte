@@ -43,12 +43,19 @@
         dialogParts,
         emptyForm,
         errorKey,
+        startErrors,
+        startErrorKey,
+        startFields,
         formErrors,
         formFields,
         isCashOutVia,
         isHeldStale,
+        heldVia,
+        sameClass,
         needsOwner,
         legHandPayState,
+        isReceiptEvidenceRefusal,
+        heldIncident,
         reasonKey,
         type HandVia,
         type PartForm,
@@ -106,6 +113,13 @@
             : offer.enabled;
     $: reason = onlyLegId != null ? (singleState?.kind === 'disabled' ? singleState.reason : singleState?.kind === 'heldByOther' ? 'heldOther' : 'nothing') : offer.reason;
     $: for (const p of parts) if (!forms[p.leg.id]) forms[p.leg.id] = emptyForm(p.leg);
+    // a held part: its form follows the way declared at Start (a reload, or a hold started from another tab); a pick of the
+    // other class can never be sent
+    $: for (const p of parts) {
+        const hv = heldVia(p.leg);
+        const cur = forms[p.leg.id];
+        if (hv && cur && (cur.via === '' || !sameClass(cur.via, hv))) forms[p.leg.id] = {...cur, via: hv, acknowledge: false};
+    }
     // an open dialog stays on screen even when the withdrawal moved (cancelled, taken by Approve): its message must be read
     $: show = open || (onlyLegId != null ? singleState != null && singleState.kind !== 'hidden' : offer.show);
 
@@ -130,7 +144,7 @@
     }
 
     const refuse = (problem: Parameters<typeof describeProblem>[0], extra = '') => {
-        notice = describeProblem(problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed')) + (extra ? ` ${extra}` : '');
+        notice = describeProblem(problem, (k, values) => t(k, values), t('withdrawals.payByHand.failed')) + (extra ? `\n${extra}` : "");
         toast.error(notice);
     };
 
@@ -139,9 +153,12 @@
         busy[leg.id] = 'start';
         notice = '';
         noteAction();
-        // a card part: say how it will be paid, so zinc can refuse a cash-out of card money on a frozen wallet BEFORE anything is paid
-        const via = leg.rail === 'Card' ? form(leg).via || undefined : undefined;
-        const r = await callPieces(() => $api.vWithdrawalLegPayByHandStartCreate(wid, leg.id, "1.0", via ? {paidVia: via} : undefined), t('withdrawals.payByHand.failed'));
+        // zinc round 4: the way of paying (and for a card-money cash-out the owner's tick + reason) is decided HERE, before the hold
+        // and before anything is paid: Start refuses without it
+        const f = form(leg);
+        if (startErrors(leg, f, owner).length > 0) { busy[leg.id] = null; return; }
+        const fields = startFields(leg, f, owner);
+        const r = await callPieces(() => $api.vWithdrawalLegPayByHandStartCreate(wid, leg.id, "1.0", fields), t('withdrawals.payByHand.failed'));
         if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.started'));
         else refuse(r.problem);
         // read it again whatever happened: a refused part may have moved, a lost answer may have worked
@@ -160,6 +177,12 @@
         if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.released'));
         else refuse(r.problem);
         await reload().catch(() => {});
+        // a new hold is a new decision: once the part is free again, nothing of the old choice is kept
+        const now = withdrawal.legs?.find(l => l.id === leg.id);
+        if (r.kind === 'ok' && now && !now.handHeld) {
+            forms[leg.id] = emptyForm(now);
+            touched[leg.id] = false;
+        }
         busy[leg.id] = null;
         noteAction();
     }
@@ -183,7 +206,8 @@
             touched[leg.id] = false;
         } else {
             // the admin has probably paid already: say so, and never leave them without a word if the part moved
-            refuse(r.problem, t('withdrawals.payByHand.submitRefusedExtra'));
+            // a money-evidence refusal keeps the hold: the dialog, the chosen file and the held state stay, and the words say do not pay again
+            refuse(r.problem, t(isReceiptEvidenceRefusal(r.problem) ? "withdrawals.payByHand.submitEvidenceRefused" : "withdrawals.payByHand.submitRefusedExtra"));
         }
         await reload().catch(() => {});
         busy[leg.id] = null;
@@ -217,7 +241,7 @@
                 </Dialog.Header>
                 <div class="flex flex-col gap-4" data-testid="pay-by-hand-dialog">
                     {#if notice}
-                        <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice">{notice}</p>
+                        <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice" style="white-space: pre-line">{notice}</p>
                     {/if}
                     <p class="text-sm font-medium" role="status" data-testid="pay-by-hand-progress">
                         {t('withdrawals.payByHand.progress', partsProgress(parts))}
@@ -229,6 +253,7 @@
                         {@const errs = touched[leg.id] ? formErrors(leg, f, owner) : []}
                         {@const ben = legBeneficiary(leg)}
                         {@const choices = choicesFor(leg, owner)}
+                        {@const startErrs = p.state.kind === 'ready' ? startErrors(leg, f, owner) : []}
                         <section class="flex flex-col gap-3 rounded-2xl border p-3.5 {p.state.kind === 'holding' ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/20' : ''}" data-testid="pbh-part-{leg.id}" data-state={p.state.kind}>
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
@@ -239,8 +264,9 @@
                                             {t('withdrawals.payByHand.part.payNow')}
                                         {/if}
                                     </div>
-                                    <!-- where to pay shows only once the part is held for this admin (step 1 done) -->
-                                    {#if p.state.kind === 'holding'}
+                                    <!-- where to pay shows only once the part is held for this admin (step 1 done), and never while a finance
+                                         incident is open on the held part: then the finance warning below replaces every pay instruction -->
+                                    {#if p.state.kind === 'holding' && !heldIncident(withdrawal, leg)}
                                         {#if leg.rail === 'PayNow'}
                                             <div class="break-words text-sm font-medium" data-testid="pbh-where">
                                                 {#if ben}{t('withdrawals.payByHand.payTo', {name: ben.fullName, phone: readablePhone(ben.phone)})}{:else}{t('withdrawals.payByHand.noPayee')}{/if}
@@ -263,9 +289,9 @@
                                 <p class="text-sm text-muted-foreground" data-testid="pbh-explain">
                                     {t(leg.status === 'Pending' ? 'withdrawals.payByHand.startHelpFresh' : 'withdrawals.payByHand.startHelpChecked')}
                                 </p>
-                                {#if leg.rail === 'Card' && owner}
-                                    <fieldset class="flex flex-col gap-2" data-testid="pbh-how-first">
-                                        <legend class="mb-1 text-sm font-medium">{t('withdrawals.payByHand.how')}</legend>
+                                {#if choices.length > 0}
+                                    <fieldset class="flex flex-col gap-2" disabled={busy[leg.id] != null} data-testid="pbh-how-first">
+                                        <legend class="mb-1 text-sm font-medium">{t('withdrawals.payByHand.howFirst')}</legend>
                                         {#each choices as c (c.via + c.cashOut)}
                                             <label class="flex min-h-[44px] items-center gap-2 text-sm">
                                                 <input type="radio" name="via-first-{leg.id}" value={c.via}
@@ -275,9 +301,32 @@
                                                 {viaLabel(c.via, c.cashOut)}
                                             </label>
                                         {/each}
+                                        {#if (leg.rail === 'Card' || needsOwner(leg)) && !owner}
+                                            <p class="text-xs text-muted-foreground" data-testid="pbh-owner-note">{t('withdrawals.payByHand.ownerOnlyNote')}</p>
+                                        {/if}
                                     </fieldset>
+                                    {#if cashOut}
+                                        <div class="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm" role="alert" data-testid="pbh-first-cashout-warning">
+                                            <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{t('withdrawals.payByHand.cashOutWarning', {amount: formatMoney(leg.net, $lang)})}</p>
+                                            <label class="flex min-h-[44px] items-start gap-2">
+                                                <input type="checkbox" class="mt-1 h-4 w-4" checked={f.acknowledge}
+                                                       on:change={(e) => set(leg, {acknowledge: e.currentTarget.checked})} data-testid="pbh-first-ack"/>
+                                                <span>{t('withdrawals.payByHand.cashOutAck')}</span>
+                                            </label>
+                                        </div>
+                                        <label class="flex flex-col gap-1 text-sm">
+                                            <span class="font-medium">{t('withdrawals.payByHand.noteRequired', {min: CASH_OUT_NOTE_MIN})}</span>
+                                            <textarea class={INPUT} rows="2" maxlength={NOTE_MAX} value={f.note}
+                                                      on:input={(e) => set(leg, {note: e.currentTarget.value})} data-testid="pbh-first-note"></textarea>
+                                        </label>
+                                    {/if}
                                 {/if}
-                                <Button class="min-h-[44px]" on:click={() => start(leg)} disabled={busy[leg.id] != null} data-testid="pbh-start-{leg.id}">
+                                {#if startErrs.length > 0}
+                                    <ul class="list-disc pl-5 text-sm text-destructive" data-testid="pbh-errors-start">
+                                        {#each startErrs as e}<li>{t(startErrorKey(e), {min: CASH_OUT_NOTE_MIN})}</li>{/each}
+                                    </ul>
+                                {/if}
+                                <Button class="min-h-[44px]" on:click={() => start(leg)} disabled={busy[leg.id] != null || startErrs.length > 0} data-testid="pbh-start-{leg.id}">
                                     {#if busy[leg.id] === 'start'}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                     {t(busy[leg.id] === 'start' ? 'withdrawals.payByHand.starting' : 'withdrawals.payByHand.startButton')}
                                 </Button>
@@ -302,7 +351,14 @@
                             {:else if p.state.kind === 'holding'}
                                 <div class="rounded-lg bg-blue-100 p-3 text-sm dark:bg-blue-900/30" data-testid="pbh-holding">
                                     <p class="font-semibold">{t('withdrawals.payByHand.holdingTitle')}</p>
-                                    <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                    {#if heldIncident(withdrawal, leg)}
+                                        <p class="font-medium text-destructive" role="alert" data-testid="pbh-holding-incident">{t('withdrawals.payByHand.holdingIncident')}</p>
+                                    {:else}
+                                        <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                    {/if}
+                                    {#if heldVia(leg)}
+                                        <p class="mt-1 font-medium" data-testid="pbh-held-via">{t('withdrawals.payByHand.heldVia', {via: viaLabel(heldVia(leg) ?? 'paynow', cashOut)})}</p>
+                                    {/if}
                                     {#if isHeldStale(leg, now)}<p class="mt-1 font-medium text-destructive" data-testid="pbh-held-stale">{t('withdrawals.payByHand.heldStaleSelf')}</p>{/if}
                                 </div>
                                 <fieldset class="flex flex-col gap-2" disabled={busy[leg.id] != null}>

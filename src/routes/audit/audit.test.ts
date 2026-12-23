@@ -288,6 +288,7 @@ describe('every event type zinc writes has a label (list of zinc Domain/Audit/Ad
     'withdrawal.leg.resolve_paid_after_failure',
     'withdrawal.leg.paid_after_hand_payment',
     'withdrawal.leg.both_refunds_settled',
+    'withdrawal.leg.refund_found_after_override',
     'withdrawal.refund_reconcile_attach',
     'withdrawal.refund_rejected_by_card',
     'withdrawal.card_refund_refusal',
@@ -318,6 +319,9 @@ describe('every event type zinc writes has a label (list of zinc Domain/Audit/Ad
   it('typeText gives the label of a known type', () => {
     const label = (k: string) => String(get(en, k));
     expect(typeText('withdrawal.leg.hand_pay_started', label)).toBe('Started paying a part by hand');
+    const found = typeText('withdrawal.leg.refund_found_after_override', label);
+    expect(typeof found).toBe('string');
+    expect(found).toBe('A card refund of a part was found FAILED after an owner override (no double payment)');
     expect(typeText('withdrawal.email_uncertain', label)).toBe('An email may not have been sent (check by hand)');
   });
   it('typeText turns an unknown future key into a readable sentence, never the raw key', () => {

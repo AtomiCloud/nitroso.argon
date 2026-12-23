@@ -5,7 +5,7 @@ import {
   actionCardOffer,
   choicesFor,
   dialogParts,
-  emptyForm,
+  emptyForm as blankForm,
   heldBlocksActions,
   partsProgress,
   formErrors,
@@ -15,6 +15,8 @@ import {
   isStuck,
   legHandPayState,
   showOnLeg,
+  startErrors,
+  startFields,
   summariseHolds,
   viaLabelKey,
   type PartForm,
@@ -22,7 +24,11 @@ import {
 import { legActionGate, legView, legReceiptUrl, manualLegActionGate, cardMoneyOnPayNow } from './legs';
 import { piecesLines } from '../list-card';
 import { buildStatusView } from '../status-view';
+import { PROBLEM_STATUS } from './problem';
 import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
+import en from '$lib/i18n/locales/en.json';
+import ms from '$lib/i18n/locales/ms.json';
+import zh from '$lib/i18n/locales/zh.json';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString();
@@ -71,6 +77,12 @@ const wd = (legs: WithdrawalLegRes[], status = 'Pending', principal: Record<stri
     refunds: [],
     legs,
   }) as unknown as WithdrawalRes;
+
+// the way of paying used to default; zinc round 4 wants it chosen before Start, so a test that wants the old default says so
+const defaultForm = (leg: Parameters<typeof blankForm>[0]): PartForm => ({
+  ...blankForm(leg),
+  via: leg?.rail === 'PayNow' ? 'paynow' : 'card_manual_refund',
+});
 
 describe('legHandPayState', () => {
   it('offers an untouched part of a Pending withdrawal', () => {
@@ -241,10 +253,10 @@ describe('choices and the form', () => {
     ]);
   });
   const file = new File(['x'], 'r.png', { type: 'image/png' });
-  const f = (over: Partial<PartForm>): PartForm => ({ ...emptyForm(card()), file, ...over });
+  const f = (over: Partial<PartForm>): PartForm => ({ ...defaultForm(card()), file, ...over });
   it('needs the receipt, and a refund id for a card refund', () => {
-    expect(formErrors(leg(), { ...emptyForm(leg()) }, false)).toEqual(['file']);
-    expect(formErrors(leg(), { ...emptyForm(leg()), file }, false)).toEqual([]);
+    expect(formErrors(leg(), { ...defaultForm(leg()) }, false)).toEqual(['file']);
+    expect(formErrors(leg(), { ...defaultForm(leg()), file }, false)).toEqual([]);
     expect(formErrors(card(), f({ refundId: ' ' }), false)).toEqual(['refundId']);
     expect(formErrors(card(), f({ refundId: 'rfd_1' }), false)).toEqual([]);
   });
@@ -259,7 +271,7 @@ describe('choices and the form', () => {
     ).toEqual([]);
   });
   it('a PayNow part never needs the tick; a note over 500 characters is refused', () => {
-    expect(formErrors(leg(), { ...emptyForm(leg()), file, note: 'y'.repeat(501) }, false)).toEqual(['noteLong']);
+    expect(formErrors(leg(), { ...defaultForm(leg()), file, note: 'y'.repeat(501) }, false)).toEqual(['noteLong']);
   });
   it('sends trimmed text; the tick only travels with a cash-out; a card refund sends the refund id', () => {
     expect(formFields(card(), f({ refundId: ' rfd_9 ', note: ' ok ', acknowledge: true }), true)).toEqual({
@@ -340,13 +352,17 @@ describe('round 3: cash-out of card money, holds on screen', () => {
       ['bank', true],
     ]);
     const file = new File(['x'], 'r.png', { type: 'image/png' });
-    expect(formErrors(cashed, { ...emptyForm(cashed), file }, false)).toEqual(['ownerOnly']);
-    expect(formErrors(cashed, { ...emptyForm(cashed), file }, true)).toEqual(['ack', 'noteShort']);
+    expect(formErrors(cashed, { ...defaultForm(cashed), file }, false)).toEqual(['ownerOnly']);
+    expect(formErrors(cashed, { ...defaultForm(cashed), file }, true)).toEqual(['ack', 'noteShort']);
     expect(
-      formErrors(cashed, { ...emptyForm(cashed), file, acknowledge: true, note: 'x'.repeat(CASH_OUT_NOTE_MIN) }, true),
+      formErrors(
+        cashed,
+        { ...defaultForm(cashed), file, acknowledge: true, note: 'x'.repeat(CASH_OUT_NOTE_MIN) },
+        true,
+      ),
     ).toEqual([]);
     expect(
-      formFields(cashed, { ...emptyForm(cashed), file, acknowledge: true, note: 'owner pays it out' }, true)
+      formFields(cashed, { ...defaultForm(cashed), file, acknowledge: true, note: 'owner pays it out' }, true)
         .acknowledgeCardCashOut,
     ).toBe(true);
     expect(isCashOutVia(cashed, 'paynow')).toBe(true);
@@ -441,7 +457,7 @@ describe('round 4: strict owner rule, the switch only gates Start', () => {
       ['bank', true],
     ]);
     expect(isCashOutVia(switched, 'paynow')).toBe(true);
-    expect(formErrors(switched, { ...emptyForm(switched), file: new File(['x'], 'r.png') }, true)).toEqual([
+    expect(formErrors(switched, { ...defaultForm(switched), file: new File(['x'], 'r.png') }, true)).toEqual([
       'ack',
       'noteShort',
     ]);
@@ -521,5 +537,84 @@ describe('progress counter and the held-part rule for Reject / Cancel', () => {
     expect(heldBlocksActions([{ handHeld: false }, { handHeld: null }, {}])).toBe(false);
     expect(heldBlocksActions([])).toBe(false);
     expect(heldBlocksActions(undefined)).toBe(false);
+  });
+});
+
+describe("zinc round 4: the way of paying (and a cash-out's tick + reason) is decided before Start", () => {
+  const none = blankForm(card());
+  it('a blank form has no way chosen, so Start has something to ask for on every part', () => {
+    expect(none.via).toBe('');
+    expect(startErrors(leg(), blankForm(leg()), false)).toEqual(['via']);
+    expect(startErrors(card(), none, false)).toEqual(['via']);
+    expect(startErrors(card(), none, true)).toEqual(['via']);
+  });
+  it('a PayNow part: PayNow or bank is enough; a card refund is not on offer', () => {
+    expect(startErrors(leg(), { ...none, via: 'paynow' }, false)).toEqual([]);
+    expect(startErrors(leg(), { ...none, via: 'bank' }, false)).toEqual([]);
+    expect(startErrors(leg(), { ...none, via: 'card_manual_refund' }, true)).toEqual(['via']);
+  });
+  it('a card part: the card refund needs nothing more; a cash-out is owner only, with the tick and 10+ characters', () => {
+    expect(startErrors(card(), { ...none, via: 'card_manual_refund' }, false)).toEqual([]);
+    expect(startErrors(card(), { ...none, via: 'paynow' }, false)).toEqual(['ownerOnly']);
+    expect(startErrors(card(), { ...none, via: 'paynow' }, true)).toEqual(['ack', 'noteShort']);
+    const short = { ...none, via: 'bank' as const, acknowledge: true, note: 'x'.repeat(CASH_OUT_NOTE_MIN - 1) };
+    expect(startErrors(card(), short, true)).toEqual(['noteShort']);
+    // the reason is counted trimmed
+    expect(startErrors(card(), { ...short, note: ' '.repeat(20) + 'short' }, true)).toEqual(['noteShort']);
+    expect(startErrors(card(), { ...short, note: 'x'.repeat(CASH_OUT_NOTE_MIN) }, true)).toEqual([]);
+    expect(startErrors(card(), { ...short, note: 'x'.repeat(501) }, true)).toEqual(['noteLong']);
+    expect(startErrors(card(), { ...short, acknowledge: false, note: 'x'.repeat(CASH_OUT_NOTE_MIN) }, true)).toEqual([
+      'ack',
+    ]);
+  });
+  it('a PayNow part funded by card money is a cash-out too: owner, tick and reason before Start', () => {
+    const cashed = leg({ slices: [{ lotId: 'l1', amount: 10, source: 'Card' } as never] });
+    expect(startErrors(cashed, { ...none, via: 'paynow' }, false)).toEqual(['ownerOnly']);
+    expect(startErrors(cashed, { ...none, via: 'paynow' }, true)).toEqual(['ack', 'noteShort']);
+  });
+  it('Start sends the way always; the tick and the trimmed reason only for a cash-out', () => {
+    expect(startFields(leg(), { ...none, via: 'paynow' }, false)).toEqual({ paidVia: 'paynow' });
+    expect(
+      startFields(card(), { ...none, via: 'card_manual_refund', note: 'ignored', acknowledge: true }, true),
+    ).toEqual({ paidVia: 'card_manual_refund' });
+    expect(
+      startFields(card(), { ...none, via: 'bank', acknowledge: true, note: '  owner pays it out  ' }, true),
+    ).toEqual({
+      paidVia: 'bank',
+      acknowledgeCardCashOut: true,
+      note: 'owner pays it out',
+    });
+  });
+  it('every new Start problem code is known with its status and has a text in en, ms and zh', () => {
+    const codes = {
+      paid_via_required: 400,
+      card_funding_not_backed: 409,
+      card_funding_unverified: 409,
+      hand_hold_paid_via_differs: 409,
+      hand_pay_note_too_long: 400,
+      card_cash_out_owner_only: 403,
+      card_cash_out_ack_required: 409,
+      card_cash_out_note_required: 409,
+      withdrawals_frozen: 409,
+      late_check_unavailable: 409,
+      card_money_unverified: 409,
+      paid_via_invalid: 400,
+    } as const;
+    for (const [code, status] of Object.entries(codes)) {
+      expect(PROBLEM_STATUS[code as keyof typeof PROBLEM_STATUS], code).toBe(status);
+      for (const cat of [en, ms, zh]) {
+        const text = (cat as unknown as { withdrawals: { pieces: { problem: Record<string, unknown> } } }).withdrawals
+          .pieces.problem[code];
+        expect(typeof text, code).toBe('string');
+        expect((text as string).length, code).toBeGreaterThan(10);
+      }
+    }
+  });
+  it('the new texts exist in en, ms and zh (a string first: toMatch passes on undefined)', () => {
+    for (const cat of [en, ms, zh]) {
+      const t = (cat as { withdrawals: { payByHand: Record<string, unknown> } }).withdrawals.payByHand.howFirst;
+      expect(typeof t).toBe('string');
+      expect((t as string).length).toBeGreaterThan(5);
+    }
   });
 });

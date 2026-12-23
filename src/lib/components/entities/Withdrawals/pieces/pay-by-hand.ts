@@ -6,9 +6,11 @@
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from '../approval';
 import { cardMoneyOnPayNow, legsOf } from './legs';
+import { problemCode, type ProblemLike } from './problem';
 
 /** what the form rules need of a part: its rail, and whether its money is card money */
-type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>;
+type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> &
+  Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices' | 'handHeld' | 'handHoldPaidVia'>>;
 
 export type HandVia = 'paynow' | 'bank' | 'card_manual_refund';
 
@@ -213,6 +215,25 @@ export interface Choice {
  * paying the card money out as PayNow / bank cash is OWNER only (zinc answers 403 to anyone else).
  */
 export function choicesFor(leg: CardMoneyLeg, owner: boolean): Choice[] {
+  const all = allChoicesFor(leg, owner);
+  // a HELD part keeps the way declared at Start: only choices of the same class (zinc refuses the other class at Submit).
+  // A legacy hold (no declared way) offers everything: zinc decides.
+  const held = heldVia(leg);
+  return held ? all.filter(c => sameClass(c.via, held)) : all;
+}
+
+/** the way of paying declared at Start, while the part is held; null = not held, or a legacy hold without one */
+export const heldVia = (leg: CardMoneyLeg): HandVia | null =>
+  leg.handHeld === true &&
+  (leg.handHoldPaidVia === 'paynow' || leg.handHoldPaidVia === 'bank' || leg.handHoldPaidVia === 'card_manual_refund')
+    ? leg.handHoldPaidVia
+    : null;
+
+/** paynow + bank are one class (cash), a card refund is its own */
+export const sameClass = (a: HandVia, b: HandVia): boolean =>
+  (a === 'card_manual_refund') === (b === 'card_manual_refund');
+
+function allChoicesFor(leg: CardMoneyLeg, owner: boolean): Choice[] {
   // card money Approve refuses to pay as cash: a cash-out, owner only
   if (needsOwner(leg))
     return owner
@@ -239,8 +260,10 @@ export interface PartForm {
   file: File | null;
 }
 
-export const emptyForm = (leg: CardMoneyLeg): PartForm => ({
-  via: leg.rail === 'PayNow' ? 'paynow' : 'card_manual_refund',
+// no default way of paying: zinc round 4 wants it chosen on purpose BEFORE Start
+// (a held part starts from the way declared at Start, so a reload of the dialog shows it)
+export const emptyForm = (leg?: CardMoneyLeg): PartForm => ({
+  via: (leg && heldVia(leg)) || '',
   note: '',
   acknowledge: false,
   refundId: '',
@@ -340,6 +363,37 @@ export const resolveNoteOk = (note: string): boolean => {
 };
 
 /**
+ * zinc round 3: a retained card refund was asked for but Airwallex lists none (its existence is UNKNOWN). Only an OWNER may resolve past
+ * it: they state they checked the Airwallex dashboard (the red warning), retype the exact request key and give a reason of 10+ characters.
+ * zinc re-checks every word (403 owner_only, override_key_mismatch, override_reason_required, refund_outcome_changed).
+ */
+export interface UnknownRefundOverride {
+  /** the part has an unknown refund */
+  unknown: boolean;
+  /** the request key to show and to retype */
+  key: string | null;
+  /** a plain admin: told why they cannot continue */
+  ownerOnly: boolean;
+  /** the owner may press Resolve: key retyped exactly, reason long enough */
+  ready: boolean;
+}
+export const unknownRefundOverride = (
+  leg: Pick<WithdrawalLegRes, 'unknownRefundRequestKey'>,
+  viewerOwner: boolean,
+  note: string,
+  typedKey: string,
+): UnknownRefundOverride => {
+  const key = leg.unknownRefundRequestKey?.trim() || null;
+  if (key == null) return { unknown: false, key: null, ownerOnly: false, ready: false };
+  return {
+    unknown: true,
+    key,
+    ownerOnly: !viewerOwner,
+    ready: viewerOwner && typedKey.trim() === key && resolveNoteOk(note),
+  };
+};
+
+/**
  * A held PayNow part whose FAILED transfer Airwallex PAID after all: zinc parks it for finance (a post-settlement failure whose payout
  * says PAID / SETTLED; a genuine PAID-then-FAILED says FAILED and is not this). An owner closes it with a reason.
  */
@@ -364,3 +418,75 @@ export const isParkedHeldPayNow = (
   leg.postSettlementFailure === true &&
   leg.handHeld === true &&
   leg.payout?.postSettlementFailure === true;
+
+// ---- Step 1 (Start) now carries the decision: zinc round 4 wants the way of paying (and, for a card-money cash-out, the
+// owner's tick and reason) BEFORE the hold, never after the admin paid. The same form feeds Start and the receipt.
+
+export type StartError = 'via' | 'ack' | 'noteShort' | 'noteLong' | 'ownerOnly';
+
+/** What is missing before Start can be pressed: the way of paying, and for a card-money cash-out the owner's tick + reason (10+). */
+export function startErrors(leg: CardMoneyLeg, f: PartForm, owner: boolean): StartError[] {
+  const choice = choicesFor(leg, owner).find(c => c.via === f.via);
+  if (!choice) return [isCashOutVia(leg, f.via) && !owner ? 'ownerOnly' : 'via'];
+  const errors: StartError[] = [];
+  if (choice.cashOut) {
+    const note = f.note.trim();
+    if (!f.acknowledge) errors.push('ack');
+    if (note.length < CASH_OUT_NOTE_MIN) errors.push('noteShort');
+    if (note.length > NOTE_MAX) errors.push('noteLong');
+  }
+  return errors;
+}
+
+/** What Start sends: always paidVia; a card-money cash-out also the tick and the trimmed reason (zinc re-checks both at Submit). */
+export function startFields(
+  leg: CardMoneyLeg,
+  f: PartForm,
+  owner: boolean,
+): { paidVia: HandVia; acknowledgeCardCashOut?: boolean; note?: string } {
+  const choice = choicesFor(leg, owner).find(c => c.via === f.via);
+  const note = f.note.trim();
+  return {
+    paidVia: f.via as HandVia,
+    ...(choice?.cashOut === true ? { acknowledgeCardCashOut: f.acknowledge, ...(note ? { note } : {}) } : {}),
+  };
+}
+
+/** i18n key of a Start error */
+export const startErrorKey = (e: StartError): string => `withdrawals.payByHand.error.${e}`;
+
+/**
+ * zinc round 5 (1b): the receipt step of a hold. A submit refused for one of these EVIDENCE reasons keeps the hold on the server and writes
+ * nothing, but the admin may ALREADY have paid cash outside: the screen says "do not pay again, keep the receipt, finance resolves it first".
+ * (A refusal for any other reason, a validation 400 for one, never says it.)
+ */
+export const RECEIPT_EVIDENCE_CODES = [
+  'card_funding_not_backed',
+  'card_funding_unverified',
+  'hand_pay_evidence_changed',
+  'withdrawals_frozen',
+  'funding_frozen',
+  'airwallex_already_paid',
+  'airwallex_in_flight',
+  'leg_unverified',
+  'late_check_unavailable',
+  'refund_failed',
+  'refund_outcome_changed',
+] as const;
+
+export const isReceiptEvidenceRefusal = (e: ProblemLike | null | undefined): boolean => {
+  const code = problemCode(e);
+  return code != null && (RECEIPT_EVIDENCE_CODES as readonly string[]).includes(code);
+};
+
+/**
+ * zinc round 6 (B4): a HELD part with a finance incident (a late settlement open on it or a sibling, a failure after settlement, a parked part)
+ * never says "Pay it now": paying it again could pay the customer twice. The hold stays visible with a finance warning; the receipt step stays
+ * (record the receipt after finance has resolved it). Decided from the withdrawal as read now, so a fresh open and a reload say the same.
+ */
+export const heldIncident = (w: WithdrawalRes, leg: WithdrawalLegRes): boolean =>
+  leg.handHeld === true &&
+  (leg.lateSettlementOpen === true ||
+    legsOf(w).some(l => l.lateSettlementOpen === true) ||
+    leg.postSettlementFailure === true ||
+    leg.payout?.postSettlementFailure === true);

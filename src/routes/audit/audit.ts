@@ -36,6 +36,7 @@ const TYPE_GROUP: Record<string, AuditGroup> = {
   'withdrawal.leg.resolve_paid_after_failure': 'withdrawals',
   'withdrawal.leg.paid_after_hand_payment': 'withdrawals',
   'withdrawal.leg.both_refunds_settled': 'withdrawals',
+  'withdrawal.leg.refund_found_after_override': 'withdrawals',
   'withdrawal.pieces_fallback': 'withdrawals',
   'withdrawal.email_uncertain': 'withdrawals',
   'withdrawal.email_gave_up': 'withdrawals',

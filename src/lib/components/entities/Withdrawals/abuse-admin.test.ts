@@ -349,6 +349,97 @@ describe('pieces: a refund that settled after its leg was returned (zinc #106 #1
     expect(m.resolveLate).toHaveBeenCalledTimes(1);
     expect(m.resolveLate.mock.calls[0][3]).toEqual({ note: 'recovered from the customer 2026-12-21' });
   });
+
+  // zinc round 3: a retained refund that Airwallex lists nowhere: only the owner resolves past it, with the key retyped and a reason
+  const KEY = '3f1c0b9e-0000-4000-8000-000000000001-1-1';
+  const unknownLate = () => {
+    const w = lateSettled();
+    w.legs![0].unknownRefundRequestKey = KEY;
+    w.legs![0].refund = { ...w.legs![0].refund!, status: 'Created', gatewayStatus: null };
+    return w;
+  };
+  const typeInto = (id: string, value: string) => {
+    const el = q(id) as HTMLInputElement | HTMLTextAreaElement;
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('a plain admin is told only the owner can resolve an unknown refund and cannot send anything', async () => {
+    const w = unknownLate();
+    expect(legs.parsePiecesWithdrawal(w)).not.toBeNull();
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: false });
+    q('resolve-late-trigger')!.click();
+    await settle();
+    expect(q('unknown-refund-owner-only')!.textContent).toContain('Only an owner');
+    expect(q('unknown-refund-typed-key')).toBeNull();
+    typeInto('resolve-late-note', 'I looked at the dashboard, nothing there');
+    await settle();
+    expect((q('resolve-late-submit') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('the owner sees the red warning and the key, and Resolve opens only with the exact key and a reason of 10+', async () => {
+    const w = unknownLate();
+    const resolved = lateSettled({ open: false });
+    m.resolveLate = fn(() => ok(resolved));
+    m.detail = fn(() => ok(resolved));
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
+    q('resolve-late-trigger')!.click();
+    await settle();
+    expect(q('unknown-refund-warning')!.textContent).toBe(
+      'Only if you checked the Airwallex dashboard and there is no refund for this request.',
+    );
+    expect(q('unknown-refund-key')!.textContent).toContain(KEY);
+    const submit = q('resolve-late-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    typeInto('resolve-late-note', 'checked the Airwallex dashboard, no refund for this key');
+    await settle();
+    expect(submit.disabled).toBe(true);
+    typeInto('unknown-refund-typed-key', KEY.slice(0, -1));
+    await settle();
+    expect(submit.disabled).toBe(true);
+    typeInto('unknown-refund-typed-key', '  ' + KEY + ' ');
+    await settle();
+    expect(submit.disabled).toBe(false);
+    typeInto('resolve-late-note', 'short');
+    await settle();
+    expect(submit.disabled).toBe(true);
+    typeInto('resolve-late-note', 'checked the Airwallex dashboard, no refund for this key');
+    await settle();
+    submit.click();
+    await settle();
+    expect(m.resolveLate).toHaveBeenCalledTimes(1);
+    expect(m.resolveLate.mock.calls[0][3]).toEqual({
+      note: 'checked the Airwallex dashboard, no refund for this key',
+      overrideRequestKey: KEY,
+    });
+  });
+
+  it('a part with no unknown refund resolves exactly as before: no key is sent and none is asked for', async () => {
+    const w = lateSettled();
+    m.resolveLate = fn(() => ok(lateSettled({ open: false })));
+    m.detail = fn(() => ok(lateSettled({ open: false })));
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
+    q('resolve-late-trigger')!.click();
+    await settle();
+    expect(q('unknown-refund-typed-key')).toBeNull();
+    typeInto('resolve-late-note', 'recovered from the customer');
+    await settle();
+    (q('resolve-late-submit') as HTMLButtonElement).click();
+    await settle();
+    expect(m.resolveLate.mock.calls[0][3]).toEqual({ note: 'recovered from the customer' });
+  });
+
+  it('zinc refusals about an unknown refund are plain words in every language', async () => {
+    const { ABUSE_PROBLEM_STATUS } = await import('./pieces/problem');
+    for (const code of ['refund_outcome_unknown', 'override_key_mismatch', 'override_reason_required']) {
+      expect((ABUSE_PROBLEM_STATUS as Record<string, number>)[code], code).toBeGreaterThan(0);
+    }
+    for (const lang of ['en', 'ms', 'zh']) {
+      const cat = (await import(`../../../i18n/locales/${lang}.json`)).default as any;
+      for (const code of ['refund_outcome_unknown', 'override_key_mismatch', 'override_reason_required'])
+        expect(cat.withdrawals.pieces.problem[code], `${lang} ${code}`).toMatch(/\S{4,}/);
+    }
+  });
 });
 
 // --- funding losses page -----------------------------------------------------------------------------------------

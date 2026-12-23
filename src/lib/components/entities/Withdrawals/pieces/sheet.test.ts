@@ -122,25 +122,25 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     expect(boxTitle(boxOf(listing({ card: null }))[0], t)).toBe('your card');
   });
 
-  it('the muted line: count (singular/plural), day and card refund deadline', () => {
+  it('the muted line: count (singular/plural) · day · card refund deadline', () => {
     expect(boxMuted(boxOf(wallet())[0], t, 'en', 'Asia/Singapore')).toBe(
-      '3 top-ups 19 Dec card refund until 14 Jun 2027, then PayNow',
+      '3 top-ups · 19 Dec · card refund until 14 Jun 2027, then PayNow',
     );
     expect(boxMuted(boxOf(wallet({ topUpCount: 1 }))[0], t, 'en', 'Asia/Singapore')).toBe(
-      '1 top-up 19 Dec card refund until 14 Jun 2027, then PayNow',
+      '1 top-up · 19 Dec · card refund until 14 Jun 2027, then PayNow',
     );
   });
 
   it('first and last on different days read as a range', () => {
     const b = boxOf(wallet({ firstTopUpAt: '2026-12-17T03:00:00Z', lastTopUpAt: '2026-12-19T03:00:00Z' }))[0];
     expect(boxMuted(b, t, 'en', 'Asia/Singapore')).toBe(
-      '3 top-ups 17–19 Dec card refund until 14 Jun 2027, then PayNow',
+      '3 top-ups · 17–19 Dec · card refund until 14 Jun 2027, then PayNow',
     );
   });
 
   it('forwards the Pacific viewer zone to both the top-up range and refund deadline', () => {
     expect(boxMuted(boxOf(wallet())[0], t, 'en', 'America/Los_Angeles')).toBe(
-      '3 top-ups 18–19 Dec card refund until 13 Jun 2027, then PayNow',
+      '3 top-ups · 18–19 Dec · card refund until 13 Jun 2027, then PayNow',
     );
   });
 
@@ -163,7 +163,9 @@ describe('box labels: the amount is the hero, the name is medium, ONE muted line
     const tz: Translate = (key, values) => get(_)(key, { values, locale: 'zh' });
     const w = boxOf(wallet())[0];
     expect(boxTitle(w, tz)).toBe('Visa（Google Pay）');
-    expect(boxMuted(w, tz, 'zh', 'Asia/Singapore')).toBe('3 次充值 12月19日 2027年6月14日前可退回卡，之后转 PayNow');
+    expect(boxMuted(w, tz, 'zh', 'Asia/Singapore')).toBe(
+      '3 次充值 · 12月19日 · 2027年6月14日前可退回卡，之后转 PayNow',
+    );
     await locale.set('ms');
     await waitLocale('ms');
     const tm: Translate = (key, values) => get(_)(key, { values, locale: 'ms' });

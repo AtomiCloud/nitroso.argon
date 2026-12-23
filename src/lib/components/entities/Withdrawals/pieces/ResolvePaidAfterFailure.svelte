@@ -47,10 +47,19 @@
         const wid = withdrawal.principal.id;
         const r = await callPieces(() => $api.vWithdrawalLegResolvePaidAfterFailureCreate(wid, leg.id, "1.0", {note: note.trim()}), t('withdrawals.payByHand.resolvePaid.failed'));
         if (r.kind === 'ok') {
-            // what zinc returns decides what to say: a part that is now Completed was paid by Airwallex; one still Failed was given back
-            // to be paid by hand, so the customer has NOT been paid (never say "paid by Airwallex" then)
+            // what zinc returns decides what to say: a part that is now Completed was paid by Airwallex; one that is explicitly Failed was
+            // given back to be paid by hand, so the customer has NOT been paid (never say "paid by Airwallex" then). A body that cannot be
+            // read, or that has no such part, is NOT a confirmed outcome: say it is unknown and send the admin to check Airwallex first
             const after = parsePiecesWithdrawal(r.data)?.legs?.find(l => l.id === leg.id);
-            toast.info(t(after?.status === 'Completed' ? 'withdrawals.payByHand.resolvePaid.done' : 'withdrawals.payByHand.resolvePaid.doneFailed'));
+            toast.info(
+                t(
+                    after?.status === 'Completed'
+                        ? 'withdrawals.payByHand.resolvePaid.done'
+                        : after?.status === 'Failed'
+                          ? 'withdrawals.payByHand.resolvePaid.doneFailed'
+                          : 'withdrawals.payByHand.resolvePaid.failed',
+                ),
+            );
             open = false;
             note = "";
         } else {
