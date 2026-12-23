@@ -2248,7 +2248,8 @@
         "hand_pay_too_early": "Airwallex was asked to pay this part less than a day ago, so it may still pay it. Wait, or cancel it in the Airwallex dashboard and try again tomorrow.",
         "refund_too_old": "That refund was made before this withdrawal was requested, so it cannot pay it.",
         "pay_by_hand_disabled": "Paying by hand is switched off on the server for now. Nothing was changed.",
-        "refund_already_accounted": "Finance already handled this refund as a loss (it was debited from the wallet). It cannot pay a part."
+        "refund_already_accounted": "Finance already handled this refund as a loss (it was debited from the wallet). It cannot pay a part.",
+        "card_money_unverified": "Could not confirm where this money came from. Try again in a minute."
       },
       "detail": {
         "title": "Withdrawal of {amount}",

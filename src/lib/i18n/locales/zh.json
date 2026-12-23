@@ -2248,7 +2248,8 @@
         "hand_pay_too_early": "Airwallex 不到一天前才被要求支付该部分，可能仍会付出。请等待，或先在 Airwallex 后台取消，明天再试。",
         "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。",
         "pay_by_hand_disabled": "服务器暂时关闭了人工支付。未做任何更改。",
-        "refund_already_accounted": "财务已把这笔退款当作损失处理（已从钱包扣除），不能用于支付某个部分。"
+        "refund_already_accounted": "财务已把这笔退款当作损失处理（已从钱包扣除），不能用于支付某个部分。",
+        "card_money_unverified": "无法确认这笔钱的来源。请一分钟后重试。"
       },
       "detail": {
         "title": "提现 {amount}",

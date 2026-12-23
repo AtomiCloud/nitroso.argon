@@ -2248,7 +2248,8 @@
         "hand_pay_too_early": "Airwallex diminta membayar bahagian ini kurang sehari lalu, jadi ia mungkin masih membayarnya. Tunggu, atau batalkannya di papan pemuka Airwallex dan cuba lagi esok.",
         "refund_too_old": "Bayaran balik itu dibuat sebelum pengeluaran ini diminta, jadi ia tidak boleh membayarnya.",
         "pay_by_hand_disabled": "Bayaran secara manual dimatikan di pelayan buat masa ini. Tiada apa diubah.",
-        "refund_already_accounted": "Pihak kewangan sudah menguruskan bayaran balik ini sebagai kerugian (ditolak daripada dompet). Ia tidak boleh membayar bahagian."
+        "refund_already_accounted": "Pihak kewangan sudah menguruskan bayaran balik ini sebagai kerugian (ditolak daripada dompet). Ia tidak boleh membayar bahagian.",
+        "card_money_unverified": "Tidak dapat mengesahkan dari mana wang ini datang. Cuba lagi dalam seminit."
       },
       "detail": {
         "title": "Pengeluaran {amount}",

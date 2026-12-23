@@ -99,6 +99,8 @@ export const ABUSE_PROBLEM_STATUS = {
   airwallex_in_flight: 409,
   airwallex_unconfirmed: 409,
   leg_unverified: 502,
+  // zinc could not read the wallet's pieces to tell whether a PayNow part is card money: nothing changed, try again
+  card_money_unverified: 409,
   leg_changed: 409,
   leg_not_payable: 409,
   hand_hold_held: 409,
