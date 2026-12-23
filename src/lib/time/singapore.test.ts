@@ -165,4 +165,59 @@ describe('same answers as the library', () => {
       '-000005-06-15T06:46:35.000Z',
     );
   });
+  it('departureInstant: a time that is not a real time of day (a hand-edited link) gives the instant the library gave, and never throws', () => {
+    // /bookings/purchase?date=01-01-2035&time=xx : the purchase page load sends such a link back to the schedules, and
+    // cannot show a throw. A part that is not a number counts as 0, and a time of day wraps within the day.
+    const date = parseZincDate('01-01-2035');
+    const handEdited = [
+      'xx',
+      '',
+      'aa:bb',
+      ':',
+      '08:30:',
+      'NaN:0',
+      'xx:30',
+      '08:xx',
+      '8',
+      '08',
+      '25:00',
+      '24:00',
+      '23:60',
+      '99',
+      '-1:-2',
+      '1e2:0',
+      '0x10:00',
+      '1:2:3:4',
+      '08:99',
+      '08:30:99',
+      '24:30',
+      '36:15:30',
+      '-25:00',
+      '-0:30',
+      '08:-5',
+      '00:00:86400',
+      '48:00:00',
+      '12:00:-3660',
+    ];
+    expect(handEdited.length).toBe(28);
+    for (const time of handEdited) {
+      // what the clock did before zone-day.ts, word for word
+      const [hour, minute, second = 0] = time.split(':').map(part => Number.parseInt(part, 10));
+      const lib = toZoned(
+        new CalendarDateTime(date.year, date.month, date.day, hour, minute as number, second),
+        ZONE,
+      ).toDate();
+      const mine = departureInstant(date, time);
+      expect(Number.isNaN(mine.getTime()), JSON.stringify(time)).toBe(false);
+      expect(mine.getTime(), JSON.stringify(time)).toBe(lib.getTime());
+    }
+    // a number far too large to be an hour still gives an instant (not the library's: it has its own limit there)
+    for (const time of ['99999999999:00', '-99999999999:00', '99999999999999999999:00']) {
+      expect(Number.isFinite(departureInstant(date, time).getTime()), time).toBe(true);
+    }
+    expect(departureInstant(date, 'xx').toISOString()).toBe('2034-12-31T16:00:00.000Z'); // 00:00 on 1 Jan 2035
+    expect(departureInstant(date, 'aa:30').toISOString()).toBe('2034-12-31T16:30:00.000Z'); // 00:30
+    expect(departureInstant(date, '25:00').toISOString()).toBe('2034-12-31T17:00:00.000Z'); // 01:00, the same day
+    expect(departureInstant(date, '-1:-2').toISOString()).toBe('2035-01-01T14:58:00.000Z'); // 22:58, the same day
+  });
 });

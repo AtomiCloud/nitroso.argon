@@ -88,6 +88,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * A page load evaluates a large module graph: about a second alone, several seconds in a full run on a busy box. At
+ * vitest's default 5 s these tests went red in such a run.
+ */
+const PAGE_LOAD_TIMEOUT = 30_000;
+
 describe('the Singapore clock when the device time zone cannot be read', () => {
   it('the failure is real: under it the date library itself cannot convert, even for an explicit zone', async () => {
     const { library } = await freshClock();
@@ -133,78 +139,120 @@ describe('the Singapore clock when the device time zone cannot be read', () => {
     expect(state.deviceZoneReads).toBe(0);
   });
 
-  it('the purchase page load still sends a departure in the past back to the schedules', async () => {
-    const { runPurchase } = await freshPurchase();
-    const past = runPurchase({ date: '01-01-2020', time: '08:30:00', direction: 'WToJ' });
-    await expect(past).rejects.toMatchObject({ status: 302, location: '/schedules?date=01-01-2020&direction=WToJ' });
-    expect(api.vPassengerDetail).not.toHaveBeenCalled();
-    expect(state.deviceZoneReads).toBe(0);
-  });
+  it(
+    'the purchase page load still sends a departure in the past back to the schedules',
+    async () => {
+      const { runPurchase } = await freshPurchase();
+      const past = runPurchase({ date: '01-01-2020', time: '08:30:00', direction: 'WToJ' });
+      await expect(past).rejects.toMatchObject({ status: 302, location: '/schedules?date=01-01-2020&direction=WToJ' });
+      expect(api.vPassengerDetail).not.toHaveBeenCalled();
+      expect(state.deviceZoneReads).toBe(0);
+    },
+    PAGE_LOAD_TIMEOUT,
+  );
 
-  it('the purchase page load still loads a departure that can still be bought', async () => {
-    api.vTimingDetail.mockResolvedValue(ok({ principal: { timings: ['08:30:00'] } }));
-    api.vPassengerDetail.mockResolvedValue(ok([{ id: 'p1' }]));
-    api.vCostSummaryDetail.mockResolvedValue(ok({ subtotal: 20 }));
-    api.vBookingPriorityEligibilityDetail.mockResolvedValue(ok({ eligible: true, fee: 1 }));
-    const { runPurchase } = await freshPurchase();
-    await expect(runPurchase({ date: '01-01-2035', time: '08:30:00', direction: 'WToJ' })).resolves.toEqual({
-      result: ['ok', [[{ id: 'p1' }], { subtotal: 20 }]],
-      eligibility: { eligible: true, fee: 1 },
-    });
-    expect(api.vCostSummaryDetail).toHaveBeenCalledWith('1', {
-      Date: '01-01-2035',
-      Time: '08:30:00',
-      Direction: 'WToJ',
-    });
-    expect(state.deviceZoneReads).toBe(0);
-  });
+  it(
+    'the purchase page load still loads a departure that can still be bought',
+    async () => {
+      api.vTimingDetail.mockResolvedValue(ok({ principal: { timings: ['08:30:00'] } }));
+      api.vPassengerDetail.mockResolvedValue(ok([{ id: 'p1' }]));
+      api.vCostSummaryDetail.mockResolvedValue(ok({ subtotal: 20 }));
+      api.vBookingPriorityEligibilityDetail.mockResolvedValue(ok({ eligible: true, fee: 1 }));
+      const { runPurchase } = await freshPurchase();
+      await expect(runPurchase({ date: '01-01-2035', time: '08:30:00', direction: 'WToJ' })).resolves.toEqual({
+        result: ['ok', [[{ id: 'p1' }], { subtotal: 20 }]],
+        eligibility: { eligible: true, fee: 1 },
+      });
+      expect(api.vCostSummaryDetail).toHaveBeenCalledWith('1', {
+        Date: '01-01-2035',
+        Time: '08:30:00',
+        Direction: 'WToJ',
+      });
+      expect(state.deviceZoneReads).toBe(0);
+    },
+    PAGE_LOAD_TIMEOUT,
+  );
 
-  it('the schedules page load still starts from today in Singapore', async () => {
-    const {
-      runSchedules,
-      clock: { singaporeToday, toZincDate },
-    } = await freshSchedules();
-    await expect(runSchedules({ direction: 'WToJ' })).rejects.toMatchObject({
-      status: 302,
-      location: `/schedules?date=${toZincDate(singaporeToday())}&direction=WToJ`,
-    });
-    expect(state.deviceZoneReads).toBe(0);
-  });
+  it(
+    'a hand-edited link with a time that is not a time goes back to the schedules; the page load must not fail',
+    async () => {
+      api.vTimingDetail.mockResolvedValue(ok({ principal: { timings: ['08:30:00', '13:45:00'] } }));
+      const { runPurchase } = await freshPurchase();
+      // 2035 is after the cutoff, so the clock must answer for such a time as it always did (the start of that day, or
+      // the wrapped time of day); the timetable then sends the link back, because no such train runs
+      for (const time of ['xx', 'aa:30', '25:00', '08:99', '99999999999:00']) {
+        await expect(runPurchase({ date: '01-01-2035', time, direction: 'WToJ' })).rejects.toMatchObject({
+          status: 302,
+          location: '/schedules?date=01-01-2035&direction=WToJ',
+        });
+      }
+      expect(api.vTimingDetail).toHaveBeenCalledTimes(5);
+      expect(api.vCostSummaryDetail).not.toHaveBeenCalled();
+      // and on a day in the past the cutoff sends it back before the timetable is read
+      await expect(runPurchase({ date: '01-01-2020', time: 'xx', direction: 'WToJ' })).rejects.toMatchObject({
+        status: 302,
+        location: '/schedules?date=01-01-2020&direction=WToJ',
+      });
+      expect(api.vTimingDetail).toHaveBeenCalledTimes(5);
+      expect(state.deviceZoneReads).toBe(0);
+    },
+    PAGE_LOAD_TIMEOUT,
+  );
 
-  it('the schedules page load still lists the departures of a day that can still be bought, with their prices', async () => {
-    api.vScheduleDetail.mockResolvedValue(ok({ confirmed: false }));
-    api.vTimingDetail.mockResolvedValue(ok({ principal: { timings: ['08:30:00', '13:45:00'] } }));
-    api.vBookingCountsDetail2.mockResolvedValue(
-      ok([
-        { time: '08:30:00', ticketsNeeded: 3, priority: 1, normal: 2 },
-        { time: '13:45:00', ticketsNeeded: 5 },
-      ]),
-    );
-    const prices = [
-      { time: '08:30:00', subtotal: 20 },
-      { time: '13:45:00', subtotal: 21 },
-    ];
-    api.vCostSummaryBatchDetail.mockResolvedValue(ok(prices));
-    const { runSchedules } = await freshSchedules();
-    const out = await runSchedules({ date: '01-01-2035', direction: 'WToJ' });
-    expect(out).toEqual({
-      result: [
-        'ok',
-        {
-          '08:30:00': { total: 3, priority: 1, normal: 2 },
-          '13:45:00': { total: 5, priority: null, normal: null },
-        },
-      ],
-      slotSummaries: prices,
-      slotPricingFailed: false,
-      release: { directionAwaiting: true, awaitingTimes: ['08:30:00', '13:45:00'] },
-    });
-    expect(api.vScheduleDetail).toHaveBeenCalledWith('01-01-2035', '1');
-    expect(api.vCostSummaryBatchDetail).toHaveBeenCalledWith('1', {
-      Date: '01-01-2035',
-      Direction: 'WToJ',
-      Times: '08:30:00,13:45:00',
-    });
-    expect(state.deviceZoneReads).toBe(0);
-  });
+  it(
+    'the schedules page load still starts from today in Singapore',
+    async () => {
+      const {
+        runSchedules,
+        clock: { singaporeToday, toZincDate },
+      } = await freshSchedules();
+      await expect(runSchedules({ direction: 'WToJ' })).rejects.toMatchObject({
+        status: 302,
+        location: `/schedules?date=${toZincDate(singaporeToday())}&direction=WToJ`,
+      });
+      expect(state.deviceZoneReads).toBe(0);
+    },
+    PAGE_LOAD_TIMEOUT,
+  );
+
+  it(
+    'the schedules page load still lists the departures of a day that can still be bought, with their prices',
+    async () => {
+      api.vScheduleDetail.mockResolvedValue(ok({ confirmed: false }));
+      api.vTimingDetail.mockResolvedValue(ok({ principal: { timings: ['08:30:00', '13:45:00'] } }));
+      api.vBookingCountsDetail2.mockResolvedValue(
+        ok([
+          { time: '08:30:00', ticketsNeeded: 3, priority: 1, normal: 2 },
+          { time: '13:45:00', ticketsNeeded: 5 },
+        ]),
+      );
+      const prices = [
+        { time: '08:30:00', subtotal: 20 },
+        { time: '13:45:00', subtotal: 21 },
+      ];
+      api.vCostSummaryBatchDetail.mockResolvedValue(ok(prices));
+      const { runSchedules } = await freshSchedules();
+      const out = await runSchedules({ date: '01-01-2035', direction: 'WToJ' });
+      expect(out).toEqual({
+        result: [
+          'ok',
+          {
+            '08:30:00': { total: 3, priority: 1, normal: 2 },
+            '13:45:00': { total: 5, priority: null, normal: null },
+          },
+        ],
+        slotSummaries: prices,
+        slotPricingFailed: false,
+        release: { directionAwaiting: true, awaitingTimes: ['08:30:00', '13:45:00'] },
+      });
+      expect(api.vScheduleDetail).toHaveBeenCalledWith('01-01-2035', '1');
+      expect(api.vCostSummaryBatchDetail).toHaveBeenCalledWith('1', {
+        Date: '01-01-2035',
+        Direction: 'WToJ',
+        Times: '08:30:00,13:45:00',
+      });
+      expect(state.deviceZoneReads).toBe(0);
+    },
+    PAGE_LOAD_TIMEOUT,
+  );
 });

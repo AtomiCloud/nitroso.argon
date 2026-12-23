@@ -41,14 +41,19 @@ export function calendarDateForDisplay(date: Pick<CalendarDate, 'year' | 'month'
  * Read through `zone-day.ts` for the same reason as `singaporeToday`: the library's `toZoned(...)` asks for the
  * device zone first. Same answer as before: the floating calendar fields, era included, and the same 'compatible'
  * rule for a repeated or skipped wall-clock time.
+ *
+ * A time that is not a real time of day (a hand-edited link, `time=xx`) never throws, exactly as before: a part that
+ * is not a number counts as 0, and a time of day wraps within the day ("25:00" is 01:00 of that day). The purchase
+ * page load relies on an answer: it sends such a link back to the schedules instead of failing.
  */
 export function departureInstant(date: CalendarDate, time: string): Date {
-  const [hour, minute, second = 0] = time.split(':').map(part => Number.parseInt(part, 10));
+  const [hour = 0, minute = 0, second = 0] = time.split(':').map(part => Number.parseInt(part, 10) || 0);
+  const secondOfDay = (((hour * 3_600 + minute * 60 + second) % 86_400) + 86_400) % 86_400;
   return new Date(
     zoneWallMs({ era: date.era, year: date.year, month: date.month, day: date.day }, SINGAPORE_TIME_ZONE, {
-      hour,
-      minute,
-      second,
+      hour: Math.floor(secondOfDay / 3_600),
+      minute: Math.floor((secondOfDay % 3_600) / 60),
+      second: secondOfDay % 60,
     }),
   );
 }
