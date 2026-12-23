@@ -42,7 +42,8 @@ export type Settled<T> = ['ok', T] | ['err', ProblemDetails];
 export interface IntentSearchDeps {
   byReference: (ref: string) => Promise<Settled<PaymentRes>>;
   search: (ref: string, limit: number) => Promise<Settled<PaymentPrincipalRes[]>>;
-  user: (id: string) => Promise<Settled<UserPrincipalRes[]>>;
+  // the exact user route (GET User/{id}), never a contains-search, so it cannot show another customer
+  user: (id: string) => Promise<Settled<UserPrincipalRes | null>>;
 }
 
 export async function runIntentSearch(raw: string | null | undefined, deps: IntentSearchDeps): Promise<SearchResult> {
@@ -59,7 +60,7 @@ export async function runIntentSearch(raw: string | null | undefined, deps: Inte
     let customerFailed = false;
     if (userId) {
       const u = await deps.user(userId);
-      if (u[0] === 'ok') customer = u[1].find(x => x.id === userId) ?? u[1][0] ?? null;
+      if (u[0] === 'ok' && u[1] && u[1].id === userId) customer = u[1];
       else customerFailed = true;
     } else customerFailed = true;
     return { kind: 'found', ref, payment, customer, customerFailed };
@@ -97,9 +98,12 @@ export function paidAt(statuses: Record<string, string> | null | undefined): str
   return key ? (statuses[key] ?? null) : null;
 }
 
-/** Owner-only money (!A174): zinc sends null for a plain admin. Show only what is there, never compute it. */
-export function capturedOf(p: { capturedAmount?: number | null }): number | null {
-  return typeof p.capturedAmount === 'number' ? p.capturedAmount : null;
+/**
+ * Owner-only money (!A174). zinc v1.114.0 still sends capturedAmount to plain admins on these routes, so the caller
+ * must pass isOwner; a plain admin never sees it. Shown only when a number is there, never computed.
+ */
+export function capturedOf(p: { capturedAmount?: number | null }, isOwner: boolean): number | null {
+  return isOwner && typeof p.capturedAmount === 'number' ? p.capturedAmount : null;
 }
 
 /** How the customer paid, only from fields the API returned. */

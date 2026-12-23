@@ -483,7 +483,7 @@
       "intentId": "Intent 编号",
       "copy": "复制编号",
       "copied": "已复制到剪贴板",
-      "amount": "支付金额",
+      "amount": "金额",
       "captured": "已收款项（仅店主可见）",
       "status": "状态",
       "created": "创建时间",
@@ -491,7 +491,6 @@
       "lastUpdated": "最后更新",
       "method": "方式",
       "gateway": "支付网关",
-      "wallet": "钱包",
       "walletReached": "款项已进入钱包",
       "walletNotReached": "款项尚未进入钱包",
       "statusPaid": "已付款",
@@ -499,13 +498,8 @@
       "statusPending": "仍在等待",
       "statusUnknown": "未知",
       "matches": "“{ref}”的匹配项",
-      "matchesHint": "点按一行即可打开。显示最新的 {count} 项匹配。",
-      "matchesMore": "可能还有更多。请粘贴更多编号以缩小范围。",
-      "colDate": "日期",
-      "colRef": "Intent 编号",
-      "colAmount": "金额",
-      "colStatus": "状态",
-      "open": "打开"
+      "matchesHint": "点按一行即可打开。按最近更新排序，最多 {count} 项。",
+      "matchesMore": "可能还有更多。请粘贴更多编号以缩小范围。"
     }
   },
   "bookingActions": {

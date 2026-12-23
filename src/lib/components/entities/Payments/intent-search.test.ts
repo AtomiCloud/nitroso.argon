@@ -48,7 +48,7 @@ function deps(o: Partial<IntentSearchDeps> = {}): IntentSearchDeps {
   return {
     byReference: vi.fn(async (): Promise<Settled<PaymentRes>> => ['ok', payment()]),
     search: vi.fn(async (): Promise<Settled<PaymentPrincipalRes[]>> => ['ok', []]),
-    user: vi.fn(async (): Promise<Settled<UserPrincipalRes[]>> => ['ok', [user]]),
+    user: vi.fn(async (): Promise<Settled<UserPrincipalRes | null>> => ['ok', user]),
     ...o,
   };
 }
@@ -94,6 +94,15 @@ describe('runIntentSearch', () => {
   });
   it('found but the customer read failed: still shows the payment', async () => {
     const r = await runIntentSearch(REF, deps({ user: async () => ['err', problem(500)] }));
+    expect(r).toMatchObject({ kind: 'found', customer: null, customerFailed: true });
+  });
+  it('a user answer for a DIFFERENT id is never shown as the customer', async () => {
+    const other: UserPrincipalRes = { id: 'user-fake-10', username: 'other.person', email: 'other@example.test' };
+    const r = await runIntentSearch(REF, deps({ user: async () => ['ok', other] }));
+    expect(r).toMatchObject({ kind: 'found', customer: null, customerFailed: true });
+  });
+  it('an empty user answer says the customer could not be loaded', async () => {
+    const r = await runIntentSearch(REF, deps({ user: async () => ['ok', null] }));
     expect(r).toMatchObject({ kind: 'found', customer: null, customerFailed: true });
   });
   it('found with no userId on the wallet: customer unknown, no user call', async () => {
@@ -160,10 +169,14 @@ describe('display helpers', () => {
     expect(paidAt(undefined)).toBeNull();
   });
   it('capturedOf shows only a number the API sent (owner-only money, never computed)', () => {
-    expect(capturedOf({ capturedAmount: 25 })).toBe(25);
-    expect(capturedOf({ capturedAmount: 0 })).toBe(0);
-    expect(capturedOf({ capturedAmount: null })).toBeNull();
-    expect(capturedOf({})).toBeNull();
+    expect(capturedOf({ capturedAmount: 25 }, true)).toBe(25);
+    expect(capturedOf({ capturedAmount: 0 }, true)).toBe(0);
+    expect(capturedOf({ capturedAmount: null }, true)).toBeNull();
+    expect(capturedOf({}, true)).toBeNull();
+  });
+  it('capturedOf hides it from anyone who is not an owner, even when zinc sent it', () => {
+    expect(capturedOf({ capturedAmount: 25 }, false)).toBeNull();
+    expect(capturedOf({ capturedAmount: 0 }, false)).toBeNull();
   });
   it('methodLabel only uses returned fields', () => {
     expect(methodLabel({ paymentMethod: 'card', cardBrand: 'visa', cardLast4: '4242' })).toBe('card · visa •••• 4242');

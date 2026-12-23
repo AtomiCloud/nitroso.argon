@@ -483,15 +483,14 @@
       "intentId": "Id intent",
       "copy": "Salin id",
       "copied": "Disalin ke papan keratan",
-      "amount": "Jumlah dibayar",
+      "amount": "Jumlah",
       "captured": "Wang diambil (pemilik sahaja)",
       "status": "Status",
       "created": "Dibuat",
       "paid": "Dibayar",
       "lastUpdated": "Dikemas kini",
       "method": "Kaedah",
-      "gateway": "Get laluan",
-      "wallet": "Dompet",
+      "gateway": "Gerbang pembayaran",
       "walletReached": "Wang sudah masuk dompet",
       "walletNotReached": "Wang BELUM masuk dompet",
       "statusPaid": "Dibayar",
@@ -499,13 +498,8 @@
       "statusPending": "Masih menunggu",
       "statusUnknown": "Tidak diketahui",
       "matches": "Padanan untuk “{ref}”",
-      "matchesHint": "Ketik satu baris untuk membukanya. Menunjukkan {count} padanan terbaru.",
-      "matchesMore": "Mungkin ada lagi. Tampal lebih banyak id untuk mengecilkan.",
-      "colDate": "Tarikh",
-      "colRef": "Id intent",
-      "colAmount": "Jumlah",
-      "colStatus": "Status",
-      "open": "Buka"
+      "matchesHint": "Ketik satu baris untuk membukanya. Terkini dikemas kini dahulu, sehingga {count}.",
+      "matchesMore": "Mungkin ada lagi. Tampal lebih banyak id untuk mengecilkan."
     }
   },
   "bookingActions": {

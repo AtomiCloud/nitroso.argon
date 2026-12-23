@@ -483,7 +483,7 @@
       "intentId": "Intent id",
       "copy": "Copy id",
       "copied": "Copied to clipboard",
-      "amount": "Amount paid",
+      "amount": "Amount",
       "captured": "Money taken (owner only)",
       "status": "Status",
       "created": "Created",
@@ -491,7 +491,6 @@
       "lastUpdated": "Last updated",
       "method": "Method",
       "gateway": "Gateway",
-      "wallet": "Wallet",
       "walletReached": "Money reached the wallet",
       "walletNotReached": "Money has NOT reached the wallet",
       "statusPaid": "Paid",
@@ -499,13 +498,8 @@
       "statusPending": "Still waiting",
       "statusUnknown": "Unknown",
       "matches": "Matches for “{ref}”",
-      "matchesHint": "Tap a row to open it. Showing the {count} newest matches.",
-      "matchesMore": "There may be more. Paste more of the id to narrow it.",
-      "colDate": "Date",
-      "colRef": "Intent id",
-      "colAmount": "Amount",
-      "colStatus": "Status",
-      "open": "Open"
+      "matchesHint": "Tap a row to open it. Newest updated first, up to {count}.",
+      "matchesMore": "There may be more. Paste more of the id to narrow it."
     }
   },
   "bookingActions": {

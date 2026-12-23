@@ -14,7 +14,7 @@
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {shortenId} from "$lib/components/entities/Withdrawals/withdrawal";
-    import {capturedOf, methodLabel, paidAt, parseRef, reachedWallet, searchHref, statusKind} from "$lib/components/entities/Payments/intent-search";
+    import {LIST_LIMIT, capturedOf, methodLabel, paidAt, parseRef, reachedWallet, searchHref, statusKind} from "$lib/components/entities/Payments/intent-search";
     import type {PageData} from "./$types";
 
     export let data: PageData;
@@ -91,7 +91,7 @@
                 <Card.Header>
                     <Card.Title>{$_('admin.paymentSearch.matches', {locale: $lang, values: {ref: result.ref}})}</Card.Title>
                     <Card.Description>
-                        {$_('admin.paymentSearch.matchesHint', {locale: $lang, values: {count: result.matches.length}})}
+                        {$_('admin.paymentSearch.matchesHint', {locale: $lang, values: {count: LIST_LIMIT}})}
                         {#if result.more} {$_('admin.paymentSearch.matchesMore', {locale: $lang})}{/if}
                     </Card.Description>
                 </Card.Header>
@@ -119,7 +119,7 @@
             {@const w = result.payment.wallet}
             {@const t = result.payment.transaction}
             {@const k = statusKind(p.status)}
-            {@const captured = capturedOf(p)}
+            {@const captured = capturedOf(p, data.isOwner)}
             {@const paid = paidAt(p.statuses)}
             {@const method = methodLabel(t)}
             {@const landed = reachedWallet(result.payment)}
