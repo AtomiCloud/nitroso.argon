@@ -341,6 +341,10 @@ export type LegActionBlockReason =
   | 'singleSource'
   /** the failed card money is being returned to the wallet automatically: paying by hand now could pay twice */
   | 'returning'
+  /** pay by hand: the part is held for a hand payment: it is paid through Pay by hand, or released first */
+  | 'held'
+  /** card money paid out as cash (mark paid, switch to PayNow, claim): owner only */
+  | 'ownerOnly'
   /** zinc #106: a failed single-source card leg can only be paid by hand once an admin has CLAIMED it (manual_claim_required) */
   | 'claimRequired'
   /** claim: the leg is not a failed, unreturned single-source card leg, or is already claimed / has an open late settlement */
@@ -349,6 +353,20 @@ export type LegActionBlockReason =
   | 'notClaimed'
   /** resolve: no open late settlement on this leg */
   | 'noLateSettlement';
+
+/**
+ * Is this PayNow part funded by CARD money (any slice from a card lot, which includes a part a card part was switched onto,
+ * or a part Approve refused as leg_rail_changed)? Paying it out as cash is a cash-out of card money: OWNER only, with the
+ * red warning, the tick and a typed reason (zinc enforces the same, strictly, from the slices).
+ */
+export const cardMoneyOnPayNow = (
+  leg: Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>,
+): boolean => leg.rail === 'PayNow' && (leg.railChanged === true || (leg.slices ?? []).some(s => s.source === 'Card'));
+
+/** Card money paid out as cash: a CARD part, or a PayNow part funded by card money. */
+export const isCardCashOutLeg = (
+  leg: Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>,
+): boolean => leg.rail === 'Card' || cardMoneyOnPayNow(leg);
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -366,18 +384,24 @@ export function legActionGate(
   action: LegAction,
   state: ApprovalState,
   legLocked = false,
+  viewerIsOwner = true,
 ): LegActionGate {
   const no = (reason: LegActionBlockReason): LegActionGate => ({ allowed: false, reason });
   if (!parsePiecesWithdrawal(w)) return no('invalid');
   const leg = legsOf(w).find(l => l.id === legId);
   if (!leg) return no('invalid');
   if (TERMINAL_WITHDRAWAL.has(w.principal.status.status ?? '')) return no('terminal');
+  // a part held for a hand payment is paid through Pay by hand (or released first): never marked paid the old way
+  if (leg.handHeld === true && (action === 'markPaid' || action === 'switchToPayNow')) return no('held');
+
   if (state === 'submitting' || state === 'refreshing' || state === 'unknown' || legLocked) return no('locked');
   if (leg.postSettlementFailure === true || leg.payout?.postSettlementFailure === true) return no('postSettlement');
   // locked until zinc either returns the money or parks it as card_refund_return_stuck
   if (action === 'markPaid' && isReturningToWallet(w)) return no('returning');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
   if (action === 'switchToPayNow' && isSingleSource(w)) return no('singleSource');
+  // switching turns CARD money into a PayNow payout: owner only, with a reason (zinc answers 403 to anyone else)
+  if (action === 'switchToPayNow' && !viewerIsOwner) return no('ownerOnly');
   // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)
   const railChangedPending =
     action === 'switchToPayNow' &&
@@ -389,6 +413,8 @@ export function legActionGate(
   // zinc #106 (#13): the service refuses MarkPaid of a failed single-source card leg unless the claim is held
   if (action === 'markPaid' && isSingleSource(w) && leg.rail === 'Card' && leg.manualClaimed !== true)
     return no('claimRequired');
+  // card money (a CARD part, or a PayNow part funded by card money) marked paid is paid out as cash: owner only (zinc answers 403 to anyone else)
+  if (action === 'markPaid' && isCardCashOutLeg(leg) && !viewerIsOwner) return no('ownerOnly');
   return { allowed: true, reason: null };
 }
 
@@ -408,6 +434,7 @@ export function manualLegActionGate(
   action: 'claimManual' | 'releaseManual' | 'resolveLate',
   state: ApprovalState,
   legLocked = false,
+  viewerIsOwner = true,
 ): LegActionGate {
   const no = (reason: LegActionBlockReason): LegActionGate => ({ allowed: false, reason });
   if (!parsePiecesWithdrawal(w)) return no('invalid');
@@ -434,7 +461,8 @@ export function manualLegActionGate(
     leg.definitivelyFailed === true &&
     leg.manualClaimed !== true &&
     leg.lateSettlementOpen !== true;
-  return claimable ? { allowed: true, reason: null } : no('notClaimable');
+  // claiming only exists to pay a failed card part as cash: owner only
+  return claimable ? (viewerIsOwner ? { allowed: true, reason: null } : no('ownerOnly')) : no('notClaimable');
 }
 
 /**
@@ -563,6 +591,14 @@ export interface LegView {
   net: number;
   statusKey: string;
   completed: boolean;
+  /** an admin paid this leg outside Airwallex: how, and (admin callers only) who */
+  handPaid: boolean;
+  handPaidVia: string | null;
+  handPaidBy: string | null;
+  /** an admin holds this part to pay it by hand (customers never see who): the id and since when */
+  handHeld: boolean;
+  handHeldBy: string | null;
+  handHeldAt: string | null;
   /** v2.0: the card refund failed and the money went back to the customer's wallet */
   returnedToWallet: boolean;
   completedAt: string | null;
@@ -602,8 +638,18 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
     gross: leg.gross,
     fee: leg.fee,
     net: leg.net,
-    statusKey: `withdrawals.pieces.legStatus.${leg.status}`,
+    statusKey:
+      leg.status === 'Completed' && leg.handPaidVia
+        ? 'withdrawals.pieces.legStatus.PaidByHand'
+        : `withdrawals.pieces.legStatus.${leg.status}`,
     completed: leg.status === 'Completed',
+    handPaid: leg.status === 'Completed' && !!leg.handPaidVia,
+    handPaidVia: leg.status === 'Completed' ? (leg.handPaidVia ?? null) : null,
+    handPaidBy: leg.status === 'Completed' && leg.handPaidVia ? (leg.handPaidBy ?? null) : null,
+    // who is holding a part is staff business: customers never see it
+    handHeld: opts.admin && leg.handHeld === true,
+    handHeldBy: opts.admin && leg.handHeld === true ? (leg.handHeldBy ?? null) : null,
+    handHeldAt: opts.admin && leg.handHeld === true ? (leg.handHeldAt ?? null) : null,
     returnedToWallet: leg.status === 'ReturnedToWallet',
     completedAt: leg.completedAt ?? null,
     refund,
@@ -639,7 +685,9 @@ export function legView(leg: WithdrawalLegRes, opts: { admin: boolean; now?: Dat
  * withdrawal `principal.payoutReceipt` is always null and is never read.
  */
 export function legReceiptUrl(_w: Pick<WithdrawalRes, 'principal' | 'legs'>, leg: WithdrawalLegRes): string | null {
-  if (leg.rail !== 'PayNow' || leg.status !== 'Completed') return null;
+  if (leg.status !== 'Completed') return null;
+  // a part paid by hand has its own uploaded receipt, on either rail
+  if (leg.rail !== 'PayNow' && !leg.handPaidVia) return null;
   return payoutReceiptUrl({ payoutReceipt: leg.receipt ?? null, payout: leg.payout });
 }
 

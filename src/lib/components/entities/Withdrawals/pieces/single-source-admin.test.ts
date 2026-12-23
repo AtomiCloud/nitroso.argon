@@ -162,7 +162,9 @@ describe('a single-source card leg that definitively failed (not yet returned)',
   it('once parked (card_refund_return_stuck) and CLAIMED, Mark paid is allowed; the hint says Re-sync first', () => {
     const w = failed('RequireManualIntervention', 'card_refund_return_stuck', true);
     expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready')).toEqual({ allowed: true, reason: null });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    // a CARD part marked paid is card money paid out as cash: owner only
+    expect(legs.legActionGate(w, w.legs![0].id, 'markPaid', 'ready', false, false).reason).toBe('ownerOnly');
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     const t = document.body.textContent ?? '';
     expect(t).toContain('press "Re-sync" to retry the return');
     expect(t).toContain('use "Mark paid" only if it was truly paid by hand');
@@ -187,11 +189,19 @@ describe('a single-source card leg that definitively failed (not yet returned)',
       allowed: false,
       reason: 'notClaimed',
     });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     expect(document.querySelector<HTMLButtonElement>('[data-testid="claim-trigger"]')!.disabled).toBe(false);
     expect(document.querySelector<HTMLButtonElement>('[data-testid="markpaid-trigger"]')!.disabled).toBe(true);
     expect(document.querySelector('[data-testid="claim-required"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="release-claim"]')).toBeNull();
+  });
+
+  it('round 4: a plain admin sees Claim disabled with the owner-only note (claiming is owner only)', () => {
+    const w = failed('RequireManualIntervention', 'card_refund_return_stuck');
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'claimManual', 'ready', false, false).reason).toBe('ownerOnly');
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: false });
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="claim-trigger"]')!.disabled).toBe(true);
+    expect(document.querySelector('[data-testid="claim-owner-only"]')).not.toBeNull();
   });
 
   it('zinc #106: a claimed leg offers Release (not Claim) and says who claimed it', () => {

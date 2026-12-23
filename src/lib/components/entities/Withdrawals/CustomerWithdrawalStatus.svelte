@@ -40,6 +40,8 @@
     $: preSendTitle = payNowWait?.phase === 'awaitingApproval' ? 'withdrawals.payout.stage.awaitingApproval' : payNowWait?.phase === 'preparing' ? 'withdrawals.waiting.payNowPreparingTitle' : null;
     $: calm = view.outcome === 'inFlight' && waits.length > 0 && !waits.some(w => w.spinning);
 
+    // a hand-paid receipt that is not a picture (a PDF) cannot be drawn: it is shown as a link
+    let brokenReceipts: Record<string, boolean> = {};
     export let withdrawal: WithdrawalRes;
     /** the signed-in user: Cancel is the owner's own action */
     export let currentUserId: string | null = null;
@@ -285,6 +287,23 @@
                                label={view.receiptDownload
                                    ? (view.receipts.length > 1 ? $_('withdrawals.timeline.payNowTransferReceiptNumbered', {locale: $lang, values: {n: i + 1}}) : $_('withdrawals.timeline.payNowTransferReceipt', {locale: $lang}))
                                    : (view.receipts.length > 1 ? $_('withdrawals.timeline.receiptNumbered', {locale: $lang, values: {n: i + 1}}) : null)}/>
+        {/each}
+        {#each view.handPaid as h (h.id)}
+            <!-- the team paid this part by hand: the receipt they uploaded, on the page -->
+            <div class="flex flex-col gap-2 rounded-2xl border border-border p-4" data-testid="hand-paid-receipt">
+                <p class="text-sm font-semibold text-foreground">{$_('withdrawals.payByHand.customer.title', {locale: $lang})}</p>
+                <!-- a photo shows on the page; a PDF (or anything the browser cannot draw) is an open-it link instead -->
+                {#if brokenReceipts[h.id]}
+                    <a href={h.url} target="_blank" rel="noopener noreferrer" class="{buttonVariants({variant: 'outline'})} h-12 w-full rounded-2xl" data-testid="hand-paid-receipt-link">
+                        {$_('withdrawals.payByHand.customer.open', {locale: $lang})}
+                    </a>
+                {:else}
+                    <a href={h.url} target="_blank" rel="noopener noreferrer">
+                        <img src={h.url} alt={$_('withdrawals.payByHand.customer.alt', {locale: $lang})} class="w-full rounded-lg border border-border" loading="lazy"
+                             on:error={() => (brokenReceipts[h.id] = true)}>
+                    </a>
+                {/if}
+            </div>
         {/each}
         {#if view.receiptPending}
             <Button variant="outline" disabled class="h-14 w-full gap-2 rounded-2xl text-base font-semibold" data-testid="receipt-pending">

@@ -87,6 +87,19 @@ describe('parseAdminList', () => {
   });
 });
 
+describe('rowChips: a part held to be paid by hand', () => {
+  it('is marked held, and stale after a day; a part nobody holds is not marked', () => {
+    const row = base({
+      legs: [
+        cardLeg('a', 'visa', '4242', 30, { handHeld: true, handHeldBy: 'admin-1', handHeldAt: ago(0.1) }),
+        cardLeg('b', 'visa', '1111', 20, { handHeld: true, handHeldBy: 'admin-1', handHeldAt: ago(3) }),
+        cardLeg('c', 'visa', '2222', 10),
+      ],
+    });
+    expect(rowChips(row, NOW).map(c => c.held)).toEqual(['held', 'stale', undefined]);
+  });
+});
+
 describe('rowChips', () => {
   it('a new-style row has one chip per leg: card brand ••last4 + net, PayNow ••last4 + net', () => {
     const row = base({

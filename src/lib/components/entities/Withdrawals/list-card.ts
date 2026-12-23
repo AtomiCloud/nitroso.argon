@@ -66,6 +66,14 @@ export interface ListLine {
   paymentRef: string | null;
   /** old-style planned refund on a payment that is not a card payment (it cannot go back to a card) */
   notCard: boolean;
+  /** pay by hand: an admin paid this leg outside Airwallex ("paynow" | "bank" | "card_manual_refund"), who, and when */
+  handPaidVia: string | null;
+  handPaidBy: string | null;
+  handPaidAt: string | null;
+  /** pay by hand: an admin holds this part to pay it, who and since when (the list shows it, flagged after a day) */
+  handHeld: boolean;
+  handHeldBy: string | null;
+  handHeldAt: string | null;
 }
 
 const blank = (): Omit<ListLine, 'id' | 'rail' | 'amount'> => ({
@@ -82,6 +90,12 @@ const blank = (): Omit<ListLine, 'id' | 'rail' | 'amount'> => ({
   refundStatus: null,
   paymentRef: null,
   notCard: false,
+  handPaidVia: null,
+  handPaidBy: null,
+  handPaidAt: null,
+  handHeld: false,
+  handHeldBy: null,
+  handHeldAt: null,
 });
 
 /** Every leg of a new-style withdrawal as one line (card: brand/last4 + top-up; PayNow: payee + masked phone). */
@@ -103,6 +117,12 @@ export function piecesLines(w: Pick<WithdrawalRes, 'principal' | 'legs'>): ListL
       statusKey: v.statusKey,
       tone: legTone(leg.status),
       slices: v.slices,
+      handPaidVia: v.handPaid ? v.handPaidVia : null,
+      handPaidBy: v.handPaid ? v.handPaidBy : null,
+      handPaidAt: v.handPaid ? v.completedAt : null,
+      handHeld: v.handHeld && !v.handPaid,
+      handHeldBy: v.handHeld && !v.handPaid ? v.handHeldBy : null,
+      handHeldAt: v.handHeld && !v.handPaid ? v.handHeldAt : null,
     };
   });
 }
