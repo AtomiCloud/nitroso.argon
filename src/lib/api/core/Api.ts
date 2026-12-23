@@ -2667,6 +2667,9 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     data: {
       /** @format binary */
       file?: File;
+      /** HAND-ADDED: a back-to-card withdrawal holds card money: owner only, with the tick and a reason of 10+ characters */
+      note?: string;
+      acknowledgeCardCashOut?: boolean;
     },
     params: RequestParams = {},
   ) =>
@@ -2886,11 +2889,20 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
    * @request POST:/api/v{version}/Withdrawal/{id}/legs/{legId}/switch-to-paynow
    * @secure
    */
-  vWithdrawalLegSwitchToPaynowCreate = (id: string, legId: string, version: string, params: RequestParams = {}) =>
+  vWithdrawalLegSwitchToPaynowCreate = (
+    id: string,
+    legId: string,
+    version: string,
+    /** HAND-ADDED: switching card money to PayNow is owner only and needs a reason of 10+ characters */
+    data: { note?: string } = {},
+    params: RequestParams = {},
+  ) =>
     this.request<WithdrawalRes, any>({
       path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/switch-to-paynow`,
       method: 'POST',
+      body: data,
       secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });

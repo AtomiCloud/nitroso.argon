@@ -5,7 +5,10 @@
 // the form must hold. Nothing here moves money: zinc decides every step.
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { isPiecesFlow } from '../approval';
-import { legsOf } from './legs';
+import { cardMoneyOnPayNow, legsOf } from './legs';
+
+/** what the form rules need of a part: its rail, and whether its money is card money */
+type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>;
 
 export type HandVia = 'paynow' | 'bank' | 'card_manual_refund';
 
@@ -41,15 +44,15 @@ export type PartReason =
 export const HELD_STALE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * A PayNow part funded by card money that Approve refuses (leg_rail_changed) is a cash-out of card money, whatever rail
- * it is on: owner only, with the red warning, the tick and a typed reason (zinc enforces the same).
+ * A PayNow part funded by card money (any card slice, e.g. one a card part was switched onto, or one Approve refused as
+ * leg_rail_changed) is a cash-out of card money, whatever rail it is on: owner only, with the red warning, the tick and a
+ * typed reason. zinc decides this itself, fresh from the slices, at Start and at submit.
  */
-export const needsOwner = (leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>): boolean =>
-  leg.rail === 'PayNow' && leg.railChanged === true;
+export const needsOwner = (leg: CardMoneyLeg): boolean => cardMoneyOnPayNow(leg);
 
 /** is paying this part this way a cash-out of card money? */
-export const isCashOutVia = (leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>, via: string): boolean =>
-  leg.rail === 'Card' ? via === 'paynow' || via === 'bank' : leg.railChanged === true;
+export const isCashOutVia = (leg: CardMoneyLeg, via: string): boolean =>
+  leg.rail === 'Card' ? via === 'paynow' || via === 'bank' : needsOwner(leg);
 
 export const isHeldStale = (leg: Pick<WithdrawalLegRes, 'handHeld' | 'handHeldAt'>, now: Date): boolean => {
   const t = at(leg.handHeldAt);
@@ -108,11 +111,12 @@ export function legHandPayState(
   if (!isPiecesFlow(w.principal)) return { kind: 'hidden' };
   const status = w.principal.status?.status ?? '';
   if (TERMINAL.has(status) || leg.absorbedByFee || GONE.has(leg.status)) return { kind: 'hidden' };
-  if (viewer.switchedOn === false) return { kind: 'disabled', reason: 'switchedOff' };
+  // a held part keeps its upload form and Release whatever the switch says (zinc: only START obeys the switch)
   if (leg.handHeld === true) {
     if (viewer.id != null && leg.handHeldBy === viewer.id) return { kind: 'holding' };
     return { kind: 'heldByOther', by: leg.handHeldBy ?? null, canRelease: viewer.owner };
   }
+  if (viewer.switchedOn === false) return { kind: 'disabled', reason: 'switchedOff' };
   const legs = legsOf(w);
   if (leg.lateSettlementOpen === true || legs.some(l => l.lateSettlementOpen === true))
     return { kind: 'disabled', reason: 'frozen' };
@@ -154,14 +158,15 @@ export function actionCardOffer(
   const status = w.principal.status?.status ?? '';
   if (TERMINAL.has(status)) return { show: false, enabled: false, reason: null };
   const parts = payableParts(w, now, viewer);
-  if (viewer.switchedOn === false)
-    return { show: status === 'Pending' || parts.length > 0, enabled: false, reason: 'switchedOff' };
   // a part the viewer holds keeps the button live so the receipt can be uploaded; so does a hold an owner may release
+  // (with the switch off a free part reads 'disabled: switchedOff', so only holds are live then)
   const live = parts.some(
     p =>
       p.state.kind === 'ready' || p.state.kind === 'holding' || (p.state.kind === 'heldByOther' && p.state.canRelease),
   );
   if (live) return { show: true, enabled: true, reason: null };
+  if (viewer.switchedOn === false)
+    return { show: status === 'Pending' || parts.length > 0, enabled: false, reason: 'switchedOff' };
   const first = parts.find(p => p.state.kind === 'disabled' || p.state.kind === 'heldByOther');
   const reason: PartReason | 'nothing' =
     first?.state.kind === 'disabled'
@@ -196,7 +201,7 @@ export interface Choice {
  * How this part may be paid. A PayNow part: PayNow or bank. A card part: refunded to the same card by hand (any admin);
  * paying the card money out as PayNow / bank cash is OWNER only (zinc answers 403 to anyone else).
  */
-export function choicesFor(leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>, owner: boolean): Choice[] {
+export function choicesFor(leg: CardMoneyLeg, owner: boolean): Choice[] {
   // card money Approve refuses to pay as cash: a cash-out, owner only
   if (needsOwner(leg))
     return owner
@@ -223,7 +228,7 @@ export interface PartForm {
   file: File | null;
 }
 
-export const emptyForm = (leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>): PartForm => ({
+export const emptyForm = (leg: CardMoneyLeg): PartForm => ({
   via: leg.rail === 'PayNow' ? 'paynow' : 'card_manual_refund',
   note: '',
   acknowledge: false,
@@ -234,11 +239,7 @@ export const emptyForm = (leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>): 
 export type FormError = 'via' | 'file' | 'refundId' | 'ack' | 'noteShort' | 'noteLong' | 'ownerOnly';
 
 /** What is still missing before the part can be sent (zinc checks all of it again). Empty = ready to send. */
-export function formErrors(
-  leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>,
-  f: PartForm,
-  owner: boolean,
-): FormError[] {
+export function formErrors(leg: CardMoneyLeg, f: PartForm, owner: boolean): FormError[] {
   const errors: FormError[] = [];
   const choice = choicesFor(leg, owner).find(c => c.via === f.via);
   const asked = isCashOutVia(leg, f.via);
@@ -259,7 +260,7 @@ export function formErrors(
 
 /** The multipart fields zinc reads (the file goes separately). Text is trimmed; a card refund sends no ack. */
 export function formFields(
-  leg: Pick<WithdrawalLegRes, 'rail' | 'railChanged'>,
+  leg: CardMoneyLeg,
   f: PartForm,
   owner: boolean,
 ): {

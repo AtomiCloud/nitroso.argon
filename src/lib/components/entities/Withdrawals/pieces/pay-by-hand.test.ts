@@ -17,7 +17,7 @@ import {
   viaLabelKey,
   type PartForm,
 } from './pay-by-hand';
-import { legActionGate, legView, legReceiptUrl } from './legs';
+import { legActionGate, legView, legReceiptUrl, manualLegActionGate, cardMoneyOnPayNow } from './legs';
 import { piecesLines } from '../list-card';
 import { buildStatusView } from '../status-view';
 import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
@@ -390,5 +390,73 @@ describe('round 3: cash-out of card money, holds on screen', () => {
   });
   it('owners are not asked for anything extra on a plain PayNow part', () => {
     expect(legHandPayState(wd([leg()]), leg(), NOW, owner)).toEqual({ kind: 'ready' });
+  });
+});
+
+describe('round 4: strict owner rule, the switch only gates Start', () => {
+  const holder = { id: 'admin-1', owner: false, switchedOn: false };
+  const held = (over: Partial<WithdrawalLegRes> = {}) =>
+    leg({ handHeld: true, handHeldBy: 'admin-1', handHeldAt: hoursAgo(1), ...over });
+
+  it('AT1: with the switch off a holder keeps the upload form and Release (held is checked before switched off)', () => {
+    const w = wd([held()]);
+    expect(legHandPayState(w, held(), NOW, holder)).toEqual({ kind: 'holding' });
+    expect(actionCardOffer(w, NOW, holder)).toEqual({ show: true, enabled: true, reason: null });
+  });
+  it("AT1: with the switch off an owner still releases another admin's hold, a plain admin sees it held", () => {
+    const w = wd([held({ handHeldBy: 'admin-2' })]);
+    const other = held({ handHeldBy: 'admin-2' });
+    expect(legHandPayState(w, other, NOW, { id: 'owner-1', owner: true, switchedOn: false })).toMatchObject({
+      kind: 'heldByOther',
+      canRelease: true,
+    });
+    expect(actionCardOffer(w, NOW, { id: 'owner-1', owner: true, switchedOn: false }).enabled).toBe(true);
+    expect(actionCardOffer(w, NOW, { id: 'admin-3', owner: false, switchedOn: false }).enabled).toBe(false);
+  });
+  it('with the switch off a free part is still disabled (only Start obeys the switch)', () => {
+    expect(legHandPayState(wd([leg()]), leg(), NOW, holder)).toEqual({ kind: 'disabled', reason: 'switchedOff' });
+    expect(actionCardOffer(wd([leg()]), NOW, holder)).toEqual({ show: true, enabled: false, reason: 'switchedOff' });
+  });
+  it('a PayNow part funded by ANY card slice is card money: owner only to start, mark paid and pay', () => {
+    const switched = leg({
+      slices: [{ lotId: 'l1', amount: 20, source: 'Card', pieceCreatedAt: hoursAgo(5) }] as never,
+    });
+    expect(cardMoneyOnPayNow(switched)).toBe(true);
+    expect(
+      cardMoneyOnPayNow(
+        leg({ slices: [{ lotId: 'l2', amount: 20, source: 'PayNow', pieceCreatedAt: hoursAgo(5) }] as never }),
+      ),
+    ).toBe(false);
+    expect(cardMoneyOnPayNow(card())).toBe(false);
+    expect(legHandPayState(wd([switched]), switched, NOW, { id: 'a', owner: false })).toEqual({
+      kind: 'disabled',
+      reason: 'ownerOnly',
+    });
+    expect(legHandPayState(wd([switched]), switched, NOW, { id: 'a', owner: true })).toEqual({ kind: 'ready' });
+    expect(choicesFor(switched, false)).toEqual([]);
+    expect(choicesFor(switched, true).map(c => [c.via, c.cashOut])).toEqual([
+      ['paynow', true],
+      ['bank', true],
+    ]);
+    expect(isCashOutVia(switched, 'paynow')).toBe(true);
+    expect(formErrors(switched, { ...emptyForm(switched), file: new File(['x'], 'r.png') }, true)).toEqual([
+      'ack',
+      'noteShort',
+    ]);
+  });
+  it('AT2: claim and switch are owner only, mark paid of a card-funded PayNow part too', () => {
+    const failed = WITHDRAWALS[WID.singleCard]();
+    const cardLegRes = failed.legs!.find(l => l.rail === 'Card')!;
+    Object.assign(cardLegRes, { status: 'Failed', definitivelyFailed: true });
+    expect(manualLegActionGate(failed, cardLegRes.id, 'claimManual', 'ready', false, true)).toEqual({
+      allowed: true,
+      reason: null,
+    });
+    expect(manualLegActionGate(failed, cardLegRes.id, 'claimManual', 'ready', false, false).reason).toBe('ownerOnly');
+
+    const mixed = WITHDRAWALS[WID.cardFailed]();
+    const id = mixed.legs!.find(l => l.rail === 'Card')!.id;
+    expect(legActionGate(mixed, id, 'switchToPayNow', 'ready', false, true)).toEqual({ allowed: true, reason: null });
+    expect(legActionGate(mixed, id, 'switchToPayNow', 'ready', false, false).reason).toBe('ownerOnly');
   });
 });

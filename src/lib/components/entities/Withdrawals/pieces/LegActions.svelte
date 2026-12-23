@@ -21,7 +21,7 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
-    import {isReturningToWallet, isSingleSource, legActionGate, legsOf, manualLegActionGate, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
+    import {isReturningToWallet, isSingleSource, isCardCashOutLeg, legActionGate, legsOf, manualLegActionGate, parsePiecesWithdrawal, reevaluatePiecesApproval, type LegAction} from "./legs";
     import {Textarea} from "$lib/components/ui/textarea";
     import {LegActionGuard, legLockKey, legLocks, isLegLocked, releaseLegLock, type LegCallOutcome} from "./leg-actions";
     import {describeProblem, isDefinitiveRejection, type ProblemLike} from "./problem";
@@ -54,6 +54,7 @@
     let markVia: 'paynow' | 'bank' = 'paynow';
     let markAck = false;
     let markNote = "";
+    let switchNote = "";
     let busy = false;
     // which action is running, so only ITS button shows the optimistic label
     let busyAction: LegAction | null = null;
@@ -63,13 +64,17 @@
     $: state = approvalStateFor(wid, $approvalStates);
     // ONE lock per leg: Switch and Mark paid exclude each other
     $: locked = isLegLocked(legLockKey(wid, leg.id), $legLocks);
-    $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, locked);
     $: viewerOwner = viewerIsOwner ?? isOwner($page.data.session);
+    // switching card money to PayNow is owner only, with a typed reason (zinc: 403 / card_cash_out_note_required)
+    $: switchGate = legActionGate(withdrawal, leg.id, 'switchToPayNow', state, locked, viewerOwner);
+    $: switchNoteOk = switchNote.trim().length >= CASH_OUT_NOTE_MIN && switchNote.trim().length <= NOTE_MAX;
     $: markGate = legActionGate(withdrawal, leg.id, 'markPaid', state, locked, viewerOwner);
     // a CARD part marked paid is card money paid out as cash: owner only, the red warning, the tick and a typed reason
-    $: isCardLeg = leg.rail === 'Card';
+    // (a PayNow part funded by card money counts too, e.g. one a card part was switched onto)
+    $: isCardLeg = isCardCashOutLeg(leg);
     $: markCardOk = !isCardLeg || (markAck && markNote.trim().length >= CASH_OUT_NOTE_MIN);
-    $: claimGate = manualLegActionGate(withdrawal, leg.id, 'claimManual', state, locked);
+    // claiming only exists to pay a failed card part as cash: owner only
+    $: claimGate = manualLegActionGate(withdrawal, leg.id, 'claimManual', state, locked, viewerOwner);
     $: releaseGate = manualLegActionGate(withdrawal, leg.id, 'releaseManual', state, locked);
     $: lateGate = manualLegActionGate(withdrawal, leg.id, 'resolveLate', state, locked);
     $: claimNoteOk = claimNote.trim().length > 0 && claimNote.trim().length <= NOTE_MAX;
@@ -124,8 +129,8 @@
         if (busy) return;
         // decide again at the moment of the click: the screen may be stale or the leg may have moved
         const gate = action === 'claimManual' || action === 'releaseManual' || action === 'resolveLate'
-            ? manualLegActionGate(withdrawal, leg.id, action, state, false)
-            : legActionGate(withdrawal, leg.id, action, state, false);
+            ? manualLegActionGate(withdrawal, leg.id, action, state, false, viewerOwner)
+            : legActionGate(withdrawal, leg.id, action, state, false, viewerOwner);
         if (!gate.allowed) {
             toast.error($_('withdrawals.pieces.leg.actionFailed', {locale: $lang}));
             return;
@@ -168,14 +173,14 @@
 
     const doSwitch = () =>
         run('switchToPayNow', () =>
-            asResult(callPieces(() => $api.vWithdrawalLegSwitchToPaynowCreate(wid, leg.id, "1.0"), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
+            asResult(callPieces(() => $api.vWithdrawalLegSwitchToPaynowCreate(wid, leg.id, "1.0", {note: switchNote.trim()}), $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
 
     const doMarkPaid = () => {
         const f = file;
         if (!f) return Promise.resolve();
         return run('markPaid', () =>
             asResult(callPieces(() => $api.vWithdrawalLegMarkPaidCreate(wid, leg.id, "1.0",
-                leg.rail === 'Card' ? {file: f, paidVia: markVia, acknowledgeCardCashOut: markAck, note: markNote.trim()} : {file: f}),
+                isCardLeg ? {file: f, paidVia: markVia, acknowledgeCardCashOut: markAck, note: markNote.trim()} : {file: f}),
                 $_('withdrawals.pieces.leg.actionFailed', {locale: $lang}))));
     };
 
@@ -247,7 +252,9 @@
                             <Dialog.Description>
                                 <div class="flex flex-col gap-4">
                                     <p class="text-justify py-2">{$_('withdrawals.pieces.leg.switchConfirm', {locale: $lang, values: {amount: formatMoney(leg.net, $lang)}})}</p>
-                                    <Button on:click={doSwitch} disabled={!switchGate.allowed || busy}>
+                                    <label class="flex flex-col gap-1 text-sm"><span class="font-medium">{$_('withdrawals.payByHand.switchNote', {locale: $lang, values: {min: CASH_OUT_NOTE_MIN}})}</span>
+                                        <textarea class="min-h-[44px] w-full rounded-md border bg-background px-3 py-2 text-sm" rows="2" maxlength={NOTE_MAX} bind:value={switchNote} data-testid="switch-note"></textarea></label>
+                                    <Button on:click={doSwitch} disabled={!switchGate.allowed || busy || !switchNoteOk} data-testid="switch-submit">
                                         {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                         {$_(busyAction === 'switchToPayNow' ? 'actions.switching' : 'withdrawals.pieces.leg.switchToPayNow', {locale: $lang})}
                                     </Button>
@@ -256,6 +263,9 @@
                         </Dialog.Header>
                     </Dialog.Content>
                 </Dialog.Root>
+                {#if switchGate.reason === 'ownerOnly'}
+                    <p class="w-full text-xs text-muted-foreground" data-testid="switch-owner-only">{$_('withdrawals.payByHand.ownerOnlyNote', {locale: $lang})}</p>
+                {/if}
             {/if}
             {#if leg.lateSettlementOpen !== true}
             {#if claimGate.allowed || (single && leg.rail === 'Card' && failedHere && leg.manualClaimed !== true)}
@@ -279,6 +289,9 @@
                         </Dialog.Header>
                     </Dialog.Content>
                 </Dialog.Root>
+            {/if}
+            {#if claimGate.reason === 'ownerOnly'}
+                <p class="w-full text-xs text-muted-foreground" data-testid="claim-owner-only">{$_('withdrawals.payByHand.ownerOnlyNote', {locale: $lang})}</p>
             {/if}
             {#if releaseGate.allowed}
                 <Button variant="outline" class="min-h-[44px]" on:click={doRelease} disabled={busy} data-testid="release-claim">
@@ -309,7 +322,7 @@
                                     </div>
                                 {/if}
                                 <input type="file" accept="image/*,application/pdf" bind:files class="text-sm"/>
-                                <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file || !markCardOk}>
+                                <Button on:click={doMarkPaid} disabled={!markGate.allowed || busy || !file || !markCardOk} data-testid="markpaid-submit">
                                     {#if busy}<LucideLoader class="mr-2 h-4 w-4 animate-spin"/>{/if}
                                     {$_(busyAction === 'markPaid' ? 'actions.markingPaid' : 'withdrawals.pieces.leg.markPaid', {locale: $lang})}
                                 </Button>

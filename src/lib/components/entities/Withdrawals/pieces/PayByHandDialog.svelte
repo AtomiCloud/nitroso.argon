@@ -47,6 +47,7 @@
         formFields,
         isCashOutVia,
         isHeldStale,
+        needsOwner,
         legHandPayState,
         reasonKey,
         type HandVia,
@@ -316,7 +317,7 @@
                                             {viaLabel(c.via, c.cashOut)}
                                         </label>
                                     {/each}
-                                    {#if (leg.rail === 'Card' || leg.railChanged === true) && !owner}
+                                    {#if (leg.rail === 'Card' || needsOwner(leg)) && !owner}
                                         <p class="text-xs text-muted-foreground" data-testid="pbh-owner-note">{t('withdrawals.payByHand.ownerOnlyNote')}</p>
                                     {/if}
                                 </fieldset>

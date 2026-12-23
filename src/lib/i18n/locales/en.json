@@ -2770,7 +2770,8 @@
       "listHolds": "{held} on this page held to be paid by hand",
       "listHoldsStale": "{stale} held for over a day",
       "heldChip": "Held",
-      "heldChipStale": "Held >1 day"
+      "heldChipStale": "Held >1 day",
+      "switchNote": "Why are you switching card money to PayNow? (at least {min} characters)"
     }
   },
   "status": {

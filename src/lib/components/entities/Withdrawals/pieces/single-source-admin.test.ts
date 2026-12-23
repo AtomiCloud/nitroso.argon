@@ -189,11 +189,19 @@ describe('a single-source card leg that definitively failed (not yet returned)',
       allowed: false,
       reason: 'notClaimed',
     });
-    mount(LegActions as never, { withdrawal: w, leg: w.legs![0] });
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: true });
     expect(document.querySelector<HTMLButtonElement>('[data-testid="claim-trigger"]')!.disabled).toBe(false);
     expect(document.querySelector<HTMLButtonElement>('[data-testid="markpaid-trigger"]')!.disabled).toBe(true);
     expect(document.querySelector('[data-testid="claim-required"]')).not.toBeNull();
     expect(document.querySelector('[data-testid="release-claim"]')).toBeNull();
+  });
+
+  it('round 4: a plain admin sees Claim disabled with the owner-only note (claiming is owner only)', () => {
+    const w = failed('RequireManualIntervention', 'card_refund_return_stuck');
+    expect(legs.manualLegActionGate(w, w.legs![0].id, 'claimManual', 'ready', false, false).reason).toBe('ownerOnly');
+    mount(LegActions as never, { withdrawal: w, leg: w.legs![0], viewerIsOwner: false });
+    expect(document.querySelector<HTMLButtonElement>('[data-testid="claim-trigger"]')!.disabled).toBe(true);
+    expect(document.querySelector('[data-testid="claim-owner-only"]')).not.toBeNull();
   });
 
   it('zinc #106: a claimed leg offers Release (not Claim) and says who claimed it', () => {

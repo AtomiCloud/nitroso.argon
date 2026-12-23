@@ -2770,7 +2770,8 @@
       "listHolds": "{held} di halaman ini ditahan untuk dibayar secara manual",
       "listHoldsStale": "{stale} ditahan lebih sehari",
       "heldChip": "Ditahan",
-      "heldChipStale": "Ditahan >1 hari"
+      "heldChipStale": "Ditahan >1 hari",
+      "switchNote": "Mengapa anda menukar wang kad kepada PayNow? (sekurang-kurangnya {min} aksara)"
     }
   },
   "status": {

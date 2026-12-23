@@ -343,7 +343,7 @@ export type LegActionBlockReason =
   | 'returning'
   /** pay by hand: the part is held for a hand payment: it is paid through Pay by hand, or released first */
   | 'held'
-  /** a CARD part marked paid is card money paid out as cash: owner only */
+  /** card money paid out as cash (mark paid, switch to PayNow, claim): owner only */
   | 'ownerOnly'
   /** zinc #106: a failed single-source card leg can only be paid by hand once an admin has CLAIMED it (manual_claim_required) */
   | 'claimRequired'
@@ -353,6 +353,20 @@ export type LegActionBlockReason =
   | 'notClaimed'
   /** resolve: no open late settlement on this leg */
   | 'noLateSettlement';
+
+/**
+ * Is this PayNow part funded by CARD money (any slice from a card lot, which includes a part a card part was switched onto,
+ * or a part Approve refused as leg_rail_changed)? Paying it out as cash is a cash-out of card money: OWNER only, with the
+ * red warning, the tick and a typed reason (zinc enforces the same, strictly, from the slices).
+ */
+export const cardMoneyOnPayNow = (
+  leg: Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>,
+): boolean => leg.rail === 'PayNow' && (leg.railChanged === true || (leg.slices ?? []).some(s => s.source === 'Card'));
+
+/** Card money paid out as cash: a CARD part, or a PayNow part funded by card money. */
+export const isCardCashOutLeg = (
+  leg: Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>,
+): boolean => leg.rail === 'Card' || cardMoneyOnPayNow(leg);
 
 export type LegActionGate = { allowed: true; reason: null } | { allowed: false; reason: LegActionBlockReason };
 
@@ -386,6 +400,8 @@ export function legActionGate(
   if (action === 'markPaid' && isReturningToWallet(w)) return no('returning');
   if (action === 'switchToPayNow' && leg.rail !== 'Card') return no('wrongRail');
   if (action === 'switchToPayNow' && isSingleSource(w)) return no('singleSource');
+  // switching turns CARD money into a PayNow payout: owner only, with a reason (zinc answers 403 to anyone else)
+  if (action === 'switchToPayNow' && !viewerIsOwner) return no('ownerOnly');
   // a Pending card leg whose rail changed may be switched (never marked paid: nothing was attempted)
   const railChangedPending =
     action === 'switchToPayNow' &&
@@ -397,8 +413,8 @@ export function legActionGate(
   // zinc #106 (#13): the service refuses MarkPaid of a failed single-source card leg unless the claim is held
   if (action === 'markPaid' && isSingleSource(w) && leg.rail === 'Card' && leg.manualClaimed !== true)
     return no('claimRequired');
-  // a CARD part marked paid is card money paid out as cash: owner only (zinc answers 403 to anyone else)
-  if (action === 'markPaid' && leg.rail === 'Card' && !viewerIsOwner) return no('ownerOnly');
+  // card money (a CARD part, or a PayNow part funded by card money) marked paid is paid out as cash: owner only (zinc answers 403 to anyone else)
+  if (action === 'markPaid' && isCardCashOutLeg(leg) && !viewerIsOwner) return no('ownerOnly');
   return { allowed: true, reason: null };
 }
 
@@ -418,6 +434,7 @@ export function manualLegActionGate(
   action: 'claimManual' | 'releaseManual' | 'resolveLate',
   state: ApprovalState,
   legLocked = false,
+  viewerIsOwner = true,
 ): LegActionGate {
   const no = (reason: LegActionBlockReason): LegActionGate => ({ allowed: false, reason });
   if (!parsePiecesWithdrawal(w)) return no('invalid');
@@ -444,7 +461,8 @@ export function manualLegActionGate(
     leg.definitivelyFailed === true &&
     leg.manualClaimed !== true &&
     leg.lateSettlementOpen !== true;
-  return claimable ? { allowed: true, reason: null } : no('notClaimable');
+  // claiming only exists to pay a failed card part as cash: owner only
+  return claimable ? (viewerIsOwner ? { allowed: true, reason: null } : no('ownerOnly')) : no('notClaimable');
 }
 
 /**

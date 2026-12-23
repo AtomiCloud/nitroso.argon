@@ -2770,7 +2770,8 @@
       "listHolds": "本页有 {held} 笔被占用、等待人工支付",
       "listHoldsStale": "{stale} 笔占用超过一天",
       "heldChip": "占用中",
-      "heldChipStale": "占用>1天"
+      "heldChipStale": "占用>1天",
+      "switchNote": "为什么要把信用卡资金改为 PayNow？（至少 {min} 个字符）"
     }
   },
   "status": {
