@@ -30,6 +30,7 @@
     import ApprovePiecesWithdrawal from "./pieces/ApprovePiecesWithdrawal.svelte";
     import CompleteWithdrawalManual from "./CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "./RejectWithdrawal.svelte";
+    import {heldBlocksActions, HELD_BLOCKS_KEY} from "./pieces/pay-by-hand";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
     import PayoutStatus from "./PayoutStatus.svelte";
     import WithdrawalPayoutDetails from "./WithdrawalPayoutDetails.svelte";
@@ -48,7 +49,7 @@
     const MAX_CHIPS = 4;
     $: p = row.principal;
     $: status = p.status?.status ?? '';
-    $: chips = rowChips(row);
+    $: chips = rowChips(row, now);
     $: shown = chips.slice(0, MAX_CHIPS);
     $: hidden = chips.length - shown.length;
     $: lines = rowLines(row);
@@ -148,10 +149,11 @@
         <div class="col-span-2 flex flex-wrap items-center gap-1.5 xl:contents">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 xl:order-3" data-testid="admin-row-chips">
                 {#each shown as c (c.key)}
-                    <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs" data-rail={c.rail} data-estimate={c.estimate ? 'true' : undefined} title={c.estimate ? aria('withdrawals.listCard.plannedEstimate') : undefined}>
+                    <span class="inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] sm:px-2 sm:text-xs {c.held === 'stale' ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200' : c.held === 'held' ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200' : 'bg-muted'}" data-held={c.held} data-rail={c.rail} data-estimate={c.estimate ? 'true' : undefined} title={c.estimate ? aria('withdrawals.listCard.plannedEstimate') : undefined}>
                         {#if c.rail === 'Card'}<CreditCard class="hidden h-3 w-3 shrink-0 text-blue-700 dark:text-blue-300 sm:block"/>{:else}<Landmark class="hidden h-3 w-3 shrink-0 text-violet-700 dark:text-violet-300 sm:block"/>{/if}
                         <span class="truncate">{c.label}</span>
                         <span class="font-semibold tabular-nums">{c.estimate ? '~' : ''}{formatSgd(c.amount, $lang)}</span>
+                        {#if c.held}<span class="whitespace-nowrap font-semibold" data-testid="admin-row-held">· {$_(c.held === 'stale' ? 'withdrawals.payByHand.heldChipStale' : 'withdrawals.payByHand.heldChip', {locale: $lang})}</span>{/if}
                     </span>
                 {/each}
                 {#if hidden > 0}<span class="text-xs text-muted-foreground">{$_('withdrawals.listCard.moreParts', {locale: $lang, values: {count: hidden}})}</span>{/if}
@@ -210,7 +212,7 @@
                 <div class="flex flex-wrap items-center gap-2 pt-1" data-no-toggle>
                     {#if actions.approve}
                         {#if pendingActionsAllowed(p, state)}<CompleteWithdrawalManual withdrawal={p}/>{/if}
-                        {#if pendingNonPaymentActionsAllowed(p, state)}<RejectWithdrawal withdrawal={p}/>{/if}
+                        {#if pendingNonPaymentActionsAllowed(p, state)}<RejectWithdrawal withdrawal={p} blockedReason={heldBlocksActions(lines) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>{/if}
                     {/if}
                     {#if currentUserId && status.toLowerCase() === 'pending' && !pieces && pendingNonPaymentActionsAllowed(p, state)}<CancelWithdrawal withdrawal={p} userId={currentUserId}/>{/if}
                     <Button href="/withdrawals/{p.id}" variant="ghost" class="min-h-9">{$_('withdrawals.card.viewDetails', {locale: $lang})}</Button>
@@ -222,7 +224,7 @@
                     <p class="text-muted-foreground">{$_('withdrawals.listCard.noLegs', {locale: $lang})}</p>
                 {:else}
                     <ul class="flex flex-col gap-2" data-testid="admin-row-legs">
-                        {#each lines as line (line.id)}<ListLegLine {line}/>{/each}
+                        {#each lines as line (line.id)}<ListLegLine {line} {now}/>{/each}
                     </ul>
                     {#if estimate}<p class="text-xs text-muted-foreground">{$_('withdrawals.listCard.plannedEstimate', {locale: $lang})}</p>{/if}
                 {/if}

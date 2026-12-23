@@ -30,6 +30,16 @@ const TYPE_GROUP: Record<string, AuditGroup> = {
   'withdrawal.leg.claim_manual': 'withdrawals',
   'withdrawal.leg.release_manual': 'withdrawals',
   'withdrawal.leg.resolve_late_settlement': 'withdrawals',
+  'withdrawal.leg.paid_by_hand': 'withdrawals',
+  'withdrawal.leg.hand_pay_started': 'withdrawals',
+  'withdrawal.leg.hand_pay_released': 'withdrawals',
+  'withdrawal.leg.resolve_paid_after_failure': 'withdrawals',
+  'withdrawal.leg.paid_after_hand_payment': 'withdrawals',
+  'withdrawal.leg.both_refunds_settled': 'withdrawals',
+  'withdrawal.pieces_fallback': 'withdrawals',
+  'withdrawal.email_uncertain': 'withdrawals',
+  'withdrawal.email_gave_up': 'withdrawals',
+  'reconcile.gave_up': 'withdrawals',
   'withdrawal.refund_reconcile_attach': 'withdrawals',
   'withdrawal.refund_rejected_by_card': 'withdrawals',
   'withdrawal.card_refund_refusal': 'withdrawals',
@@ -40,6 +50,7 @@ const TYPE_GROUP: Record<string, AuditGroup> = {
   'funding_loss.resolve': 'fees',
   'payment.resync_restore': 'fees',
   'payment.method_backfill': 'fees',
+  'payment.sync': 'fees',
 
   'booking.refund': 'bookings',
   'booking.complete': 'bookings',
@@ -92,6 +103,18 @@ export function isGroup(v: unknown): v is AuditGroup {
 /** i18n key of a KNOWN type's plain-words label; undefined for an unknown type (render the raw type). */
 export function typeLabelKey(type: string): string | undefined {
   return groupOf(type) ? `audit.type.${type.replace(/\./g, '_')}` : undefined;
+}
+
+/**
+ * What to show for an event type: the plain-words label of a KNOWN type, else a readable sentence made from the key
+ * ("withdrawal.leg.some_new_thing" -> "Withdrawal leg some new thing"), never the raw key. The raw key stays on the
+ * detail page for support.
+ */
+export function typeText(type: string, label: (key: string) => string): string {
+  const key = typeLabelKey(type);
+  if (key) return label(key);
+  const words = type.replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : type;
 }
 
 export function groupLabelKey(group: AuditGroup): string {

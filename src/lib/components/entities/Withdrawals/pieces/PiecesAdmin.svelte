@@ -20,7 +20,9 @@
     import {lang, formatEventDateTime, formatNumber} from "$lib/i18n";
     import {approvalStates, approvalStateFor} from "../approval";
     import ApprovePiecesWithdrawal from "./ApprovePiecesWithdrawal.svelte";
+    import PayByHandDialog from "./PayByHandDialog.svelte";
     import RejectWithdrawal from "../RejectWithdrawal.svelte";
+    import {heldBlocksActions, HELD_BLOCKS_KEY} from "./pay-by-hand";
     import {parsePiecesWithdrawal, piecesWithdrawalView, reevaluatePiecesApproval, resyncAllowed} from "./legs";
     import {adminActionPlan} from "./admin-panel";
     import CancelWithdrawal from "../CancelWithdrawal.svelte";
@@ -119,17 +121,21 @@
                 {/key}
             </div>
         {/if}
+        <!-- always on screen on a pending withdrawal: disabled with the reason when it cannot be used -->
+        <div class="order-2 min-w-0" data-testid="pay-by-hand">
+            <PayByHandDialog {withdrawal} {currentUserId} on:updated={(e) => { withdrawal = e.detail; dispatch('updated', e.detail); }}/>
+        </div>
         {#if showReject || plan.showCancel}
             <div class="order-3 grid grid-cols-1 gap-2 {showReject && plan.showCancel ? 'min-[420px]:grid-cols-2' : ''}">
                 {#if showReject}
                     <!-- zinc's Reject (admin only) releases the reserve; same dialog + required note as the legacy screen -->
                     <div data-testid="pieces-reject" class="min-w-0 [&>*]:w-full">
-                        <RejectWithdrawal withdrawal={withdrawal.principal} secondary/>
+                        <RejectWithdrawal withdrawal={withdrawal.principal} secondary blockedReason={heldBlocksActions(withdrawal.legs) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>
                     </div>
                 {/if}
                 {#if plan.showCancel}
                     <div class="min-w-0 [&>*]:w-full">
-                        <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal.user?.id ?? ''} secondary/>
+                        <CancelWithdrawal withdrawal={withdrawal.principal} userId={withdrawal.user?.id ?? ''} secondary blockedReason={heldBlocksActions(withdrawal.legs) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>
                     </div>
                 {/if}
             </div>

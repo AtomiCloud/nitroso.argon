@@ -26,6 +26,7 @@ import {
   viewerDayStartIso,
   shortId,
   typeLabelKey,
+  typeText,
 } from './audit';
 
 const get = (o: unknown, path: string): unknown => path.split('.').reduce((a: any, k) => a?.[k], o);
@@ -270,5 +271,60 @@ describe('parseLegDetail', () => {
     expect(parseLegDetail({ legDetail: `1|Cash|visa|${P}|2026-12-19T03:00:00Z|20.00|0.50|19.50` })).toBeNull();
     expect(parseLegDetail({ legDetail: `1|Card|visa|nope|2026-12-19T03:00:00Z|20.00|0.50|19.50` })).toBeNull();
     expect(parseLegDetail({ legDetail: `1|Card|visa|${P}|not-a-date|20.00|0.50|19.50` })).toBeNull();
+  });
+});
+
+// the withdrawal Activity feed and the audit page never show a raw event key (karlos, staging pay-by-hand check)
+describe('every event type zinc writes has a label (list of zinc Domain/Audit/AdminAudit.cs)', () => {
+  const ZINC_TYPES = [
+    'withdrawal.leg.paid_by_hand',
+    'withdrawal.leg.hand_pay_started',
+    'withdrawal.leg.hand_pay_released',
+    'withdrawal.leg.switch_to_paynow',
+    'withdrawal.leg.claim_manual',
+    'withdrawal.leg.release_manual',
+    'withdrawal.leg.mark_paid',
+    'withdrawal.leg.resolve_late_settlement',
+    'withdrawal.leg.resolve_paid_after_failure',
+    'withdrawal.leg.paid_after_hand_payment',
+    'withdrawal.leg.both_refunds_settled',
+    'withdrawal.refund_reconcile_attach',
+    'withdrawal.refund_rejected_by_card',
+    'withdrawal.card_refund_refusal',
+    'withdrawal.pieces_fallback',
+    'withdrawal.email_uncertain',
+    'withdrawal.email_gave_up',
+    'payment.sync',
+    'payment.resync_restore',
+    'payment.method_backfill',
+    'reconcile.gave_up',
+    'withdrawal.approve',
+    'withdrawal.reject',
+    'withdrawal.cancel',
+    'withdrawal.manual_complete',
+    'withdrawal.force_complete_payout',
+    'withdrawal.requeue',
+    'withdrawal.payout_proven_retired',
+    'withdrawal.paynow_details',
+    'withdrawal.create_for_user',
+  ];
+  it('each is known and has a plain-words label in en, zh and ms', () => {
+    for (const t of ZINC_TYPES) {
+      expect(KNOWN_TYPES, t).toContain(t);
+      const key = typeLabelKey(t)!;
+      for (const cat of [en, zh, ms]) expect(typeof get(cat, key), key).toBe('string');
+    }
+  });
+  it('typeText gives the label of a known type', () => {
+    const label = (k: string) => String(get(en, k));
+    expect(typeText('withdrawal.leg.hand_pay_started', label)).toBe('Started paying a part by hand');
+    expect(typeText('withdrawal.email_uncertain', label)).toBe('An email may not have been sent (check by hand)');
+  });
+  it('typeText turns an unknown future key into a readable sentence, never the raw key', () => {
+    const label = () => 'x';
+    expect(typeText('withdrawal.leg.some_new_thing', label)).toBe('Withdrawal leg some new thing');
+    expect(typeText('wallet.something_new', label)).not.toContain('.');
+    expect(typeText('wallet.something_new', label)).not.toContain('_');
+    expect(typeText('', label)).toBe('');
   });
 });
