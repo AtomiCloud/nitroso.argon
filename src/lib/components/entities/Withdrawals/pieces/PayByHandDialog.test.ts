@@ -822,6 +822,41 @@ describe('round 5: a held part keeps the way declared at Start', () => {
         expectFree(w, owner);
       });
     }
+    it('the Start form is clean from the moment zinc answers, not only once the read-back has answered (it can be slow)', async () => {
+      const w = holdWith('Card', 'paynow'); // a cash-out hold: the tick and a reason were given at Start
+      let answer: (value: unknown) => void = () => {};
+      const read = vi.fn(() => new Promise<unknown>(resolve => (answer = resolve)));
+      m.detail = read;
+      mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+      await flush();
+      await open();
+      let el = part(w, 'Card');
+      (el.querySelector('[data-testid="pbh-ack"]') as HTMLInputElement).click();
+      typeInto(el, 'pbh-note', 'the old reason for the cash-out');
+      await flush();
+      release(el).click();
+      await flush();
+      await flush();
+
+      // zinc answered; the read-back is still out
+      expect(m.release).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
+      el = part(w, 'Card');
+      expect(el.dataset.state).toBe('ready');
+      // nothing of the old choice (its way, its tick, its reason) is on screen while the read is out
+      expect(checkedVia(el)).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-ack"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-note"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-cashout-warning"]')).toBeNull();
+      expect(el.textContent).not.toContain('the old reason for the cash-out');
+      // and nothing can be started before the read is back
+      expect(start(el).disabled).toBe(true);
+
+      answer({ ok: true, data: pending() });
+      await flush();
+      await flush();
+      expectFree(w, true);
+    });
     it('then a hold restarted elsewhere with the other class replaces a pick of the wrong class, on the read after the refused Start; the replaced pick is what gets sent', async () => {
       const w = holdWith('Card', 'card_manual_refund');
       // started from another tab while this page still showed the card-refund hold: a cash-out now

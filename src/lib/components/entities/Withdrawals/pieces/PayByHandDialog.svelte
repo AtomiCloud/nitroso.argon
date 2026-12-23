@@ -187,15 +187,17 @@
             // zinc let go of this part with that answer, so it is off here at once, whatever the read below manages. A part that is
             // free again can be sent by Approve at any moment: it must not keep saying "Pay it now" with an upload form under it.
             withdrawal = released(withdrawal, leg.id);
+            // a new hold is a new decision: once the part is free again, nothing of the old choice is kept. It is dropped
+            // here, with the hold coming off, so the Start form is clean from this moment and not only once the read below
+            // has answered (the old way, tick and reason must not show under a part that is free again).
+            const now = withdrawal.legs?.find(l => l.id === leg.id);
+            if (now && !now.handHeld) {
+                forms[leg.id] = emptyForm(now);
+                touched[leg.id] = false;
+            }
         } else refuse(r.problem);
         // read it again: a refused part may have moved, a lost answer may have worked
         await reload().catch(() => {});
-        // a new hold is a new decision: once the part is free again, nothing of the old choice is kept
-        const now = withdrawal.legs?.find(l => l.id === leg.id);
-        if (r.kind === 'ok' && now && !now.handHeld) {
-            forms[leg.id] = emptyForm(now);
-            touched[leg.id] = false;
-        }
         busy[leg.id] = null;
         noteAction();
     }
