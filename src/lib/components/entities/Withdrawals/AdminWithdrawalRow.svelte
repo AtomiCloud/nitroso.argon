@@ -30,6 +30,7 @@
     import ApprovePiecesWithdrawal from "./pieces/ApprovePiecesWithdrawal.svelte";
     import CompleteWithdrawalManual from "./CompleteWithdrawalManual.svelte";
     import RejectWithdrawal from "./RejectWithdrawal.svelte";
+    import {heldBlocksActions, HELD_BLOCKS_KEY} from "./pieces/pay-by-hand";
     import CancelWithdrawal from "./CancelWithdrawal.svelte";
     import PayoutStatus from "./PayoutStatus.svelte";
     import WithdrawalPayoutDetails from "./WithdrawalPayoutDetails.svelte";
@@ -211,7 +212,7 @@
                 <div class="flex flex-wrap items-center gap-2 pt-1" data-no-toggle>
                     {#if actions.approve}
                         {#if pendingActionsAllowed(p, state)}<CompleteWithdrawalManual withdrawal={p}/>{/if}
-                        {#if pendingNonPaymentActionsAllowed(p, state)}<RejectWithdrawal withdrawal={p}/>{/if}
+                        {#if pendingNonPaymentActionsAllowed(p, state)}<RejectWithdrawal withdrawal={p} blockedReason={heldBlocksActions(lines) ? $_(HELD_BLOCKS_KEY, {locale: $lang}) : null}/>{/if}
                     {/if}
                     {#if currentUserId && status.toLowerCase() === 'pending' && !pieces && pendingNonPaymentActionsAllowed(p, state)}<CancelWithdrawal withdrawal={p} userId={currentUserId}/>{/if}
                     <Button href="/withdrawals/{p.id}" variant="ghost" class="min-h-9">{$_('withdrawals.card.viewDetails', {locale: $lang})}</Button>

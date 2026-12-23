@@ -36,7 +36,7 @@
            on:input
            {...$$restProps}
     />
-    <div class="text-sm text-destructive {error == null ? 'opacity-0' : 'opacity-1'}">
-        {error?.message ?? "null"}
+    <div class="min-h-5 text-sm text-destructive">
+        {error?.message ?? ""}
     </div>
 </div>

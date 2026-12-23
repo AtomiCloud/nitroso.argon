@@ -19,7 +19,8 @@
 
 <div class="flex flex-col gap-1.5 {classNames}">
     <slot/>
-    <div id={errorId} class="text-sm text-destructive {show ? 'opacity-1' : 'opacity-0'}">
-        {error?.message ?? "null"}
+    <!-- the line keeps its height (no jump when an error appears) but holds NO text until there is an error to show -->
+    <div id={errorId} class="min-h-5 text-sm text-destructive" data-testid="validation-message">
+        {#if show}{error?.message ?? ""}{/if}
     </div>
 </div>

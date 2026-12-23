@@ -53,6 +53,7 @@
         type HandVia,
         type PartForm,
         type Viewer,
+        partsProgress,
     } from "./pay-by-hand";
 
     export let withdrawal: WithdrawalRes;
@@ -96,8 +97,6 @@
     $: viewer = {id: currentUserId, owner, switchedOn: switchedOn ?? switchValue} satisfies Viewer;
     $: now = new Date();
     $: parts = dialogParts(withdrawal, now, viewer).filter(p => onlyLegId == null || p.leg.id === onlyLegId);
-    $: total = parts.length;
-    $: paid = parts.filter(p => p.state.kind === 'done').length;
     $: offer = actionCardOffer(withdrawal, now, viewer);
     $: single = onlyLegId != null ? withdrawal.legs?.find(l => l.id === onlyLegId) : null;
     $: singleState = single ? legHandPayState(withdrawal, single, now, viewer) : null;
@@ -221,7 +220,7 @@
                         <p class="rounded-lg border border-destructive p-3 text-sm font-medium text-destructive" role="alert" data-testid="pbh-notice">{notice}</p>
                     {/if}
                     <p class="text-sm font-medium" role="status" data-testid="pay-by-hand-progress">
-                        {t('withdrawals.payByHand.progress', {done: paid, total})}
+                        {t('withdrawals.payByHand.progress', partsProgress(parts))}
                     </p>
                     {#each parts as p (p.leg.id)}
                         {@const leg = p.leg}

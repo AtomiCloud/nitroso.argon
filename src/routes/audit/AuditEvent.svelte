@@ -9,16 +9,13 @@
     import {Badge} from "$lib/components/ui/badge";
     import type {AdminAuditEventRes} from "$lib/api/core/data-contracts";
     import ApproveSent from "./ApproveSent.svelte";
-    import {actorOf, detailRows, moneyOf, shortId, typeLabelKey} from "./audit";
+    import {actorOf, detailRows, moneyOf, shortId, typeText} from "./audit";
 
     export let event: AdminAuditEventRes;
     /** user id → username (null = looked up, no name); absent = not looked up yet */
     export let names: Record<string, string | null> = {};
 
-    $: label = (() => {
-        const key = typeLabelKey(event.type);
-        return key ? $_(key, {locale: $lang}) : event.type;
-    })();
+    $: label = typeText(event.type, k => $_(k, {locale: $lang}));
     $: actor = actorOf(event);
     $: money = moneyOf(event);
     $: rows = detailRows(event.details);

@@ -26,6 +26,8 @@
     // Optional trigger copy override — the RequireManualIntervention alert
     // reuses this flow but labels the action "Reject & refund".
     export let triggerLabel: string | null = null;
+    /** a plain-words reason this action cannot be used now (a part is held for a hand payment): the button is disabled and says why */
+    export let blockedReason: string | null = null;
     /** admin panel: a quiet full-width secondary button (red text) instead of the solid red one; same dialog */
     export let secondary = false;
 
@@ -90,9 +92,12 @@
     $: isValid = errors.length === 0 && Object.entries(taints).length > 0;
 </script>
 <Dialog.Root bind:open={dialogOpen}>
-    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] text-destructive hover:text-destructive ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="reject-trigger">
+    <Dialog.Trigger class={secondary ? `w-full min-h-[48px] text-destructive hover:text-destructive ${buttonVariants({ variant: 'outline' })}` : `w-full lg:max-w-40  ${buttonVariants({ variant: 'destructive' })}`} data-testid="reject-trigger" disabled={blockedReason != null} aria-describedby={blockedReason != null ? "reject-blocked-why" : undefined}>
         {triggerLabel ?? $_('actions.reject', { locale: $lang })}
     </Dialog.Trigger>
+    {#if blockedReason != null}
+        <p id="reject-blocked-why" class="mt-1 text-xs text-muted-foreground" data-testid="reject-blocked-why">{blockedReason}</p>
+    {/if}
     <Dialog.Content>
         <Dialog.Header>
             <Dialog.Title>{$_('withdrawals.reject.title', { locale: $lang })}</Dialog.Title>
