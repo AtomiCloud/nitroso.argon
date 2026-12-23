@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 
+// the zone the server read from the `tz` cookie; null = no (usable) cookie
+const pageState = vi.hoisted(() => ({ zone: 'Asia/Singapore' as string | null }));
 vi.mock('$app/environment', () => ({ browser: true }));
 vi.mock('$app/stores', async () => {
   const { readable } = await import('svelte/store');
-  return { page: readable({ data: { viewerTimeZone: 'Asia/Singapore' } }) };
+  // read the zone when subscribed (the mock factory runs once, each test sets pageState.zone)
+  return {
+    page: readable<{ data: { viewerTimeZone: string | null } }>(undefined, set => {
+      set({ data: { viewerTimeZone: pageState.zone } });
+    }),
+  };
 });
 beforeEach(() => {
+  pageState.zone = 'Asia/Singapore';
   vi.resetModules();
 });
 afterEach(() => {
@@ -82,6 +90,22 @@ describe('viewer zone after mount', () => {
     expect(s.classes.has('viewer-tz-pending')).toBe(false);
     expect(s.classes.has('viewer-tz-fallback')).toBe(false);
     expect(s.clearTimeout).toHaveBeenCalledWith(7);
+  });
+  it('falls back to Singapore time when detection fails and there is no cookie (pages waiting for a zone never spin)', async () => {
+    pageState.zone = null;
+    const s = await setup('intl');
+    // before detection finishes the zone is unknown: pages wait (no premature Singapore render)
+    expect(get(s.viewerTz)).toBeNull();
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Asia/Singapore');
+    expect(s.classes.has('viewer-tz-pending')).toBe(false);
+    expect(s.classes.has('viewer-tz-fallback')).toBe(true);
+  });
+  it('a valid cookie zone still wins over the Singapore fallback when detection fails', async () => {
+    pageState.zone = 'Europe/London';
+    const s = await setup('intl');
+    await s.detectViewerTimeZone();
+    expect(get(s.viewerTz)).toBe('Europe/London');
   });
   it('reveals server text and clears the timer if detection fails during mount', async () => {
     const s = await setup('intl');
