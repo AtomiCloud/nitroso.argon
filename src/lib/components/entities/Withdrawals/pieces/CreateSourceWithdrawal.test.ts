@@ -909,6 +909,24 @@ describe('zinc #125: two choices (Back to card, PayNow) and the breakdown before
     expect(confirmButton().textContent).toContain(`Refund ${sgd(34.12)} to your cards`);
   });
 
+  it('#481: each split line keeps its " · " between the card and its top-up date', async () => {
+    mocks.quote = fn((_v: unknown, body: unknown) => {
+      const b = body as { source: string; amount: number };
+      return ok(twoQuote(b.source, b.amount));
+    });
+    await open(TWO);
+    await choose('card');
+    await type(amountInput(), '35');
+    await settleQuote();
+    // the card part of a split line, as a person reads it (the hidden sizing copy of the date is left out)
+    const titles = [...document.querySelectorAll('[data-testid="split-line"]')].map(line => {
+      const copy = line.querySelector('.text-sm.font-medium')!.cloneNode(true) as Element;
+      copy.querySelectorAll('.reservation').forEach(r => r.remove());
+      return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+    });
+    expect(titles).toEqual(['Visa ending 4242 · 1 Oct 2026', 'Visa via Google Pay · 19 Dec 2026']);
+  });
+
   it('PayNow keeps its details form and shows no card breakdown', async () => {
     await open(TWO);
     await choose('paynow');

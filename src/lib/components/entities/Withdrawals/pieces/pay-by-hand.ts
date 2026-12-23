@@ -10,7 +10,7 @@ import { problemCode, type ProblemLike } from './problem';
 
 /** what the form rules need of a part: its rail, and whether its money is card money */
 type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> &
-  Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices' | 'handHeld' | 'handHoldPaidVia'>>;
+  Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices' | 'handHeld' | 'handHoldPaidVia' | 'handHoldCardMoney'>>;
 
 export type HandVia = 'paynow' | 'bank' | 'card_manual_refund';
 
@@ -46,11 +46,24 @@ export type PartReason =
 export const HELD_STALE_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * The server's own decision, kept in the hold since Start: does holding this PayNow part pay card money out as cash? zinc
+ * reads that stored decision back when the receipt is recorded (never the slices as they are by then), so the receipt form of
+ * a held part follows it too, whatever the slices look like now. null when the part is a card part (its way of paying decides
+ * there), is not held (a left-over value is never read), or its hold has none (a legacy hold, an older zinc): the part is
+ * then read as it is now, which is what zinc does then as well.
+ */
+export const cardMoneyHeld = (leg: CardMoneyLeg): boolean | null =>
+  leg.rail === 'PayNow' && leg.handHeld === true && typeof leg.handHoldCardMoney === 'boolean'
+    ? leg.handHoldCardMoney
+    : null;
+
+/**
  * A PayNow part funded by card money (any card slice, e.g. one a card part was switched onto, or one Approve refused as
  * leg_rail_changed) is a cash-out of card money, whatever rail it is on: owner only, with the red warning, the tick and a
- * typed reason. zinc decides this itself, fresh from the slices, at Start and at submit.
+ * typed reason. zinc decides this itself, fresh from the slices, at Start, and keeps the decision with the hold: a held part
+ * goes by that (`cardMoneyHeld`), a free part by its slices.
  */
-export const needsOwner = (leg: CardMoneyLeg): boolean => cardMoneyOnPayNow(leg);
+export const needsOwner = (leg: CardMoneyLeg): boolean => cardMoneyHeld(leg) ?? cardMoneyOnPayNow(leg);
 
 /** is paying this part this way a cash-out of card money? */
 export const isCashOutVia = (leg: CardMoneyLeg, via: string): boolean =>

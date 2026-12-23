@@ -111,8 +111,10 @@
                     </span>
                     <span class="absolute left-3 top-6 -ml-px h-[calc(100%-1.5rem)] w-0.5 bg-border" aria-hidden="true"></span>
                     <div class="min-w-0">
+                        <!-- the separator is written as {' · '}: a bare " · " that opens an {#if} block loses its first
+                             space in the client build, and the amount then reads glued to the action -->
                         <div class="break-words font-medium leading-snug">
-                            {label(e)}{#if money.amount != null} · {money.sign}{formatMoney(money.amount, $lang)}{/if}
+                            {label(e)}{#if money.amount != null}{' · '}{money.sign}{formatMoney(money.amount, $lang)}{/if}
                         </div>
                         <div class="break-words text-sm text-muted-foreground">
                             {$_('audit.by', {locale: $lang})} {who(e, names)} · <EventTime value={e.occurredAt} reserve={reserveEventTime(formatEventDateTime(e.occurredAt, $lang, null))}>{formatEventDateTime(e.occurredAt, $lang, $viewerTz)}</EventTime>

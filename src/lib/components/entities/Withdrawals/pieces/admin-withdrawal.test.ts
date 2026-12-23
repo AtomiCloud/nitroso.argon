@@ -248,6 +248,57 @@ describe('Activity (owner only, from the existing audit API)', () => {
     expect(q('activity-all')!.getAttribute('href')).toBe(`/audit?withdrawalId=${WID.mixed}`);
   });
 
+  it('#481: each event row keeps its " · " between who did it and when, and between the action and its amount', async () => {
+    m.roles = ['admin', 'owner'];
+    m.audit.mockResolvedValue(
+      page([
+        event({
+          id: 'ev-3',
+          seq: 3,
+          type: 'withdrawal.approve',
+          amount: 44.85,
+          direction: 'debit',
+          occurredAt: '2026-12-19T05:46:00Z',
+        }),
+        event({
+          id: 'ev-2',
+          seq: 2,
+          type: 'withdrawal.leg.paid_by_hand',
+          amount: 24.85,
+          direction: 'debit',
+          reason: 'paid at the counter, receipt r-77',
+          occurredAt: '2026-12-19T09:04:00Z',
+        }),
+        event({
+          id: 'ev-1',
+          type: 'withdrawal.paynow_details',
+          occurredAt: '2026-12-18T23:30:00Z',
+          actorId: '',
+          actorKind: 'system',
+        }),
+      ]),
+    );
+    mount({ withdrawal: mixed(), currentUserId: null });
+    await flush();
+    await flush();
+    await flush();
+    // the words a person reads in each line of a row (EventTime's hidden sizing copy is left out)
+    const readText = (el: Element): string => {
+      const copy = el.cloneNode(true) as Element;
+      copy.querySelectorAll('.reservation').forEach(r => r.remove());
+      return (copy.textContent ?? '').trim();
+    };
+    const rows = [...document.querySelectorAll('[data-testid="activity-event"]')];
+    // one entry per line of a row: the action, who and when, and the reason when there is one
+    expect(rows.map(r => [...r.querySelectorAll(':scope > div > div')].map(readText))).toEqual([
+      ['Approved a withdrawal · −S$44.85', 'By @jamie · 19 Dec 2026, 1:46 pm'],
+      ['Paid a part by hand · −S$24.85', 'By @jamie · 19 Dec 2026, 5:04 pm', 'paid at the counter, receipt r-77'],
+      ['Changed PayNow details', 'By System · 19 Dec 2026, 7:30 am'],
+    ]);
+    // a line with no amount and no time to separate reads exactly as before
+    expect(q('activity-requested')!.textContent).toContain('Requested by @sample.user');
+  });
+
   it('a failed read shows an error with Retry, not an empty list', async () => {
     m.roles = ['owner'];
     m.audit.mockResolvedValue({

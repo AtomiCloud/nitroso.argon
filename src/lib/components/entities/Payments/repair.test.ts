@@ -129,6 +129,8 @@ describe('row classification', () => {
     expect(r('mystery')).toBe('other');
   });
 
+  // the three catalogs are large and are read here for the first time in this file: in a full run on a busy box that
+  // took longer than vitest's default 5 s (24/24 alone)
   it('every reason has a label in every language', async () => {
     for (const l of ['en', 'zh', 'ms']) {
       const cat = (await import(`$lib/i18n/locales/${l}.json`)).default;
@@ -136,7 +138,7 @@ describe('row classification', () => {
         expect(cat.admin.repairPayments.reasons[reason], `${l} ${reason}`).toBeTruthy();
       }
     }
-  });
+  }, 30_000);
 
   it('pulls deposit, Airwallex captured amount and status out of the evidence', () => {
     expect(

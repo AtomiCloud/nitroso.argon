@@ -3,6 +3,7 @@ import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contrac
 import {
   CASH_OUT_NOTE_MIN,
   actionCardOffer,
+  cardMoneyHeld,
   choicesFor,
   dialogParts,
   emptyForm as blankForm,
@@ -14,6 +15,7 @@ import {
   isHeldStale,
   isStuck,
   legHandPayState,
+  needsOwner,
   showOnLeg,
   startErrors,
   startFields,
@@ -615,6 +617,129 @@ describe("zinc round 4: the way of paying (and a cash-out's tick + reason) is de
       const t = (cat as { withdrawals: { payByHand: Record<string, unknown> } }).withdrawals.payByHand.howFirst;
       expect(typeof t).toBe('string');
       expect((t as string).length).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe('#486 follow-up: a held PayNow part goes by the card-money decision zinc kept at Start, not by its slices now', () => {
+  const cardSlices = [{ lotId: 'l1', amount: 20, source: 'Card', pieceCreatedAt: hoursAgo(5) }] as never;
+  const cashSlices = [{ lotId: 'l2', amount: 20, source: 'PayNow', pieceCreatedAt: hoursAgo(5) }] as never;
+  const file = new File(['x'], 'r.png', { type: 'image/png' });
+  /** the PayNow part, held for 'a' and declared PayNow at Start */
+  const held = (over: Partial<WithdrawalLegRes> = {}): WithdrawalLegRes =>
+    leg({ handHeld: true, handHeldBy: 'a', handHoldPaidVia: 'paynow', ...over });
+  const picked = (via: PartForm['via'], over: Partial<PartForm> = {}): PartForm => ({
+    ...blankForm(),
+    via,
+    file,
+    ...over,
+  });
+  const CASH_OUT = [
+    { via: 'paynow', cashOut: true },
+    { via: 'bank', cashOut: true },
+  ];
+  const PLAIN = [
+    { via: 'paynow', cashOut: false },
+    { via: 'bank', cashOut: false },
+  ];
+
+  it('cardMoneyHeld: the stored decision while the part is held; null when it is not held (a left-over value is never read), when the hold has none (legacy / older zinc), or on a card part', () => {
+    expect(cardMoneyHeld(held({ handHoldCardMoney: true }))).toBe(true);
+    expect(cardMoneyHeld(held({ handHoldCardMoney: false }))).toBe(false);
+    expect(cardMoneyHeld(held({ handHoldCardMoney: null }))).toBeNull();
+    expect(cardMoneyHeld(held({ handHoldCardMoney: undefined }))).toBeNull();
+    expect(cardMoneyHeld(leg({ handHoldCardMoney: true }))).toBeNull();
+    expect(cardMoneyHeld(leg({ handHeld: false, handHeldBy: 'a', handHoldCardMoney: true }))).toBeNull();
+    expect(cardMoneyHeld(card({ handHeld: true, handHeldBy: 'a', handHoldCardMoney: true }))).toBeNull();
+  });
+  it('stored TRUE on a part whose slices are plain PayNow by now: still a cash-out, so owner only, with the tick and a reason', () => {
+    const l = held({ slices: cashSlices, handHoldCardMoney: true });
+    expect(cardMoneyOnPayNow(l)).toBe(false); // what the slices say now
+    expect(needsOwner(l)).toBe(true);
+    expect(choicesFor(l, false)).toEqual([]);
+    expect(choicesFor(l, true)).toEqual(CASH_OUT);
+    expect(isCashOutVia(l, 'bank')).toBe(true);
+    expect(formErrors(l, picked('paynow'), true)).toEqual(['ack', 'noteShort']);
+    expect(formErrors(l, picked('paynow', { acknowledge: true, note: 'the owner pays it out' }), true)).toEqual([]);
+    expect(formFields(l, picked('bank', { acknowledge: true, note: ' the owner pays it out ' }), true)).toEqual({
+      paidVia: 'bank',
+      note: 'the owner pays it out',
+      acknowledgeCardCashOut: true,
+    });
+    // a plain admin cannot pick it, and nothing of the tick is ever sent for them
+    expect(formErrors(l, picked('paynow', { acknowledge: true, note: 'not theirs to pay' }), false)).toEqual([
+      'ownerOnly',
+    ]);
+    expect(
+      formFields(l, picked('paynow', { acknowledge: true, note: 'not theirs to pay' }), false).acknowledgeCardCashOut,
+    ).toBe(false);
+  });
+  it('stored FALSE on a part whose slices say card money by now: not a cash-out, so any admin may pay it, with no tick and no reason', () => {
+    const l = held({ slices: cardSlices, handHoldCardMoney: false });
+    expect(cardMoneyOnPayNow(l)).toBe(true); // what the slices say now
+    expect(needsOwner(l)).toBe(false);
+    expect(choicesFor(l, false)).toEqual(PLAIN);
+    expect(choicesFor(l, true)).toEqual(PLAIN);
+    expect(isCashOutVia(l, 'paynow')).toBe(false);
+    expect(isCashOutVia(l, 'bank')).toBe(false);
+    for (const owner of [false, true]) {
+      expect(formErrors(l, picked('bank'), owner)).toEqual([]);
+      expect(formFields(l, picked('bank', { acknowledge: true, note: 'not asked for' }), owner)).toEqual({
+        paidVia: 'bank',
+        note: 'not asked for',
+        acknowledgeCardCashOut: false,
+      });
+    }
+  });
+  it('null, or no field at all (a legacy hold, an older zinc): the part is read as it is now, as before', () => {
+    for (const l of [held({ slices: cardSlices, handHoldCardMoney: null }), held({ slices: cardSlices })]) {
+      expect(needsOwner(l)).toBe(true);
+      expect(choicesFor(l, false)).toEqual([]);
+      expect(choicesFor(l, true)).toEqual(CASH_OUT);
+      expect(isCashOutVia(l, 'paynow')).toBe(true);
+    }
+    for (const l of [held({ slices: cashSlices, handHoldCardMoney: null }), held({ slices: cashSlices })]) {
+      expect(needsOwner(l)).toBe(false);
+      expect(choicesFor(l, false)).toEqual(PLAIN);
+      expect(isCashOutVia(l, 'paynow')).toBe(false);
+    }
+  });
+  it('a FREE part never reads a stored value: its slices decide (the rule before the hold)', () => {
+    const stale = leg({ handHeld: false, handHoldCardMoney: true });
+    expect(needsOwner(stale)).toBe(false);
+    expect(choicesFor(stale, false)).toEqual(PLAIN);
+    expect(legHandPayState(wd([stale]), stale, NOW, { id: 'a', owner: false })).toEqual({ kind: 'ready' });
+    const cardNow = leg({ slices: cardSlices, handHeld: false, handHoldCardMoney: false });
+    expect(needsOwner(cardNow)).toBe(true);
+    expect(choicesFor(cardNow, false)).toEqual([]);
+    expect(legHandPayState(wd([cardNow]), cardNow, NOW, { id: 'a', owner: false })).toEqual({
+      kind: 'disabled',
+      reason: 'ownerOnly',
+    });
+  });
+  it('a card part keeps its own rule whatever the hold stored: the way of paying decides there', () => {
+    for (const stored of [true, false, null]) {
+      const refunded = card({
+        handHeld: true,
+        handHeldBy: 'a',
+        handHoldPaidVia: 'card_manual_refund',
+        handHoldCardMoney: stored,
+      });
+      for (const owner of [false, true]) {
+        expect(choicesFor(refunded, owner)).toEqual([{ via: 'card_manual_refund', cashOut: false }]);
+        expect(formErrors(refunded, picked('card_manual_refund', { refundId: 'rfd_1' }), owner)).toEqual([]);
+        expect(formFields(refunded, picked('card_manual_refund', { refundId: 'rfd_1' }), owner)).toEqual({
+          paidVia: 'card_manual_refund',
+          refundId: 'rfd_1',
+          acknowledgeCardCashOut: false,
+        });
+      }
+      expect(isCashOutVia(refunded, 'card_manual_refund')).toBe(false);
+      const cashed = card({ handHeld: true, handHeldBy: 'a', handHoldPaidVia: 'bank', handHoldCardMoney: stored });
+      expect(choicesFor(cashed, true)).toEqual(CASH_OUT);
+      expect(isCashOutVia(cashed, 'paynow')).toBe(true);
+      expect(isCashOutVia(cashed, 'bank')).toBe(true);
+      expect(isCashOutVia(cashed, 'card_manual_refund')).toBe(false);
     }
   });
 });
