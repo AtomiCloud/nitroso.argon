@@ -333,3 +333,17 @@ export const isPaidAfterFailure = (
   leg.status === 'Failed' &&
   leg.postSettlementFailure === true &&
   ['PAID', 'SETTLED'].includes((leg.payout?.gatewayStatus ?? '').toUpperCase());
+
+/**
+ * The whole parked family of a held PayNow part (zinc IsParkedHeldPayNow): a post-settlement failure on a part an admin still holds.
+ * The word on the payout says which: PAID / SETTLED (Airwallex paid it after it had failed) or FAILED (paid, then failed AGAIN). An owner
+ * resolves both after a fresh Airwallex read; a normal post-settlement failure has no hold and stays finance's.
+ */
+export const isParkedHeldPayNow = (
+  leg: Pick<WithdrawalLegRes, 'rail' | 'status' | 'postSettlementFailure' | 'handHeld' | 'payout'>,
+): boolean =>
+  leg.rail === 'PayNow' &&
+  leg.status === 'Failed' &&
+  leg.postSettlementFailure === true &&
+  leg.handHeld === true &&
+  leg.payout?.postSettlementFailure === true;

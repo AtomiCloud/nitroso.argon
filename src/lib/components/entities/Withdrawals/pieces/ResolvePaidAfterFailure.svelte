@@ -20,7 +20,7 @@
     import {callPieces} from "./call";
     import {describeProblem} from "./problem";
     import {parsePiecesWithdrawal} from "./legs";
-    import {NOTE_MAX, RESOLVE_NOTE_MIN, resolveNoteOk} from "./pay-by-hand";
+    import {NOTE_MAX, RESOLVE_NOTE_MIN, isPaidAfterFailure, resolveNoteOk} from "./pay-by-hand";
 
     export let withdrawal: WithdrawalRes;
     export let leg: WithdrawalLegRes;
@@ -37,6 +37,8 @@
 
     $: owner = viewerIsOwner ?? isOwner($page.data.session);
     $: noteOk = resolveNoteOk(note);
+    // PAID after it had failed, or paid and then FAILED again: zinc decides which after a fresh read
+    $: paidWord = isPaidAfterFailure(leg);
 
     async function submit() {
         if (busy || !noteOk) return;
@@ -64,7 +66,7 @@
 </script>
 
 <div class="flex flex-col gap-2 rounded-lg border border-destructive p-3 text-sm" data-testid="paid-after-failure-{leg.id}">
-    <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{t('withdrawals.payByHand.resolvePaid.parked', {amount: formatMoney(leg.net, $lang)})}</p>
+    <p class="flex items-start gap-2 font-medium text-destructive"><AlertTriangle class="mt-0.5 h-4 w-4 shrink-0"/>{t(paidWord ? 'withdrawals.payByHand.resolvePaid.parked' : 'withdrawals.payByHand.resolvePaid.parkedFailedAgain', {amount: formatMoney(leg.net, $lang)})}</p>
     {#if owner}
         <Dialog.Root bind:open>
             <Dialog.Trigger class="min-h-[44px] {buttonVariants({variant: 'outline'})}" data-testid="resolve-paid-trigger">{t('withdrawals.payByHand.resolvePaid.button')}</Dialog.Trigger>

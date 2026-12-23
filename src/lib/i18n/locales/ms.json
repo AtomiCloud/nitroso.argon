@@ -2253,7 +2253,8 @@
         "owner_only": "Hanya pemilik boleh melakukan ini.",
         "resolve_note_required": "Tulis sebab sekurang-kurangnya 10 aksara.",
         "not_paid_after_failure": "Bahagian ini tidak ditahan sebagai dibayar selepas gagal. Muat semula halaman.",
-        "paid_not_confirmed": "Airwallex tidak menunjukkan pemindahan ini sebagai dibayar sekarang. Tiada apa diubah."
+        "paid_not_confirmed": "Airwallex tidak menunjukkan pemindahan ini dibayar atau gagal sekarang. Tiada apa diubah.",
+        "transfer_failed_after_proof": "Airwallex melaporkan pemindahan ini GAGAL selepas disemak. Tiada apa diubah. Semak semula."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -2786,8 +2787,11 @@
         "submit": "Selesaikan",
         "ownerOnly": "Hanya pemilik boleh menyelesaikan ini. Jangan bayar secara manual.",
         "done": "Selesai: bahagian ini dibayar oleh Airwallex.",
-        "failed": "Tidak dapat diselesaikan. Tiada apa diubah. Semak bahagian itu dan cuba lagi."
-      }
+        "failed": "Hasil tidak diketahui: muat semula, dan semak Airwallex sebelum cuba lagi.",
+        "parkedFailedAgain": "Airwallex melaporkan bahagian ini ({amount}) dibayar kemudian gagal lagi, semasa ia ditahan untuk dibayar secara manual. Pemilik menyemaknya di sini sebelum sesiapa membayarnya."
+      },
+      "latePayNowHint": "Airwallex membayar bahagian ini selepas admin sudah membayarnya secara manual. Pelanggan dibayar dua kali. Kewangan mesti menuntut semula atau merekodkannya, kemudian selesaikan di sini.",
+      "latePayNowConfirm": "Airwallex membayar {amount} selepas bahagian ini sudah dibayar secara manual, jadi pelanggan dibayar dua kali. Selesaikan hanya selepas kewangan menguruskannya. Ia tidak memindahkan wang dan menyahbeku dompet."
     }
   },
   "status": {

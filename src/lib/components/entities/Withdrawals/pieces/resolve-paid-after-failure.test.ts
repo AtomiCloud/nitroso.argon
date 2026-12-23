@@ -8,7 +8,8 @@ import { tick } from 'svelte';
 import { waitLocale } from 'svelte-i18n';
 import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
 import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
-import { RESOLVE_NOTE_MIN, isPaidAfterFailure, resolveNoteOk } from './pay-by-hand';
+import { RESOLVE_NOTE_MIN, isPaidAfterFailure, isParkedHeldPayNow, resolveNoteOk } from './pay-by-hand';
+import { manualLegActionGate } from './legs';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const m = vi.hoisted(() => ({
@@ -158,6 +159,47 @@ describe('the Resolve control', () => {
     await settle();
     (q('resolve-paid-submit') as HTMLButtonElement).click();
     await settle();
-    expect(q('resolve-paid-problem')!.textContent).toContain('does not show this transfer as paid');
+    expect(q('resolve-paid-problem')!.textContent).toContain('neither paid nor failed');
+  });
+});
+
+describe('the parked family and the late settlement of a PayNow part (combined round)', () => {
+  it('a held PayNow part with a post-settlement failure is parked whether the word is PAID or FAILED; a normal one (no hold) is not', () => {
+    const { leg } = parked();
+    expect(isParkedHeldPayNow(leg)).toBe(true);
+    const failedAgain = { ...leg, payout: { ...leg.payout!, gatewayStatus: 'FAILED' } };
+    expect(isParkedHeldPayNow(failedAgain)).toBe(true);
+    expect(isPaidAfterFailure(failedAgain)).toBe(false);
+    expect(isParkedHeldPayNow({ ...leg, handHeld: false })).toBe(false);
+  });
+  it('a part that failed again says so, and the owner can still open the resolve dialog', async () => {
+    const { w, leg } = parked();
+    leg.payout = { ...leg.payout!, gatewayStatus: 'FAILED' };
+    mount({ withdrawal: w, leg, viewerIsOwner: true });
+    await settle();
+    expect(q(`paid-after-failure-${leg.id}`)!.textContent).toContain('paid and then failed again');
+    expect(q('resolve-paid-trigger')).not.toBeNull();
+  });
+  it('a PayNow part paid by hand that Airwallex paid later can be resolved as a late settlement (any rail)', () => {
+    const w = WITHDRAWALS[WID.payNowOnly]();
+    const leg = w.legs!.find(l => l.rail === 'PayNow' && !l.absorbedByFee)!;
+    Object.assign(leg, { status: 'Completed', lateSettlementOpen: true });
+    expect(manualLegActionGate(w, leg.id, 'resolveLate', 'ready')).toEqual({ allowed: true, reason: null });
+  });
+  it('a lost answer never claims that nothing changed', async () => {
+    const { w, leg } = parked();
+    m.resolve = vi.fn(() => Promise.reject(new Error('network'))) as unknown as Mock<any[], any>;
+    m.detail = vi.fn(() => Promise.resolve({ ok: true, data: w }));
+    mount({ withdrawal: w, leg, viewerIsOwner: true });
+    await settle();
+    q('resolve-paid-trigger')!.click();
+    await settle();
+    type('resolve-paid-note', 'Airwallex paid it, confirmed in the dashboard');
+    await settle();
+    (q('resolve-paid-submit') as HTMLButtonElement).click();
+    await settle();
+    const text = q('resolve-paid-problem')!.textContent ?? '';
+    expect(text).toContain('Outcome unknown');
+    expect(text).not.toContain('Nothing was changed');
   });
 });

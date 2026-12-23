@@ -2253,7 +2253,8 @@
         "owner_only": "只有店主可以这样做。",
         "resolve_note_required": "请写明原因，至少 10 个字符。",
         "not_paid_after_failure": "该部分并未被标记为失败后已付款。请刷新页面。",
-        "paid_not_confirmed": "Airwallex 目前未显示这笔转账已付款。未做任何更改。"
+        "paid_not_confirmed": "Airwallex 目前显示这笔转账既不是已付款也不是失败。未做任何更改。",
+        "transfer_failed_after_proof": "Airwallex 在核对之后报告这笔转账失败。未做任何更改。请重新核对。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2786,8 +2787,11 @@
         "submit": "确认处理",
         "ownerOnly": "只有店主可以处理。请勿人工支付。",
         "done": "已处理：该部分由 Airwallex 支付。",
-        "failed": "无法处理。未做任何更改。请检查该部分后重试。"
-      }
+        "failed": "结果未知：请刷新页面，并先在 Airwallex 核对，再重试。",
+        "parkedFailedAgain": "Airwallex 报告这部分（{amount}）已付款，随后又失败，而它正被留着人工支付。请先由店主在此核对，任何人都不要先付款。"
+      },
+      "latePayNowHint": "管理员已人工支付这部分之后，Airwallex 又付了一次。客户被支付了两次。财务必须追回或入账，然后在此处解决。",
+      "latePayNowConfirm": "这部分已人工支付之后，Airwallex 又支付了 {amount}，客户被支付了两次。只有在财务处理后才能解决。此操作不会移动资金，并会解冻该钱包。"
     }
   },
   "status": {

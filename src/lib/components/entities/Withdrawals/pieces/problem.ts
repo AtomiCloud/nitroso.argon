@@ -106,6 +106,7 @@ export const ABUSE_PROBLEM_STATUS = {
   resolve_note_required: 400,
   not_paid_after_failure: 409,
   paid_not_confirmed: 409,
+  transfer_failed_after_proof: 409,
   leg_changed: 409,
   leg_not_payable: 409,
   hand_hold_held: 409,

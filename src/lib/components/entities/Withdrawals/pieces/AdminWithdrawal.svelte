@@ -24,7 +24,7 @@
     import {receiptDownloadable} from "../status-view";
     import LegActions from "./LegActions.svelte";
     import PayByHandDialog from "./PayByHandDialog.svelte";
-    import {isPaidAfterFailure, showOnLeg} from "./pay-by-hand";
+    import {isParkedHeldPayNow, showOnLeg} from "./pay-by-hand";
     import ResolvePaidAfterFailure from "./ResolvePaidAfterFailure.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
@@ -141,7 +141,7 @@
                     {#each legList as leg (leg.id)}
                         <AdminLegRow {withdrawal} {leg}>
                             <LegActions {withdrawal} {leg} on:updated={(e) => (withdrawal = e.detail)}/>
-                            {#if isPaidAfterFailure(leg)}
+                            {#if isParkedHeldPayNow(leg)}
                                 <ResolvePaidAfterFailure {withdrawal} {leg} viewerIsOwner={owner} on:updated={(e) => (withdrawal = e.detail)}/>
                             {/if}
                             {#if showOnLeg(withdrawal, leg, new Date(), {id: currentUserId, owner})}
