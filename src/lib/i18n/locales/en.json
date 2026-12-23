@@ -2256,7 +2256,8 @@
         "paid_not_confirmed": "Airwallex shows this transfer neither paid nor failed right now. Nothing was changed.",
         "transfer_failed_after_proof": "Airwallex reported this transfer FAILED after it was checked. Nothing was changed. Check it again.",
         "hand_refund_on_record": "A refund was made by hand for this part and may still settle, so it cannot be switched to PayNow.",
-        "refund_outcome_pending": "A refund tied to this part has not finished yet. Wait until Airwallex shows it as settled or failed, then resolve again."
+        "refund_outcome_pending": "A refund tied to this part has not finished yet. Wait until Airwallex shows it as settled or failed, then resolve again.",
+        "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again."
       },
       "detail": {
         "title": "Withdrawal of {amount}",

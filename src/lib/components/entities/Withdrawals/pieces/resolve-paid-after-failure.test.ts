@@ -303,10 +303,11 @@ describe('R3: after FAILED-again the page never says the customer was paid', () 
   });
 });
 
-describe('refund_outcome_pending and late_settlement_open are plain words in every language', () => {
+describe('refund_outcome_pending, refund_outcome_changed and late_settlement_open are plain words in every language', () => {
   it('maps both codes (zinc answers 409) to a message in en, ms and zh', async () => {
     const { ABUSE_PROBLEM_STATUS, PIECES_PROBLEM_CODES } = await import('./problem');
     expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_pending).toBe(409);
+    expect((ABUSE_PROBLEM_STATUS as Record<string, number>).refund_outcome_changed).toBe(409);
     expect([...Object.keys(ABUSE_PROBLEM_STATUS), ...(PIECES_PROBLEM_CODES as string[])]).toContain(
       'late_settlement_open',
     );
@@ -315,6 +316,7 @@ describe('refund_outcome_pending and late_settlement_open are plain words in eve
         withdrawals: { pieces: { problem: Record<string, string> } };
       };
       expect(cat.withdrawals.pieces.problem.refund_outcome_pending, lang).toMatch(/\S{8,}/);
+      expect(cat.withdrawals.pieces.problem.refund_outcome_changed, lang).toMatch(/\S{8,}/);
       expect(cat.withdrawals.pieces.problem.late_settlement_open, lang).toMatch(/\S{8,}/);
     }
   });

@@ -2256,7 +2256,8 @@
         "paid_not_confirmed": "Airwallex 目前显示这笔转账既不是已付款也不是失败。未做任何更改。",
         "transfer_failed_after_proof": "Airwallex 在核对之后报告这笔转账失败。未做任何更改。请重新核对。",
         "hand_refund_on_record": "这部分已有人工退款，可能仍会结算，因此不能改为 PayNow。",
-        "refund_outcome_pending": "与该部分相关的一笔退款尚未完成。请等 Airwallex 显示其已结算或失败后，再重新处理。"
+        "refund_outcome_pending": "与该部分相关的一笔退款尚未完成。请等 Airwallex 显示其已结算或失败后，再重新处理。",
+        "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。"
       },
       "detail": {
         "title": "提现 {amount}",
