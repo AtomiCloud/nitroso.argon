@@ -33,7 +33,13 @@
     "roles": "管理员与所有者",
     "audit": "审计记录",
     "cashFloat": "现金池",
-    "searchPayments": "查找充值"
+    "searchPayments": "查找充值",
+    "groupOperations": "运营",
+    "groupMoney": "资金",
+    "groupPrices": "价格",
+    "groupReports": "报表",
+    "groupPartners": "合作伙伴与权限",
+    "groupMine": "我的账户"
   },
   "theme": {
     "toggle": "切换主题"

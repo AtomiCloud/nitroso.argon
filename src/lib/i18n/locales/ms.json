@@ -33,7 +33,13 @@
     "roles": "Pentadbir & pemilik",
     "audit": "Jejak audit",
     "cashFloat": "Float tunai",
-    "searchPayments": "Cari tambah nilai"
+    "searchPayments": "Cari tambah nilai",
+    "groupOperations": "Operasi",
+    "groupMoney": "Wang",
+    "groupPrices": "Harga",
+    "groupReports": "Laporan",
+    "groupPartners": "Rakan kongsi dan akses",
+    "groupMine": "Akaun saya"
   },
   "theme": {
     "toggle": "Tukar tema"
