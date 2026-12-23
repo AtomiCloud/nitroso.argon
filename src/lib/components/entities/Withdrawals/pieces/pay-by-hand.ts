@@ -8,7 +8,8 @@ import { isPiecesFlow } from '../approval';
 import { cardMoneyOnPayNow, legsOf } from './legs';
 
 /** what the form rules need of a part: its rail, and whether its money is card money */
-type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> & Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices'>>;
+type CardMoneyLeg = Pick<WithdrawalLegRes, 'rail'> &
+  Partial<Pick<WithdrawalLegRes, 'railChanged' | 'slices' | 'handHeld' | 'handHoldPaidVia'>>;
 
 export type HandVia = 'paynow' | 'bank' | 'card_manual_refund';
 
@@ -213,6 +214,25 @@ export interface Choice {
  * paying the card money out as PayNow / bank cash is OWNER only (zinc answers 403 to anyone else).
  */
 export function choicesFor(leg: CardMoneyLeg, owner: boolean): Choice[] {
+  const all = allChoicesFor(leg, owner);
+  // a HELD part keeps the way declared at Start: only choices of the same class (zinc refuses the other class at Submit).
+  // A legacy hold (no declared way) offers everything: zinc decides.
+  const held = heldVia(leg);
+  return held ? all.filter(c => sameClass(c.via, held)) : all;
+}
+
+/** the way of paying declared at Start, while the part is held; null = not held, or a legacy hold without one */
+export const heldVia = (leg: CardMoneyLeg): HandVia | null =>
+  leg.handHeld === true &&
+  (leg.handHoldPaidVia === 'paynow' || leg.handHoldPaidVia === 'bank' || leg.handHoldPaidVia === 'card_manual_refund')
+    ? leg.handHoldPaidVia
+    : null;
+
+/** paynow + bank are one class (cash), a card refund is its own */
+export const sameClass = (a: HandVia, b: HandVia): boolean =>
+  (a === 'card_manual_refund') === (b === 'card_manual_refund');
+
+function allChoicesFor(leg: CardMoneyLeg, owner: boolean): Choice[] {
   // card money Approve refuses to pay as cash: a cash-out, owner only
   if (needsOwner(leg))
     return owner
@@ -240,8 +260,9 @@ export interface PartForm {
 }
 
 // no default way of paying: zinc round 4 wants it chosen on purpose BEFORE Start
-export const emptyForm = (_leg?: CardMoneyLeg): PartForm => ({
-  via: '',
+// (a held part starts from the way declared at Start, so a reload of the dialog shows it)
+export const emptyForm = (leg?: CardMoneyLeg): PartForm => ({
+  via: (leg && heldVia(leg)) || '',
   note: '',
   acknowledge: false,
   refundId: '',

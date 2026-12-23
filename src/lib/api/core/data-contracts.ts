@@ -1943,6 +1943,8 @@ export interface WithdrawalLegRes {
   handHeld?: boolean;
   /** admin callers only: the id of the admin who holds it */
   handHeldBy?: string | null;
+  /** admin callers only, HAND-ADDED (zinc #156 round 5): the way of paying the holder declared at Start ("paynow" | "bank" | "card_manual_refund"), stored with the hold; null on a legacy hold (any way: zinc decides) or no hold */
+  handHoldPaidVia?: string | null;
   /** @format date-time */
   handHeldAt?: string | null;
   /** @format date-time — a Processing part may only be paid by hand from this time on (a day after it was sent) */

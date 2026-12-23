@@ -2777,6 +2777,7 @@
       "startHelpChecked": "Belum ada bayaran. Memulakan akan menyemak Airwallex dahulu bahawa ia tidak membayar bahagian ini, kemudian memegangnya untuk anda. Lulus, pembatalan, penolakan dan admin lain tidak menyentuhnya sehingga anda muat naik resit atau melepaskannya.",
       "holdingTitle": "Anda kini memegang bahagian ini",
       "holdingBody": "Bayar sekarang, kemudian muat naik resit. Tiada apa lain boleh menghantar, membatalkan atau membayarnya semasa anda memegangnya.",
+      "heldVia": "Anda menyatakan akan membayarnya: {via}. Anda hanya boleh merekod resit jenis yang sama.",
       "release": "Lepaskan bahagian ini",
       "releaseConfirm": "Pulangkan bahagian ini? Buat hanya jika anda BELUM membayarnya.",
       "started": "Anda kini memegang bahagian ini. Bayar, kemudian muat naik resit.",

@@ -2777,6 +2777,7 @@
       "startHelpChecked": "Nothing is paid yet. Starting first checks Airwallex that it did not pay this part, then holds it for you. Approve, cancels, rejects and other admins leave it alone until you upload the receipt or release it.",
       "holdingTitle": "You are now holding this part",
       "holdingBody": "Pay it now, then upload the receipt. Nothing else can send, cancel or pay it while you hold it.",
+      "heldVia": "You said you would pay it: {via}. You can only record a receipt of the same kind.",
       "release": "Release this part",
       "releaseConfirm": "Give this part back? Do this only if you have NOT paid it.",
       "started": "You now hold this part. Pay it, then upload the receipt.",

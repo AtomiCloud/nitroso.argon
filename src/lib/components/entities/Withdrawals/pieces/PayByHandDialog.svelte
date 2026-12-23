@@ -50,6 +50,8 @@
         formFields,
         isCashOutVia,
         isHeldStale,
+        heldVia,
+        sameClass,
         needsOwner,
         legHandPayState,
         reasonKey,
@@ -109,6 +111,13 @@
             : offer.enabled;
     $: reason = onlyLegId != null ? (singleState?.kind === 'disabled' ? singleState.reason : singleState?.kind === 'heldByOther' ? 'heldOther' : 'nothing') : offer.reason;
     $: for (const p of parts) if (!forms[p.leg.id]) forms[p.leg.id] = emptyForm(p.leg);
+    // a held part: its form follows the way declared at Start (a reload, or a hold started from another tab); a pick of the
+    // other class can never be sent
+    $: for (const p of parts) {
+        const hv = heldVia(p.leg);
+        const cur = forms[p.leg.id];
+        if (hv && cur && (cur.via === '' || !sameClass(cur.via, hv))) forms[p.leg.id] = {...cur, via: hv, acknowledge: false};
+    }
     // an open dialog stays on screen even when the withdrawal moved (cancelled, taken by Approve): its message must be read
     $: show = open || (onlyLegId != null ? singleState != null && singleState.kind !== 'hidden' : offer.show);
 
@@ -166,6 +175,12 @@
         if (r.kind === 'ok') toast.info(t('withdrawals.payByHand.released'));
         else refuse(r.problem);
         await reload().catch(() => {});
+        // a new hold is a new decision: once the part is free again, nothing of the old choice is kept
+        const now = withdrawal.legs?.find(l => l.id === leg.id);
+        if (r.kind === 'ok' && now && !now.handHeld) {
+            forms[leg.id] = emptyForm(now);
+            touched[leg.id] = false;
+        }
         busy[leg.id] = null;
         noteAction();
     }
@@ -333,6 +348,9 @@
                                 <div class="rounded-lg bg-blue-100 p-3 text-sm dark:bg-blue-900/30" data-testid="pbh-holding">
                                     <p class="font-semibold">{t('withdrawals.payByHand.holdingTitle')}</p>
                                     <p>{t('withdrawals.payByHand.holdingBody')}</p>
+                                    {#if heldVia(leg)}
+                                        <p class="mt-1 font-medium" data-testid="pbh-held-via">{t('withdrawals.payByHand.heldVia', {via: viaLabel(heldVia(leg) ?? 'paynow', cashOut)})}</p>
+                                    {/if}
                                     {#if isHeldStale(leg, now)}<p class="mt-1 font-medium text-destructive" data-testid="pbh-held-stale">{t('withdrawals.payByHand.heldStaleSelf')}</p>{/if}
                                 </div>
                                 <fieldset class="flex flex-col gap-2" disabled={busy[leg.id] != null}>
