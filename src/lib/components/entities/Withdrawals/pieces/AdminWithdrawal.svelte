@@ -24,7 +24,8 @@
     import {receiptDownloadable} from "../status-view";
     import LegActions from "./LegActions.svelte";
     import PayByHandDialog from "./PayByHandDialog.svelte";
-    import {showOnLeg} from "./pay-by-hand";
+    import {isPaidAfterFailure, showOnLeg} from "./pay-by-hand";
+    import ResolvePaidAfterFailure from "./ResolvePaidAfterFailure.svelte";
     import PiecesAdmin from "./PiecesAdmin.svelte";
     import PayNowDetailsForm from "./PayNowDetailsForm.svelte";
     import {CARD_REFUND_RETURN_STUCK, isReturningToWallet, lateSettlementOpenLegs, legsOf, legsSignature, manualReasonKey, needsPayNowDetailsForm, withdrawalSource} from "./legs";
@@ -140,6 +141,9 @@
                     {#each legList as leg (leg.id)}
                         <AdminLegRow {withdrawal} {leg}>
                             <LegActions {withdrawal} {leg} on:updated={(e) => (withdrawal = e.detail)}/>
+                            {#if isPaidAfterFailure(leg)}
+                                <ResolvePaidAfterFailure {withdrawal} {leg} viewerIsOwner={owner} on:updated={(e) => (withdrawal = e.detail)}/>
+                            {/if}
                             {#if showOnLeg(withdrawal, leg, new Date(), {id: currentUserId, owner})}
                                 <div class="border-t pt-2" data-testid="leg-pay-by-hand-{leg.id}">
                                     <PayByHandDialog {withdrawal} {currentUserId} onlyLegId={leg.id} compact on:updated={(e) => (withdrawal = e.detail)}/>

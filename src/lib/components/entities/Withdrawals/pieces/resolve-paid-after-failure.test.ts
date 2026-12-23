@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+/**
+ * A held PayNow part whose failed transfer Airwallex then PAID is parked for finance. An owner closes it with a reason (zinc proves the
+ * transfer PAID with a fresh read); a plain admin only sees why it is parked.
+ */
+import { afterEach, beforeAll, describe, expect, it, vi, type Mock } from 'vitest';
+import { tick } from 'svelte';
+import { waitLocale } from 'svelte-i18n';
+import type { WithdrawalLegRes, WithdrawalRes } from '$lib/api/core/data-contracts';
+import { WID, WITHDRAWALS, failedPayout } from '$lib/api/pieces-mock/fixtures';
+import { RESOLVE_NOTE_MIN, isPaidAfterFailure, resolveNoteOk } from './pay-by-hand';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const m = vi.hoisted(() => ({
+  resolve: null as unknown as Mock<any[], any>,
+  detail: null as unknown as Mock<any[], any>,
+}));
+
+vi.mock('svelte', async () => {
+  const actual = await vi.importActual<typeof import('svelte')>('svelte');
+  // @ts-expect-error svelte/internal ships no type declarations
+  const client = (await import('svelte/internal')) as unknown as typeof import('svelte');
+  return { ...actual, onMount: client.onMount, onDestroy: client.onDestroy };
+});
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return { page: readable({ data: { locale: 'en' } }), navigating: readable(null), updated: readable(false) };
+});
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(() => Promise.resolve()) }));
+vi.mock('svelte-sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
+vi.mock('../../../../../store', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    api: readable({
+      vWithdrawalLegResolvePaidAfterFailureCreate: (...a: unknown[]) => m.resolve(...a),
+      vWithdrawalDetail2: (...a: unknown[]) => m.detail(...a),
+    }),
+  };
+});
+
+const { default: ResolvePaidAfterFailure } = await import('./ResolvePaidAfterFailure.svelte');
+type Comp = { $destroy(): void; $on(e: string, f: (x: unknown) => void): void };
+const mounted: Comp[] = [];
+const mount = (props: Record<string, unknown>) => {
+  const c = new (ResolvePaidAfterFailure as unknown as new (o: { target: Element; props: unknown }) => Comp)({
+    target: document.body,
+    props,
+  });
+  mounted.push(c);
+  return c;
+};
+async function settle() {
+  for (let i = 0; i < 6; i++) {
+    await new Promise(r => setTimeout(r, 0));
+    await tick();
+  }
+}
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const type = (id: string, value: string) => {
+  const el = q(id) as HTMLTextAreaElement;
+  el.value = value;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+beforeAll(async () => {
+  await waitLocale('en');
+});
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.$destroy();
+  document.body.innerHTML = '';
+});
+
+const parked = (): { w: WithdrawalRes; leg: WithdrawalLegRes } => {
+  const w = WITHDRAWALS[WID.payNowOnly]();
+  const leg = w.legs!.find(l => l.rail === 'PayNow' && !l.absorbedByFee)!;
+  Object.assign(leg, {
+    status: 'Failed',
+    postSettlementFailure: true,
+    handHeld: true,
+    handHeldBy: 'admin-1',
+    payout: {
+      ...failedPayout,
+      postSettlementFailure: true,
+      definitivelyFailed: false,
+      gatewayStatus: 'PAID',
+      lastError: null,
+    },
+  });
+  return { w, leg };
+};
+
+describe('isPaidAfterFailure', () => {
+  it('is the parked PayNow part whose payout says PAID or SETTLED, not a genuine PAID-then-FAILED one', () => {
+    const { leg } = parked();
+    expect(isPaidAfterFailure(leg)).toBe(true);
+    expect(isPaidAfterFailure({ ...leg, payout: { ...leg.payout!, gatewayStatus: 'settled' } })).toBe(true);
+    expect(isPaidAfterFailure({ ...leg, payout: { ...leg.payout!, gatewayStatus: 'FAILED' } })).toBe(false);
+    expect(isPaidAfterFailure({ ...leg, postSettlementFailure: false })).toBe(false);
+    expect(isPaidAfterFailure({ ...leg, status: 'Completed' })).toBe(false);
+    expect(isPaidAfterFailure({ ...leg, rail: 'Card' })).toBe(false);
+  });
+  it('the reason needs 10 to 500 characters', () => {
+    expect(resolveNoteOk('x'.repeat(RESOLVE_NOTE_MIN - 1))).toBe(false);
+    expect(resolveNoteOk('  ' + 'x'.repeat(RESOLVE_NOTE_MIN) + '  ')).toBe(true);
+    expect(resolveNoteOk('x'.repeat(501))).toBe(false);
+  });
+});
+
+describe('the Resolve control', () => {
+  it('a plain admin sees why it is parked and that an owner must resolve it', async () => {
+    const { w, leg } = parked();
+    mount({ withdrawal: w, leg, viewerIsOwner: false });
+    await settle();
+    expect(q(`paid-after-failure-${leg.id}`)!.textContent).toContain('Airwallex paid this part');
+    expect(q('resolve-paid-owner-only')).not.toBeNull();
+    expect(q('resolve-paid-trigger')).toBeNull();
+  });
+  it('an owner types a reason and it is sent as the note; the withdrawal is read again', async () => {
+    const { w, leg } = parked();
+    m.resolve = vi.fn(() => Promise.resolve({ data: w, status: 200 }));
+    m.detail = vi.fn(() => Promise.resolve({ ok: true, data: w }));
+    const c = mount({ withdrawal: w, leg, viewerIsOwner: true });
+    const updated = vi.fn();
+    c.$on('updated', updated);
+    await settle();
+    q('resolve-paid-trigger')!.click();
+    await settle();
+    const submit = q('resolve-paid-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    type('resolve-paid-note', 'short');
+    await settle();
+    expect(submit.disabled).toBe(true);
+    type('resolve-paid-note', '  Airwallex paid it, I recovered the extra cash  ');
+    await settle();
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    await settle();
+    expect(m.resolve.mock.calls[0].slice(0, 4)).toEqual([
+      w.principal.id,
+      leg.id,
+      '1.0',
+      { note: 'Airwallex paid it, I recovered the extra cash' },
+    ]);
+    expect(m.detail).toHaveBeenCalled();
+    expect(updated).toHaveBeenCalled();
+  });
+  it('a refusal is explained in plain words and nothing is closed', async () => {
+    const { w, leg } = parked();
+    m.resolve = vi.fn(() =>
+      Promise.reject({ status: 409, error: { type: 'https://zinc.test/problems/paid_not_confirmed', title: 'x' } }),
+    ) as unknown as Mock<any[], any>;
+    m.detail = vi.fn(() => Promise.resolve({ ok: true, data: w }));
+    mount({ withdrawal: w, leg, viewerIsOwner: true });
+    await settle();
+    q('resolve-paid-trigger')!.click();
+    await settle();
+    type('resolve-paid-note', 'Airwallex paid it, confirmed in the dashboard');
+    await settle();
+    (q('resolve-paid-submit') as HTMLButtonElement).click();
+    await settle();
+    expect(q('resolve-paid-problem')!.textContent).toContain('does not show this transfer as paid');
+  });
+});

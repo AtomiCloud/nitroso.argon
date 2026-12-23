@@ -2249,7 +2249,11 @@
         "refund_too_old": "该退款发生在这笔提现申请之前，不能用来支付它。",
         "pay_by_hand_disabled": "服务器暂时关闭了人工支付。未做任何更改。",
         "refund_already_accounted": "财务已把这笔退款当作损失处理（已从钱包扣除），不能用于支付某个部分。",
-        "card_money_unverified": "无法确认这笔钱的来源。请一分钟后重试。"
+        "card_money_unverified": "无法确认这笔钱的来源。请一分钟后重试。",
+        "owner_only": "只有店主可以这样做。",
+        "resolve_note_required": "请写明原因，至少 10 个字符。",
+        "not_paid_after_failure": "该部分并未被标记为失败后已付款。请刷新页面。",
+        "paid_not_confirmed": "Airwallex 目前未显示这笔转账已付款。未做任何更改。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -2772,7 +2776,18 @@
       "listHoldsStale": "{stale} 笔占用超过一天",
       "heldChip": "占用中",
       "heldChipStale": "占用>1天",
-      "switchNote": "为什么要把信用卡资金改为 PayNow？（至少 {min} 个字符）"
+      "switchNote": "为什么要把信用卡资金改为 PayNow？（至少 {min} 个字符）",
+      "resolvePaid": {
+        "parked": "Airwallex 在这部分（{amount}）失败后又把它付了，而它正被留着人工支付。请勿重复付款：由店主在此确认。",
+        "button": "处理：Airwallex 已付款",
+        "title": "处理失败后被 Airwallex 付款的部分",
+        "intro": "zinc 会向 Airwallex 核对这笔转账（{amount}）确实已付款，然后把该部分算作 Airwallex 已支付。若你也人工付过款，请写明如何追回那笔钱。",
+        "note": "原因（至少 {min} 个字符）",
+        "submit": "确认处理",
+        "ownerOnly": "只有店主可以处理。请勿人工支付。",
+        "done": "已处理：该部分由 Airwallex 支付。",
+        "failed": "无法处理。未做任何更改。请检查该部分后重试。"
+      }
     }
   },
   "status": {

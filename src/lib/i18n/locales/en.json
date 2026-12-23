@@ -2249,7 +2249,11 @@
         "refund_too_old": "That refund was made before this withdrawal was requested, so it cannot pay it.",
         "pay_by_hand_disabled": "Paying by hand is switched off on the server for now. Nothing was changed.",
         "refund_already_accounted": "Finance already handled this refund as a loss (it was debited from the wallet). It cannot pay a part.",
-        "card_money_unverified": "Could not confirm where this money came from. Try again in a minute."
+        "card_money_unverified": "Could not confirm where this money came from. Try again in a minute.",
+        "owner_only": "Only an owner can do this.",
+        "resolve_note_required": "Write a reason of at least 10 characters.",
+        "not_paid_after_failure": "This part is not parked as paid after failing. Reload the page.",
+        "paid_not_confirmed": "Airwallex does not show this transfer as paid right now. Nothing was changed."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -2772,7 +2776,18 @@
       "listHoldsStale": "{stale} held for over a day",
       "heldChip": "Held",
       "heldChipStale": "Held >1 day",
-      "switchNote": "Why are you switching card money to PayNow? (at least {min} characters)"
+      "switchNote": "Why are you switching card money to PayNow? (at least {min} characters)",
+      "resolvePaid": {
+        "parked": "Airwallex paid this part ({amount}) after it had failed, while it was held to pay by hand. Do not pay it twice: an owner confirms it here.",
+        "button": "Resolve: Airwallex paid it",
+        "title": "Resolve a part Airwallex paid after failing",
+        "intro": "zinc checks with Airwallex that this transfer ({amount}) is really PAID, then counts the part as paid by Airwallex. If you also paid it by hand, say how you recovered that money.",
+        "note": "Reason (at least {min} characters)",
+        "submit": "Resolve",
+        "ownerOnly": "Only an owner can resolve this. Do not pay it by hand.",
+        "done": "Resolved: this part is paid by Airwallex.",
+        "failed": "Could not resolve it. Nothing was changed. Check the part and try again."
+      }
     }
   },
   "status": {

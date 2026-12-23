@@ -314,3 +314,22 @@ export const reasonKey = (reason: PartReason | 'nothing' | null): string =>
 
 /** the i18n key of a form error (the fix the admin must make) */
 export const errorKey = (e: FormError): string => `withdrawals.payByHand.error.${e}`;
+
+/** zinc: a reason of at least this many characters closes a part Airwallex paid after it had failed */
+export const RESOLVE_NOTE_MIN = 10;
+export const resolveNoteOk = (note: string): boolean => {
+  const n = note.trim().length;
+  return n >= RESOLVE_NOTE_MIN && n <= NOTE_MAX;
+};
+
+/**
+ * A held PayNow part whose FAILED transfer Airwallex PAID after all: zinc parks it for finance (a post-settlement failure whose payout
+ * says PAID / SETTLED; a genuine PAID-then-FAILED says FAILED and is not this). An owner closes it with a reason.
+ */
+export const isPaidAfterFailure = (
+  leg: Pick<WithdrawalLegRes, 'rail' | 'status' | 'postSettlementFailure' | 'payout'>,
+): boolean =>
+  leg.rail === 'PayNow' &&
+  leg.status === 'Failed' &&
+  leg.postSettlementFailure === true &&
+  ['PAID', 'SETTLED'].includes((leg.payout?.gatewayStatus ?? '').toUpperCase());
