@@ -24,6 +24,7 @@ import {
 import { legActionGate, legView, legReceiptUrl, manualLegActionGate, cardMoneyOnPayNow } from './legs';
 import { piecesLines } from '../list-card';
 import { buildStatusView } from '../status-view';
+import { PROBLEM_STATUS } from './problem';
 import { WID, WITHDRAWALS } from '$lib/api/pieces-mock/fixtures';
 import en from '$lib/i18n/locales/en.json';
 import ms from '$lib/i18n/locales/ms.json';
@@ -583,6 +584,18 @@ describe("zinc round 4: the way of paying (and a cash-out's tick + reason) is de
       acknowledgeCardCashOut: true,
       note: 'owner pays it out',
     });
+  });
+  it('every new Start problem code is known with its status and has a text in en, ms and zh', () => {
+    const codes = { paid_via_required: 400, hand_pay_funding_reversed: 409, hand_pay_funding_unverified: 409 } as const;
+    for (const [code, status] of Object.entries(codes)) {
+      expect(PROBLEM_STATUS[code as keyof typeof PROBLEM_STATUS], code).toBe(status);
+      for (const cat of [en, ms, zh]) {
+        const text = (cat as unknown as { withdrawals: { pieces: { problem: Record<string, unknown> } } }).withdrawals
+          .pieces.problem[code];
+        expect(typeof text, code).toBe('string');
+        expect((text as string).length, code).toBeGreaterThan(10);
+      }
+    }
   });
   it('the new texts exist in en, ms and zh (a string first: toMatch passes on undefined)', () => {
     for (const cat of [en, ms, zh]) {

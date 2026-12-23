@@ -2985,17 +2985,22 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
     id: string,
     legId: string,
     version: string,
-    query?: {
-      /** how the admin means to pay (lets zinc refuse a cash-out on a frozen wallet BEFORE anything is paid) */
-      paidVia?: string;
+    data: {
+      /** how the admin means to pay: paynow | bank | card_manual_refund (required; decided BEFORE anything is paid) */
+      paidVia: string;
+      /** a card-money cash-out: the owner ticked the red warning (default false) */
+      acknowledgeCardCashOut?: boolean;
+      /** a card-money cash-out: the owner's reason (10 to 500 characters, trimmed). In the body, never the query string. */
+      note?: string | null;
     },
     params: RequestParams = {},
   ) =>
     this.request<WithdrawalRes, any>({
       path: `/api/v${version}/Withdrawal/${id}/legs/${legId}/pay-by-hand/start`,
-      query,
       method: 'POST',
+      body: data,
       secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });
