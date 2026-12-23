@@ -292,6 +292,68 @@ describe('step 2: pay it, then upload the receipt', () => {
     expect(m.detail).toHaveBeenCalled();
     expect(updated).toHaveBeenCalled();
   });
+  it('counts a part paid by hand in "N of M parts paid" once the fresh read says so', async () => {
+    const w = heldBy('admin-1');
+    const paidWith = (hand: boolean) => {
+      const done = heldBy('admin-1');
+      const leg = done.legs!.find(l => l.rail === 'PayNow')!;
+      leg.status = 'Completed';
+      leg.handHeld = false;
+      leg.handPaidVia = hand ? 'paynow' : undefined;
+      return done;
+    };
+    const onlyPayNow = paidWith(true);
+    const fresh = vi.fn().mockResolvedValue({ ok: true, data: onlyPayNow });
+    m.detail = fresh;
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    expect(q('pay-by-hand-progress')!.textContent).toContain('0 of 2');
+    const el = part(w, 'PayNow');
+    upload(el);
+    await flush();
+
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    await flush();
+
+    expect(fresh).toHaveBeenCalled();
+    expect(part(w, 'PayNow').querySelector('[data-testid="pbh-done"]')!.textContent).toContain('Paid by hand');
+    expect(q('pay-by-hand-progress')!.textContent).toContain('1 of 2');
+  });
+  it('a single part paid by hand: the dialog says "1 of 1 parts paid" when the withdrawal finishes', async () => {
+    const held = WITHDRAWALS[WID.payNowOnly]();
+    const hold = (w: WithdrawalRes) => {
+      for (const l of w.legs!.filter(x => x.rail === 'PayNow')) {
+        l.handHeld = true;
+        l.handHeldBy = 'admin-1';
+      }
+      return w;
+    };
+    const w = hold(held);
+    const done = WITHDRAWALS[WID.payNowOnly]();
+    for (const l of done.legs!) {
+      l.status = 'Completed';
+      l.handHeld = false;
+      l.handPaidVia = 'paynow';
+    }
+    (done.principal as { status?: { status?: string } }).status = { status: 'Completed' };
+    m.detail = vi.fn().mockResolvedValue({ ok: true, data: done });
+    mount({ withdrawal: w, currentUserId: 'admin-1' });
+    await flush();
+    await open();
+    expect(q('pay-by-hand-progress')!.textContent).toContain('0 of 1');
+    const el = document.querySelector<HTMLElement>('[data-testid^="pbh-part-"]')!;
+    upload(el);
+    await flush();
+
+    (document.querySelector('[data-testid^="pbh-submit-"]') as HTMLElement).click();
+    await flush();
+    await flush();
+
+    expect(document.querySelector('[data-testid="pbh-done"]')!.textContent).toContain('Paid by hand');
+    expect(q('pay-by-hand-progress')!.textContent).toContain('1 of 1');
+  });
   it('does not send a part whose form is incomplete, and says what is missing', async () => {
     const w = heldBy('admin-1');
     mount({ withdrawal: w, currentUserId: 'admin-1' });

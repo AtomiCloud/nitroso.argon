@@ -17,6 +17,7 @@
     import {page} from "$app/stores";
     import CancelWithdrawal from "$lib/components/entities/Withdrawals/CancelWithdrawal.svelte";
     import RejectWithdrawal from "$lib/components/entities/Withdrawals/RejectWithdrawal.svelte";
+    import {heldBlocksActions, HELD_BLOCKS_KEY} from "$lib/components/entities/Withdrawals/pieces/pay-by-hand";
     import ApproveWithdrawal from "$lib/components/entities/Withdrawals/ApproveWithdrawal.svelte";
     import CompleteWithdrawalManual from "$lib/components/entities/Withdrawals/CompleteWithdrawalManual.svelte";
     import RequeueWithdrawal from "$lib/components/entities/Withdrawals/RequeueWithdrawal.svelte";
@@ -352,7 +353,7 @@
                             <CompleteWithdrawalManual withdrawal={withdrawal.principal}/>
                         {/if}
                         {#if rejectAllowed}
-                            <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })}/>
+                            <RejectWithdrawal withdrawal={withdrawal.principal} triggerLabel={$_('withdrawals.rmi.reject', { locale: $lang })} blockedReason={heldBlocksActions(withdrawal.legs) ? $_(HELD_BLOCKS_KEY, { locale: $lang }) : null}/>
                         {/if}
                         <RequeueWithdrawal withdrawal={withdrawal.principal}/>
                     </div>

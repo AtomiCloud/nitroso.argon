@@ -15,7 +15,7 @@
     import {LucideLoader} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
-    import {EMPTY_FILTERS, actorOf, auditHref, buildQuery, moneyOf, shortId, typeLabelKey} from "../../../../../routes/audit/audit";
+    import {EMPTY_FILTERS, actorOf, auditHref, buildQuery, moneyOf, shortId, typeText} from "../../../../../routes/audit/audit";
 
     export let withdrawalId: string;
     /** changes whenever the withdrawal moved (status / legs): the list is read again */
@@ -82,8 +82,7 @@
         return n ? `@${n}` : shortId(a.id);
     }
     function label(e: AdminAuditEventRes): string {
-        const key = typeLabelKey(e.type);
-        return key ? $_(key, {locale: $lang}) : e.type;
+        return typeText(e.type, k => $_(k, {locale: $lang}));
     }
 
     onMount(() => {

@@ -72,6 +72,12 @@ export function summariseHolds(ws: (WithdrawalRes | null | undefined)[], now: Da
   return { held, stale };
 }
 
+/** zinc refuses Reject and Cancel while a part is held for a hand payment (an admin may be paying it now): the screens say so up front */
+export const heldBlocksActions = (legs: ReadonlyArray<{ handHeld?: boolean | null }> | null | undefined): boolean =>
+  (legs ?? []).some(l => l.handHeld === true);
+/** i18n key of the one-line reason shown under a disabled Reject / Cancel */
+export const HELD_BLOCKS_KEY = 'withdrawals.payByHand.heldBlocksActions';
+
 export type PartState =
   | { kind: 'hidden' }
   /** can be STARTED (taken for this admin) */
@@ -306,6 +312,17 @@ export function dialogParts(w: WithdrawalRes, now: Date, viewer: Viewer = NO_VIE
       }),
     )
     .filter(p => p.state.kind !== 'hidden');
+}
+
+/**
+ * "N of M parts paid" of the parts the dialog lists: a part counts once it is Completed, paid by hand OR by Airwallex.
+ * Computed from the SAME list the rows are drawn from, in the same render, so the counter can never disagree with a row.
+ */
+export function partsProgress(parts: DialogPart[]): { done: number; total: number } {
+  return {
+    done: parts.filter(p => p.state.kind === 'done' || p.leg.status === 'Completed').length,
+    total: parts.length,
+  };
 }
 
 /** the plain-words i18n key of a disabled part's reason */
