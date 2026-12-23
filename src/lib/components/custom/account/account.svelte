@@ -11,6 +11,7 @@
     import {LucideLoader, User} from "lucide-svelte";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
+    import {accountMenuGroups} from "./account-menu";
 
 
     let loading = false;
@@ -29,6 +30,7 @@
     }
 
     const session: any = $page.data.session;
+    $: groups = accountMenuGroups(session, $page.data.user);
 </script>
 
 {#if session}
@@ -45,7 +47,7 @@
                 </Avatar.Root>
             </Button>
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content class="w-56">
+        <DropdownMenu.Content class="max-h-[calc(100dvh-4rem)] w-56 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain">
             <DropdownMenu.Label class="font-normal">
                 <div class="flex flex-col space-y-1">
                     <p class="text-sm font-medium leading-none">
@@ -56,126 +58,27 @@
                     </p>
                 </div>
             </DropdownMenu.Label>
-            {#if session?.roles?.includes("admin")}
-            <DropdownMenu.Separator/>
-            <a href="/costs">
-                <DropdownMenu.Item>
-                    {$_('account.costs', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/discounts">
-                <DropdownMenu.Item>
-                    {$_('account.discounts', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/fees">
-                <DropdownMenu.Item>
-                    {$_('account.fees', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/stats">
-                <DropdownMenu.Item>
-                    {$_('account.stats', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/analysis">
-                <DropdownMenu.Item>
-                    {$_('account.analysis', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/wallets">
-                <DropdownMenu.Item>
-                    {$_('account.wallets', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/funding-losses">
-                <DropdownMenu.Item>
-                    {$_('account.fundingLosses', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/payments/repair">
-                <DropdownMenu.Item>
-                    {$_('account.repairPayments', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/payments/search">
-                <DropdownMenu.Item>
-                    {$_('account.searchPayments', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="/users">
-                <DropdownMenu.Item>
-                    {$_('account.users', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            {#if session?.roles?.includes("owner")}
-                <!-- owner-only (!A174): P&L, partners / partner P&L, invoices, role management -->
-                <a href="/pnl">
-                    <DropdownMenu.Item>
-                        {$_('account.pnl', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-                <a href="/partners">
-                    <DropdownMenu.Item>
-                        {$_('account.partners', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-                <a href="/partners/invoices">
-                    <DropdownMenu.Item>
-                        {$_('account.invoices', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-                <a href="/roles">
-                    <DropdownMenu.Item>
-                        {$_('account.roles', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-                <a href="/cash-float">
-                    <DropdownMenu.Item>
-                        {$_('account.cashFloat', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-                <a href="/audit">
-                    <DropdownMenu.Item>
-                        {$_('account.audit', { locale: $lang })}
-                    </DropdownMenu.Item>
-                </a>
-            {/if}
-            {/if}
-            <DropdownMenu.Separator/>
-            <a href="/wallets/{$page.data.user.wallet.id}">
-                <DropdownMenu.Item>
-                    {$_('account.balance', { locale: $lang, values: { amount: formatMoney($page.data.user?.wallet?.usable ?? 0, $lang) } })}
-                </DropdownMenu.Item>
-            </a>
-            <DropdownMenu.Separator/>
-            <a href="{session?.roles?.includes('admin') ? '/bookings' : `/bookings?userId=${$page.data.user.principal.id}`}">
-                <DropdownMenu.Item>
-                    {$_('account.manageBookings', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="{session?.roles?.includes('admin') ? '/passengers' : `/passengers?userId=${$page.data.user.principal.id}`}">
-                <DropdownMenu.Item>
-                    {$_('account.passengers', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="{session?.roles?.includes('admin') ? '/withdrawals' : `/withdrawals?userId=${$page.data.user.principal.id}`}">
-                <DropdownMenu.Item>
-                    {$_('account.withdrawals', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <a href="{session?.roles?.includes('admin') ? '/transactions' : `/transactions?userId=${$page.data.user.principal.id}`}">
-                <DropdownMenu.Item>
-                    {$_('account.transactions', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-
-            <a href="/profile">
-                <DropdownMenu.Item>
-                    {$_('account.profile', { locale: $lang })}
-                </DropdownMenu.Item>
-            </a>
-            <DropdownMenu.Item on:click={logout}>
+            {#each groups as group (group.id)}
+                <DropdownMenu.Separator/>
+                {#if group.heading}
+                    <DropdownMenu.Label data-testid="account-heading-{group.id}"
+                                        class="px-2 pb-0.5 pt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        {$_('account.' + group.heading, { locale: $lang })}
+                    </DropdownMenu.Label>
+                {/if}
+                {#each group.links as l (l.id)}
+                    <a href={l.href} data-testid="account-link-{l.id}">
+                        <DropdownMenu.Item class="min-h-11 md:min-h-8 md:py-1">
+                            {#if l.balance}
+                                {$_('account.balance', { locale: $lang, values: { amount: formatMoney($page.data.user?.wallet?.usable ?? 0, $lang) } })}
+                            {:else}
+                                {$_('account.' + l.label, { locale: $lang })}
+                            {/if}
+                        </DropdownMenu.Item>
+                    </a>
+                {/each}
+            {/each}
+            <DropdownMenu.Item class="min-h-11 md:min-h-8 md:py-1" data-testid="account-logout" on:click={logout}>
                 {$_('account.logout', { locale: $lang })}
             </DropdownMenu.Item>
         </DropdownMenu.Content>
