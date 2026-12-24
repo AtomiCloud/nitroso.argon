@@ -616,6 +616,22 @@
       "slotsLeft": "此班次尚余 {left} / {cap} 个优先名额",
       "queueFull": "此班次的优先队列已满——暂无可用的升级名额。"
     },
+    "adminBoost": {
+      "free": "免费加速",
+      "paid": "加速，由客户支付 {fee}",
+      "confirmPaid": "向客户收取 {fee} 并加速",
+      "moves": "此预订将排到该班次普通队列所有人的前面。",
+      "overtakes": "{n, plural, =0 {目前不会超过任何人。} other {目前会超过 # 个预订。}}",
+      "costFree": "客户无需付款。",
+      "costPaid": "将立即从客户钱包扣除 {fee}。",
+      "full": "无法加速此预订：该班次的 {cap} 个优先名额已全部用完。",
+      "successFree": "已加速，客户未付款。",
+      "successPaid": "已加速，已向客户收费。",
+      "byAdminFree": "免费加速，操作人",
+      "byAdminPaid": "由客户付费加速，操作人",
+      "byCustomerFree": "客户自行加速，免费",
+      "byCustomerPaid": "客户自行加速，已付费"
+    },
     "ktmbCheck": {
       "title": "KTMB 账户检查",
       "description": "只读：向 KTMB 查询我们的账户是否持有该乘客、该日期和该方向的车票。",
@@ -1619,7 +1635,8 @@
       "cellTicketCount": "{count} 张票",
       "colBoosts": "优先加成",
       "cellBoosts": "{count} · 实付 {paid}",
-      "boostsHint": "已使用的优先加成：数量及该合作伙伴实际支付的金额。",
+      "cellBoostsGifted": "其中 {count} 个由管理员免费赠送",
+      "boostsHint": "已使用的优先加成：数量及该合作伙伴实际支付的金额。管理员免费赠送的加成单独显示，不计入转售估算。",
       "colPassengers": "不同乘客",
       "passengersHint": "一个账户出现许多不同的乘客护照，可能表示存在转售",
       "colCollected": "他们付给我们（总额）",
@@ -1735,6 +1752,7 @@
       "recovery": "就系统外销售向合作伙伴收费",
       "recoveryHint": "合作伙伴在系统外售出的部分。作为其分成的预支扣除，因此应付金额会下降。",
       "recoveryBoosts": "售出的免费加速（每笔 {rate}）",
+      "recoveryBoostsNote": "请勿计入管理员免费赠送的加速。没有人为此向合作伙伴付款；合作伙伴页面会显示其数量。",
       "recoveryTickets": "售出的车票（每张 {rate}）"
     },
     "computed": {

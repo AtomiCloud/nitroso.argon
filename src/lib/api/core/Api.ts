@@ -18,6 +18,7 @@ import type {
   BookingAnalysisProfitBucketRes,
   BookingAnalysisPnlRowRes,
   BookingBoostPageRes,
+  BookingBoostRes,
   BookingCountRes,
   BookingKtmbCheckRes,
   BookingTicketAfterRefundRes,
@@ -1174,6 +1175,54 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       path: `/api/v${version}/Booking/${id}/prioritize`,
       method: 'POST',
       query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; slots left for a gift, whatever the customer's own rules say
+   *
+   * @tags Booking
+   * @name VBookingPrioritizeFreeDetail
+   * @request GET:/api/v{version}/Booking/{id}/prioritize/free
+   * @secure
+   */
+  vBookingPrioritizeFreeDetail = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<PriorityEligibilityRes, any>({
+      path: `/api/v${version}/Booking/${id}/prioritize/free`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; the customer pays nothing
+   *
+   * @tags Booking
+   * @name VBookingPrioritizeFreeCreate
+   * @request POST:/api/v{version}/Booking/{id}/prioritize/free
+   * @secure
+   */
+  vBookingPrioritizeFreeCreate = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes, any>({
+      path: `/api/v${version}/Booking/${id}/prioritize/free`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; the booking's own row of the boost ledger, 404 when not boosted
+   *
+   * @tags Booking
+   * @name VBookingBoostDetail
+   * @request GET:/api/v{version}/Booking/{id}/boost
+   * @secure
+   */
+  vBookingBoostDetail = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingBoostRes, any>({
+      path: `/api/v${version}/Booking/${id}/boost`,
+      method: 'GET',
       secure: true,
       format: 'json',
       ...params,
