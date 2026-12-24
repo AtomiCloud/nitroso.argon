@@ -12,7 +12,7 @@ import AdminWalletTools from './AdminWalletTools.svelte';
 type Renderable = { render(props: Record<string, unknown>): { html: string } };
 const render = (props: Record<string, unknown>) => (AdminWalletTools as unknown as Renderable).render(props).html;
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-const user = { id: 'U3IQea18fuYDUDFBokHBr5nczq1s', username: 'ernest-2' };
+const user = { id: 'user000000000000000000000000', username: 'alex-tan' };
 
 beforeAll(async () => {
   await waitLocale('en');
@@ -23,8 +23,8 @@ describe('admin wallet tools', () => {
     const html = render({ user });
     const t = text(html);
     expect(t).toContain('Admin tools');
-    expect(t).toContain('ernest-2');
-    expect(t).toContain('U3IQea18fuYDUDFBokHBr5nczq1s');
+    expect(t).toContain('alex-tan');
+    expect(t).toContain('user000000000000000000000000');
     expect(html).toContain('data-testid="admin-wallet-copy-id"');
     expect(t).toContain('Add Usable Balance');
     expect(t).toContain('Deduct Usable Balance');
