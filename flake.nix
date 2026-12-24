@@ -8,7 +8,7 @@
     # registry
     nixpkgs.url = "nixpkgs/88195a94f390381c6afcdaa933c2f6ff93959cb4";
     nixpkgs-2411.url = "nixpkgs/nixos-24.11";
-    atomipkgs.url = "github:kirinnee/test-nix-repo/v28.0.0";
+    atomipkgs.url = "github:AtomiCloud/nix-registry/v6";
 
   };
   outputs =
