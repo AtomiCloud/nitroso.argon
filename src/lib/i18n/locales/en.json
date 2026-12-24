@@ -754,7 +754,7 @@
     "release": {
       "badge": "Waiting for KTMB release",
       "notRunning": "KTMB does not list this train on this date. If KTMB adds it, we will try to buy your ticket. You can also cancel for a full refund.",
-      "notRunningRefunded": "KTMB does not list this train on this date, so we cancelled this booking. The full amount is back in your wallet.",
+      "notRunningRefunded": "KTMB has cancelled this train on your date, so nobody can buy a ticket for it. This was KTMB's decision, not ours. The full amount is back in your wallet.",
       "notRunningTitle": "KTMB does not list this train on this date, so it cannot be booked",
       "notRunningOther": "See the trains you can book",
       "adminTitle": "{count, plural, one {# waiting booking} other {# waiting bookings}} on trains KTMB does not list",
@@ -771,6 +771,7 @@
         "TooManyMissing": "Too many trains missing in the last read. Check by hand.",
         "NoRecentReading": "No recent read of KTMB's list. Check by hand.",
         "ScheduleDisagrees": "Our schedule still has this train. Check by hand.",
+        "NotRegular": "KTMB lists this time on too few other days. Check our timetable.",
         "BeingBought": "Being bought right now.",
         "Departed": "Departure time has passed."
       },
