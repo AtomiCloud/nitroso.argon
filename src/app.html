@@ -45,20 +45,31 @@
       </style>
     </noscript>
 
-    <!-- Older links to these lists carry what was typed: drop it before anything below reads the address. -->
+    <!-- Older addresses of these lists carry what was typed: drop it before anything below reads them, also from an address
+         reached by Back / Forward and from the previous page. -->
     <script id="typed-filters-address">
-      {
+      (() => {
         const typed = {
           '/bookings': ['passengerName', 'passportNumber'],
           '/passengers': ['search'],
           '/users': ['email', 'username'],
-        }[location.pathname.replace(/\/+$/, '')];
-        const query = new URLSearchParams(location.search);
-        if (typed && typed.some(key => query.has(key))) {
-          for (const key of typed) query.delete(key);
-          history.replaceState(history.state, '', `${location.pathname}?${query}`);
-        }
-      }
+        };
+        const untyped = address => {
+          const url = new URL(address);
+          const keys = (typed[url.pathname.replace(/\/+$/, '')] ?? []).filter(key => url.searchParams.has(key));
+          for (const key of keys) url.searchParams.delete(key);
+          return keys.length ? url.href : address;
+        };
+        const tidy = () => {
+          const address = untyped(location.href);
+          if (address !== location.href) history.replaceState(history.state, '', address);
+        };
+        tidy();
+        addEventListener('popstate', tidy);
+        const from = document.referrer && untyped(document.referrer);
+        if (from !== document.referrer)
+          Object.defineProperty(document, 'referrer', { value: from, configurable: true });
+      })();
     </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />

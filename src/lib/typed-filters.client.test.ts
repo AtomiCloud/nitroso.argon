@@ -162,21 +162,38 @@ it('the ticket button is a real link whose click goes no further', () => {
 describe('address clean-up in the page head', () => {
   const script = html.match(/<script id="typed-filters-address"[^>]*>([\s\S]*?)<\/script>/)![1];
   // Test-only execution of the actual template against isolated browser interfaces.
-  const execute = new Function('location', 'history', script);
-  const run = (path: string) => {
-    const replaceState = vi.fn();
-    const u = new URL(path, 'https://shop.test');
-    execute({ pathname: u.pathname, search: u.search }, { state: null, replaceState });
-    return replaceState.mock.calls.map(c => c[2]);
+  const execute = new Function('location', 'history', 'document', 'addEventListener', script);
+  const at = (path: string) => `https://shop.test${path}`;
+  const run = (path: string, referrer = '') => {
+    const location = { href: at(path) };
+    const replaceState = vi.fn((_state, _title, to) => (location.href = to));
+    const document = { referrer };
+    const listeners: Record<string, () => void> = {};
+    execute(location, { state: null, replaceState }, document, (type: string, f: () => void) => (listeners[type] = f));
+    return { location, document, replaceState, listeners };
   };
 
   it.each([
     ['/bookings?userId=a&passengerName=Made+Up&passportNumber=X0&page=2', '/bookings?userId=a&page=2'],
     ['/passengers?userId=a&search=Made+Up', '/passengers?userId=a'],
-    ['/users?email=a%40b.test&username=made&userId=a', '/users?userId=a'],
-  ])('%s', (from, to) => expect(run(from)).toEqual([to]));
+    ['/users/?email=a%40b.test&username=made&userId=a', '/users/?userId=a'],
+  ])('%s: on arrival, on Back / Forward and as the previous page', (from, to) => {
+    expect(run(from).location.href).toBe(at(to));
 
-  it.each(['/bookings?userId=a', '/transactions?search=x', '/'])('leaves %s alone', p => expect(run(p)).toEqual([]));
+    const { location, listeners } = run('/');
+    location.href = at(from);
+    listeners.popstate();
+    expect(location.href).toBe(at(to));
+
+    expect(run('/', at(from)).document.referrer).toBe(at(to));
+  });
+
+  it.each(['/bookings?userId=a', '/bookings/b-1?search=x', '/'])('leaves %s alone', p => {
+    const { replaceState, document, listeners } = run(p, at(p));
+    listeners.popstate();
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(document.referrer).toBe(at(p));
+  });
 
   it('runs before the scripts that are told the address', () => {
     expect(html.indexOf('typed-filters-address')).toBeLessThan(html.indexOf('<script src='));
