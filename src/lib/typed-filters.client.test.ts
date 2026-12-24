@@ -146,17 +146,24 @@ describe('typed filters', () => {
   });
 });
 
-it('the ticket button is a real link whose click goes no further', () => {
+it.each(['click', 'auxclick'])('the ticket button is a real link whose %s goes no further', type => {
   mount(ViewTicket, { link: 'https://files.test/made-up.pdf?key=made-up' });
   const outside = vi.fn();
-  document.addEventListener('click', outside);
+  document.addEventListener(type, outside);
   const link = document.querySelector('a')!;
   expect(link.href).toBe('https://files.test/made-up.pdf?key=made-up');
-  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  const click = new MouseEvent(type, { bubbles: true, cancelable: true });
   link.dispatchEvent(click);
-  document.removeEventListener('click', outside);
+  document.removeEventListener(type, outside);
   expect(outside).not.toHaveBeenCalled();
   expect(click.defaultPrevented).toBe(false);
+});
+
+it('every ticket link is that button', () => {
+  const sources = import.meta.glob('./components/entities/Bookings/*.svelte', { as: 'raw', eager: true });
+  const uses = Object.values(sources).flatMap(s => s.match(/<[^<>]*=\{[\w.]*ticketLink\}[^<>]*>/gi) ?? []);
+  expect(uses.length).toBeGreaterThanOrEqual(3);
+  for (const u of uses) expect(u).toMatch(/^<ViewTicket /);
 });
 
 describe('address clean-up in the page head', () => {
