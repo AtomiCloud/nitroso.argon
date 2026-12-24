@@ -40,6 +40,7 @@
         ebitda,
         estimatedRecoveryCount,
         uncostedCompletedCount,
+        uncostedKind,
         costCoverage,
         pickParam,
         pnlCashNet,
@@ -224,12 +225,19 @@
         });
     }
 
-    // Completed bookings with no captured KTMB cost count as ZERO cost, not as
-    // an estimate — so any gap here inflates the month's profit outright. Same
-    // amber-asterisk affordance as the terminated-leg estimate marker, but on
-    // the completed column.
-    function uncostedTitle(r: Pick<TerminalPnlRow, 'completedCount' | 'withActual'>): string {
-        return $_('pnl.earned.uncostedNote', {
+    // Completed bookings with no captured KTMB cost: priced at the month's own
+    // fare from December 2026, and counted as ZERO cost before that, which
+    // inflates the month's profit outright. Same amber-asterisk affordance as
+    // the terminated-leg estimate marker, but on the completed column.
+    // `months` are the rows behind `r`: itself, or the whole range for totals.
+    const UNCOSTED_NOTES = {
+        zero: 'pnl.earned.uncostedNote',
+        estimated: 'pnl.earned.uncostedEstimatedNote',
+        mixed: 'pnl.earned.uncostedMixedNote',
+    };
+    function uncostedTitle(r: Pick<TerminalPnlRow, 'completedCount' | 'withActual'>, months: TerminalPnlRow[]): string {
+        const kind = uncostedKind(months);
+        return kind == null ? '' : $_(UNCOSTED_NOTES[kind], {
             locale: $lang,
             values: {
                 n: formatNumber(uncostedCompletedCount(r), $lang),
@@ -509,7 +517,7 @@
                                                 </Table.Cell>
                                                 <Table.Cell class="px-2 py-1.5 text-right">
                                                     <div class="flex flex-col items-end tabular-nums leading-tight"
-                                                         title={uncostedCompletedCount(r) > 0 ? uncostedTitle(r) : ''}>
+                                                         title={uncostedTitle(r, [r])}>
                                                         <span class="font-medium {deltaClass(completedProfit(r))}">
                                                             {formatMoney(completedProfit(r), $lang)}
                                                             {#if uncostedCompletedCount(r) > 0}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}
@@ -654,7 +662,7 @@
                                             </Table.Cell>
                                             <Table.Cell class="px-2 py-1.5 text-right">
                                                 <div class="flex flex-col items-end tabular-nums leading-tight"
-                                                     title={uncostedCompletedCount(terminalTotal) > 0 ? uncostedTitle(terminalTotal) : ''}>
+                                                     title={uncostedTitle(terminalTotal, terminalRows)}>
                                                     <span class="font-semibold {deltaClass(terminalTotal.completedProfit)}">
                                                         {formatMoney(terminalTotal.completedProfit, $lang)}
                                                         {#if uncostedCompletedCount(terminalTotal) > 0}<span class="text-amber-600 dark:text-amber-400">*</span>{/if}

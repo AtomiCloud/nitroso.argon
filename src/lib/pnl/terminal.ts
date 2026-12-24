@@ -60,7 +60,7 @@ export type TerminalPnlRow = {
   completedCount: number;
   collected: number;
   ktmbCost: number;
-  /** completed bookings carrying a captured actual KTMB cost; the rest contribute 0 to ktmbCost */
+  /** completed bookings carrying a captured actual KTMB cost; the rest are estimated from December 2026, 0 before */
   withActual: number;
   terminatedCount: number;
   kept: number;

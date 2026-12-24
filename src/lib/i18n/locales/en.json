@@ -3403,6 +3403,8 @@
       "profitPctHint": "EBITDA margin: EBITDA (after infrastructure) ÷ gross recognized revenue (collected + kept + fee income). Em-dash when there was no recognized revenue that month.",
       "estimateNote": "terminated KTMB recovery estimated at 50% for {n} of {m} bookings",
       "uncostedNote": "no KTMB cost recorded for {n} of {m} completed bookings ({pct} covered) — those count as zero cost, so this month's cost is understated and its profit overstated",
+      "uncostedEstimatedNote": "{n} of {m} completed bookings have no recorded KTMB cost ({pct} covered) — those are priced at the month's own fare, so part of this cost is an estimate",
+      "uncostedMixedNote": "{n} of {m} completed bookings have no recorded KTMB cost ({pct} covered) — from December 2026 those are priced at the month's own fare; in earlier months they count as zero cost, so the profit there is overstated",
       "colContribution": "Contribution",
       "contributionHint": "Completed + terminated + withdrawal profit: what the month's trading earned BEFORE fixed operating costs. (This is the figure the page used to call EBITDA.)",
       "ebitdaHint": "Contribution − infrastructure. EBITDA is after the fixed monthly operating cost.",

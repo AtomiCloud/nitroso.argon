@@ -3403,6 +3403,8 @@
       "profitPctHint": "Margin EBITDA: EBITDA (selepas infrastruktur) ÷ hasil kasar yang diiktiraf (dikutip + disimpan + hasil fi). Tanda sempang apabila tiada hasil yang diiktiraf pada bulan itu.",
       "estimateNote": "pemulihan KTMB tempahan ditamatkan dianggarkan pada 50% untuk {n} daripada {m} tempahan",
       "uncostedNote": "tiada kos KTMB direkodkan bagi {n} daripada {m} tempahan selesai (liputan {pct}) — kos itu dikira sifar, jadi kos bulan ini terkurang nyata dan untungnya terlebih nyata",
+      "uncostedEstimatedNote": "tiada kos KTMB direkodkan bagi {n} daripada {m} tempahan selesai (liputan {pct}) — tempahan itu dikira pada tambang bulan itu sendiri, jadi sebahagian kos ini ialah anggaran",
+      "uncostedMixedNote": "tiada kos KTMB direkodkan bagi {n} daripada {m} tempahan selesai (liputan {pct}) — mulai Disember 2026 tempahan itu dikira pada tambang bulan itu sendiri; bagi bulan sebelumnya kosnya dikira sifar, jadi untungnya terlebih nyata",
       "colContribution": "Sumbangan",
       "contributionHint": "Untung selesai + ditamatkan + pengeluaran: apa yang diperoleh dagangan bulan itu SEBELUM kos operasi tetap. (Inilah angka yang dahulunya dipanggil EBITDA di halaman ini.)",
       "ebitdaHint": "Sumbangan − infrastruktur. EBITDA ialah selepas kos operasi bulanan tetap.",
