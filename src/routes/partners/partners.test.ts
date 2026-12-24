@@ -103,6 +103,28 @@ describe('partner settlement helpers', () => {
     expect(partnerTopUpOwed(settlement)).toBe(3);
   });
 
+  it('leaves a boost an admin gave for free out of what the partner made', () => {
+    const none = row({ bookings: 3, collected: 30, boostCount: 1, boostAmount: 0, ktmbCost: 15 });
+    const gifted = row({ ...none, boostCount: 2, giftedBoostCount: 1 });
+
+    expect(partnerStreetValue(gifted)).toBe(partnerStreetValue(none));
+    expect(partnerTheyProfitEst(gifted)).toBe(partnerTheyProfitEst(none));
+    expect(partnerTopUpOwed(gifted)).toBe(partnerTopUpOwed(none));
+
+    const r = toPartnerPnlRow(gifted);
+    expect([r.boostCount, r.giftedBoostCount, r.boostListValue, r.boostListGap]).toEqual([2, 1, 10, 10]);
+    const total = partnerPnlTotals([r, toPartnerPnlRow(none)]);
+    expect([total.boostCount, total.giftedBoostCount, total.boostListValue, total.boostListGap]).toEqual([
+      3, 1, 20, 20,
+    ]);
+    expect(total.streetValue).toBe(80);
+  });
+
+  it('counts every boost, as before, when zinc does not send the gifts apart', () => {
+    const r = toPartnerPnlRow(row({ bookings: 1, boostCount: 4 }));
+    expect([r.giftedBoostCount, r.boostListValue]).toEqual([0, 40]);
+  });
+
   it('floors the top-up at zero when we are already at or above our half', () => {
     const weAreAhead = row({ bookings: 10, collected: 90, ktmbCost: 10 });
     expect(partnerWeEarned(weAreAhead)).toBe(80);
@@ -304,6 +326,7 @@ describe('partnerPnlTotals', () => {
       averageTicketPaid: 0,
       ticketMarginAtList: 0,
       boostCount: 0,
+      giftedBoostCount: 0,
       boostAmount: 0,
       boostListValue: 0,
       boostListGap: 0,

@@ -772,6 +772,11 @@ export interface UserPartnerPnlRowRes {
   boostAmount: number;
   /** @format int32 */
   distinctPassengers: number;
+  /**
+   * HAND-ADDED (zinc free admin boost): the part of boostCount an admin gave for free. Missing from an older zinc.
+   * @format int32
+   */
+  giftedBoostCount?: number;
 }
 
 /**
