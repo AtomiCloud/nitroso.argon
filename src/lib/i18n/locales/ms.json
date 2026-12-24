@@ -660,8 +660,11 @@
     },
     "ktmbCancel": {
       "customerTitle": "Kami sedang menyemak tempahan anda dengan KTMB",
-      "customerBody": "Anda tidak perlu buat apa-apa. Kami akan kemas kini halaman ini.",
-      "customerToast": "Kami sedang menyemak tempahan ini dengan KTMB. Anda tidak perlu buat apa-apa. Kami akan kemas kini halaman ini.",
+      "customerBody": "Anda tidak perlu buat apa-apa. Sila semak semula nanti.",
+      "customerToast": "Kami sedang menyemak tempahan ini dengan KTMB. Anda tidak perlu buat apa-apa. Sila semak semula nanti.",
+      "revertWarningTitle": "KTMB mungkin sudah dibayar",
+      "revertWarning": "KTMB mungkin menyimpan tiket berbayar untuk tempahan ini. Jika anda menjualnya semula, kita mungkin membayar dua kali, dan pembatalan akan dibayar balik tanpa bertanya KTMB. Semak akaun KTMB kita dahulu.",
+      "revertConfirm": "Jual semula",
       "adminChecking": "Menyemak KTMB dahulu. Jika KTMB ada tiket, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
       "adminFound": "Jawapan terakhir KTMB: ada tiket untuk tempahan ini. Kami menyemak semula. Jika masih ada, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
       "adminDeparted": "Tren ini sudah berlepas, jadi KTMB tidak dapat memberitahu kami lagi. Lihat sendiri akaun KTMB kita, kemudian guna \"Bayar balik tanpa semakan KTMB\".",

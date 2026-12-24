@@ -47,6 +47,11 @@ export function bookingNoticeFor(status: string | null | undefined, isAdmin: boo
   return status === 'RequireManualIntervention' && !isAdmin ? 'customerChecking' : 'none';
 }
 
+/** "Revert to Pending" sells the booking again: warn when KTMB may already have been paid for it. */
+export function revertNeedsWarning(b: { status?: string | null; paymentStartedAt?: string | null }): boolean {
+  return b.status === 'RequireManualIntervention' || b.paymentStartedAt != null;
+}
+
 export const OVERRIDE_REASON_MIN = 5;
 export const OVERRIDE_REASON_MAX = 500;
 

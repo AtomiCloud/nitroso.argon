@@ -1,6 +1,6 @@
 <script lang="ts">
     import {Button, buttonVariants} from "$lib/components/ui/button";
-    import {LucideLoader, RotateCcw, LucideTrash2, LucideCheck, AlertTriangle} from "lucide-svelte";
+    import {LucideLoader, LucideTrash2, LucideCheck, AlertTriangle} from "lucide-svelte";
     // @ts-ignore
     import * as Dialog from "$lib/components/ui/dialog";
     import {Input} from "$lib/components/ui/input";
@@ -10,6 +10,7 @@
     import {toast} from "svelte-sonner";
     import {invalidateAll} from "$app/navigation";
     import {page} from "$app/stores";
+    import RevertBooking from "$lib/components/entities/Bookings/RevertBooking.svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     // @ts-ignore
@@ -128,10 +129,7 @@
         </Dialog.Content>
     </Dialog.Root>
 
-    <Button variant="outline" class="w-full sm:max-w-40" disabled={busy} on:click={revert}>
-        <RotateCcw class="mr-2 h-4 w-4"/>
-        Revert to Pending
-    </Button>
+    <RevertBooking booking={b} {busy} on:revert={revert}/>
 
     <Dialog.Root bind:open={completeOpen}>
         <Dialog.Trigger class="{buttonVariants({ variant: 'default' })} w-full sm:max-w-40">

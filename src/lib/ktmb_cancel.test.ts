@@ -7,6 +7,7 @@ import {
   isKtmbCheckRequired,
   isValidOverrideReason,
   lastCheckOf,
+  revertNeedsWarning,
   trimmedReason,
 } from './ktmb_cancel';
 
@@ -35,6 +36,16 @@ describe('isKtmbCheckRequired', () => {
     expect(isKtmbCheckRequired(null)).toBe(false);
     expect(isKtmbCheckRequired(undefined)).toBe(false);
     expect(isKtmbCheckRequired('409')).toBe(false);
+  });
+});
+
+describe('revertNeedsWarning', () => {
+  it('warns when a payment was started, and always in manual review', () => {
+    expect(revertNeedsWarning({ status: 'Buying', paymentStartedAt: '2026-12-23T03:00:00Z' })).toBe(true);
+    expect(revertNeedsWarning({ status: 'RequireManualIntervention', paymentStartedAt: null })).toBe(true);
+    expect(revertNeedsWarning({ status: 'Buying', paymentStartedAt: null })).toBe(false);
+    // an older backend does not send the field
+    expect(revertNeedsWarning({ status: 'Buying' })).toBe(false);
   });
 });
 

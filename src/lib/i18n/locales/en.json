@@ -660,8 +660,11 @@
     },
     "ktmbCancel": {
       "customerTitle": "We are checking your booking with KTMB",
-      "customerBody": "You don't need to do anything. We'll update this page.",
-      "customerToast": "We are checking this booking with KTMB. You don't need to do anything. We'll update this page.",
+      "customerBody": "You don't need to do anything. Check back later.",
+      "customerToast": "We are checking this booking with KTMB. You don't need to do anything. Check back later.",
+      "revertWarningTitle": "KTMB may already have been paid",
+      "revertWarning": "KTMB may hold a paid ticket for this booking. If you put it back on sale, we may pay twice, and a cancel would refund it without asking KTMB. Check our KTMB account first.",
+      "revertConfirm": "Put back on sale",
       "adminChecking": "Checking KTMB first. If KTMB has a ticket, the booking is completed with it. If not, cancel again within 10 minutes.",
       "adminFound": "KTMB's last answer: it has a ticket for this booking. We are checking again. If it still has one, the booking is completed with it. If not, cancel again within 10 minutes.",
       "adminDeparted": "This train has already left, so KTMB can't tell us any more. Look at our KTMB account yourself, then use \"Refund without KTMB check\".",
