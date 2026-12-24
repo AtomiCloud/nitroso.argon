@@ -914,6 +914,9 @@
                                     {$_('invoices.manual.recoveryBoosts', { locale: $lang, values: { rate: terms == null ? '—' : formatMoney(terms.recoveryPerBoost, $lang) } })}
                                 </label>
                                 <Input id="inv-rec-boosts" type="number" bind:value={recoveryBoosts}/>
+                                <p class="text-xs text-muted-foreground">
+                                    {$_('invoices.manual.recoveryBoostsNote', { locale: $lang })}
+                                </p>
                             </div>
                             <div class="flex flex-col gap-1">
                                 <label class="text-sm" for="inv-rec-tickets">

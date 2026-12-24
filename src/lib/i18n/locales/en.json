@@ -616,6 +616,22 @@
       "slotsLeft": "{left} of {cap} priority slots left for this timeslot",
       "queueFull": "This timeslot's priority queue is full — no more upgrades are available."
     },
+    "adminBoost": {
+      "free": "Boost for free",
+      "paid": "Boost, customer pays {fee}",
+      "confirmPaid": "Charge the customer {fee} and boost",
+      "moves": "This booking moves ahead of everyone in the standard queue for this departure.",
+      "overtakes": "{n, plural, =0 {Right now it overtakes nobody.} one {Right now it overtakes # booking.} other {Right now it overtakes # bookings.}}",
+      "costFree": "The customer pays nothing.",
+      "costPaid": "{fee} is taken from the customer's wallet now.",
+      "full": "This booking cannot be boosted: all {cap} priority slots for this departure are taken.",
+      "successFree": "Boosted. The customer paid nothing.",
+      "successPaid": "Boosted. The customer was charged.",
+      "byAdminFree": "Boosted for free by",
+      "byAdminPaid": "Boosted at the customer's cost by",
+      "byCustomerFree": "Boosted by the customer, free",
+      "byCustomerPaid": "Boosted by the customer, paid"
+    },
     "ktmbCheck": {
       "title": "KTMB account check",
       "description": "Read-only: asks KTMB whether OUR account holds a ticket for this passenger, date and direction.",
@@ -1590,7 +1606,8 @@
       "cellTicketCount": "{count} tickets",
       "colBoosts": "Boosts",
       "cellBoosts": "{count} · {paid} paid",
-      "boostsHint": "Priority boosts consumed: count and what this partner actually paid.",
+      "cellBoostsGifted": "{count} given free by an admin",
+      "boostsHint": "Priority boosts consumed: count and what this partner actually paid. Boosts an admin gave for free are shown apart and left out of the resale estimate.",
       "colPassengers": "Distinct passengers",
       "passengersHint": "many different passenger passports on one account suggests reselling",
       "colCollected": "They paid us (total)",
@@ -1706,6 +1723,7 @@
       "recovery": "Charge the partners for out-of-system sales",
       "recoveryHint": "What the partners sold outside the system. Charged as an advance against their share, so their payable drops.",
       "recoveryBoosts": "Free boosts sold ({rate} each)",
+      "recoveryBoostsNote": "Leave out boosts an admin gave for free. Nobody paid the partner for those; the Partners page shows how many there were.",
       "recoveryTickets": "Tickets sold ({rate} each)"
     },
     "computed": {
