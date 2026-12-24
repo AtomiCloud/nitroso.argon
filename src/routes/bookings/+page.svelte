@@ -26,7 +26,7 @@
 
     import {ArrowUpDown, CalendarIcon, ChevronLeft, ChevronRight, Clock, FilePieChart} from "lucide-svelte";
     import type {PageData} from "./$types";
-    import {onMount, tick} from "svelte";
+    import {onDestroy, onMount, tick} from "svelte";
     import {cn} from "$lib/utils";
     import {Calendar} from "$lib/components/ui/calendar";
     import {Button} from "$lib/components/ui/button";
@@ -36,6 +36,8 @@
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatCalendarDate, formatClockTime, formatNumber} from "$lib/i18n";
     import {dateSpan, indexSchedule, type ScheduleByDate} from "$lib/release";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
+    import type {Snapshot} from "./$types";
 
     export let data: PageData;
     $: active = $page.url.searchParams.get('active') === 'true';
@@ -106,8 +108,17 @@
     let status = $page.url.searchParams.get("status") ?? "";
     let time = $page.url.searchParams.get("time") ?? "";
     let sortBy = $page.url.searchParams.get("sortBy") ?? "";
-    let passengerName = $page.url.searchParams.get("passengerName") ?? "";
-    let passportNumber = $page.url.searchParams.get("passportNumber") ?? "";
+    // who the booking is for is never part of the address
+    let passengerName = "";
+    let passportNumber = "";
+    export const snapshot: Snapshot<{passengerName: string; passportNumber: string}> = {
+        capture: () => ({passengerName, passportNumber}),
+        restore: (kept) => {
+            ({passengerName, passportNumber} = kept);
+            restoreTypedFilters(kept);
+        },
+    };
+    onDestroy(() => setTypedFilters({passengerName: "", passportNumber: ""}));
 
 
     let bookingStatus: Selected<string> | undefined = $page.url.searchParams.get('active') === 'true'
@@ -226,14 +237,7 @@
         params.set("date", toZincDate(bindDate));
         params.set("direction", bindDirection ?? "");
         params.set("sortBy", bookingStatus?.value === 'Active' ? 'Timing' : bookingSort?.value ?? "");
-        params.set("passengerName", passengerName);
-        params.set("passportNumber", passportNumber);
-        goto(`?${params.toString()}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            }
-        );
+        applyFilters($page.url, params.toString(), {passengerName, passportNumber});
     }
 
     // Page navigation preserves every other query param as-is.

@@ -45,6 +45,22 @@
       </style>
     </noscript>
 
+    <!-- Older links to these lists carry what was typed: drop it before anything below reads the address. -->
+    <script id="typed-filters-address">
+      {
+        const typed = {
+          '/bookings': ['passengerName', 'passportNumber'],
+          '/passengers': ['search'],
+          '/users': ['email', 'username'],
+        }[location.pathname.replace(/\/+$/, '')];
+        const query = new URLSearchParams(location.search);
+        if (typed && typed.some(key => query.has(key))) {
+          for (const key of typed) query.delete(key);
+          history.replaceState(history.state, '', `${location.pathname}?${query}`);
+        }
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
