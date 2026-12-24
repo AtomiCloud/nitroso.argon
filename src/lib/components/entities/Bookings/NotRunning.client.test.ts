@@ -10,6 +10,7 @@ import { waitLocale } from 'svelte-i18n';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Fn = Mock<any[], any>;
 const m = vi.hoisted(() => ({
+  url: '',
   roles: [] as string[],
   schedule: null as unknown as Fn,
   timing: null as unknown as Fn,
@@ -28,7 +29,7 @@ vi.mock('$app/stores', async () => {
     page: {
       subscribe: (run: (v: unknown) => void) =>
         readable({
-          url: new URL('http://localhost/bookings'),
+          url: new URL(m.url),
           data: { locale: 'en', session: { roles: m.roles }, user: { principal: { id: 'customer-1' } } },
         }).subscribe(run),
     },
@@ -36,7 +37,14 @@ vi.mock('$app/stores', async () => {
     updated: readable(false),
   };
 });
-vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(), goto: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock('$app/navigation', () => ({
+  invalidateAll: vi.fn(),
+  invalidate: vi.fn(),
+  goto: vi.fn(),
+  afterNavigate: vi.fn(),
+  beforeNavigate: vi.fn(),
+  preloadCode: vi.fn(() => Promise.resolve()),
+}));
 // the loader's animation needs a canvas
 vi.mock('lottie-web', () => ({ loadAnimation: vi.fn(() => ({ setSpeed: vi.fn(), destroy: vi.fn() })) }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -56,6 +64,7 @@ import en from '$lib/i18n/locales/en.json';
 const { default: Booking } = await import('./Booking.svelte');
 const { default: NotRunningBookings } = await import('./NotRunningBookings.svelte');
 const { default: BookingsPage } = await import('../../../../routes/bookings/+page.svelte');
+const { default: PurchasePage } = await import('../../../../routes/bookings/purchase/+page.svelte');
 
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
@@ -101,6 +110,7 @@ beforeAll(async () => {
   await waitLocale('en');
 });
 beforeEach(() => {
+  m.url = 'http://localhost/bookings';
   m.roles = [];
   m.schedule = vi.fn().mockResolvedValue(ok([day()]));
   m.timing = vi.fn(async (direction: string) => ok({ principal: { direction, timings } }));
@@ -180,6 +190,40 @@ describe('the bookings page', () => {
     m.roles = ['admin'];
     await list([booking()]);
     expect(m.notRunning).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the purchase page', () => {
+  beforeEach(() => {
+    m.url += '/purchase?date=20-01-2027&time=08:30:00&direction=JToW';
+  });
+  const buy = () =>
+    mount(PurchasePage, {
+      data: { result: ['err', [{ status: 500 }]], eligibility: { eligible: false, fee: null }, booked: [] },
+    });
+  const promise = en.bookings.release.noticeBody;
+
+  it('does not promise to buy a train KTMB does not list, and points to the others', async () => {
+    await buy();
+    expect(said(all('not-running')[0])).toContain(en.bookings.release.notRunningTitle);
+    expect(all('not-running')[0].querySelector('a')?.getAttribute('href')).toBe(
+      '/schedules?date=20-01-2027&direction=JToW',
+    );
+    expect(said()).not.toContain(promise);
+  });
+
+  it('keeps the pre-order notice for a date that is not released', async () => {
+    m.schedule.mockResolvedValue(ok([]));
+    await buy();
+    expect(said()).toContain(promise);
+    expect(all('not-running')).toEqual([]);
+  });
+
+  it('shows neither for a train KTMB lists', async () => {
+    m.schedule.mockResolvedValue(ok([day({ jToWExcluded: [] })]));
+    await buy();
+    expect(said()).not.toContain(promise);
+    expect(all('not-running')).toEqual([]);
   });
 });
 

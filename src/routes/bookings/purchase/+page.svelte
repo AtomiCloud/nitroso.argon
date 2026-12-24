@@ -35,7 +35,7 @@
     import {lang, formatMoney, formatNumber, formatClockTime, formatCalendarDate} from "$lib/i18n";
     import LivePricingRefresh from "$lib/components/entities/Costs/LivePricingRefresh.svelte";
     import {Hourglass} from "lucide-svelte";
-    import {indexSchedule, isAwaitingRelease} from "$lib/release";
+    import {indexSchedule, loadTimetables, tripReleaseLabel} from "$lib/release";
 
     export let data: PageData;
 
@@ -180,6 +180,10 @@
 
     $: displayDate = formatCalendarDate(toNativeDate(date), $lang);
     $: displayTime = formatClockTime(time, $lang);
+    // On an open date whose train KTMB does not list, zinc refuses the purchase:
+    // say so instead of promising to buy.
+    let notRunning = false;
+
     // ---- pre-order notice: KTMB has not released this date/time yet ----
     // Informational only — purchase stays allowed. Client-side only (onMount never runs
     // during SSR); if the schedule call fails we stay quiet and show nothing.
@@ -187,8 +191,10 @@
     onMount(async () => {
         if (!date || !time || !direction) return;
         try {
-            const r = await $api.vScheduleRangeDetail(date, date, "1");
-            awaitingRelease = isAwaitingRelease(indexSchedule(r.data), date, time, direction);
+            const [r, timetables] = await Promise.all([$api.vScheduleRangeDetail(date, date, "1"), loadTimetables($api)]);
+            const label = tripReleaseLabel({date, time, direction}, indexSchedule(r.data), timetables);
+            awaitingRelease = label === "awaiting";
+            notRunning = label === "not-running";
         } catch (e) {
             console.error(e);
         }
@@ -212,6 +218,12 @@
             </div>
         </div>
 
+        {#if notRunning}
+            <div role="status" class="flex flex-col items-start gap-1 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100" data-testid="not-running">
+                <div class="font-semibold">{$_('bookings.release.notRunningTitle', { locale: $lang })}</div>
+                <a class="inline-flex min-h-11 items-center text-sm underline" href="/schedules?date={date}&direction={direction}">{$_('bookings.release.notRunningOther', { locale: $lang })}</a>
+            </div>
+        {/if}
         {#if awaitingRelease}
             <div role="status" class="flex items-start gap-3 rounded-md border border-sky-300 bg-sky-50 p-4 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
                 <Hourglass class="h-5 w-5 mt-0.5 shrink-0"/>

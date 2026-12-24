@@ -754,6 +754,8 @@
     "release": {
       "badge": "Waiting for KTMB release",
       "notRunning": "KTMB does not list this train on this date. You can keep waiting in case KTMB adds it, or cancel for a full refund.",
+      "notRunningTitle": "KTMB does not list this train on this date, so it cannot be booked",
+      "notRunningOther": "See the trains you can book",
       "adminTitle": "{count, plural, one {# waiting booking} other {# waiting bookings}} on trains KTMB does not list",
       "adminShown": "Showing the first {shown}.",
       "adminBought": "Bought {date}",
