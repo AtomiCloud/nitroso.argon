@@ -228,7 +228,14 @@
             else toast.error(i.message);
         } else {
             inputs = i.value;
-            if (!(keepManual && manualFor === forMonth)) manual = emptyManualInputs(i.value);
+            if (!(keepManual && manualFor === forMonth)) {
+                manual = emptyManualInputs(i.value);
+                // The recovery has its own fields. Left as they were, the page
+                // shows a recovery that the request does not carry.
+                recoveryOn = false;
+                recoveryBoosts = 0;
+                recoveryTickets = 0;
+            }
             manualFor = forMonth;
         }
 
