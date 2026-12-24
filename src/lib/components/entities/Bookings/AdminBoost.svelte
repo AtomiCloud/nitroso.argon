@@ -24,6 +24,8 @@
     let gift: PriorityEligibilityRes | null = null;
     let paid: PriorityEligibilityRes | null = null;
     let queue: BookingQueueRes | null = null;
+    // the last fee zinc quoted: a refused or failed read carries none, and must not turn S$10 into S$0
+    let price = 0;
 
     let open = false;
     let mode: Mode = "free";
@@ -33,7 +35,7 @@
     $: waiting = booking.status === "Pending" && !booking.priority && !done;
     $: full = gift?.slotsLeft === 0 ? gift : paid?.slotsLeft === 0 ? paid : null;
     $: showPaid = paid?.eligible === true && paid.free !== true;
-    $: price = paid?.fee ?? 0;
+    $: if (paid?.fee != null) price = paid.fee;
     $: fee = formatSgd(price, $lang, {whole: Number.isInteger(price)});
     $: slots = mode === "free" ? gift : paid;
     $: ahead = overtakes(queue);
@@ -49,11 +51,15 @@
     }
 
     async function load() {
-        [gift, paid, queue] = await Promise.all([
+        const [g, p, q] = await Promise.all([
             read<PriorityEligibilityRes>(() => $api.vBookingPrioritizeFreeDetail(booking.id, "1")),
             read<PriorityEligibilityRes>(() => $api.vBookingPriorityEligibilityDetail2(booking.id, "1", {userId: booking.userId ?? undefined})),
             read<BookingQueueRes>(() => $api.vBookingQueueDetail(booking.id, "1", {})),
         ]);
+        // a failed read keeps what was known; zinc checks and prices the boost again anyway
+        gift = g ?? gift;
+        paid = p ?? paid;
+        queue = q ?? queue;
     }
 
     onMount(() => {
@@ -137,7 +143,7 @@
                 </span>
             </Dialog.Description>
         </Dialog.Header>
-        <Button on:click={boost} disabled={submitting || done || slots?.slotsLeft === 0} data-testid="admin-boost-confirm">
+        <Button on:click={boost} disabled={submitting || done || slots?.eligible !== true} data-testid="admin-boost-confirm">
             {#if submitting}
                 <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
             {/if}
