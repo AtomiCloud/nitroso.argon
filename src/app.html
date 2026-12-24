@@ -55,13 +55,27 @@
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     %sveltekit.head%
-    <!-- Older links to the confirmation page: keep only the trip in the address, before anything below reads it. -->
+    <!-- Older addresses of the confirmation page keep only the trip, before anything below reads them: this page's own, one
+         reached by Back / Forward, and the previous page's. -->
     <script id="purchase-success-address">
-      if (location.pathname.replace(/\/+$/, '') === '/bookings/purchase/success') {
-        const trip = new URLSearchParams(location.search);
-        for (const key of [...trip.keys()]) if (!['date', 'time', 'direction'].includes(key)) trip.delete(key);
-        history.replaceState(history.state, '', `${location.pathname}?${trip}`);
-      }
+      (() => {
+        const tripOnly = address => {
+          const url = new URL(address);
+          if (url.pathname.replace(/\/+$/, '') !== '/bookings/purchase/success') return address;
+          for (const key of [...url.searchParams.keys()])
+            if (!['date', 'time', 'direction'].includes(key)) url.searchParams.delete(key);
+          return url.href;
+        };
+        const tidy = () => {
+          const address = tripOnly(location.href);
+          if (address !== location.href) history.replaceState(history.state, '', address);
+        };
+        tidy();
+        addEventListener('popstate', tidy);
+        const from = document.referrer && tripOnly(document.referrer);
+        if (from !== document.referrer)
+          Object.defineProperty(document, 'referrer', { value: from, configurable: true });
+      })();
     </script>
     <!-- Fathom - beautiful, simple website analytics -->
     <script src="https://cdn.usefathom.com/script.js" data-site="WNWQNDWD" defer></script>

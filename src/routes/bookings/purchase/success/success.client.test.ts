@@ -89,21 +89,51 @@ describe('purchase confirmation page', () => {
 describe('address clean-up in the page head', () => {
   const script = html.match(/<script id="purchase-success-address"[^>]*>([\s\S]*?)<\/script>/)![1];
   // Test-only execution of the actual template against isolated browser interfaces.
-  const execute = new Function('location', 'history', script);
-  const run = (path: string) => {
-    const replaceState = vi.fn();
-    const u = new URL(path, 'https://shop.test');
-    execute({ pathname: u.pathname, search: u.search }, { state: null, replaceState });
-    return replaceState.mock.calls.map(c => c[2]);
+  const execute = new Function('location', 'history', 'document', 'addEventListener', script);
+  const page = '/bookings/purchase/success';
+  const old = '?date=1&time=2&direction=WToJ&userId=buyer-1&name=Made+Up&passport=X0000000';
+  const trip = '?date=1&time=2&direction=WToJ';
+  const run = (path: string, referrer = '') => {
+    const state = { kept: true };
+    const location = { href: `https://shop.test${path}` };
+    const replaceState = vi.fn((_state, _title, to) => (location.href = to));
+    const document = { referrer };
+    const listeners: Record<string, () => void> = {};
+    execute(location, { state, replaceState }, document, (type: string, f: () => void) => (listeners[type] = f));
+    return { location, document, replaceState, state, listeners };
   };
 
-  it.each(['/bookings/purchase/success', '/bookings/purchase/success/'])('drops everything but the trip on %s', p => {
-    const [address] = run(`${p}?date=1&time=2&direction=WToJ&userId=buyer-1&name=Made+Up&passport=X0000000`);
-    expect(address).toBe(`${p}?date=1&time=2&direction=WToJ`);
+  it.each([page, `${page}/`])('drops everything but the trip on %s', p => {
+    const { location, replaceState, state } = run(p + old);
+    expect(location.href).toBe(`https://shop.test${p}${trip}`);
+    expect(replaceState.mock.calls[0][0]).toBe(state);
   });
 
-  it('leaves every other page alone', () => {
-    expect(run('/bookings?userId=buyer-1')).toEqual([]);
+  it('does the same for an address reached by Back or Forward', () => {
+    const { location, listeners } = run('/bookings?userId=buyer-1');
+    location.href = `https://shop.test${page}${old}`;
+    listeners.popstate();
+    expect(location.href).toBe(`https://shop.test${page}${trip}`);
+  });
+
+  it('does the same for the page the visitor came from', () => {
+    expect(run('/bookings', `https://shop.test${page}${old}`).document.referrer).toBe(
+      `https://shop.test${page}${trip}`,
+    );
+  });
+
+  it.each(['', 'https://search.test/?name=x', 'https://shop.test/schedules?date=1'])(
+    'leaves other addresses alone (from %j)',
+    referrer => {
+      const { replaceState, document, listeners } = run('/bookings?userId=buyer-1', referrer);
+      listeners.popstate();
+      expect(replaceState).not.toHaveBeenCalled();
+      expect(document.referrer).toBe(referrer);
+    },
+  );
+
+  it('leaves an address that is already the trip alone', () => {
+    expect(run(page + trip).replaceState).not.toHaveBeenCalled();
   });
 
   it('runs before any other script that is told the address', () => {
