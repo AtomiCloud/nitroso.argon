@@ -1,5 +1,6 @@
 <script lang="ts">
     import {page} from "$app/stores";
+    import {preloadCode} from "$app/navigation";
 
     //@ts-ignore
     import * as Select from "$lib/components/ui/select";
@@ -184,6 +185,11 @@
     // Informational only — purchase stays allowed. Client-side only (onMount never runs
     // during SSR); if the schedule call fails we stay quiet and show nothing.
     let awaitingRelease = false;
+    // Fetch the confirmation page's code up front: a release that lands while
+    // this page is open removes the files the tab would otherwise need.
+    onMount(() => {
+        preloadCode("/bookings/purchase/success").catch(() => {});
+    });
     onMount(async () => {
         if (!date || !time || !direction) return;
         try {
