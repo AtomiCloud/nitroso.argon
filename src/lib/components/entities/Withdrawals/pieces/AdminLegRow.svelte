@@ -125,7 +125,7 @@
         <p class="text-xs text-muted-foreground"><EventTime value={v.completedAt} reserve={reserveEventTime($_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, null)}}))}>{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, $viewerTz)}})}</EventTime></p>
     {/if}
     {#if receipt}
-        <a href={receipt} on:click={keepLink} target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full lg:max-w-64 {buttonVariants({ variant: 'outline' })}" data-testid="leg-receipt">
+        <a href={receipt} use:keepLink target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full lg:max-w-64 {buttonVariants({ variant: 'outline' })}" data-testid="leg-receipt">
             {$_('withdrawals.payout.downloadReceipt', {locale: $lang})}
         </a>
     {/if}
