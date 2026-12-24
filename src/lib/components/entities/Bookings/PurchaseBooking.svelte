@@ -143,6 +143,7 @@
     }
 
     async function buy() {
+        if (submitting) return;
         submitting = true;
         (window as any)?.fathom?.trackEvent('Buy')
         if (!await quoteIsCurrent()) {
@@ -173,6 +174,7 @@
                         toast.error(e.detail ?? e.type);
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
+                        submitting = false;
                     }
                 });
         } else {
@@ -193,11 +195,12 @@
                         toast.error(e.detail ?? e.type);
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
+                        submitting = false;
                     }
                 });
         }
-
-        submitting = false;
+        // After a purchase the button stays off: the booking exists, and this
+        // form only waits for the confirmation page to open.
     }
 
 

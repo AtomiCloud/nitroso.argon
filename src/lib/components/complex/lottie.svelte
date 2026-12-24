@@ -11,7 +11,10 @@
     let container: HTMLElement;
 
     onMount(async () => {
-        const Lottie = (await import("lottie-web")) as unknown as LottiePlayer;
+        // Decoration only: a file that is gone (an older tab after a release)
+        // leaves the picture out and must not disturb the page around it.
+        const Lottie = (await import("lottie-web").catch(() => null)) as unknown as LottiePlayer | null;
+        if (Lottie == null) return;
         Lottie.loadAnimation({
             container: container,
             animationData: lottieJson,
