@@ -6,14 +6,13 @@
     import {Button} from "$lib/components/ui/button";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
+    import {lastPurchase} from "$lib/components/entities/Bookings/last-purchase";
 
 
     let date = $page.url.searchParams.get("date");
     let direction = $page.url.searchParams.get("direction");
     let time = $page.url.searchParams.get("time");
-    let userId = $page.url.searchParams.get("userId");
-    let name = $page.url.searchParams.get("name");
-    let passport = $page.url.searchParams.get("passport");
+    $: userId = $lastPurchase?.userId ?? $page.data.user?.principal?.id ?? "";
 
 
 
@@ -27,10 +26,12 @@
         </div>
         <div class="flex flex-col gap-2 items-center">
             <div class="text-xl text-center">{$_('bookings.success.message', { locale: $lang })}</div>
-            <div class="flex gap-4">
-                <div class="text-muted-foreground text-sm font-light">{name}</div>
-                <div class="text-muted-foreground text-sm font-light">{passport}</div>
-            </div>
+            {#if $lastPurchase}
+                <div class="flex gap-4">
+                    <div class="text-muted-foreground text-sm font-light">{$lastPurchase.name}</div>
+                    <div class="text-muted-foreground text-sm font-light">{$lastPurchase.passport}</div>
+                </div>
+            {/if}
 
         </div>
         <div class="flex flex-col items-center gap-8 mb-24 md:mb-48">

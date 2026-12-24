@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.hoisted(() => vi.fn());
 const adminList = vi.hoisted(() => vi.fn());
@@ -8,21 +8,25 @@ vi.mock('../../store', () => ({
 vi.mock('$lib/i18n', () => ({ loadError: async () => 'Could not load withdrawals' }));
 
 import { load } from './+page';
+import { setTypedFilters, TYPED_FILTERS } from '$lib/typed-filters';
 import type { WithdrawalPrincipalRes } from '$lib/api/core/data-contracts';
 import { paginateWithdrawals, WITHDRAWAL_PAGE_SIZE } from '$lib/components/entities/Withdrawals/withdrawal-list';
 import { OPEN_WITHDRAWAL_STATUSES } from '$lib/components/entities/Wallets/wallet-home';
 import { WITHDRAWAL_FETCH_PAGE } from '$lib/components/entities/Withdrawals/withdrawal-list';
 
+const depends = vi.fn();
 const run = (query: string) =>
   load({
     parent: async () => ({ session: {}, locale: 'en' }),
     url: new URL(`https://example.test/withdrawals?${query}`),
     fetch: vi.fn(),
+    depends,
   } as unknown as Parameters<typeof load>[0]);
 
 beforeEach(() => {
   request.mockReset();
   adminList.mockReset();
+  depends.mockReset();
 });
 
 describe('withdrawal list from the wallet outgoing link', () => {
@@ -114,11 +118,13 @@ describe('merged open withdrawal history', () => {
 });
 
 describe('admin list: one server-side call per page', () => {
+  afterEach(() => setTypedFilters({ withdrawal: '' }));
   const runAdmin = (query: string) =>
     load({
       parent: async () => ({ session: { roles: ['admin'] }, locale: 'en' }),
       url: new URL(`https://example.test/withdrawals?${query}`),
       fetch: vi.fn(),
+      depends,
     } as unknown as Parameters<typeof load>[0]);
   const row = (id: string) => ({
     principal: { id, status: { status: 'Pending' }, record: { amount: 10, method: 'PayNow' } },
@@ -133,7 +139,9 @@ describe('admin list: one server-side call per page', () => {
 
   it('reads the list ONCE with the URL filters, the search and the page, and never the per-withdrawal endpoints', async () => {
     adminList.mockResolvedValue({ ok: true, data: { total: 1, limit: 50, skip: 50, rows: [row('a')] } });
-    const result = await runAdmin('status=Pending&search=ali&page=2&min=5');
+    setTypedFilters({ withdrawal: 'ali' });
+    const result = await runAdmin('status=Pending&page=2&min=5');
+    expect(depends).toHaveBeenCalledWith(TYPED_FILTERS);
     expect(adminList).toHaveBeenCalledTimes(1);
     expect(adminList).toHaveBeenCalledWith('1', { Limit: 50, Skip: 50, Status: 'Pending', Min: 5, Q: 'ali' });
     expect(request).not.toHaveBeenCalled();
@@ -157,6 +165,8 @@ describe('admin list: one server-side call per page', () => {
   it('a customer still gets the principals list and never calls the admin endpoint', async () => {
     request.mockResolvedValue({ ok: true, data: [{ id: 'mine' }] });
     const result = await run('status=Completed');
+    // a search on the customer's page is over rows already here: it must not read the history again
+    expect(depends).not.toHaveBeenCalled();
     expect(result.admin).toBeUndefined();
     expect(adminList).not.toHaveBeenCalled();
     expect(result.result).toEqual(['ok', [{ id: 'mine' }]]);

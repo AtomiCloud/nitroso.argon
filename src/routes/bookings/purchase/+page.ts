@@ -1,4 +1,10 @@
-import type { CostSummaryRes, PassengerPrincipalRes, PriorityEligibilityRes } from '$lib/api/core/data-contracts';
+import type {
+  BookingPrincipalRes,
+  CostSummaryRes,
+  PassengerPrincipalRes,
+  PriorityEligibilityRes,
+} from '$lib/api/core/data-contracts';
+import { ACTIVE_BOOKING_FETCH_SIZE } from '$lib/components/entities/Bookings/active-bookings';
 import { toResult } from '$lib/utility';
 import { loadError } from '$lib/i18n';
 import type { PageLoad } from './$types';
@@ -17,6 +23,7 @@ export const load = (async ({
 }): Promise<{
   result: ['err', ProblemDetails[]] | ['ok', [PassengerPrincipalRes[], CostSummaryRes]];
   eligibility: PriorityEligibilityRes;
+  booked: BookingPrincipalRes[];
 }> => {
   depends(LIVE_PRICING_DEPENDENCY);
   const { session, user, locale } = await parent();
@@ -45,6 +52,24 @@ export const load = (async ({
       throw redirect(302, `/schedules?${new URLSearchParams({ date, direction })}`);
     }
   }
+
+  // The buyer's own bookings on this train, so a passenger who already has one
+  // is not booked twice. A read that fails must not block the purchase.
+  const buyer = url.searchParams.get('userId') || user?.principal.id;
+  const booked: Promise<BookingPrincipalRes[]> =
+    buyer && date && time && direction
+      ? api
+          .vBookingDetail('1', {
+            UserId: buyer,
+            Date: date,
+            Time: time,
+            Direction: direction,
+            SortBy: 'BuyTime',
+            Limit: ACTIVE_BOOKING_FETCH_SIZE,
+          })
+          .then(r => r.data ?? [])
+          .catch(() => [])
+      : Promise.resolve([]);
 
   const userId = session.roles?.includes('admin') ? undefined : (user?.principal.id ?? '');
 
@@ -93,5 +118,6 @@ export const load = (async ({
   return {
     result,
     eligibility,
+    booked: await booked,
   };
 }) satisfies PageLoad;

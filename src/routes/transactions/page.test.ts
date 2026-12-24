@@ -3,6 +3,7 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('../../store', () => ({ NewApi: () => ({ vTransactionDetail: request }) }));
 vi.mock('$lib/i18n', () => ({ loadError: async () => 'Could not load transactions' }));
 import { load } from './+page';
+import { setTypedFilters } from '$lib/typed-filters';
 import { transactionPage, transactionPageHref } from './pagination';
 
 const run = (query: string) =>
@@ -10,9 +11,11 @@ const run = (query: string) =>
     parent: async () => ({ session: { roles: ['admin'] }, locale: 'en' }),
     url: new URL(`https://example.test/transactions?${query}`),
     fetch: vi.fn(),
+    depends: vi.fn(),
   } as unknown as Parameters<typeof load>[0]);
 beforeEach(() => {
   request.mockReset();
+  setTypedFilters({ transaction: '' });
 });
 
 describe('transaction history pagination', () => {
@@ -35,10 +38,9 @@ describe('transaction history pagination', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
   it('keeps every server filter on every bounded page', async () => {
+    setTypedFilters({ transaction: 'Ticket&more' });
     request.mockResolvedValue({ ok: true, data: [] });
-    const result = await run(
-      'page=3&userId=other&search=Ticket%26more&transactionType=BookingComplete&after=01-12-2026&before=20-12-2026',
-    );
+    const result = await run('page=3&userId=other&transactionType=BookingComplete&after=01-12-2026&before=20-12-2026');
     expect(result.hasMore).toBe(false);
     expect(request).toHaveBeenCalledWith('1', {
       userId: 'other',
