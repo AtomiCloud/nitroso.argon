@@ -45,6 +45,33 @@
       </style>
     </noscript>
 
+    <!-- Older addresses of these lists carry what was typed: drop it before anything below reads them, also from an address
+         reached by Back / Forward and from the previous page. -->
+    <script id="typed-filters-address">
+      (() => {
+        const typed = {
+          '/bookings': ['passengerName', 'passportNumber'],
+          '/passengers': ['search'],
+          '/users': ['email', 'username'],
+        };
+        const untyped = address => {
+          const url = new URL(address);
+          const keys = (typed[url.pathname.replace(/\/+$/, '')] ?? []).filter(key => url.searchParams.has(key));
+          for (const key of keys) url.searchParams.delete(key);
+          return keys.length ? url.href : address;
+        };
+        const tidy = () => {
+          const address = untyped(location.href);
+          if (address !== location.href) history.replaceState(history.state, '', address);
+        };
+        tidy();
+        addEventListener('popstate', tidy);
+        const from = document.referrer && untyped(document.referrer);
+        if (from !== document.referrer)
+          Object.defineProperty(document, 'referrer', { value: from, configurable: true });
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -52,9 +79,59 @@
       rel="stylesheet"
     />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Older addresses of these searches carry what was typed: drop it before anything below reads them, also from an address
+         reached by Back / Forward and from the previous page. -->
+    <script id="typed-search-address">
+      (() => {
+        const typed = {
+          '/withdrawals': ['search'],
+          '/transactions': ['search'],
+          '/discounts': ['search'],
+          '/wallets': ['search'],
+          '/payments/search': ['ref'],
+        };
+        const untyped = address => {
+          const url = new URL(address);
+          const keys = (typed[url.pathname.replace(/\/+$/, '')] ?? []).filter(key => url.searchParams.has(key));
+          for (const key of keys) url.searchParams.delete(key);
+          return keys.length ? url.href : address;
+        };
+        const tidy = () => {
+          const address = untyped(location.href);
+          if (address !== location.href) history.replaceState(history.state, '', address);
+        };
+        tidy();
+        addEventListener('popstate', tidy);
+        const from = document.referrer && untyped(document.referrer);
+        if (from !== document.referrer)
+          Object.defineProperty(document, 'referrer', { value: from, configurable: true });
+      })();
+    </script>
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     %sveltekit.head%
+    <!-- Older addresses of the confirmation page keep only the trip, before anything below reads them: this page's own, one
+         reached by Back / Forward, and the previous page's. -->
+    <script id="purchase-success-address">
+      (() => {
+        const tripOnly = address => {
+          const url = new URL(address);
+          if (url.pathname.replace(/\/+$/, '') !== '/bookings/purchase/success') return address;
+          for (const key of [...url.searchParams.keys()])
+            if (!['date', 'time', 'direction'].includes(key)) url.searchParams.delete(key);
+          return url.href;
+        };
+        const tidy = () => {
+          const address = tripOnly(location.href);
+          if (address !== location.href) history.replaceState(history.state, '', address);
+        };
+        tidy();
+        addEventListener('popstate', tidy);
+        const from = document.referrer && tripOnly(document.referrer);
+        if (from !== document.referrer)
+          Object.defineProperty(document, 'referrer', { value: from, configurable: true });
+      })();
+    </script>
     <!-- Fathom - beautiful, simple website analytics -->
     <script src="https://cdn.usefathom.com/script.js" data-site="WNWQNDWD" defer></script>
     <!-- / Fathom -->

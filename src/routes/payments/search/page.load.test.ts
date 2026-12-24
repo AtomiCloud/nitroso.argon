@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { load } from './+page';
+import { setTypedFilters } from '$lib/typed-filters';
 
 // fake ids and people only. The load must stay READ ONLY: every request is a GET, never the DELETE-by-reference route.
 const REF = 'int_fakefakefake0001';
@@ -15,10 +16,11 @@ function run(session: unknown, fetchImpl: (url: string, init?: RequestInit) => R
     calls.push({ method: (req?.method ?? init?.method ?? 'GET').toUpperCase(), path: url.pathname + url.search });
     return fetchImpl(url.pathname + url.search, init);
   });
+  setTypedFilters({ payment: ref });
   const event = {
     parent: () => Promise.resolve({ session, locale: 'en' }),
-    url: new URL(`http://localhost/payments/search?ref=${encodeURIComponent(ref)}`),
     fetch,
+    depends: vi.fn(),
   };
   return { calls, result: (load as unknown as (e: typeof event) => Promise<any>)(event) };
 }

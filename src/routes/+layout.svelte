@@ -22,20 +22,22 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import {updated} from "$app/stores";
+    import {staleBuildGuard} from "$lib/stale-build";
 
-    beforeNavigate(({from, to, willUnload}) => {
+    const stale = staleBuildGuard();
+
+    beforeNavigate((move) => {
+        const {from, to} = move;
         // A new build was deployed: this tab's hashed chunk URLs no longer
         // exist, so client-side navigation would die with "Failed to fetch
         // dynamically imported module". Turn the navigation into a full page
         // load to pick up the new build instead.
-        if ($updated && !willUnload && to?.url) {
-            location.href = to.url.href;
-            return;
-        }
+        if (stale.leave(move, $updated)) return;
         if (from?.route.id !== to?.route.id) loading.set(true);
     });
 
     afterNavigate(() => {
+        stale.arrived();
         problem.set(null);
         loading.set(false);
     });
@@ -45,20 +47,8 @@
             signIn("descope");
         }
 
-        // Last resort for stale-build chunk failures: if a dynamic import
-        // still slips through (deploy landed between version polls), reload
-        // once to pick up the new build. Timestamp guard prevents a reload
-        // loop if the failure is anything other than a stale build.
-        const onRejection = (e: PromiseRejectionEvent) => {
-            const msg = String((e.reason as Error | undefined)?.message ?? e.reason ?? "");
-            if (!msg.includes("dynamically imported module")) return;
-            const last = Number(sessionStorage.getItem("chunk-reload-at") ?? "0");
-            if (Date.now() - last < 60_000) return;
-            sessionStorage.setItem("chunk-reload-at", String(Date.now()));
-            location.reload();
-        };
-        window.addEventListener("unhandledrejection", onRejection);
-        return () => window.removeEventListener("unhandledrejection", onRejection);
+        window.addEventListener("unhandledrejection", stale.onRejection);
+        return () => window.removeEventListener("unhandledrejection", stale.onRejection);
     });
 
 </script>

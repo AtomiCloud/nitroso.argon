@@ -8,7 +8,8 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {goto} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
     import {_} from "svelte-i18n";
     import {lang, formatMoney} from "$lib/i18n";
     import MovementRow from '$lib/components/entities/Wallets/ActivityRow.svelte';
@@ -22,7 +23,7 @@
     import {CalendarDate, type DateValue} from "@internationalized/date";
     import {TRANSACTION_TYPES} from "./transaction_type.js";
     import {ArrowLeftRight} from "lucide-svelte";
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
     import {format, parse} from "date-fns";
     import {transactionPageHref} from './pagination';
 
@@ -56,7 +57,16 @@
             }
         }) satisfies Promise<TransactionPrincipalRes[]>)
 
-    $: searchTerm = $page.url.searchParams.get('search') || "";
+    // what is typed here is never part of the address
+    let searchTerm = "";
+    export const snapshot: Snapshot<string> = {
+        capture: () => searchTerm,
+        restore: (kept) => {
+            searchTerm = kept;
+            restoreTypedFilters({transaction: kept});
+        },
+    };
+    onDestroy(() => setTypedFilters({transaction: ""}));
     $: userId = $page.url.searchParams.get('userId') || "";
     // Staff history can be another person's wallet or all users. Only show a balance for its owner.
     $: showOwnBalance = userId === $page.data.user?.principal?.id || (!userId && !session?.roles?.some((role: string) => role === 'admin' || role === 'field'));
@@ -90,16 +100,11 @@
     function triggerSearch() {
         const params = new URLSearchParams($page.url.searchParams);
         params.delete('page');
-        for (const [key, value] of Object.entries({transactionType: transactionType?.value ?? '', search: searchTerm, userId, before: toZincDate(dateFilter.end), after: toZincDate(dateFilter.start)})) {
+        for (const [key, value] of Object.entries({transactionType: transactionType?.value ?? '', userId, before: toZincDate(dateFilter.end), after: toZincDate(dateFilter.start)})) {
             if (value) params.set(key, value);
             else params.delete(key);
         }
-        goto(`${$page.url.pathname}?${params}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            }
-        );
+        applyFilters($page.url, params.toString(), {transaction: searchTerm});
     }
 
 </script>

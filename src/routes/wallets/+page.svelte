@@ -7,12 +7,13 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {goto} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
     import WalletHeader from "$lib/components/entities/Wallets/WalletHeader.svelte";
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
     import {Button} from "$lib/components/ui/button";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
@@ -32,15 +33,19 @@
                 return null as never;
             }
         }) satisfies Promise<WalletPrincipalRes[]>)
-    let searchTerm = $page.url.searchParams.get('search') || "";
+    // what is typed here is never part of the address
+    let searchTerm = "";
+    export const snapshot: Snapshot<string> = {
+        capture: () => searchTerm,
+        restore: (kept) => {
+            searchTerm = kept;
+            restoreTypedFilters({wallet: kept});
+        },
+    };
+    onDestroy(() => setTypedFilters({wallet: ""}));
 
     function triggerSearch() {
-        goto(`?search=${searchTerm}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            }
-        );
+        applyFilters($page.url, "", {wallet: searchTerm});
     }
 
 </script>

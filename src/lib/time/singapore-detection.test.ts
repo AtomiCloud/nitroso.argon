@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   vPassengerDetail: vi.fn(),
   vCostSummaryDetail: vi.fn(),
   vBookingPriorityEligibilityDetail: vi.fn(),
+  vBookingDetail: vi.fn(),
 }));
 
 // the two page loads read their data through the API store, which only exists inside the app
@@ -158,10 +159,12 @@ describe('the Singapore clock when the device time zone cannot be read', () => {
       api.vPassengerDetail.mockResolvedValue(ok([{ id: 'p1' }]));
       api.vCostSummaryDetail.mockResolvedValue(ok({ subtotal: 20 }));
       api.vBookingPriorityEligibilityDetail.mockResolvedValue(ok({ eligible: true, fee: 1 }));
+      api.vBookingDetail.mockResolvedValue(ok([]));
       const { runPurchase } = await freshPurchase();
       await expect(runPurchase({ date: '01-01-2035', time: '08:30:00', direction: 'WToJ' })).resolves.toEqual({
         result: ['ok', [[{ id: 'p1' }], { subtotal: 20 }]],
         eligibility: { eligible: true, fee: 1 },
+        booked: [],
       });
       expect(api.vCostSummaryDetail).toHaveBeenCalledWith('1', {
         Date: '01-01-2035',
