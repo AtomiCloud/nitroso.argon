@@ -8,7 +8,8 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {goto} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
 
@@ -17,7 +18,7 @@
 
 
     import {CalendarDate, type DateValue} from "@internationalized/date";
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
     import {Badge} from "$lib/components/ui/badge";
     import CreatePassengers from "$lib/components/entities/Passengers/CreatePassengers.svelte";
     import UpdatePassengers from "$lib/components/entities/Passengers/UpdatePassengers.svelte";
@@ -39,16 +40,20 @@
             }
         }) satisfies Promise<PassengerPrincipalRes[]>)
 
-    let search = $page.url.searchParams.get('search') || "";
+    // a passenger's name is never part of the address
+    let search = "";
+    export const snapshot: Snapshot<string> = {
+        capture: () => search,
+        restore: (kept) => {
+            search = kept;
+            restoreTypedFilters({passenger: kept});
+        },
+    };
+    onDestroy(() => setTypedFilters({passenger: ""}));
     let userId = $page.url.searchParams.get('userId') || "";
 
     function triggerSearch() {
-        goto(`?userId=${userId}&search=${search}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            }
-        );
+        applyFilters($page.url, new URLSearchParams({userId}).toString(), {passenger: search});
     }
 
     const session: any = $page.data.session;

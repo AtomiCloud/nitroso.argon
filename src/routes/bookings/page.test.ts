@@ -3,12 +3,14 @@ const request = vi.hoisted(() => vi.fn());
 vi.mock('../../store', () => ({ NewApi: () => ({ vBookingDetail: request }) }));
 vi.mock('$lib/i18n', () => ({ loadError: async () => 'Could not load bookings' }));
 import { load } from './+page';
+import { setTypedFilters } from '$lib/typed-filters';
 import { ACTIVE_BOOKING_STATUSES } from '$lib/components/entities/Bookings/active-bookings';
 const run = (query: string) =>
   load({
     parent: async () => ({ session: {}, locale: 'en' }),
     url: new URL(`https://example.test/bookings?${query}`),
     fetch: vi.fn(),
+    depends: vi.fn(),
   } as unknown as Parameters<typeof load>[0]);
 const row = (id: string, status: string, date = '01-01-2027', time = '10:00') => ({
   id,
@@ -19,6 +21,7 @@ const row = (id: string, status: string, date = '01-01-2027', time = '10:00') =>
 });
 beforeEach(() => {
   request.mockReset();
+  setTypedFilters({ passengerName: '' });
 });
 
 describe('active bookings from the wallet reserve link', () => {
@@ -83,7 +86,8 @@ describe('active bookings from the wallet reserve link', () => {
       ok: true,
       data: q.Status === 'Pending' ? (q.Skip === 0 ? full : [row('last', 'Pending')]) : [],
     }));
-    const result = await run('userId=u&active=true&direction=WToJ&passengerName=Lee');
+    setTypedFilters({ passengerName: 'Lee' });
+    const result = await run('userId=u&active=true&direction=WToJ');
     expect(result.activeTotal).toBe(101);
     expect(request).toHaveBeenCalledTimes(5);
     expect(request).toHaveBeenCalledWith(

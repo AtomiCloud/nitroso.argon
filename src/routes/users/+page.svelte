@@ -8,7 +8,8 @@
     import Loader from "$lib/components/complex/loader.svelte";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
-    import {goto} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -17,7 +18,7 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
 
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
 
     export let data: PageData;
 
@@ -33,20 +34,26 @@
                 return null as never;
             }
         }) satisfies Promise<UserPrincipalRes[]>)
-    let usernameSearch = $page.url.searchParams.get('username') || "";
+    let usernameSearch = "";
     let userIdSearch = $page.url.searchParams.get('userId') || "";
-    let emailSearch = $page.url.searchParams.get('email') || "";
+    let emailSearch = "";
+
+    // a person's name and e-mail are never part of the address
+    $: typed = {username: usernameSearch, email: emailSearch};
+    export const snapshot: Snapshot<{username: string; email: string}> = {
+        capture: () => typed,
+        restore: (kept) => {
+            usernameSearch = kept.username;
+            emailSearch = kept.email;
+            restoreTypedFilters(kept);
+        },
+    };
+    onDestroy(() => setTypedFilters({username: "", email: ""}));
 
     function triggerSearch() {
         const params = new URLSearchParams();
-        if (usernameSearch) params.set('username', usernameSearch);
         if (userIdSearch) params.set('userId', userIdSearch);
-        if (emailSearch) params.set('email', emailSearch);
-        
-        goto(`?${params.toString()}`, {
-            keepFocus: true,
-            noScroll: true,
-        });
+        applyFilters($page.url, params.toString(), {username: usernameSearch, email: emailSearch});
     }
 
 </script>
