@@ -31,6 +31,7 @@
     import {Calendar} from "$lib/components/ui/calendar";
     import {Button} from "$lib/components/ui/button";
     import {BOOKING_STATUS} from "./book_status";
+    import AfterRefundNotice from "$lib/components/entities/Bookings/AfterRefundNotice.svelte";
     import BookingRow from "$lib/components/entities/Bookings/BookingRow.svelte";
     import {format, parse} from "date-fns";
     import {_} from "svelte-i18n";
@@ -424,6 +425,10 @@
             <p class="text-sm text-muted-foreground">
                 {$_('bookings.list.queueHint', { locale: $lang })}
             </p>
+        {/if}
+
+        {#if isAdmin}
+            <AfterRefundNotice/>
         {/if}
 
         {#await bookings}

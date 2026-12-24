@@ -19,6 +19,7 @@
     import {tick} from "svelte";
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
+    import {isKtmbCheckRequired} from "$lib/ktmb_cancel";
 
     let dialogOpen = false;
     let showCancellationStep = false;
@@ -78,6 +79,14 @@
                 invalidateAll();
             },
             err: (e) => {
+                if (isKtmbCheckRequired(e)) {
+                    // the booking moved to manual review meanwhile: KTMB is being asked, not an error
+                    toast.info($_('bookingActions.ktmbCancel.customerToast', { locale: $lang }));
+                    dialogOpen = false;
+                    showCancellationStep = false;
+                    invalidateAll();
+                    return;
+                }
                 console.error(e);
                 toast.error(e.detail ?? e.type);
             }

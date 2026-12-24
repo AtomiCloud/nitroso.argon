@@ -657,6 +657,35 @@
         "hours": "{count}小时前",
         "days": "{count}天前"
       }
+    },
+    "ktmbCancel": {
+      "customerTitle": "我们正在向 KTMB 核实您的订票",
+      "customerBody": "您无需做任何事。请稍后再查看。",
+      "customerToast": "我们正在向 KTMB 核实此订票。您无需做任何事。请稍后再查看。",
+      "revertWarningTitle": "KTMB 可能已收款",
+      "revertWarning": "KTMB 可能持有此订票的已付款车票。如果重新出售，我们可能会付两次钱，而且之后取消时会直接退款，不会先问 KTMB。请先查看我们的 KTMB 账户。",
+      "revertConfirm": "重新出售",
+      "adminChecking": "先向 KTMB 核实。如果 KTMB 有票，订票会以该票完成。如果没有，请在 10 分钟内再次取消。",
+      "adminFound": "KTMB 上次的答复：此订票有票。我们正在再次核实。如果仍有票，订票会以该票完成。如果没有，请在 10 分钟内再次取消。",
+      "adminDeparted": "这班火车已开出，KTMB 无法再告诉我们结果。请自行查看我们的 KTMB 账户，然后使用“不核实 KTMB 直接退款”。",
+      "adminError": "KTMB 上次核实失败。我们正在再次核实。如果 KTMB 没有票，请在 10 分钟内再次取消。",
+      "overrideButton": "不核实 KTMB 直接退款…",
+      "overrideTitle": "不核实 KTMB 直接退款",
+      "overrideWarningTitle": "请小心",
+      "overrideWarning": "KTMB 可能持有此订票的已付款车票。若是，除非有人到 KTMB 退票，否则我们会损失票价。",
+      "overrideReasonLabel": "原因",
+      "overrideReasonPlaceholder": "为何不等 KTMB 的答复就退款？",
+      "overrideReasonHint": "必填，5 至 500 个字符。会记录在审计记录中。",
+      "overrideConfirm": "不核实直接退款",
+      "overrideClose": "关闭",
+      "overrideSuccess": "订票已取消并退款（未核实 KTMB）",
+      "overrideError": "订票退款失败",
+      "afterRefundTitle": "请到 KTMB 退回此票",
+      "afterRefundBody": "这些订票已退款，但 KTMB 仍持有车票，且火车尚未开出。请到 KTMB 退回每张票。",
+      "afterRefundBodyOne": "此订票已退款，但 KTMB 仍持有车票，且火车尚未开出。请到 KTMB 退回此票。",
+      "afterRefundBooking": "打开订票",
+      "afterRefundKtmbBooking": "KTMB 订单 {value}",
+      "afterRefundKtmbTicket": "车票 {value}"
     }
   },
   "bookings": {
@@ -3640,7 +3669,9 @@
       "role_grant": "授予员工角色",
       "role_revoke": "撤销员工角色",
       "cash_float_exclude": "将钱包排除出现金池",
-      "cash_float_include": "将钱包重新计入现金池"
+      "cash_float_include": "将钱包重新计入现金池",
+      "booking_cancel_override": "未核实 KTMB 就为订票退款",
+      "booking_ticket_after_refund": "已退款订票的车票仍在 KTMB"
     },
     "linkBy": "审计记录：此用户的操作",
     "sent": {
