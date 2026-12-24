@@ -13,6 +13,7 @@
     import {Button, buttonVariants} from "$lib/components/ui/button";
     import {AlertTriangle, Check, Clock, Loader2, Wallet, X} from "lucide-svelte";
     import {_} from "svelte-i18n";
+    import {keepLink} from "$lib/keep-link";
     import {lang, formatEventDate, formatEventDateTime} from "$lib/i18n";
     import type {WithdrawalRes} from "$lib/api/core/data-contracts";
     import {buildStatusView, type Msg, type RefundState, type StepState, type Tone} from "./status-view";
@@ -294,11 +295,11 @@
                 <p class="text-sm font-semibold text-foreground">{$_('withdrawals.payByHand.customer.title', {locale: $lang})}</p>
                 <!-- a photo shows on the page; a PDF (or anything the browser cannot draw) is an open-it link instead -->
                 {#if brokenReceipts[h.id]}
-                    <a href={h.url} target="_blank" rel="noopener noreferrer" class="{buttonVariants({variant: 'outline'})} h-12 w-full rounded-2xl" data-testid="hand-paid-receipt-link">
+                    <a href={h.url} on:click={keepLink} target="_blank" rel="noopener noreferrer" class="{buttonVariants({variant: 'outline'})} h-12 w-full rounded-2xl" data-testid="hand-paid-receipt-link">
                         {$_('withdrawals.payByHand.customer.open', {locale: $lang})}
                     </a>
                 {:else}
-                    <a href={h.url} target="_blank" rel="noopener noreferrer">
+                    <a href={h.url} on:click={keepLink} target="_blank" rel="noopener noreferrer">
                         <img src={h.url} alt={$_('withdrawals.payByHand.customer.alt', {locale: $lang})} class="w-full rounded-lg border border-border" loading="lazy"
                              on:error={() => (brokenReceipts[h.id] = true)}>
                     </a>

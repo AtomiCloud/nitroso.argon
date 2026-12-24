@@ -9,7 +9,9 @@
     import {api, problem} from "../../store";
     import Loader from "$lib/components/complex/loader.svelte";
     import {page} from "$app/stores";
-    import {goto, invalidateAll} from "$app/navigation";
+    import {invalidateAll} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
 
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -18,7 +20,7 @@
     import * as Select from "$lib/components/ui/select";
     import type {Selected} from "bits-ui";
     import {FilePieChart, LucideTicket, Puzzle} from "lucide-svelte";
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
     import {DISCOUNT_MATCH_MODE, DISCOUNT_STATUS, DISCOUNT_TYPE} from "./status";
     import {Input} from "$lib/components/ui/input";
     import {Badge} from "$lib/components/ui/badge";
@@ -48,7 +50,16 @@
         }) as Promise<DiscountPrincipalRes[]>);
 
 
-    let search = $page.url.searchParams.get("search") ?? "";
+    // what is typed here is never part of the address
+    let search = "";
+    export const snapshot: Snapshot<string> = {
+        capture: () => search,
+        restore: (kept) => {
+            search = kept;
+            restoreTypedFilters({discount: kept});
+        },
+    };
+    onDestroy(() => setTypedFilters({discount: ""}));
     let discountType = $page.url.searchParams.get("discountType") ?? "";
     let matchMode = $page.url.searchParams.get("matchMode") ?? "";
     let disabled = $page.url.searchParams.get("disabled") ?? "";
@@ -93,11 +104,7 @@
         const mm = matchModeSelect?.value ?? ""
         const dt = discountTypeSelect?.value ?? ""
         const ds = disabledSelect?.value ?? ""
-        goto(`?discountType=${dt}&matchMode=${mm}&disabled=${ds}&search=${search}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            });
+        applyFilters($page.url, new URLSearchParams({discountType: dt, matchMode: mm, disabled: ds}).toString(), {discount: search});
     }
 
     // compact chips for the slot matchers a discount carries, mirroring the

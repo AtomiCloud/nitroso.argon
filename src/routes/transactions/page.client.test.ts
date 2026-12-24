@@ -7,13 +7,14 @@ vi.mock('$app/stores', async () => {
   const { writable, readable } = await import('svelte/store');
   return { page: writable({}), navigating: readable(null), updated: readable(false) };
 });
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidate: vi.fn() }));
 vi.mock('lottie-web', () => ({ loadAnimation: vi.fn(() => ({ setSpeed: vi.fn(), destroy: vi.fn() })) }));
 vi.mock('../../store', async () => {
   const { writable } = await import('svelte/store');
   return { problem: writable(null) };
 });
 const { page } = await import('$app/stores');
+const { typedFilter } = await import('$lib/typed-filters');
 const { default: TransactionPage } = await import('./+page.svelte');
 let component: InstanceType<typeof TransactionPage> | undefined;
 const setPage = (query: string, roles = ['admin']) =>
@@ -135,7 +136,7 @@ describe('transaction scope and page controls', () => {
     },
   );
   it('keeps the raw searchable name visible below the movement label, with a tap cue', async () => {
-    setPage('search=Deposit%20via%20Airwallex');
+    setPage('');
     component = new TransactionPage({
       target: document.body,
       props: { data: data(1, false, [{ ...rows[0], name: 'Deposit via Airwallex' }]) },
@@ -171,7 +172,8 @@ describe('transaction scope and page controls', () => {
     const href = vi.mocked(goto).mock.calls.at(-1)![0];
     const url = new URL(String(href), 'https://example.test');
     expect(url.searchParams.get('userId')).toBe('viewed-user');
-    expect(url.searchParams.get('search')).toBe('Ticket&more');
+    expect(String(href)).not.toMatch(/Ticket|more/);
+    expect(typedFilter('transaction')).toBe('Ticket&more');
     expect(url.searchParams.has('page')).toBe(false);
   });
 });

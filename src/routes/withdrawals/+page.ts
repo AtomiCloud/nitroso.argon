@@ -12,12 +12,14 @@ import {
 import { withdrawalFiltersFromUrl } from '$lib/components/entities/Withdrawals/withdrawal-export';
 import { OPEN_WITHDRAWAL_STATUSES } from '$lib/components/entities/Wallets/wallet-home';
 import { adminListQuery, parseAdminList } from '$lib/components/entities/Withdrawals/admin-list';
+import { TYPED_FILTERS, typedFilter } from '$lib/typed-filters';
 import type { PageLoad } from './$types';
 
 export const load = (async ({
   parent,
   url,
   fetch,
+  depends,
 }): Promise<{
   result: ['err', ProblemDetails] | ['ok', WithdrawalPrincipalRes[]];
   /** admins: the page the one-call list returned (rows with customer, legs, deadline); `result` is then [ok, []] */
@@ -29,11 +31,15 @@ export const load = (async ({
 
   // Admins read ONE page from zinc's one-call list (the customer, the money, every leg and the card deadline are joined
   // in a single query there): the first paint already has every row, with no per-row reads. The page, the filters and the
-  // search are all server-side, so this load reads `page` and `search` (unlike the customer view below).
+  // search are all server-side, so this load reads `page` and the typed search (unlike the customer view below).
   const roles: string[] = (session as { roles?: string[] } | null | undefined)?.roles ?? [];
   if (roles.includes('admin')) {
+    depends(TYPED_FILTERS);
     const failed = await loadError(locale, 'errors.load.withdrawals');
-    const res = await toResult(() => api.vAdminWithdrawalsListDetail('1', adminListQuery(url)), failed).serial();
+    const res = await toResult(
+      () => api.vAdminWithdrawalsListDetail('1', adminListQuery(url, typedFilter('withdrawal'))),
+      failed,
+    ).serial();
     if (res[0] === 'err') return { result: ['ok', []], admin: res };
     const page = parseAdminList(res[1]);
     if (!page)
