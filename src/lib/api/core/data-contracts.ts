@@ -580,6 +580,30 @@ export interface BookingBoostRes {
   grantedBy?: string | null;
 }
 
+/**
+ * HAND-ADDED pending swagger regeneration — one waiting booking (Pending /
+ * Buying / Recovering) whose train does not run. date is dd-MM-yyyy, time
+ * HH:mm:ss. Carries no passenger fields.
+ */
+export interface NotRunningBookingRes {
+  /** @format uuid */
+  id: string;
+  userId: string;
+  date: string;
+  time: string;
+  direction: string;
+  status: string;
+  /** @format date-time */
+  createdAt: string;
+}
+
+/** HAND-ADDED. GET Booking/not-running response. */
+export interface NotRunningBookingPageRes {
+  /** @format int32 */
+  total: number;
+  items: NotRunningBookingRes[];
+}
+
 /** HAND-ADDED (zinc PR #39). GET Booking/analysis/boosts response. */
 export interface BookingBoostPageRes {
   /** @format int32 */

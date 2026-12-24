@@ -22,7 +22,8 @@
     import AfterRefundNotice from "$lib/components/entities/Bookings/AfterRefundNotice.svelte";
     import {bookingNoticeFor} from "$lib/ktmb_cancel";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
-    import {indexSchedule, shouldLabelBooking, type ScheduleByDate} from "$lib/release";
+    import NotRunningNotice from "$lib/components/entities/Bookings/NotRunningNotice.svelte";
+    import {bookingReleaseLabel, indexSchedule, loadTimetables, type ScheduleByDate, type Timetables} from "$lib/release";
     import {api} from "../../../../store";
     import {onMount} from "svelte";
 
@@ -55,18 +56,20 @@
     const ktmbCheckProminent = isKtmbCheckProminent(b.status);
 
     // Client-side only (onMount never runs during SSR). Only a Pending booking can be
-    // "waiting for KTMB release"; if the schedule call fails we stay quiet (no badge).
+    // "waiting for KTMB release" or on a train KTMB does not list; if the schedule call fails we stay quiet (no badge).
     let schedule: ScheduleByDate | null = null;
+    let timetables: Timetables = {};
     onMount(async () => {
         if (b.status !== "Pending") return;
         try {
-            const r = await $api.vScheduleRangeDetail(b.date, b.date, "1");
+            const [r, t] = await Promise.all([$api.vScheduleRangeDetail(b.date, b.date, "1"), loadTimetables($api)]);
+            timetables = t;
             schedule = indexSchedule(r.data);
         } catch (e) {
             console.error(e);
         }
     });
-    $: awaitingRelease = schedule != null && shouldLabelBooking(b, schedule);
+    $: releaseLabel = schedule == null ? null : bookingReleaseLabel(b, schedule, timetables);
 </script>
 
 {#if isAdmin}
@@ -104,7 +107,7 @@
                 </div>
                 <div class="flex flex-col gap-1.5 text-center">
                     <Badge class="{BOOKING_STATUS[b.status].color} text-md">{$_(`status.booking.${b.status}`, { locale: $lang })}</Badge>
-                    {#if awaitingRelease}
+                    {#if releaseLabel === "awaiting"}
                         <ReleaseBadge/>
                     {/if}
                     {#if b.priority}
@@ -118,6 +121,9 @@
                     {/if}
                 </div>
             </div>
+            {#if releaseLabel === "not-running"}
+                <NotRunningNotice/>
+            {/if}
         </Card.Header>
     </Card.Root>
     {#if b.status === "Pending" || b.status === "Completed" }

@@ -62,6 +62,7 @@ import type {
   LatestScheduleRes,
   MaterializedCostRes,
   MilestoneRes,
+  NotRunningBookingPageRes,
   PassengerPrincipalRes,
   PassengerRes,
   PaymentLimitsRes,
@@ -372,6 +373,33 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
   ) =>
     this.request<BookingAnalysisRes, any>({
       path: `/api/v${version}/Booking/analysis`,
+      method: 'GET',
+      query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED pending swagger regeneration — waiting bookings whose train
+   * does not run, soonest departure first (OnlyAdmin; Limit ≤ 200).
+   *
+   * @tags Booking
+   * @name VBookingNotRunningDetail
+   * @request GET:/api/v{version}/Booking/not-running
+   * @secure
+   */
+  vBookingNotRunningDetail = (
+    version: string,
+    query?: {
+      /** @format int32 */
+      Limit?: number;
+      /** @format int32 */
+      Skip?: number;
+    },
+    params: RequestParams = {},
+  ) =>
+    this.request<NotRunningBookingPageRes, any>({
+      path: `/api/v${version}/Booking/not-running`,
       method: 'GET',
       query: query,
       secure: true,

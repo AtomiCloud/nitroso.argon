@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SchedulePrincipalRes } from '$lib/api/core/data-contracts';
 import {
+  bookingReleaseLabel,
   dateSpan,
   detailSchedule,
   indexSchedule,
   isAwaitingRelease,
   isDirectionAwaitingRelease,
+  loadTimetables,
   shouldLabelBooking,
 } from './release';
 
@@ -112,6 +114,60 @@ describe('shouldLabelBooking', () => {
 
   it('does not label a Pending booking whose trip is released', () => {
     expect(shouldLabelBooking({ ...booking, status: 'Pending' }, indexSchedule([row()]))).toBe(false);
+  });
+});
+
+describe('bookingReleaseLabel', () => {
+  const booking = { status: 'Pending', date: '10-12-2026', time: '08:00:00', direction: 'WToJ' };
+  const timings = ['07:00:00', '08:00:00', '09:00:00'];
+  const timetables = { WToJ: timings, JToW: timings };
+  const label = (
+    r: Parameters<typeof row>[0],
+    b = booking,
+    t = timetables as Parameters<typeof bookingReleaseLabel>[2],
+  ) => bookingReleaseLabel(b, indexSchedule([row(r)]), t);
+
+  it('is "not-running" on an open date that lists other trains but not this one', () => {
+    expect(label({ wToJExcluded: ['08:00:00'] })).toBe('not-running');
+    expect(label({ wToJExcluded: ['07:00:00', '08:00:00'] })).toBe('not-running');
+  });
+
+  it('stays "awaiting" while the date is not released', () => {
+    expect(bookingReleaseLabel(booking, {}, timetables)).toBe('awaiting');
+    expect(label({ wToJExcluded: timings })).toBe('awaiting');
+    expect(label({ confirmed: false, wToJExcluded: ['08:00:00'] })).toBe('awaiting');
+  });
+
+  it('looks at the booking’s own direction', () => {
+    expect(label({ jToWExcluded: timings, wToJExcluded: ['08:00:00'] })).toBe('not-running');
+    expect(label({ jToWExcluded: ['08:00:00'], wToJExcluded: [] })).toBeNull();
+  });
+
+  it('says nothing for a listed train or a booking past the wait', () => {
+    expect(label({ wToJExcluded: ['07:00:00'] })).toBeNull();
+    for (const status of ['Buying', 'Recovering', 'Completed', 'Cancelled', 'Refunded'])
+      expect(label({ wToJExcluded: ['08:00:00'] }, { ...booking, status })).toBeNull();
+  });
+
+  it('says nothing when the timetable is unknown: the time could be either', () => {
+    expect(label({ wToJExcluded: ['08:00:00'] }, booking, {})).toBeNull();
+    expect(label({ wToJExcluded: ['08:00:00'] }, booking, { WToJ: [] })).toBeNull();
+    // no row at all needs no timetable
+    expect(bookingReleaseLabel(booking, {}, {})).toBe('awaiting');
+  });
+});
+
+describe('loadTimetables', () => {
+  it('leaves out a direction that cannot be read', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const api = {
+      vTimingDetail: async (direction: string) => {
+        if (direction === 'JToW') throw new Error('down');
+        return { data: { principal: { direction, timings: ['08:00:00'] } } };
+      },
+    };
+    expect(await loadTimetables(api)).toEqual({ WToJ: ['08:00:00'] });
+    quiet.mockRestore();
   });
 });
 

@@ -1,4 +1,4 @@
-import type { SchedulePrincipalRes } from '$lib/api/core/data-contracts';
+import type { SchedulePrincipalRes, TimingRes } from '$lib/api/core/data-contracts';
 import { parse, format } from 'date-fns';
 
 /**
@@ -76,6 +76,47 @@ export function shouldLabelBooking(
 ): boolean {
   if (booking.status !== 'Pending' || !booking.date || !booking.time) return false;
   return isAwaitingRelease(schedule, booking.date, booking.time, booking.direction);
+}
+
+/** Each direction's full standard timing list; a direction that could not be read is left out. */
+export type Timetables = Partial<Record<ReleaseDirection, string[]>>;
+
+/** Both directions' timetables. Never rejects: a failed read leaves that direction out. */
+export async function loadTimetables(api: {
+  vTimingDetail: (direction: string, version: string) => Promise<{ data: TimingRes }>;
+}): Promise<Timetables> {
+  const out: Timetables = {};
+  await Promise.all(
+    (['JToW', 'WToJ'] as const).map(async direction => {
+      try {
+        out[direction] = (await api.vTimingDetail(direction, '1')).data.principal.timings ?? [];
+      } catch (e) {
+        console.error(e);
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * What to say about a booking that is waiting on KTMB:
+ * - 'awaiting': KTMB has not opened the date/direction yet;
+ * - 'not-running': the date is open (confirmed, and other trains run that way),
+ *   but KTMB does not list this train on it;
+ * - null: nothing to say. Also when the timetable is unknown, because then an
+ *   excluded time could mean either.
+ */
+export function bookingReleaseLabel(
+  booking: { status?: string | null; date?: string | null; time?: string | null; direction?: string | null },
+  schedule: ScheduleByDate,
+  timetables: Timetables,
+): 'awaiting' | 'not-running' | null {
+  if (!shouldLabelBooking(booking, schedule)) return null;
+  const date = booking.date as string;
+  if (schedule[date]?.confirmed !== true) return 'awaiting';
+  const timings = timetables[booking.direction as ReleaseDirection] ?? [];
+  if (timings.length === 0) return null;
+  return isDirectionAwaitingRelease(schedule, date, booking.direction, timings) ? 'awaiting' : 'not-running';
 }
 
 /** Smallest and largest 'dd-mm-yyyy' dates, or null when there are none / none parse. */
