@@ -10,6 +10,7 @@ import {
   BOOKING_PAGE_SIZE,
   mergeActiveBookings,
 } from '$lib/components/entities/Bookings/active-bookings';
+import { TYPED_FILTERS, typedFilter } from '$lib/typed-filters';
 import type { PageLoad } from './$types';
 
 const PAGE_SIZE = BOOKING_PAGE_SIZE;
@@ -18,6 +19,7 @@ export const load = (async ({
   parent,
   url,
   fetch,
+  depends,
 }): Promise<{
   result: ['err', ProblemDetails] | ['ok', BookingPrincipalRes[]];
   page: number;
@@ -25,6 +27,7 @@ export const load = (async ({
   hasMore: boolean;
   activeTotal: number | null;
 }> => {
+  depends(TYPED_FILTERS);
   const { session, locale } = await parent();
 
   const api = NewApi({ data: { session }, fetch });
@@ -37,8 +40,8 @@ export const load = (async ({
   const time = url.searchParams.get('time') ?? '';
   const active = url.searchParams.get('active') === 'true';
   const sortBy = active ? 'Timing' : (url.searchParams.get('sortBy') ?? '');
-  const passengerName = url.searchParams.get('passengerName') ?? '';
-  const passportNumber = url.searchParams.get('passportNumber') ?? '';
+  const passengerName = typedFilter('passengerName');
+  const passportNumber = typedFilter('passportNumber');
 
   const rawPage = parseInt(url.searchParams.get('page') ?? '1', 10);
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;

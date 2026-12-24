@@ -5,6 +5,7 @@
     import {_} from "svelte-i18n";
     import {lang} from "$lib/i18n";
     import {payoutReceiptUrl} from "./payout";
+    import {keepLink} from "$lib/keep-link";
 
     /** the withdrawal whose receipt this is (the legacy page and the admin view) */
     export let withdrawal: WithdrawalPrincipalRes | null = null;
@@ -19,7 +20,7 @@
 </script>
 
 {#if href}
-    <a href={href} target="_blank" rel="noopener noreferrer"
+    <a href={href} use:keepLink target="_blank" rel="noopener noreferrer"
        class="{large ? 'h-14 w-full gap-2 rounded-2xl text-base font-semibold' : 'w-full lg:max-w-64'} {buttonVariants({ variant: 'outline' })}"
        data-testid="receipt-link">
         {#if large}<Download class="h-5 w-5" aria-hidden="true"/>{/if}

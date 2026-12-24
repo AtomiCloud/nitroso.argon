@@ -8,7 +8,6 @@ import {
   parseRef,
   reachedWallet,
   runIntentSearch,
-  searchHref,
   statusKind,
   type IntentSearchDeps,
   type Settled,
@@ -65,14 +64,6 @@ describe('parseRef', () => {
   it('refuses a too-long id', () => {
     expect(parseRef('a'.repeat(100)).kind).toBe('ok');
     expect(parseRef('a'.repeat(101))).toEqual({ kind: 'bad', why: 'long' });
-  });
-});
-
-describe('searchHref', () => {
-  it('puts a clean id in ?ref= and falls back to the bare page', () => {
-    expect(searchHref(` ${REF} `)).toBe(`/payments/search?ref=${REF}`);
-    expect(searchHref('bad id')).toBe('/payments/search');
-    expect(searchHref('')).toBe('/payments/search');
   });
 });
 

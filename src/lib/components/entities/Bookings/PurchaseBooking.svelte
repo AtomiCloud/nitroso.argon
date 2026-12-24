@@ -17,6 +17,7 @@
     import {lang, formatCalendarDate, formatClockTime, formatMoney} from "$lib/i18n";
     import type {CostSummaryRes} from "$lib/api/core/data-contracts";
     import {LIVE_PRICING_DEPENDENCY, priceQuote, samePriceQuote} from "$lib/api/cost";
+    import {lastPurchase} from "./last-purchase";
 
 
     export let checked: boolean;
@@ -68,7 +69,8 @@
     let submitting = false;
 
     function redirectSuccess() {
-        goto(`/bookings/purchase/success?date=${date}&time=${time}&direction=${direction}&userId=${userId}&name=${passenger.fullName}&passport=${passenger.passportNumber}`);
+        lastPurchase.set({userId, name: passenger.fullName, passport: passenger.passportNumber});
+        goto(`/bookings/purchase/success?date=${date}&time=${time}&direction=${direction}`);
     }
 
 
@@ -141,6 +143,7 @@
     }
 
     async function buy() {
+        if (submitting) return;
         submitting = true;
         (window as any)?.fathom?.trackEvent('Buy')
         if (!await quoteIsCurrent()) {
@@ -171,6 +174,7 @@
                         toast.error(e.detail ?? e.type);
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
+                        submitting = false;
                     }
                 });
         } else {
@@ -191,11 +195,12 @@
                         toast.error(e.detail ?? e.type);
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
+                        submitting = false;
                     }
                 });
         }
-
-        submitting = false;
+        // After a purchase the button stays off: the booking exists, and this
+        // form only waits for the confirmation page to open.
     }
 
 

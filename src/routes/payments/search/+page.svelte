@@ -8,18 +8,20 @@
     import {Input} from "$lib/components/ui/input";
     import {Copy, Search} from "lucide-svelte";
     import {goto} from "$app/navigation";
+    import {onDestroy} from "svelte";
+    import {restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import {shortenId} from "$lib/components/entities/Withdrawals/withdrawal";
-    import {LIST_LIMIT, capturedOf, methodLabel, paidAt, parseRef, reachedWallet, searchHref, statusKind} from "$lib/components/entities/Payments/intent-search";
-    import type {PageData} from "./$types";
+    import {LIST_LIMIT, capturedOf, methodLabel, paidAt, parseRef, reachedWallet, statusKind} from "$lib/components/entities/Payments/intent-search";
+    import type {PageData, Snapshot} from "./$types";
 
     export let data: PageData;
 
-    // the box follows the URL (a shared link, back / forward) only when the URL's ref really changes. A bare
+    // the box follows the search that was made (a match, back / forward) only when its ref really changes. A bare
     // `$: box = data.ref` re-runs on every re-render (and whenever box itself is set), wiping what was typed.
     // Typing alone never searches.
     let box = data.ref;
@@ -31,11 +33,26 @@
 
     $: result = data.result;
 
-    function submit() {
-        const p = parseRef(box);
-        // a bad id still goes to the URL so the page can say what is wrong
-        goto(p.kind === 'ok' ? searchHref(p.ref) : box.trim() === '' ? '/payments/search' : `/payments/search?ref=${encodeURIComponent(box.trim())}`);
+    export const snapshot: Snapshot<string> = {
+        capture: () => data.ref,
+        restore: (kept) => void restoreTypedFilters({payment: kept}),
+    };
+    onDestroy(() => setTypedFilters({payment: ""}));
+
+    // Each search is its own step for Back, so the entry left behind is made (and its snapshot kept) first. A bad id is
+    // still searched, so the page can say what is wrong.
+    async function search(text: string) {
+        const p = parseRef(text);
+        const ref = p.kind === 'ok' ? p.ref : text.trim();
+        if (ref === data.ref) {
+            box = ref;
+            return;
+        }
+        await goto('/payments/search', {keepFocus: true, noScroll: true});
+        await restoreTypedFilters({payment: ref});
     }
+
+    const submit = () => search(box);
 
     async function copy(text: string) {
         try {
@@ -71,7 +88,7 @@
                             <Search class="mr-2 h-4 w-4"/>{$_('admin.paymentSearch.button', {locale: $lang})}
                         </Button>
                         {#if data.ref}
-                            <Button variant="outline" href="/payments/search">
+                            <Button variant="outline" on:click={() => search("")}>
                                 {$_('admin.paymentSearch.clear', {locale: $lang})}
                             </Button>
                         {/if}
@@ -105,8 +122,8 @@
                     <div class="flex flex-col gap-2">
                         {#each result.matches as m (m.id)}
                             {@const k = statusKind(m.status)}
-                            <a class="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 hover:bg-muted"
-                               href={searchHref(m.externalReference ?? '')}>
+                            <button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-left hover:bg-muted"
+                               on:click={() => search(m.externalReference ?? '')}>
                                 <span class="font-mono text-xs break-all" title={m.externalReference ?? ''}>{m.externalReference ? shortenId(m.externalReference, 18, 6) : '—'}</span>
                                 <span class="flex items-center gap-2 text-sm">
                                     <span class="whitespace-nowrap">{formatMoney(m.amount, $lang, {currency: m.currency ?? 'SGD'})}</span>
@@ -115,7 +132,7 @@
                                 <span class="w-full text-xs text-muted-foreground">
                                     <EventTime value={m.createdAt} reserve={reserve(m.createdAt)}>{when(m.createdAt)}</EventTime>
                                 </span>
-                            </a>
+                            </button>
                         {/each}
                     </div>
                 </Card.Content>
