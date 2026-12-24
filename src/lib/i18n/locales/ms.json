@@ -664,7 +664,7 @@
       "customerToast": "Kami sedang menyemak tempahan ini dengan KTMB. Anda tidak perlu buat apa-apa. Kami akan kemas kini halaman ini.",
       "adminChecking": "Menyemak KTMB dahulu. Jika KTMB ada tiket, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
       "adminFound": "Jawapan terakhir KTMB: ada tiket untuk tempahan ini. Kami menyemak semula. Jika masih ada, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
-      "adminDeparted": "Jawapan terakhir KTMB: tren ini sudah berlepas. Kami menyemak semula. Batalkan sekali lagi dalam masa 10 minit jika KTMB tiada tiket.",
+      "adminDeparted": "Tren ini sudah berlepas, jadi KTMB tidak dapat memberitahu kami lagi. Lihat sendiri akaun KTMB kita, kemudian guna \"Bayar balik tanpa semakan KTMB\".",
       "adminError": "Semakan terakhir KTMB gagal. Kami menyemak semula. Jika KTMB tiada tiket, batalkan sekali lagi dalam masa 10 minit.",
       "overrideButton": "Bayar balik tanpa semakan KTMB…",
       "overrideTitle": "Bayar balik tanpa semakan KTMB",

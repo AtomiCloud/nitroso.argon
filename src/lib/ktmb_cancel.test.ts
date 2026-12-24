@@ -40,13 +40,15 @@ describe('isKtmbCheckRequired', () => {
 
 describe('lastCheckOf / adminCancelNotice', () => {
   it('reads known values and falls back to None', () => {
-    expect(lastCheckOf({ lastCheck: 'Found' })).toBe('Found');
-    expect(lastCheckOf({ lastCheck: 'Departed' })).toBe('Departed');
-    expect(lastCheckOf({ lastCheck: 'Error' })).toBe('Error');
-    expect(lastCheckOf({ lastCheck: 'NotFound' })).toBe('NotFound');
-    expect(lastCheckOf({ lastCheck: null })).toBe('None');
-    expect(lastCheckOf({ lastCheck: 'Weird' })).toBe('None');
+    expect(lastCheckOf({ data: { lastCheck: 'Found' } })).toBe('Found');
+    expect(lastCheckOf({ data: { lastCheck: 'Departed' } })).toBe('Departed');
+    expect(lastCheckOf({ data: { lastCheck: 'Error' } })).toBe('Error');
+    expect(lastCheckOf({ data: { lastCheck: 'NotFound' } })).toBe('NotFound');
+    expect(lastCheckOf({ data: { lastCheck: null } })).toBe('None');
+    expect(lastCheckOf({ data: { lastCheck: 'Weird' } })).toBe('None');
     expect(lastCheckOf(undefined)).toBe('None');
+    // the server nests the fields; a top-level one is not ours
+    expect(lastCheckOf({ lastCheck: 'Found' })).toBe('None');
   });
   it('says plainly what the last answer was', () => {
     expect(adminCancelNotice('Found')).toBe('found');

@@ -664,7 +664,7 @@
       "customerToast": "We are checking this booking with KTMB. You don't need to do anything. We'll update this page.",
       "adminChecking": "Checking KTMB first. If KTMB has a ticket, the booking is completed with it. If not, cancel again within 10 minutes.",
       "adminFound": "KTMB's last answer: it has a ticket for this booking. We are checking again. If it still has one, the booking is completed with it. If not, cancel again within 10 minutes.",
-      "adminDeparted": "KTMB's last answer: this train has already left. We are checking again. Cancel again within 10 minutes if KTMB has no ticket.",
+      "adminDeparted": "This train has already left, so KTMB can't tell us any more. Look at our KTMB account yourself, then use \"Refund without KTMB check\".",
       "adminError": "KTMB's last check failed. We are checking again. If KTMB has no ticket, cancel again within 10 minutes.",
       "overrideButton": "Refund without KTMB check…",
       "overrideTitle": "Refund without KTMB check",

@@ -5,7 +5,8 @@ export type KtmbCheckRequiredProblem = {
   status?: number;
   type?: string;
   detail?: string;
-  lastCheck?: string | null;
+  /** the problem's own fields sit under `data` */
+  data?: { bookingId?: string; lastCheck?: string | null };
 };
 
 export type LastCheck = 'Pending' | 'Found' | 'NotFound' | 'Departed' | 'Error' | 'None';
@@ -19,7 +20,7 @@ export function isKtmbCheckRequired(e: unknown): boolean {
 
 /** The `lastCheck` of such a problem, or 'None' when KTMB was never asked or the value is unknown. */
 export function lastCheckOf(e: unknown): LastCheck {
-  const v = e != null && typeof e === 'object' ? (e as KtmbCheckRequiredProblem).lastCheck : undefined;
+  const v = e != null && typeof e === 'object' ? (e as KtmbCheckRequiredProblem).data?.lastCheck : undefined;
   return v === 'Pending' || v === 'Found' || v === 'NotFound' || v === 'Departed' || v === 'Error' ? v : 'None';
 }
 
