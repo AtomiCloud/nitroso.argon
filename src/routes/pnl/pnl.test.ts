@@ -8,6 +8,7 @@ import {
   ebitda,
   estimatedRecoveryCount,
   uncostedCompletedCount,
+  uncostedKind,
   grossRevenue,
   monthSortKey,
   pickParam,
@@ -179,6 +180,28 @@ describe('uncostedCompletedCount', () => {
 
   it('never goes negative on a defective payload', () => {
     expect(uncostedCompletedCount({ completedCount: 2, withActual: 4 })).toBe(0);
+  });
+});
+
+describe('uncostedKind', () => {
+  const old = { completedCount: 10, withActual: 9 };
+  const december = { completedCount: 10, withActual: 8, ktmbRate: { rate: 0.31, borrowedFrom: '11-2026' } };
+  const covered = { completedCount: 10, withActual: 10 };
+
+  it('says zero before December 2026 and estimated from then on', () => {
+    expect(uncostedKind([old])).toBe('zero');
+    expect(uncostedKind([december])).toBe('estimated');
+  });
+
+  it('says mixed only when both kinds really miss a cost', () => {
+    expect(uncostedKind([old, december])).toBe('mixed');
+    expect(uncostedKind([covered, december])).toBe('estimated');
+    expect(uncostedKind([old, { ...december, withActual: 10 }])).toBe('zero');
+  });
+
+  it('says nothing when every booking has its cost', () => {
+    expect(uncostedKind([covered])).toBeNull();
+    expect(uncostedKind([])).toBeNull();
   });
 });
 

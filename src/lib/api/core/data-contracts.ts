@@ -734,6 +734,18 @@ export interface BookingTerminalPnlRowRes {
   withdrawals: BookingTerminalPnlWithdrawalsRes;
   /** absent from a zinc older than the EBITDA-after-infrastructure change */
   infrastructure?: BookingTerminalPnlInfrastructureRes;
+  /** the MYR to SGD rate the month is priced at; absent before December 2026 (typed rates) */
+  ktmbRate?: BookingTerminalPnlKtmbRateRes;
+}
+
+export interface BookingTerminalPnlKtmbRateRes {
+  /**
+   * SGD per 1 MYR
+   * @format double
+   */
+  rate: number;
+  /** MM-yyyy: the month whose KTMB top-ups gave the rate; earlier than the row's until its first top-up */
+  measuredIn: string;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   assemblePartnerRequest,
   assemblePreviewRequest,
   assembleSettingsRequest,
+  boostKeptFromRecords,
   effectiveAtParam,
   blockingReasons,
   byMonthDescending,
@@ -387,6 +388,27 @@ describe('assemblePreviewRequest', () => {
     expect(typed.duplicates).toEqual({ count: 2, refunded: 20 });
     expect(typed.partnerRecovery?.freeBoosts).toBe(4);
     expect(typed.partnerRecovery?.tickets).toBe(139);
+  });
+
+  it.each([
+    [{ year: 2026, month: 8 }, 470, 47],
+    [{ year: 2026, month: 11 }, 470, 47],
+    [{ year: 2026, month: 12 }, 0, 0],
+    [{ year: 2027, month: 1 }, 0, 0],
+  ])('sends the typed kept boosts only for a month that has the box: %j', (month, amount, count) => {
+    const sent = assemblePreviewRequest({
+      month,
+      inputs: AUGUST_INPUTS,
+      terms: TERMS,
+      fares: AUGUST_FARES,
+      // typed under an earlier month, say
+      manual: { ...emptyManualInputs(AUGUST_INPUTS), priorityKept: { amount: 470, count: 47 } },
+      issueDate: '02-09-2026',
+      dueDate: '16-09-2026',
+      seq: '0801',
+    });
+    expect(boostKeptFromRecords(month)).toBe(amount === 0);
+    expect([sent.priority.keptOnCancelled, sent.priority.keptOnCancelledCount]).toEqual([amount, count]);
   });
 
   it('reads an emptied box as zero rather than NaN', () => {
