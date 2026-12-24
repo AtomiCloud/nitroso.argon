@@ -62,6 +62,7 @@ vi.mock('../../../../store', async () => {
 
 import en from '$lib/i18n/locales/en.json';
 const { default: Booking } = await import('./Booking.svelte');
+const { default: BookingRow } = await import('./BookingRow.svelte');
 const { default: NotRunningBookings } = await import('./NotRunningBookings.svelte');
 const { default: BookingsPage } = await import('../../../../routes/bookings/+page.svelte');
 const { default: PurchasePage } = await import('../../../../routes/bookings/purchase/+page.svelte');
@@ -125,7 +126,7 @@ afterEach(() => {
 
 it('offers both choices in plain words', () => {
   expect(words).toBe(
-    'KTMB does not list this train on this date. You can keep waiting in case KTMB adds it, or cancel for a full refund.',
+    'KTMB does not list this train on this date. If KTMB adds it, we will try to buy your ticket. You can also cancel for a full refund.',
   );
 });
 
@@ -227,6 +228,25 @@ describe('the purchase page', () => {
   });
 });
 
+describe('a booking refunded because KTMB does not list its train', () => {
+  const gone = { status: 'Refunded', endReason: 'not_running', completedAt: '2026-12-24T03:00:00Z' };
+  const why = en.bookings.release.notRunningRefunded;
+
+  it('says why, on its page and in the list', async () => {
+    await mount(Booking, { booking: { principal: booking(gone), user: null } });
+    expect(all('not-running').map(e => said(e).trim())).toEqual([why]);
+    await mount(BookingRow, { b: booking(gone) });
+    expect(all('not-running').length).toBe(2);
+    expect(said(all('not-running')[1])).toContain(why);
+  });
+
+  it('says nothing of the kind for any other refund', async () => {
+    await mount(Booking, { booking: { principal: booking({ ...gone, endReason: null }), user: null } });
+    await mount(BookingRow, { b: booking({ ...gone, endReason: undefined }) });
+    expect(all('not-running')).toEqual([]);
+  });
+});
+
 describe("the admins' list", () => {
   const item = (id: string, over: Record<string, unknown> = {}) => ({
     id,
@@ -255,6 +275,44 @@ describe("the admins' list", () => {
     await mount(NotRunningBookings);
     expect(said()).toContain('201 waiting bookings');
     expect(said()).toContain('Showing the first 1.');
+  });
+
+  const known = {
+    missingSince: '2026-12-23T01:00:00Z',
+    reads: 5,
+    lastReadAt: '2026-12-24T01:00:00Z',
+    refundFrom: '2026-12-24T01:00:00Z',
+  };
+
+  it.each([
+    [true, 'Automatic refund is on.', 'Refunded automatically from'],
+    [false, 'Automatic refund is off.', 'Could be refunded from'],
+  ])('says since when, how often read and from when (automatic refund: %s)', async (autoRefund, title, from) => {
+    m.notRunning.mockResolvedValue(
+      ok({
+        total: 2,
+        autoRefund,
+        items: [item('b-1', { state: 'Due', ...known }), item('b-2', { state: 'TooManyMissing', reads: 0 })],
+      }),
+    );
+    await mount(NotRunningBookings);
+    expect(said(all('auto-refund')[0])).toBe(title);
+    const [due, bad] = all('not-running-state').map(said);
+    expect(due).toContain(en.bookings.release.adminState.Due);
+    expect(due).toMatch(/Not listed since .*23.*, 5 reads, last .*24/);
+    expect(due).toContain(from);
+    expect(bad.trim()).toBe(en.bookings.release.adminState.TooManyMissing);
+  });
+
+  it('knows a sentence for every state, and shows an unknown one or an older server without it', async () => {
+    const states = Object.keys(en.bookings.release.adminState);
+    m.notRunning.mockResolvedValue(
+      ok({ total: 9, items: [...states, 'SomethingNew', undefined].map((state, i) => item(`b-${i}`, { state })) }),
+    );
+    await mount(NotRunningBookings);
+    expect(all('not-running-state').map(e => said(e).trim())).toEqual(Object.values(en.bookings.release.adminState));
+    expect(document.querySelectorAll('li').length).toBe(9);
+    expect(all('auto-refund')).toEqual([]);
   });
 
   it('shows nothing when there are none, or the server does not have the list yet', async () => {

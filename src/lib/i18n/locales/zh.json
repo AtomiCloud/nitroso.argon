@@ -786,12 +786,27 @@
     },
     "release": {
       "badge": "等待 KTMB 开放",
-      "notRunning": "KTMB 在此日期没有列出这班列车。您可以继续等待，KTMB 可能会加开；也可以取消并获得全额退款。",
+      "notRunning": "KTMB 在此日期没有列出这班列车。如果 KTMB 加开，我们会尝试为您购票。您也可以取消并获得全额退款。",
+      "notRunningRefunded": "KTMB 在此日期没有列出这班列车，因此我们取消了这个预订。全部款项已退回您的钱包。",
       "notRunningTitle": "KTMB 在此日期没有列出这班列车，因此无法预订",
       "notRunningOther": "查看可预订的列车",
       "adminTitle": "{count, plural, other {# 个等待中的预订}}的列车未被 KTMB 列出",
       "adminShown": "仅显示前 {shown} 个。",
       "adminBought": "购买于 {date}",
+      "adminAutoOn": "自动退款已开启。",
+      "adminAutoOff": "自动退款已关闭。",
+      "adminMissing": "自 {since} 起未列出，已读取 {reads, plural, other {# 次}}，最近一次 {last}。",
+      "adminRefundFrom": "最早于 {date} 自动退款。",
+      "adminRefundFromOff": "最早可于 {date} 退款。",
+      "adminState": {
+        "Due": "可以退款。",
+        "Counting": "仍在核实。",
+        "TooManyMissing": "最近一次读取缺少的列车过多，请人工核对。",
+        "NoRecentReading": "最近没有读取 KTMB 列表，请人工核对。",
+        "ScheduleDisagrees": "我们的时刻表仍有这班列车，请人工核对。",
+        "BeingBought": "正在购票。",
+        "Departed": "发车时间已过。"
+      },
       "noticeTitle": "KTMB 尚未开放此日期",
       "noticeBody": "您仍然可以预订——KTMB 一开放，我们就会立即开始购票。"
     }

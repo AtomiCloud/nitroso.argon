@@ -116,6 +116,8 @@
         </div>
         {#if releaseLabel === "not-running"}
             <NotRunningNotice/>
+        {:else if b.status === "Refunded" && b.endReason === "not_running"}
+            <NotRunningNotice refunded/>
         {/if}
     </Card.Header>
     <Card.Content class="bg-muted">
