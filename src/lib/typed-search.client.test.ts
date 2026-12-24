@@ -33,6 +33,7 @@ vi.mock('../store', async () => {
       vAdminWithdrawalsListDetail: m.request,
       vTransactionDetail: m.request,
       vDiscountDetail: m.request,
+      vWalletDetail: m.request,
     }),
   };
 });
@@ -43,6 +44,7 @@ const pages = {
   withdrawals: [await import('../routes/withdrawals/+page.svelte'), await import('../routes/withdrawals/+page')],
   transactions: [await import('../routes/transactions/+page.svelte'), await import('../routes/transactions/+page')],
   discounts: [await import('../routes/discounts/+page.svelte'), await import('../routes/discounts/+page')],
+  wallets: [await import('../routes/wallets/+page.svelte'), await import('../routes/wallets/+page')],
 } as const;
 const { default: PayoutReceiptLink } = await import('$lib/components/entities/Withdrawals/PayoutReceiptLink.svelte');
 
@@ -95,6 +97,7 @@ describe.each([
   ['withdrawals', 'withdrawal', 'Q'],
   ['transactions', 'transaction', 'Search'],
   ['discounts', 'discount', 'Search'],
+  ['wallets', 'wallet', 'UserId'],
 ] as const)('the search box on %s', (name, key, asked) => {
   it('filters the list and leaves the text out of the address', async () => {
     open(name);
@@ -125,14 +128,14 @@ describe.each([
   });
 });
 
-it('a receipt button is a real link whose click goes no further', () => {
+it.each(['click', 'auxclick'])('a receipt button is a real link whose %s goes no further', type => {
   mount(PayoutReceiptLink, { url: 'https://files.test/made-up.pdf?key=made-up' });
   const outside = vi.fn();
-  document.addEventListener('click', outside);
+  document.addEventListener(type, outside);
   const link = document.querySelector('a')!;
-  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  const click = new MouseEvent(type, { bubbles: true, cancelable: true });
   link.dispatchEvent(click);
-  document.removeEventListener('click', outside);
+  document.removeEventListener(type, outside);
   expect(link.href).toBe('https://files.test/made-up.pdf?key=made-up');
   expect(outside).not.toHaveBeenCalled();
   expect(click.defaultPrevented).toBe(false);
@@ -142,7 +145,7 @@ it('every receipt link keeps its click to itself', () => {
   const sources = import.meta.glob('./components/entities/Withdrawals/**/*.svelte', { as: 'raw', eager: true });
   const links = Object.values(sources).flatMap(s => s.match(/<a [^>]*target="_blank"[^>]*>/g) ?? []);
   expect(links.length).toBeGreaterThanOrEqual(5);
-  for (const l of links) expect(l).toContain('on:click={keepLink}');
+  for (const l of links) expect(l).toContain('use:keepLink');
 });
 
 describe('address clean-up in the page head', () => {
@@ -163,6 +166,7 @@ describe('address clean-up in the page head', () => {
     ['/withdrawals?userId=a&search=%2B65+0000+0077&page=2', '/withdrawals?userId=a&page=2'],
     ['/transactions?userId=a&search=Made+Up', '/transactions?userId=a'],
     ['/discounts/?search=made&matchMode=All', '/discounts/?matchMode=All'],
+    ['/wallets?search=made', '/wallets'],
     ['/payments/search?ref=int_madeup', '/payments/search'],
   ])('%s: on arrival, on Back / Forward and as the previous page', (from, to) => {
     expect(run(from).location.href).toBe(at(to));
