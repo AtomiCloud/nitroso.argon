@@ -753,12 +753,27 @@
     },
     "release": {
       "badge": "Menunggu pelepasan KTMB",
-      "notRunning": "KTMB tidak menyenaraikan tren ini pada tarikh ini. Anda boleh terus menunggu sekiranya KTMB menambahnya, atau batalkan untuk bayaran balik penuh.",
+      "notRunning": "KTMB tidak menyenaraikan tren ini pada tarikh ini. Jika KTMB menambahnya, kami akan cuba membeli tiket anda. Anda juga boleh batalkan untuk bayaran balik penuh.",
+      "notRunningRefunded": "KTMB tidak menyenaraikan tren ini pada tarikh ini, jadi kami membatalkan tempahan ini. Jumlah penuh telah dikembalikan ke dompet anda.",
       "notRunningTitle": "KTMB tidak menyenaraikan tren ini pada tarikh ini, jadi ia tidak boleh ditempah",
       "notRunningOther": "Lihat tren yang boleh ditempah",
       "adminTitle": "{count, plural, other {# tempahan menunggu}} untuk tren yang tidak disenaraikan KTMB",
       "adminShown": "Menunjukkan {shown} yang pertama.",
       "adminBought": "Dibeli {date}",
+      "adminAutoOn": "Bayaran balik automatik dihidupkan.",
+      "adminAutoOff": "Bayaran balik automatik dimatikan.",
+      "adminMissing": "Tidak disenaraikan sejak {since}, {reads, plural, other {# bacaan}}, terakhir {last}.",
+      "adminRefundFrom": "Dibayar balik secara automatik paling awal dari {date}.",
+      "adminRefundFromOff": "Boleh dibayar balik dari {date}.",
+      "adminState": {
+        "Due": "Sedia untuk dibayar balik.",
+        "Counting": "Masih menyemak.",
+        "TooManyMissing": "Terlalu banyak tren tiada dalam bacaan terakhir. Semak sendiri.",
+        "NoRecentReading": "Tiada bacaan terkini senarai KTMB. Semak sendiri.",
+        "ScheduleDisagrees": "Jadual kami masih ada tren ini. Semak sendiri.",
+        "BeingBought": "Sedang dibeli sekarang.",
+        "Departed": "Masa berlepas telah berlalu."
+      },
       "noticeTitle": "KTMB belum membuka tarikh ini",
       "noticeBody": "Anda masih boleh menempah — kami akan mula membeli sebaik sahaja KTMB membukanya."
     }

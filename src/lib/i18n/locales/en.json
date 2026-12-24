@@ -753,12 +753,27 @@
     },
     "release": {
       "badge": "Waiting for KTMB release",
-      "notRunning": "KTMB does not list this train on this date. You can keep waiting in case KTMB adds it, or cancel for a full refund.",
+      "notRunning": "KTMB does not list this train on this date. If KTMB adds it, we will try to buy your ticket. You can also cancel for a full refund.",
+      "notRunningRefunded": "KTMB does not list this train on this date, so we cancelled this booking. The full amount is back in your wallet.",
       "notRunningTitle": "KTMB does not list this train on this date, so it cannot be booked",
       "notRunningOther": "See the trains you can book",
       "adminTitle": "{count, plural, one {# waiting booking} other {# waiting bookings}} on trains KTMB does not list",
       "adminShown": "Showing the first {shown}.",
       "adminBought": "Bought {date}",
+      "adminAutoOn": "Automatic refund is on.",
+      "adminAutoOff": "Automatic refund is off.",
+      "adminMissing": "Not listed since {since}, {reads, plural, one {# read} other {# reads}}, last {last}.",
+      "adminRefundFrom": "Refunded automatically from {date} at the earliest.",
+      "adminRefundFromOff": "Could be refunded from {date}.",
+      "adminState": {
+        "Due": "Ready to refund.",
+        "Counting": "Still checking.",
+        "TooManyMissing": "Too many trains missing in the last read. Check by hand.",
+        "NoRecentReading": "No recent read of KTMB's list. Check by hand.",
+        "ScheduleDisagrees": "Our schedule still has this train. Check by hand.",
+        "BeingBought": "Being bought right now.",
+        "Departed": "Departure time has passed."
+      },
       "noticeTitle": "KTMB hasn't released this date yet",
       "noticeBody": "You can still book — we'll start buying the moment KTMB opens it."
     }

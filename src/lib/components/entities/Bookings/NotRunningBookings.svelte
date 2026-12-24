@@ -9,7 +9,7 @@
     import {api} from "../../../../store";
 
     // Admin-only: how many waiting bookings are on a train KTMB does not list,
-    // and which. Read-only. Shows nothing when there are none or the read fails.
+    // which, and where each stands on the way to an automatic refund. Read-only. Shows nothing when there are none or the read fails.
     const LIMIT = 200;
 
     let list: NotRunningBookingPageRes | null = null;
@@ -24,6 +24,10 @@
         });
     });
 
+    const STATES = ["Due", "Counting", "TooManyMissing", "NoRecentReading", "ScheduleDisagrees", "BeingBought", "Departed"];
+
+    const at = (d: string) => formatEventDateTime(d, $lang, $viewerTz);
+
     $: place = (woodlands: boolean) => $_(woodlands ? 'bookingActions.card.woodlands' : 'bookingActions.card.jbSentral', {locale: $lang});
 </script>
 
@@ -35,6 +39,9 @@
         {#if list.total > list.items.length}
             <p class="mt-2 text-muted-foreground">{$_('bookings.release.adminShown', {locale: $lang, values: {shown: list.items.length}})}</p>
         {/if}
+        {#if list.autoRefund != null}
+            <p class="mt-2 text-muted-foreground" data-testid="auto-refund">{$_(list.autoRefund ? 'bookings.release.adminAutoOn' : 'bookings.release.adminAutoOff', {locale: $lang})}</p>
+        {/if}
         <ul class="mt-2 divide-y">
             {#each list.items as b (b.id)}
                 <li>
@@ -43,6 +50,17 @@
                         <span>{place(b.direction === "WToJ")} → {place(b.direction !== "WToJ")}</span>
                         <span>{$_(`status.booking.${b.status}`, {locale: $lang})}</span>
                         <span class="text-muted-foreground">{$_('bookings.release.adminBought', {locale: $lang, values: {date: formatEventDateTime(b.createdAt, $lang, $viewerTz)}})}</span>
+                        {#if b.state && STATES.includes(b.state)}
+                            <span class="w-full text-muted-foreground" data-testid="not-running-state">
+                                {$_(`bookings.release.adminState.${b.state}`, {locale: $lang})}
+                                {#if b.missingSince && b.lastReadAt}
+                                    {$_('bookings.release.adminMissing', {locale: $lang, values: {since: at(b.missingSince), reads: b.reads, last: at(b.lastReadAt)}})}
+                                {/if}
+                                {#if b.refundFrom}
+                                    {$_(list.autoRefund ? 'bookings.release.adminRefundFrom' : 'bookings.release.adminRefundFromOff', {locale: $lang, values: {date: at(b.refundFrom)}})}
+                                {/if}
+                            </span>
+                        {/if}
                     </a>
                 </li>
             {/each}
