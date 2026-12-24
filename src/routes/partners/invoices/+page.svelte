@@ -80,6 +80,7 @@
         type KtmbCostChangeRes,
         type KtmbFareForm,
         type ManualInputs,
+        type Month,
         type PartnerForm,
         type PreviewInvoiceReq,
         type SettingsForm,
@@ -196,9 +197,12 @@
     // keepManual: re-gather the SAME month without wiping what the operator
     // typed (a fare save re-prices the month; it must not cost them their
     // manual figures). A different month always starts empty.
-    async function load(keepManual = false) {
+    //
+    // target: a month change must name its month. `month` is derived, so right
+    // after `selected` is set it still holds the month picked before.
+    async function load(keepManual = false, target: Month = month) {
         const myToken = ++loadToken;
-        const forMonth = monthParam(month);
+        const forMonth = monthParam(target);
         loading = true;
         // Clearing first is the point: a stale card next to a new month's
         // heading is how somebody invoices August's figures as September.
@@ -214,7 +218,7 @@
         }
 
         const [i, s] = await Promise.all([
-            getInputs(c, monthParam(month), failed("invoices.errors.inputs")),
+            getInputs(c, forMonth, failed("invoices.errors.inputs")),
             getSettings(c, failed("invoices.errors.settings")),
         ]);
         if (myToken !== loadToken) return;
@@ -241,7 +245,7 @@
     function monthChange(s: Selected<string> | undefined) {
         if (s == null) return;
         selected = s;
-        load();
+        load(false, months.find(m => monthParam(m) === s.value) ?? months[0]);
     }
 
     // ---- what the operator supplies -------------------------------------
