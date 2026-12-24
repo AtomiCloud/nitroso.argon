@@ -1,6 +1,6 @@
 <script lang="ts">
     import {onMount} from "svelte";
-    import {Gift, LucideLoader, Zap} from "lucide-svelte";
+    import {CircleDollarSign, Gift, LucideLoader} from "lucide-svelte";
     import {toast} from "svelte-sonner";
     import {_} from "svelte-i18n";
     import {invalidateAll} from "$app/navigation";
@@ -110,8 +110,9 @@
         </Button>
     {/if}
     {#if showPaid}
-        <Button variant="outline" class="w-full sm:max-w-60" on:click={() => ask("paid")} data-testid="admin-boost-paid">
-            <Zap class="mr-2 h-4 w-4 text-amber-500"/>
+        <!-- this one takes the customer's money: it must not look like the gift next to it -->
+        <Button variant="outline" class="w-full border-amber-500 bg-amber-100 text-amber-900 hover:bg-amber-200 hover:text-amber-900 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25 dark:hover:text-amber-200 sm:max-w-60" on:click={() => ask("paid")} data-testid="admin-boost-paid">
+            <CircleDollarSign class="mr-2 h-4 w-4"/>
             {$_('bookingActions.adminBoost.paid', {locale: $lang, values: {fee}})}
         </Button>
     {/if}
