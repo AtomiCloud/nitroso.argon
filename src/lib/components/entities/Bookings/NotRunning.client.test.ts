@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+/**
+ * What a waiting booking says when KTMB does not list its train, on the real booking card and the real list page, and
+ * the admins' list of such bookings.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { tick } from 'svelte';
+import { waitLocale } from 'svelte-i18n';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Fn = Mock<any[], any>;
+const m = vi.hoisted(() => ({
+  roles: [] as string[],
+  schedule: null as unknown as Fn,
+  timing: null as unknown as Fn,
+  notRunning: null as unknown as Fn,
+}));
+
+vi.mock('svelte', async () => {
+  const actual = await vi.importActual<typeof import('svelte')>('svelte');
+  // @ts-expect-error svelte/internal ships no type declarations
+  const client = (await import('svelte/internal')) as unknown as typeof import('svelte');
+  return { ...actual, onMount: client.onMount, onDestroy: client.onDestroy };
+});
+vi.mock('$app/stores', async () => {
+  const { readable } = await import('svelte/store');
+  return {
+    page: {
+      subscribe: (run: (v: unknown) => void) =>
+        readable({
+          url: new URL('http://localhost/bookings'),
+          data: { locale: 'en', session: { roles: m.roles }, user: { principal: { id: 'customer-1' } } },
+        }).subscribe(run),
+    },
+    navigating: readable(null),
+    updated: readable(false),
+  };
+});
+vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(), goto: vi.fn(), afterNavigate: vi.fn() }));
+// the loader's animation needs a canvas
+vi.mock('lottie-web', () => ({ loadAnimation: vi.fn(() => ({ setSpeed: vi.fn(), destroy: vi.fn() })) }));
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('../../../../store', async () => {
+  const { readable, writable } = await import('svelte/store');
+  const known: Record<string, (...a: unknown[]) => unknown> = {
+    vScheduleRangeDetail: (...a) => m.schedule(...a),
+    vTimingDetail: (...a) => m.timing(...a),
+    vBookingNotRunningDetail: (...a) => m.notRunning(...a),
+  };
+  // whatever else the pages read is not on this server
+  const api = new Proxy(known, { get: (t, k: string) => t[k] ?? (() => Promise.reject(problem(404))) });
+  return { api: readable(api), problem: writable(null) };
+});
+
+import en from '$lib/i18n/locales/en.json';
+const { default: Booking } = await import('./Booking.svelte');
+const { default: NotRunningBookings } = await import('./NotRunningBookings.svelte');
+const { default: BookingsPage } = await import('../../../../routes/bookings/+page.svelte');
+
+type Comp = { $destroy(): void };
+const mounted: Comp[] = [];
+const mount = async (component: unknown, props: Record<string, unknown> = {}) => {
+  mounted.push(
+    new (component as new (o: { target: Element; props: unknown }) => Comp)({ target: document.body, props }),
+  );
+  for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
+  await tick();
+};
+const all = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+const said = (el: Element | undefined = document.body) => el?.textContent?.replace(/\s+/g, ' ') ?? '';
+const ok = (data: unknown): any => ({ ok: true, status: 200, data, error: null });
+function problem(status: number): any {
+  return { ok: false, status, data: null, error: { title: 't', status, type: 'x', detail: 'no' } };
+}
+
+const timings = ['05:00:00', '08:30:00', '20:15:00'];
+const day = (over: Record<string, unknown> = {}) => ({
+  date: '20-01-2027',
+  confirmed: true,
+  jToWExcluded: ['08:30:00'],
+  wToJExcluded: [] as string[],
+  ...over,
+});
+const booking = (over: Record<string, unknown> = {}) =>
+  ({
+    id: 'b-1',
+    userId: 'customer-1',
+    status: 'Pending',
+    priority: false,
+    date: '20-01-2027',
+    time: '08:30:00',
+    direction: 'JToW',
+    createdAt: '2026-12-20T03:00:00Z',
+    passenger: { fullName: 'Test Passenger', gender: 'M', passportExpiry: '01-01-2035', passportNumber: 'P0000000' },
+    ...over,
+  }) as any;
+const waitingWords = en.bookings.release.badge;
+const words = en.bookings.release.notRunning;
+
+beforeAll(async () => {
+  await waitLocale('en');
+});
+beforeEach(() => {
+  m.roles = [];
+  m.schedule = vi.fn().mockResolvedValue(ok([day()]));
+  m.timing = vi.fn(async (direction: string) => ok({ principal: { direction, timings } }));
+  m.notRunning = vi.fn().mockRejectedValue(problem(404));
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.$destroy();
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+it('offers both choices in plain words', () => {
+  expect(words).toBe(
+    'KTMB does not list this train on this date. You can keep waiting in case KTMB adds it, or cancel for a full refund.',
+  );
+});
+
+describe('the booking card', () => {
+  const card = (over: Record<string, unknown> = {}) => mount(Booking, { booking: { principal: booking(over) } });
+
+  it('says KTMB does not list the train instead of "waiting for release"', async () => {
+    await card();
+    expect(said(all('not-running')[0])).toContain(words);
+    expect(said()).not.toContain(waitingWords);
+    // cancelling stays the customer's own choice
+    expect(said()).toContain(en.actions.cancel);
+  });
+
+  it('still says "waiting for release" while no train that day is open', async () => {
+    m.schedule.mockResolvedValue(ok([day({ jToWExcluded: timings })]));
+    await card();
+    expect(said()).toContain(waitingWords);
+    expect(all('not-running')).toEqual([]);
+  });
+
+  it('says neither for a train KTMB lists', async () => {
+    m.schedule.mockResolvedValue(ok([day({ jToWExcluded: [] })]));
+    await card();
+    expect(said()).not.toContain(waitingWords);
+    expect(all('not-running')).toEqual([]);
+  });
+
+  it('says neither when the timetable cannot be read', async () => {
+    m.timing = vi.fn().mockRejectedValue(problem(500));
+    await card();
+    expect(said()).not.toContain(waitingWords);
+    expect(all('not-running')).toEqual([]);
+  });
+});
+
+describe('the bookings page', () => {
+  const list = (bookings: unknown[]) =>
+    mount(BookingsPage, {
+      data: { result: ['ok', bookings], page: 1, sortBy: '', hasMore: false, activeTotal: null },
+    });
+
+  it('labels each row on its own, with one schedule read and one read per timetable', async () => {
+    m.schedule.mockResolvedValue(
+      ok([day(), day({ date: '01-06-2027', jToWExcluded: timings, wToJExcluded: timings })]),
+    );
+    await list([
+      booking(),
+      booking({ id: 'b-2', time: '05:00:00' }),
+      booking({ id: 'b-3', date: '01-06-2027' }),
+      booking({ id: 'b-4', status: 'Completed' }),
+    ]);
+    expect(all('not-running').length).toBe(1);
+    expect(said().split(waitingWords).length - 1).toBe(1);
+    expect(m.schedule).toHaveBeenCalledTimes(1);
+    expect(m.timing).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks for the admin list only when the viewer is an admin', async () => {
+    await list([booking()]);
+    expect(m.notRunning).not.toHaveBeenCalled();
+    m.roles = ['admin'];
+    await list([booking()]);
+    expect(m.notRunning).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the admins' list", () => {
+  const item = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    userId: 'customer-1',
+    date: '20-01-2027',
+    time: '08:30:00',
+    direction: 'JToW',
+    status: 'Pending',
+    createdAt: '2026-12-20T03:00:00Z',
+    ...over,
+  });
+
+  it('shows the count and links to each booking', async () => {
+    m.notRunning.mockResolvedValue(ok({ total: 2, items: [item('b-1'), item('b-2', { status: 'Recovering' })] }));
+    await mount(NotRunningBookings);
+    expect(said(all('not-running-list')[0])).toContain('2 waiting bookings on trains KTMB does not list');
+    expect([...document.querySelectorAll('li a')].map(a => a.getAttribute('href'))).toEqual([
+      '/bookings/b-1',
+      '/bookings/b-2',
+    ]);
+    expect(said()).not.toContain('Showing the first');
+  });
+
+  it('says when there are more than it shows', async () => {
+    m.notRunning.mockResolvedValue(ok({ total: 201, items: [item('b-1')] }));
+    await mount(NotRunningBookings);
+    expect(said()).toContain('201 waiting bookings');
+    expect(said()).toContain('Showing the first 1.');
+  });
+
+  it('shows nothing when there are none, or the server does not have the list yet', async () => {
+    m.notRunning.mockResolvedValueOnce(ok({ total: 0, items: [] }));
+    await mount(NotRunningBookings);
+    await mount(NotRunningBookings);
+    expect(m.notRunning).toHaveBeenCalledTimes(2);
+    expect(all('not-running-list')).toEqual([]);
+  });
+});

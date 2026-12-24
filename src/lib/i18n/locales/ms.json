@@ -753,6 +753,10 @@
     },
     "release": {
       "badge": "Menunggu pelepasan KTMB",
+      "notRunning": "KTMB tidak menyenaraikan tren ini pada tarikh ini. Anda boleh terus menunggu sekiranya KTMB menambahnya, atau batalkan untuk bayaran balik penuh.",
+      "adminTitle": "{count, plural, other {# tempahan menunggu}} untuk tren yang tidak disenaraikan KTMB",
+      "adminShown": "Menunjukkan {shown} yang pertama.",
+      "adminBought": "Dibeli {date}",
       "noticeTitle": "KTMB belum membuka tarikh ini",
       "noticeBody": "Anda masih boleh menempah — kami akan mula membeli sebaik sahaja KTMB membukanya."
     }

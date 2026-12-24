@@ -13,7 +13,8 @@
     import QueuePosition from "$lib/components/entities/Bookings/QueuePosition.svelte";
     import PriorityBadge from "$lib/components/entities/Bookings/PriorityBadge.svelte";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
-    import {shouldLabelBooking, type ScheduleByDate} from "$lib/release";
+    import NotRunningNotice from "$lib/components/entities/Bookings/NotRunningNotice.svelte";
+    import {bookingReleaseLabel, type ScheduleByDate, type Timetables} from "$lib/release";
     import moment from "moment-timezone";
     import {_} from "svelte-i18n";
     import {lang, formatCalendarDate, formatClockTime} from "$lib/i18n";
@@ -27,7 +28,8 @@
     export let b: BookingPrincipalRes;
     // Open-dates schedule for the list (one range fetch); null until loaded or if it failed.
     export let schedule: ScheduleByDate | null = null;
-    $: awaitingRelease = schedule != null && shouldLabelBooking(b, schedule);
+    export let timetables: Timetables = {};
+    $: releaseLabel = schedule == null ? null : bookingReleaseLabel(b, schedule, timetables);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     $: session = $page.data.session as any;
@@ -101,11 +103,14 @@
                     <PriorityBadge/>
                 {/if}
                 <Badge class="{BOOKING_STATUS[b.status].color}">{$_(`status.booking.${b.status}`, { locale: $lang })}</Badge>
-                {#if awaitingRelease}
+                {#if releaseLabel === "awaiting"}
                     <ReleaseBadge/>
                 {/if}
             </div>
         </div>
+        {#if releaseLabel === "not-running"}
+            <NotRunningNotice/>
+        {/if}
     </Card.Header>
     <Card.Content class="bg-muted">
         <div class="flex flex-wrap justify-end gap-4 pt-4 w-full">
