@@ -60,7 +60,7 @@ export type TerminalPnlRow = {
   completedCount: number;
   collected: number;
   ktmbCost: number;
-  /** completed bookings carrying a captured actual KTMB cost; the rest contribute 0 to ktmbCost */
+  /** completed bookings carrying a captured actual KTMB cost; the rest are estimated from December 2026, 0 before */
   withActual: number;
   terminatedCount: number;
   kept: number;
@@ -78,7 +78,12 @@ export type TerminalPnlRow = {
   infraDays: number;
   infraDaysInMonth: number;
   infraSource: InfraSource;
+  /** the MYR to SGD rate of the month's KTMB top-ups; undefined before December 2026 */
+  ktmbRate?: KtmbMonthRate;
 };
+
+/** `borrowedFrom` names the earlier month (MM-yyyy) whose rate stands in until this one's first top-up. */
+export type KtmbMonthRate = { rate: number; borrowedFrom: string | null };
 
 /**
  * Where a month's infrastructure charge came from:
@@ -119,6 +124,14 @@ export function toTerminalPnlRow(r: BookingTerminalPnlRowRes): TerminalPnlRow {
     infraDays: r.infrastructure?.days ?? daysInMonth(r.month),
     infraDaysInMonth: r.infrastructure?.daysInMonth ?? daysInMonth(r.month),
     infraSource: r.infrastructure == null ? 'missing' : infraSource(r.infrastructure.source),
+    ...(r.ktmbRate == null
+      ? {}
+      : {
+          ktmbRate: {
+            rate: r.ktmbRate.rate,
+            borrowedFrom: r.ktmbRate.measuredIn === r.month ? null : r.ktmbRate.measuredIn,
+          },
+        }),
   };
 }
 

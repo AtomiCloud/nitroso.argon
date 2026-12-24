@@ -57,6 +57,7 @@ import ms from '$lib/i18n/locales/ms.json';
 import zh from '$lib/i18n/locales/zh.json';
 import { RECEIPT_EVIDENCE_CODES } from './pay-by-hand';
 const { default: PayByHandDialog } = await import('./PayByHandDialog.svelte');
+const { toast } = await import('svelte-sonner');
 type Comp = { $destroy(): void };
 const mounted: Comp[] = [];
 const mount = (props: Record<string, unknown>) => {
@@ -115,6 +116,8 @@ beforeEach(() => {
   m.release = vi.fn().mockResolvedValue({ data: {}, status: 200 });
   m.detail = vi.fn().mockResolvedValue({ ok: true, data: WITHDRAWALS[WID.mixed]() });
   m.settings = vi.fn().mockResolvedValue({ data: { payByHandEnabled: true }, status: 200 });
+  vi.mocked(toast.info).mockClear();
+  vi.mocked(toast.error).mockClear();
   vi.stubGlobal(
     'confirm',
     vi.fn(() => true),
@@ -756,15 +759,232 @@ describe('round 5: a held part keeps the way declared at Start', () => {
     await flush();
     expect(m.start.mock.calls[0][3]).toMatchObject({ paidVia: 'bank', acknowledgeCardCashOut: true });
   });
-  it('a hold started elsewhere with another class replaces a pick of the wrong class', async () => {
-    const w = heldBy('admin-1'); // legacy first: nothing declared, a pick is allowed
-    mount({ withdrawal: w, currentUserId: 'admin-1' });
-    await flush();
-    await open();
-    const el = part(w, 'PayNow');
-    chooseVia(el, 'bank');
-    await flush();
-    expect(checkedVia(el)).toBe('bank');
+  describe('#486 follow-up 6: a real refresh, and a Release whose read-back fails first', () => {
+    const cardId = (w: WithdrawalRes) => w.legs!.find(l => l.rail === 'Card')!.id;
+    const typeInto = (el: Element, testid: string, value: string) => {
+      const input = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-testid="${testid}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const start = (el: Element) => el.querySelector<HTMLButtonElement>('[data-testid^="pbh-start-"]')!;
+    const release = (el: Element) => el.querySelector<HTMLButtonElement>('[data-testid^="pbh-release-"]')!;
+    /** the part as it must read once zinc answered the Release: free again, with nothing of the hold or of the receipt on screen */
+    const expectFree = (w: WithdrawalRes, owner: boolean) => {
+      const el = part(w, 'Card');
+      expect(el.dataset.state).toBe('ready');
+      for (const testid of [
+        'pbh-where',
+        'pbh-holding',
+        'pbh-held-via',
+        'pbh-refund-id',
+        'pbh-ack',
+        'pbh-cashout-warning',
+        'pbh-file',
+        'pbh-note',
+        `pbh-submit-${cardId(w)}`,
+        `pbh-release-${cardId(w)}`,
+      ]) {
+        expect(el.querySelector(`[data-testid="${testid}"]`), testid).toBeNull();
+      }
+      expect(el.textContent).not.toContain('You are now holding');
+      // a new decision: the whole set is offered again, and nothing is picked
+      expect(ids(el)).toEqual(
+        owner
+          ? ['pbh-first-via-card_manual_refund', 'pbh-first-via-cashout-paynow', 'pbh-first-via-cashout-bank']
+          : ['pbh-first-via-card_manual_refund'],
+      );
+      expect(el.querySelector('[data-testid="pbh-owner-note"]') !== null).toBe(!owner);
+      expect(checkedVia(el)).toBeNull();
+      expect(start(el).disabled).toBe(true);
+    };
+    for (const owner of [true, false]) {
+      it(`a Release zinc answered, whose read-back fails first: the part is free on screen at once, with no pay instruction and no upload form (viewer: ${owner ? 'owner' : 'plain admin'})`, async () => {
+        const w = holdWith('Card', 'card_manual_refund');
+        const read = vi.fn().mockResolvedValue({ ok: false }); // every read after the Release fails
+        m.detail = read;
+        mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: owner, switchedOn: true });
+        await flush();
+        await open();
+        let el = part(w, 'Card');
+        expect(el.dataset.state).toBe('holding');
+        expect(el.textContent).toContain('You are now holding');
+        typeInto(el, 'pbh-refund-id', 'rfd_old');
+        typeInto(el, 'pbh-note', 'the card could not be refunded');
+        release(el).click();
+        await flush();
+        await flush();
+
+        expect(m.release).toHaveBeenCalledTimes(1);
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(toast.info).toHaveBeenCalledWith('Released. The part is free again.');
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(q('pbh-notice')).toBeNull();
+        expectFree(w, owner);
+      });
+    }
+    it('the Start form is clean from the moment zinc answers, not only once the read-back has answered (it can be slow)', async () => {
+      const w = holdWith('Card', 'paynow'); // a cash-out hold: the tick and a reason were given at Start
+      let answer: (value: unknown) => void = () => {};
+      const read = vi.fn(() => new Promise<unknown>(resolve => (answer = resolve)));
+      m.detail = read;
+      mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+      await flush();
+      await open();
+      let el = part(w, 'Card');
+      (el.querySelector('[data-testid="pbh-ack"]') as HTMLInputElement).click();
+      typeInto(el, 'pbh-note', 'the old reason for the cash-out');
+      await flush();
+      release(el).click();
+      await flush();
+      await flush();
+
+      // zinc answered; the read-back is still out
+      expect(m.release).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
+      el = part(w, 'Card');
+      expect(el.dataset.state).toBe('ready');
+      // nothing of the old choice (its way, its tick, its reason) is on screen while the read is out
+      expect(checkedVia(el)).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-ack"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-note"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-first-cashout-warning"]')).toBeNull();
+      expect(el.textContent).not.toContain('the old reason for the cash-out');
+      // and nothing can be started before the read is back
+      expect(start(el).disabled).toBe(true);
+
+      answer({ ok: true, data: pending() });
+      await flush();
+      await flush();
+      expectFree(w, true);
+    });
+    it('then a hold restarted elsewhere with the other class replaces a pick of the wrong class, on the read after the refused Start; the replaced pick is what gets sent', async () => {
+      const w = holdWith('Card', 'card_manual_refund');
+      // started from another tab while this page still showed the card-refund hold: a cash-out now
+      const restarted = holdWith('Card', 'paynow');
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false }) // after the Release: the read fails
+        .mockResolvedValue({ ok: true, data: restarted }); // after the refused Start: it works
+      m.detail = read;
+      m.start = vi.fn().mockRejectedValue(problem(409, 'hand_hold_paid_via_differs'));
+      mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+      await flush();
+      await open();
+      release(part(w, 'Card')).click();
+      await flush();
+      await flush();
+      expectFree(w, true);
+      expect(read).toHaveBeenCalledTimes(1);
+
+      // the admin picks the old way again (the other class by now) and presses Start
+      let el = part(w, 'Card');
+      (el.querySelector('[data-testid="pbh-first-via-card_manual_refund"]') as HTMLInputElement).click();
+      await flush();
+      expect(checkedVia(el)).toBe('card_manual_refund');
+      expect(start(el).disabled).toBe(false);
+      start(el).click();
+      await flush();
+      await flush();
+
+      expect(m.start).toHaveBeenCalledTimes(1);
+      expect(m.start.mock.calls[0][3]).toEqual({ paidVia: 'card_manual_refund' });
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(q('pbh-notice')!.textContent).toContain('You started this part with a different way of paying');
+      // the real refresh brought the hold declared as a cash-out: the wrong-class pick is gone, the declared way is checked
+      el = part(w, 'Card');
+      expect(el.dataset.state).toBe('holding');
+      expect(ids(el)).toEqual(['pbh-via-cashout-paynow', 'pbh-via-cashout-bank']);
+      expect(checkedVia(el)).toBe('paynow');
+      expect(el.querySelector('[data-testid="pbh-refund-id"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-held-via"]')!.textContent).toBe(
+        'You said you would pay it: Paid card money out by PayNow (owner only). The receipt must be of the same kind: PayNow and bank transfer both count as cash; a refund to the same card is the other kind.',
+      );
+      expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).not.toBeNull();
+      // and what is sent is the replaced pick, with the owner's tick and reason
+      (el.querySelector('[data-testid="pbh-ack"]') as HTMLInputElement).click();
+      typeInto(el, 'pbh-note', 'the card refund cannot work');
+      upload(el);
+      await flush();
+      q(`pbh-submit-${cardId(w)}`)!.click();
+      await flush();
+      expect(m.pay).toHaveBeenCalledTimes(1);
+      expect(m.pay.mock.calls[0][3]).toMatchObject({
+        paidVia: 'paynow',
+        acknowledgeCardCashOut: true,
+        note: 'the card refund cannot work',
+      });
+      expect('refundId' in (m.pay.mock.calls[0][3] as object)).toBe(false);
+    });
+    it('the same when the page hands the dialog its next read: a legacy card hold, a card-refund pick, then the hold restarted as a cash-out', async () => {
+      const w = holdWith('Card', null); // legacy first: nothing declared, a pick is allowed
+      const c = mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: true, switchedOn: true });
+      await flush();
+      await open();
+      let el = part(w, 'Card');
+      expect(ids(el)).toEqual(['pbh-via-card_manual_refund', 'pbh-via-cashout-paynow', 'pbh-via-cashout-bank']);
+      chooseVia(el, 'card_manual_refund');
+      await flush();
+      expect(checkedVia(el)).toBe('card_manual_refund');
+      typeInto(el, 'pbh-refund-id', 'rfd_wrong_class');
+
+      // the hold restarted elsewhere with the other class; the page's live read hands it to the dialog
+      const restarted = holdWith('Card', 'bank');
+      (c as unknown as { $set(props: Record<string, unknown>): void }).$set({ withdrawal: restarted });
+      await flush();
+
+      el = part(w, 'Card');
+      expect(el.dataset.state).toBe('holding');
+      expect(checkedVia(el)).toBe('bank');
+      expect(el.querySelector('[data-testid="pbh-refund-id"]')).toBeNull();
+      expect(ids(el)).toEqual(['pbh-via-cashout-paynow', 'pbh-via-cashout-bank']);
+      (el.querySelector('[data-testid="pbh-ack"]') as HTMLInputElement).click();
+      typeInto(el, 'pbh-note', 'the card refund cannot work');
+      upload(el);
+      await flush();
+      q(`pbh-submit-${cardId(w)}`)!.click();
+      await flush();
+      expect(m.pay).toHaveBeenCalledTimes(1);
+      expect(m.pay.mock.calls[0][3]).toMatchObject({ paidVia: 'bank', acknowledgeCardCashOut: true });
+      expect('refundId' in (m.pay.mock.calls[0][3] as object)).toBe(false);
+    });
+    it('a Release whose read-back fails first keeps nothing of the old receipt (typed refund id, note, the errors shown) for the next hold of the same part', async () => {
+      const w = holdWith('Card', 'card_manual_refund');
+      const read = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false }) // after the Release: the read fails
+        .mockResolvedValue({ ok: true, data: holdWith('Card', 'card_manual_refund') }); // after the new Start
+      m.detail = read;
+      mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: false, switchedOn: true });
+      await flush();
+      await open();
+      let el = part(w, 'Card');
+      typeInto(el, 'pbh-refund-id', 'rfd_old');
+      typeInto(el, 'pbh-note', 'paid before the release');
+      // a submit without the receipt shows what is missing (the form is "touched" from then on)
+      q(`pbh-submit-${cardId(w)}`)!.click();
+      await flush();
+      expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toContain('Upload the receipt.');
+      release(el).click();
+      await flush();
+      await flush();
+      expectFree(w, false);
+
+      // the same way, started again: a new decision, so its receipt form starts empty
+      el = part(w, 'Card');
+      (el.querySelector('[data-testid="pbh-first-via-card_manual_refund"]') as HTMLInputElement).click();
+      await flush();
+      start(el).click();
+      await flush();
+      await flush();
+      expect(m.start).toHaveBeenCalledTimes(1);
+      expect(m.start.mock.calls[0][3]).toEqual({ paidVia: 'card_manual_refund' });
+      expect(read).toHaveBeenCalledTimes(2);
+      el = part(w, 'Card');
+      expect(el.dataset.state).toBe('holding');
+      expect(el.querySelector<HTMLInputElement>('[data-testid="pbh-refund-id"]')!.value).toBe('');
+      expect(el.querySelector<HTMLTextAreaElement>('[data-testid="pbh-note"]')!.value).toBe('');
+      expect(el.querySelector('[data-testid="pbh-errors"]')).toBeNull();
+    });
   });
   it('a LEGACY hold (declared way null): every choice, none preselected, no "declared" line; zinc decides', async () => {
     const w = holdWith('Card', null);
@@ -796,5 +1016,234 @@ describe('round 5: a held part keeps the way declared at Start', () => {
     }
     expect(zh.withdrawals.payByHand.heldVia).toMatch(/[\u4e00-\u9fff]/);
     expect(ms.withdrawals.payByHand.heldVia).not.toBe(en.withdrawals.payByHand.heldVia);
+  });
+});
+
+describe('#486 follow-up 7: a held PayNow part goes by the card-money decision zinc kept at Start', () => {
+  const CARD_SLICE = [
+    {
+      lotId: '8c0a0000-0000-4000-8000-000000000001',
+      amount: 20,
+      source: 'Card',
+      pieceCreatedAt: '2026-10-01T09:30:00Z',
+    },
+  ];
+  /**
+   * The mixed withdrawal, its PayNow part held by admin-1 and declared PayNow. `stored` = the decision kept in the hold
+   * (undefined = the field is absent: an older zinc); `cardMoneyNow` = its slices say card money by now.
+   */
+  const heldPayNow = (stored: boolean | null | undefined, cardMoneyNow: boolean): WithdrawalRes => {
+    const w = pending();
+    const l = w.legs!.find(x => x.rail === 'PayNow')!;
+    l.handHeld = true;
+    l.handHeldBy = 'admin-1';
+    l.handHeldAt = '2026-12-22T03:00:00Z';
+    l.handHoldPaidVia = 'paynow';
+    if (stored !== undefined) l.handHoldCardMoney = stored;
+    if (cardMoneyNow) {
+      l.slices = CARD_SLICE as never;
+      l.railChanged = true;
+    }
+    return w;
+  };
+  const radios = (el: Element) =>
+    [...el.querySelectorAll<HTMLInputElement>('input[type="radio"]')].map(i => i.dataset.testid);
+  const CASH_OUT = ['pbh-via-cashout-paynow', 'pbh-via-cashout-bank'];
+  const PLAIN = ['pbh-via-paynow', 'pbh-via-bank'];
+  /** one dialog on screen at a time (parts are found by id in the whole document) */
+  const shown = async (w: WithdrawalRes, owner: boolean) => {
+    while (mounted.length) mounted.pop()!.$destroy();
+    document.body.innerHTML = '';
+    mount({ withdrawal: w, currentUserId: 'admin-1', viewerIsOwner: owner, switchedOn: true });
+    await flush();
+    await open();
+    return part(w, 'PayNow');
+  };
+  const tickAndNote = (el: Element, note: string) => {
+    (el.querySelector('[data-testid="pbh-ack"]') as HTMLInputElement | null)?.click();
+    const box = el.querySelector<HTMLTextAreaElement>('[data-testid="pbh-note"]')!;
+    box.value = note;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  it('stored TRUE, plain PayNow slices by now: still a cash-out for an owner (red warning, tick, reason), and the tick is what gets sent', async () => {
+    const w = heldPayNow(true, false);
+    const el = await shown(w, true);
+    expect(el.dataset.state).toBe('holding');
+    expect(radios(el)).toEqual(CASH_OUT);
+    expect(el.querySelector('[data-testid="pbh-cashout-warning"]')!.textContent).toContain('This part is card money');
+    expect(el.querySelector('[data-testid="pbh-ack"]')).not.toBeNull();
+    expect(el.textContent).toContain('Why are you doing this? (at least 10 characters)');
+    expect(el.querySelector('[data-testid="pbh-owner-note"]')).toBeNull();
+    upload(el);
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    expect(m.pay).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toContain('Tick the box.');
+    tickAndNote(el, 'the card refund cannot work');
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    expect(m.pay).toHaveBeenCalledTimes(1);
+    expect(m.pay.mock.calls[0][3]).toMatchObject({
+      paidVia: 'paynow',
+      note: 'the card refund cannot work',
+      acknowledgeCardCashOut: true,
+    });
+  });
+  it('stored TRUE, plain PayNow slices by now: a plain admin still gets no way at all (owner only)', async () => {
+    const w = heldPayNow(true, false);
+    const el = await shown(w, false);
+    expect(el.dataset.state).toBe('holding');
+    expect(radios(el)).toEqual([]);
+    expect(el.querySelector('[data-testid="pbh-owner-note"]')!.textContent).toBe(
+      'Paying card money out as cash is for owners only.',
+    );
+    upload(el);
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    expect(m.pay).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="pbh-errors"]')!.textContent).toContain('Only an owner can do this.');
+  });
+  for (const owner of [false, true]) {
+    it(`stored FALSE, card-money slices by now: not a cash-out, so ${owner ? 'an owner' : 'a plain admin'} pays it like any PayNow part (no tick, no reason), and no tick is sent`, async () => {
+      const w = heldPayNow(false, true);
+      const el = await shown(w, owner);
+      expect(el.dataset.state).toBe('holding');
+      expect(radios(el)).toEqual(PLAIN);
+      expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-ack"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pbh-owner-note"]')).toBeNull();
+      expect(el.textContent).toContain('Note (optional)');
+      expect(el.textContent).not.toContain('Why are you doing this?');
+      chooseVia(el, 'bank');
+      upload(el);
+      await flush();
+      q(`pbh-submit-${payNowId(w)}`)!.click();
+      await flush();
+      expect(m.pay).toHaveBeenCalledTimes(1);
+      const { file, ...body } = m.pay.mock.calls[0][3] as Record<string, unknown>;
+      expect(body).toEqual({ paidVia: 'bank', acknowledgeCardCashOut: false });
+    });
+  }
+  /** the two holds without a decision: null (a legacy hold) and no field at all (an older zinc) */
+  const NO_DECISION: [stored: boolean | null | undefined, name: string][] = [
+    [null, 'null'],
+    [undefined, 'absent'],
+  ];
+  for (const [stored, name] of NO_DECISION) {
+    it(`stored ${name} (a legacy hold, an older zinc): the part is read as it is now`, async () => {
+      expect('handHoldCardMoney' in heldPayNow(stored, true).legs!.find(l => l.rail === 'PayNow')!).toBe(
+        stored !== undefined,
+      );
+      // card money by its slices now: owner only, with the red warning
+      let el = await shown(heldPayNow(stored, true), false);
+      expect(radios(el)).toEqual([]);
+      expect(el.querySelector('[data-testid="pbh-owner-note"]')).not.toBeNull();
+      el = await shown(heldPayNow(stored, true), true);
+      expect(radios(el)).toEqual(CASH_OUT);
+      expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).not.toBeNull();
+      // plain PayNow by its slices now: any admin, nothing extra
+      el = await shown(heldPayNow(stored, false), false);
+      expect(radios(el)).toEqual(PLAIN);
+      expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).toBeNull();
+    });
+  }
+  it('a FREE part never reads a stored value: its slices decide who may start it', async () => {
+    const w = heldPayNow(true, false);
+    w.legs!.find(l => l.rail === 'PayNow')!.handHeld = false; // a TRUE is left over on a part nobody holds
+    let el = await shown(w, false);
+    expect(el.dataset.state).toBe('ready');
+    expect(radios(el)).toEqual(['pbh-first-via-paynow', 'pbh-first-via-bank']);
+    expect(el.querySelector('[data-testid="pbh-owner-note"]')).toBeNull();
+
+    const cardNow = heldPayNow(false, true);
+    cardNow.legs!.find(l => l.rail === 'PayNow')!.handHeld = false; // a FALSE is left over
+    el = await shown(cardNow, false);
+    expect(el.dataset.state).toBe('disabled');
+    expect(el.querySelector('[data-testid="pbh-disabled"]')!.textContent).toBe(
+      'Not for you: this part is card money that Approve will not send as cash, so only an owner can pay it out.',
+    );
+  });
+  it('a card part never reads the stored value: a hold declared as the same-card refund offers only that, even with a TRUE kept in the hold', async () => {
+    const w = pending();
+    Object.assign(w.legs!.find(l => l.rail === 'Card')!, {
+      handHeld: true,
+      handHeldBy: 'admin-1',
+      handHeldAt: '2026-12-22T03:00:00Z',
+      handHoldPaidVia: 'card_manual_refund',
+      handHoldCardMoney: true,
+    });
+    await shown(w, true);
+    const el = part(w, 'Card');
+    expect(el.dataset.state).toBe('holding');
+    expect(radios(el)).toEqual(['pbh-via-card_manual_refund']);
+    expect(el.querySelector('[data-testid="pbh-cashout-warning"]')).toBeNull();
+    expect(el.querySelector('[data-testid="pbh-refund-id"]')).not.toBeNull();
+  });
+});
+
+describe('#486 follow-up 8: the "declared way" line says the rule is the class', () => {
+  const EN =
+    'You said you would pay it: {via}. The receipt must be of the same kind: PayNow and bank transfer both count as cash; a refund to the same card is the other kind.';
+  const MS =
+    'Anda menyatakan akan membayarnya: {via}. Resit mesti jenis yang sama: PayNow dan pindahan bank kedua-duanya dikira tunai; bayaran balik ke kad yang sama ialah jenis yang satu lagi.';
+  const ZH = '你声明的付款方式：{via}。收据必须是同一类：PayNow 和银行转账都算现金；退回同一张卡属于另一类。';
+  const heldVia = (cat: unknown): unknown =>
+    (cat as { withdrawals: { payByHand: { heldVia: unknown } } }).withdrawals.payByHand.heldVia;
+  it('the three catalogs carry the class rule, each with one {via} slot (a string first: toMatch passes on undefined)', () => {
+    for (const [cat, text] of [
+      [en, EN],
+      [ms, MS],
+      [zh, ZH],
+    ] as const) {
+      expect(typeof heldVia(cat)).toBe('string');
+      expect(heldVia(cat)).toBe(text);
+      expect(text.split('{via}')).toHaveLength(2);
+    }
+    // the old line named only "the same kind", which read as "the same way"
+    for (const cat of [en, ms, zh])
+      expect(heldVia(cat)).not.toContain('You can only record a receipt of the same kind.');
+  });
+  it('a hold declared as a bank transfer shows the line with its way and the class rule, and takes a PayNow receipt', async () => {
+    const w = pending();
+    Object.assign(w.legs!.find(l => l.rail === 'PayNow')!, {
+      handHeld: true,
+      handHeldBy: 'admin-1',
+      handHeldAt: '2026-12-22T03:00:00Z',
+      handHoldPaidVia: 'bank',
+    });
+    mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+    await flush();
+    await open();
+    const el = part(w, 'PayNow');
+    expect(el.querySelector('[data-testid="pbh-held-via"]')!.textContent).toBe(
+      'You said you would pay it: Bank transfer. The receipt must be of the same kind: PayNow and bank transfer both count as cash; a refund to the same card is the other kind.',
+    );
+    chooseVia(el, 'paynow');
+    upload(el);
+    await flush();
+    q(`pbh-submit-${payNowId(w)}`)!.click();
+    await flush();
+    expect(m.pay).toHaveBeenCalledTimes(1);
+    const { file, ...body } = m.pay.mock.calls[0][3] as Record<string, unknown>;
+    expect(body).toEqual({ paidVia: 'paynow', acknowledgeCardCashOut: false });
+  });
+  it('a hold declared as the same-card refund shows the line with the other class named too', async () => {
+    const w = pending();
+    Object.assign(w.legs!.find(l => l.rail === 'Card')!, {
+      handHeld: true,
+      handHeldBy: 'admin-1',
+      handHeldAt: '2026-12-22T03:00:00Z',
+      handHoldPaidVia: 'card_manual_refund',
+    });
+    mount({ withdrawal: w, currentUserId: 'admin-1', switchedOn: true });
+    await flush();
+    await open();
+    expect(part(w, 'Card').querySelector('[data-testid="pbh-held-via"]')!.textContent).toBe(
+      'You said you would pay it: Refunded to the same card in the Airwallex dashboard. The receipt must be of the same kind: PayNow and bank transfer both count as cash; a refund to the same card is the other kind.',
+    );
   });
 });

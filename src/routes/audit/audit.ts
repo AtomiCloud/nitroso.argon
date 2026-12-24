@@ -64,6 +64,8 @@ const TYPE_GROUP: Record<string, AuditGroup> = {
   'booking.terminate': 'bookings',
   'booking.purchase': 'bookings',
   'booking.prioritize': 'bookings',
+  'booking.cancel_override': 'bookings',
+  'booking.ticket_after_refund': 'bookings',
 
   'pricing.cost.create': 'pricing',
   'pricing.cost_policy.create': 'pricing',

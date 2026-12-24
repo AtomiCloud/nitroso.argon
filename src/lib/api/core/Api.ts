@@ -20,6 +20,8 @@ import type {
   BookingBoostPageRes,
   BookingCountRes,
   BookingKtmbCheckRes,
+  BookingTicketAfterRefundRes,
+  CancelOverrideReq,
   BookingPrincipalRes,
   BookingQueueRes,
   BookingRes,
@@ -713,6 +715,22 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
    * No description
    *
    * @tags Booking
+   * @name VBookingKtmbCheckAfterRefundList
+   * @request GET:/api/v{version}/Booking/ktmb-check/after-refund
+   * @secure
+   */
+  vBookingKtmbCheckAfterRefundList = (version: string, params: RequestParams = {}) =>
+    this.request<BookingTicketAfterRefundRes[], any>({
+      path: `/api/v${version}/Booking/ktmb-check/after-refund`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Booking
    * @name VBookingKtmbCheckDetail
    * @request GET:/api/v{version}/Booking/{id}/ktmb-check
    * @secure
@@ -954,6 +972,24 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
   vBookingPurchaseCreate = (userId: string, version: string, data: CreateBookingReq, params: RequestParams = {}) =>
     this.request<BookingPrincipalRes, any>({
       path: `/api/v${version}/Booking/${userId}/purchase`,
+      method: 'POST',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Booking
+   * @name VBookingCancelOverrideCreate
+   * @request POST:/api/v{version}/Booking/cancel-override/{id}
+   * @secure
+   */
+  vBookingCancelOverrideCreate = (id: string, version: string, data: CancelOverrideReq, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes, any>({
+      path: `/api/v${version}/Booking/cancel-override/${id}`,
       method: 'POST',
       body: data,
       secure: true,

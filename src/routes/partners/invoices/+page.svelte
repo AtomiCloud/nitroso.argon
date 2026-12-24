@@ -40,6 +40,7 @@
         assemblePartnerRequest,
         assemblePreviewRequest,
         assembleSettingsRequest,
+        boostKeptFromRecords,
         blockingReasons,
         byMonthDescending,
         coveragePct,
@@ -849,19 +850,21 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="flex flex-col gap-1">
-                        <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-kept">
-                            {$_('invoices.manual.priorityKept', { locale: $lang })}
-                            <InfoTip label={$_('invoices.manual.priorityKept', { locale: $lang })}>
-                                {$_('invoices.manual.priorityKeptHint', { locale: $lang })}
-                            </InfoTip>
-                        </label>
-                        <Input id="inv-kept" type="number" step="0.01" bind:value={manual.priorityKept.amount}/>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <label class="text-sm font-medium" for="inv-kept-count">{$_('invoices.manual.priorityKeptCount', { locale: $lang })}</label>
-                        <Input id="inv-kept-count" type="number" bind:value={manual.priorityKept.count}/>
-                    </div>
+                    {#if !boostKeptFromRecords(month)}
+                        <div class="flex flex-col gap-1">
+                            <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-kept">
+                                {$_('invoices.manual.priorityKept', { locale: $lang })}
+                                <InfoTip label={$_('invoices.manual.priorityKept', { locale: $lang })}>
+                                    {$_('invoices.manual.priorityKeptHint', { locale: $lang })}
+                                </InfoTip>
+                            </label>
+                            <Input id="inv-kept" type="number" step="0.01" bind:value={manual.priorityKept.amount}/>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-sm font-medium" for="inv-kept-count">{$_('invoices.manual.priorityKeptCount', { locale: $lang })}</label>
+                            <Input id="inv-kept-count" type="number" bind:value={manual.priorityKept.count}/>
+                        </div>
+                    {/if}
                     <div class="flex flex-col gap-1">
                         <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-transfers">
                             {$_('invoices.manual.netTransfers', { locale: $lang })}

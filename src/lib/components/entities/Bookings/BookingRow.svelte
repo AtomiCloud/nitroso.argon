@@ -9,7 +9,10 @@
     import {Button} from "$lib/components/ui/button";
     import TerminateBooking from "$lib/components/entities/Bookings/TerminateBooking.svelte";
     import CancelBooking from "$lib/components/entities/Bookings/CancelBooking.svelte";
+    import RevertBooking from "$lib/components/entities/Bookings/RevertBooking.svelte";
     import ManualInterventionActions from "$lib/components/entities/Bookings/ManualInterventionActions.svelte";
+    import KtmbReviewNotice from "$lib/components/entities/Bookings/KtmbReviewNotice.svelte";
+    import {bookingNoticeFor} from "$lib/ktmb_cancel";
     import QueuePosition from "$lib/components/entities/Bookings/QueuePosition.svelte";
     import PriorityBadge from "$lib/components/entities/Bookings/PriorityBadge.svelte";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
@@ -17,7 +20,6 @@
     import moment from "moment-timezone";
     import {_} from "svelte-i18n";
     import {lang, formatCalendarDate, formatClockTime} from "$lib/i18n";
-    import {LucideLoader, RotateCcw} from "lucide-svelte";
     import {toResult} from "$lib/utility";
     import {api} from "../../../../store";
     import {toast} from "svelte-sonner";
@@ -38,11 +40,14 @@
     // queue order from the filtered, buy-time-sorted list instead.
     $: queued = ["Pending", "Buying", "Recovering"].includes(b.status ?? "");
 
+    $: notice = bookingNoticeFor(b.status, isAdmin);
+
     let reverting = false;
 
     // Admin-only manual revert of a stuck Buying booking back to Pending so it
     // retries (e.g. after a transient KTMB failure like an insufficient wallet).
-    // zinc's Revert is guarded (Buying-only + uncaptured), so this is safe.
+    // zinc's Revert is guarded (Buying-only + uncaptured). RevertBooking warns first when KTMB
+    // may already have been paid.
     async function revertBuying() {
         reverting = true;
         await toResult(() => $api.vBookingRevertCreate(b.id, "1.0", {force: true}),
@@ -108,6 +113,9 @@
         </div>
     </Card.Header>
     <Card.Content class="bg-muted">
+        {#if notice === "customerChecking"}
+            <div class="pt-4"><KtmbReviewNotice/></div>
+        {/if}
         <div class="flex flex-wrap justify-end gap-4 pt-4 w-full">
             {#if !isAdmin && queued}
                 <div class="flex items-center mr-auto">
@@ -121,14 +129,7 @@
                 <TerminateBooking booking={b}/>
             {/if}
             {#if b.status === "Buying" && isAdmin}
-                <Button variant="outline" class="w-full sm:max-w-40" disabled={reverting} on:click={revertBuying}>
-                    {#if reverting}
-                        <LucideLoader class="mr-2 h-4 w-4 animate-spin"/>
-                    {:else}
-                        <RotateCcw class="mr-2 h-4 w-4"/>
-                    {/if}
-                    {$_('bookingActions.row.revert', { locale: $lang })}
-                </Button>
+                <RevertBooking booking={b} busy={reverting} on:revert={revertBuying}/>
             {/if}
             {#if b.status === "RequireManualIntervention"}
                 <ManualInterventionActions {b}/>

@@ -16,6 +16,9 @@
     import PriorityBadge from "$lib/components/entities/Bookings/PriorityBadge.svelte";
     import KtmbAccountCheck from "$lib/components/entities/Bookings/KtmbAccountCheck.svelte";
     import {isKtmbCheckProminent} from "$lib/ktmb_check";
+    import KtmbReviewNotice from "$lib/components/entities/Bookings/KtmbReviewNotice.svelte";
+    import AfterRefundNotice from "$lib/components/entities/Bookings/AfterRefundNotice.svelte";
+    import {bookingNoticeFor} from "$lib/ktmb_cancel";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
     import {indexSchedule, shouldLabelBooking, type ScheduleByDate} from "$lib/release";
     import {api} from "../../../../store";
@@ -46,6 +49,7 @@
     const queued = ["Pending", "Buying", "Recovering"].includes(b.status ?? "");
 
     const isAdmin = session?.roles?.includes("admin") === true;
+    const notice = bookingNoticeFor(b.status, isAdmin);
     const ktmbCheckProminent = isKtmbCheckProminent(b.status);
 
     // Client-side only (onMount never runs during SSR). Only a Pending booking can be
@@ -63,6 +67,12 @@
     $: awaitingRelease = schedule != null && shouldLabelBooking(b, schedule);
 </script>
 
+{#if isAdmin}
+    <AfterRefundNotice bookingId={b.id}/>
+{/if}
+{#if notice === "customerChecking"}
+    <KtmbReviewNotice/>
+{/if}
 <div class="flex flex-wrap w-full gap-4">
     <Card.Root class="flex-1 min-w-fit">
         <Card.Header>

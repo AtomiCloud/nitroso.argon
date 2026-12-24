@@ -287,3 +287,23 @@ describe('ReturnedToWallet', () => {
     expect(document.body.textContent).not.toContain('ADMIN-ONLY');
   });
 });
+
+// #481: b7805594 dropped the " · " between the source and the date of a slice line. Read in the CLIENT build (mounted):
+// a server-side render puts a space of its own in front of a component, so it cannot show a lost one.
+describe('#481: the slice line of the leg card (client build)', () => {
+  it('reads "amount · source · date", with both separators', () => {
+    const w = WITHDRAWALS[WID.mixed]();
+    const card = w.legs!.find(l => l.rail === 'Card')!;
+    expect(card.slices).toEqual([expect.objectContaining({ amount: 20, source: 'Card' })]);
+    for (const admin of [true, false]) {
+      document.body.innerHTML = '';
+      mount(LegCard as never, { withdrawal: w, leg: card, admin });
+      const line = document.querySelector('details > ul > li');
+      expect(line, 'a slice line').not.toBeNull();
+      const copy = line!.cloneNode(true) as Element;
+      copy.querySelectorAll('.reservation').forEach(r => r.remove()); // EventTime's hidden sizing copy
+      // nothing is added or repaired here: the words and the separators exactly as the client build put them on screen
+      expect((copy.textContent ?? '').trim()).toBe('S$20.00 · Card · 1 Oct 2026');
+    }
+  });
+});

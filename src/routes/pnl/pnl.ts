@@ -56,9 +56,12 @@ export function estimatedRecoveryCount(r: Pick<TerminalPnlRow, 'terminatedCount'
 }
 
 /**
- * Completed bookings with NO captured actual KTMB cost. These contribute
- * ZERO to ktmbCost — zinc does not estimate them — so a month with any
- * uncosted booking has an understated cost and an OVERSTATED profit.
+ * Completed bookings with NO captured actual KTMB cost.
+ *
+ * From December 2026 zinc prices them at the month's own fare, so the cost
+ * is an estimate for those (see uncostedKind). Before that they contribute
+ * ZERO to ktmbCost, so a month with any uncosted booking has an understated
+ * cost and an OVERSTATED profit.
  *
  * This is a harder warning than estimatedRecoveryCount: that one flags a
  * figure computed from a 50% fallback, this one flags a figure computed
@@ -68,6 +71,24 @@ export function estimatedRecoveryCount(r: Pick<TerminalPnlRow, 'terminatedCount'
  */
 export function uncostedCompletedCount(r: Pick<TerminalPnlRow, 'completedCount' | 'withActual'>): number {
   return Math.max(0, r.completedCount - r.withActual);
+}
+
+/**
+ * What the profit page may say about bookings with no recorded KTMB cost:
+ *   zero       they count as no cost (months before December 2026)
+ *   estimated  they are priced at the month's own fare (from December 2026,
+ *              which zinc marks by sending the month's ringgit rate)
+ *   mixed      a range that has some of each
+ *   null       every booking has its cost
+ */
+export function uncostedKind(
+  rows: readonly Pick<TerminalPnlRow, 'completedCount' | 'withActual' | 'ktmbRate'>[],
+): 'zero' | 'estimated' | 'mixed' | null {
+  const uncosted = rows.filter(r => uncostedCompletedCount(r) > 0);
+  if (uncosted.length === 0) return null;
+  const estimated = uncosted.filter(r => r.ktmbRate != null).length;
+  if (estimated === 0) return 'zero';
+  return estimated === uncosted.length ? 'estimated' : 'mixed';
 }
 
 /** Fraction of completed bookings carrying a real KTMB cost, 0..1. */
