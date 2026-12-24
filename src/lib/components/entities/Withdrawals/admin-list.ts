@@ -37,8 +37,8 @@ export interface AdminListQuery {
   Skip: number;
 }
 
-/** The URL (filters, inProgress, search, page) as the one list query. Blank filters are left out. */
-export function adminListQuery(url: URL): AdminListQuery {
+/** The URL (filters, inProgress, page) and the typed search as the one list query. Blank filters are left out. */
+export function adminListQuery(url: URL, search = ''): AdminListQuery {
   const f = withdrawalFiltersFromUrl(url);
   const inProgress = url.searchParams.get('inProgress') === 'true';
   const q: AdminListQuery = {
@@ -55,7 +55,7 @@ export function adminListQuery(url: URL): AdminListQuery {
   else if (f.Status) q.Status = f.Status;
   if (f.Before) q.Before = f.Before;
   if (f.After) q.After = f.After;
-  const text = (url.searchParams.get('search') ?? '').trim();
+  const text = search.trim();
   if (text) q.Q = text;
   return q;
 }

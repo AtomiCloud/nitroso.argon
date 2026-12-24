@@ -7,7 +7,8 @@
     import type {ProblemDetails} from "../../errors/problem_details";
     import {Res} from "$lib/core/result";
     import {api, problem} from "../../store";
-    import {onMount} from "svelte";
+    import {onDestroy, onMount} from "svelte";
+    import {applyFilters, restoreTypedFilters, setTypedFilters} from "$lib/typed-filters";
     import {createLivePollBatch} from "$lib/components/entities/Withdrawals/live-poll";
     import {actionEpoch, noteAction, principalInFlight, rejudgeLockFromPoll, validFreshPrincipal, validFreshWithdrawal} from "$lib/components/entities/Withdrawals/live-status";
     import {LucideLoader} from "lucide-svelte";
@@ -58,7 +59,7 @@
         totalPages as computeTotalPages,
         withdrawalMatchesSearch,
     } from "$lib/components/entities/Withdrawals/withdrawal-list";
-    import type {PageData} from "./$types";
+    import type {PageData, Snapshot} from "./$types";
     import {format, parse} from "date-fns";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatEventDateTime} from "$lib/i18n";
@@ -212,7 +213,18 @@
     // returned by the (server-side-filtered) load; the rows are then sliced
     // client-side at WITHDRAWAL_PAGE_SIZE per page. Which page is shown
     // lives in the URL (?page=N) — see gotoPage below.
-    let searchTerm = $page.url.searchParams.get("search") ?? "";
+    // What is typed here (a PayNow number, a username) is never part of the address; the snapshot brings it back after a
+    // reload or Back.
+    let searchTerm = "";
+    export const snapshot: Snapshot<string> = {
+        capture: () => searchTerm,
+        restore: (kept) => {
+            if (searchDebounce !== undefined) return;
+            searchTerm = kept;
+            restoreTypedFilters({withdrawal: kept});
+        },
+    };
+    onDestroy(() => setTypedFilters({withdrawal: ""}));
     let currentPage: number = pageFromParam($page.url.searchParams.get("page"));
 
     let status = $page.url.searchParams.get('inProgress') === 'true' ? '' : $page.url.searchParams.get("status") ?? "";
@@ -248,7 +260,6 @@
         const urlWithdrawalId = q.get("id") ?? "";
         const urlMin = q.get("min");
         const urlMax = q.get("max");
-        const urlSearch = q.get("search") ?? "";
         const urlStatus = q.get("status") ?? "";
         const urlAfter = q.get("after") || "";
         const urlBefore = q.get("before") || "";
@@ -258,7 +269,6 @@
             if (urlWithdrawalId !== withdrawalId) withdrawalId = urlWithdrawalId;
             if ((urlMin ?? "") !== (min ?? "")) min = urlMin;
             if ((urlMax ?? "") !== (max ?? "")) max = urlMax;
-            if (urlSearch !== searchTerm) searchTerm = urlSearch;
         }
         const urlPage = pageFromParam(q.get("page"));
         if (urlPage !== currentPage) currentPage = urlPage;
@@ -295,15 +305,16 @@
     }
 
 
-    // Every filter funnels through here, so the URL is the single source of
-    // truth for the whole view and Back restores a coherent one.
+    // Every filter funnels through here, so the URL (with the typed search
+    // beside it) is the single source of truth for the whole view and Back
+    // restores a coherent one.
     //
     // CUSTOMERS: only a change to one of the server-side filter params re-runs the
     // chunked load (re-downloading the history) — SvelteKit re-runs `load`
     // only for the params it actually read, and `+page.ts` reads exactly
-    // the export filters plus `inProgress`. Changing `search` or
-    // `page` alone therefore navigates without refetching a single row.
-    // ADMINS: the load reads `page` and `search` too (one server-side page of 50 per call), so each of them re-runs it.
+    // the export filters plus `inProgress`. Changing the search or
+    // `page` alone therefore refetches not a single row.
+    // ADMINS: the load reads `page` and the search too (one server-side page of 50 per call), so each of them re-runs it.
     // Text-input filters still funnel through the debounced wrapper so a
     // keystroke burst costs one navigation, not one per key.
     let searchDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -335,15 +346,10 @@
             max: max ?? "",
             after: toZincDate(dateFilter.start),
             before: toZincDate(dateFilter.end),
-            search: searchTerm,
             page: "1",
         });
         const query = withdrawalStatusQuery(q, onlyOpen, withdrawStatus?.value ?? '');
-        goto(`?${query.toString()}`,
-            {
-                keepFocus: true,
-                noScroll: true,
-            });
+        applyFilters($page.url, query.toString(), {withdrawal: searchTerm});
     }
 
     function allWithdrawals() {
