@@ -55,6 +55,14 @@
     <link rel="icon" href="%sveltekit.assets%/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     %sveltekit.head%
+    <!-- Older links to the confirmation page: keep only the trip in the address, before anything below reads it. -->
+    <script id="purchase-success-address">
+      if (location.pathname.replace(/\/+$/, '') === '/bookings/purchase/success') {
+        const trip = new URLSearchParams(location.search);
+        for (const key of [...trip.keys()]) if (!['date', 'time', 'direction'].includes(key)) trip.delete(key);
+        history.replaceState(history.state, '', `${location.pathname}?${trip}`);
+      }
+    </script>
     <!-- Fathom - beautiful, simple website analytics -->
     <script src="https://cdn.usefathom.com/script.js" data-site="WNWQNDWD" defer></script>
     <!-- / Fathom -->

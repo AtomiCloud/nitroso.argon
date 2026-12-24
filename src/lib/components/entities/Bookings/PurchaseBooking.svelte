@@ -17,6 +17,7 @@
     import {lang, formatCalendarDate, formatClockTime, formatMoney} from "$lib/i18n";
     import type {CostSummaryRes} from "$lib/api/core/data-contracts";
     import {LIVE_PRICING_DEPENDENCY, priceQuote, samePriceQuote} from "$lib/api/cost";
+    import {lastPurchase} from "./last-purchase";
 
 
     export let checked: boolean;
@@ -68,7 +69,8 @@
     let submitting = false;
 
     function redirectSuccess() {
-        goto(`/bookings/purchase/success?date=${date}&time=${time}&direction=${direction}&userId=${userId}&name=${passenger.fullName}&passport=${passenger.passportNumber}`);
+        lastPurchase.set({userId, name: passenger.fullName, passport: passenger.passportNumber});
+        goto(`/bookings/purchase/success?date=${date}&time=${time}&direction=${direction}`);
     }
 
 
