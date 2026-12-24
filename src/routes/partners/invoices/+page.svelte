@@ -40,6 +40,7 @@
         assemblePartnerRequest,
         assemblePreviewRequest,
         assembleSettingsRequest,
+        boostKeptFromRecords,
         blockingReasons,
         byMonthDescending,
         coveragePct,
@@ -80,6 +81,7 @@
         type KtmbCostChangeRes,
         type KtmbFareForm,
         type ManualInputs,
+        type Month,
         type PartnerForm,
         type PreviewInvoiceReq,
         type SettingsForm,
@@ -196,9 +198,12 @@
     // keepManual: re-gather the SAME month without wiping what the operator
     // typed (a fare save re-prices the month; it must not cost them their
     // manual figures). A different month always starts empty.
-    async function load(keepManual = false) {
+    //
+    // target: a month change must name its month. `month` is derived, so right
+    // after `selected` is set it still holds the month picked before.
+    async function load(keepManual = false, target: Month = month) {
         const myToken = ++loadToken;
-        const forMonth = monthParam(month);
+        const forMonth = monthParam(target);
         loading = true;
         // Clearing first is the point: a stale card next to a new month's
         // heading is how somebody invoices August's figures as September.
@@ -214,7 +219,7 @@
         }
 
         const [i, s] = await Promise.all([
-            getInputs(c, monthParam(month), failed("invoices.errors.inputs")),
+            getInputs(c, forMonth, failed("invoices.errors.inputs")),
             getSettings(c, failed("invoices.errors.settings")),
         ]);
         if (myToken !== loadToken) return;
@@ -241,7 +246,7 @@
     function monthChange(s: Selected<string> | undefined) {
         if (s == null) return;
         selected = s;
-        load();
+        load(false, months.find(m => monthParam(m) === s.value) ?? months[0]);
     }
 
     // ---- what the operator supplies -------------------------------------
@@ -849,19 +854,21 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="flex flex-col gap-1">
-                        <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-kept">
-                            {$_('invoices.manual.priorityKept', { locale: $lang })}
-                            <InfoTip label={$_('invoices.manual.priorityKept', { locale: $lang })}>
-                                {$_('invoices.manual.priorityKeptHint', { locale: $lang })}
-                            </InfoTip>
-                        </label>
-                        <Input id="inv-kept" type="number" step="0.01" bind:value={manual.priorityKept.amount}/>
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <label class="text-sm font-medium" for="inv-kept-count">{$_('invoices.manual.priorityKeptCount', { locale: $lang })}</label>
-                        <Input id="inv-kept-count" type="number" bind:value={manual.priorityKept.count}/>
-                    </div>
+                    {#if !boostKeptFromRecords(month)}
+                        <div class="flex flex-col gap-1">
+                            <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-kept">
+                                {$_('invoices.manual.priorityKept', { locale: $lang })}
+                                <InfoTip label={$_('invoices.manual.priorityKept', { locale: $lang })}>
+                                    {$_('invoices.manual.priorityKeptHint', { locale: $lang })}
+                                </InfoTip>
+                            </label>
+                            <Input id="inv-kept" type="number" step="0.01" bind:value={manual.priorityKept.amount}/>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                            <label class="text-sm font-medium" for="inv-kept-count">{$_('invoices.manual.priorityKeptCount', { locale: $lang })}</label>
+                            <Input id="inv-kept-count" type="number" bind:value={manual.priorityKept.count}/>
+                        </div>
+                    {/if}
                     <div class="flex flex-col gap-1">
                         <label class="text-sm font-medium inline-flex items-center gap-1" for="inv-transfers">
                             {$_('invoices.manual.netTransfers', { locale: $lang })}
