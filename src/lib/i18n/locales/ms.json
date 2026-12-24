@@ -787,7 +787,7 @@
     "release": {
       "badge": "Menunggu pelepasan KTMB",
       "notRunning": "KTMB tidak menyenaraikan tren ini pada tarikh ini. Jika KTMB menambahnya, kami akan cuba membeli tiket anda. Anda juga boleh batalkan untuk bayaran balik penuh.",
-      "notRunningRefunded": "KTMB tidak menyenaraikan tren ini pada tarikh ini, jadi kami membatalkan tempahan ini. Jumlah penuh telah dikembalikan ke dompet anda.",
+      "notRunningRefunded": "KTMB telah membatalkan tren ini pada tarikh anda, jadi tiada sesiapa boleh membeli tiketnya. Ini keputusan KTMB, bukan keputusan kami. Jumlah penuh telah dikembalikan ke dompet anda.",
       "notRunningTitle": "KTMB tidak menyenaraikan tren ini pada tarikh ini, jadi ia tidak boleh ditempah",
       "notRunningOther": "Lihat tren yang boleh ditempah",
       "adminTitle": "{count, plural, other {# tempahan menunggu}} untuk tren yang tidak disenaraikan KTMB",
@@ -804,6 +804,7 @@
         "TooManyMissing": "Terlalu banyak tren tiada dalam bacaan terakhir. Semak sendiri.",
         "NoRecentReading": "Tiada bacaan terkini senarai KTMB. Semak sendiri.",
         "ScheduleDisagrees": "Jadual kami masih ada tren ini. Semak sendiri.",
+        "NotRegular": "KTMB menyenaraikan masa ini pada terlalu sedikit hari lain. Semak jadual waktu kami.",
         "BeingBought": "Sedang dibeli sekarang.",
         "Departed": "Masa berlepas telah berlalu."
       },

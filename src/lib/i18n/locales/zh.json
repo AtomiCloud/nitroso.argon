@@ -787,7 +787,7 @@
     "release": {
       "badge": "等待 KTMB 开放",
       "notRunning": "KTMB 在此日期没有列出这班列车。如果 KTMB 加开，我们会尝试为您购票。您也可以取消并获得全额退款。",
-      "notRunningRefunded": "KTMB 在此日期没有列出这班列车，因此我们取消了这个预订。全部款项已退回您的钱包。",
+      "notRunningRefunded": "KTMB 已取消您所选日期的这班列车，因此任何人都无法购买车票。这是 KTMB 的决定，不是我们的决定。全部款项已退回您的钱包。",
       "notRunningTitle": "KTMB 在此日期没有列出这班列车，因此无法预订",
       "notRunningOther": "查看可预订的列车",
       "adminTitle": "{count, plural, other {# 个等待中的预订}}的列车未被 KTMB 列出",
@@ -804,6 +804,7 @@
         "TooManyMissing": "最近一次读取缺少的列车过多，请人工核对。",
         "NoRecentReading": "最近没有读取 KTMB 列表，请人工核对。",
         "ScheduleDisagrees": "我们的时刻表仍有这班列车，请人工核对。",
+        "NotRegular": "KTMB 在其他日子很少列出这个时间，请核对我们的时刻表。",
         "BeingBought": "正在购票。",
         "Departed": "发车时间已过。"
       },

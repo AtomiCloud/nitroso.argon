@@ -307,11 +307,11 @@ describe("the admins' list", () => {
   it('knows a sentence for every state, and shows an unknown one or an older server without it', async () => {
     const states = Object.keys(en.bookings.release.adminState);
     m.notRunning.mockResolvedValue(
-      ok({ total: 9, items: [...states, 'SomethingNew', undefined].map((state, i) => item(`b-${i}`, { state })) }),
+      ok({ total: states.length + 2, items: [...states, 'SomethingNew', undefined].map((state, i) => item(`b-${i}`, { state })) }),
     );
     await mount(NotRunningBookings);
     expect(all('not-running-state').map(e => said(e).trim())).toEqual(Object.values(en.bookings.release.adminState));
-    expect(document.querySelectorAll('li').length).toBe(9);
+    expect(document.querySelectorAll('li').length).toBe(states.length + 2);
     expect(all('auto-refund')).toEqual([]);
   });
 

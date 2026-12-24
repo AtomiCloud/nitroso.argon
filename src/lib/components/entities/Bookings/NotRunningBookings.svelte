@@ -24,7 +24,7 @@
         });
     });
 
-    const STATES = ["Due", "Counting", "TooManyMissing", "NoRecentReading", "ScheduleDisagrees", "BeingBought", "Departed"];
+    const STATES = ["Due", "Counting", "TooManyMissing", "NoRecentReading", "ScheduleDisagrees", "NotRegular", "BeingBought", "Departed"];
 
     const at = (d: string) => formatEventDateTime(d, $lang, $viewerTz);
 
