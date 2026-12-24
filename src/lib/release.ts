@@ -99,24 +99,35 @@ export async function loadTimetables(api: {
 }
 
 /**
- * What to say about a booking that is waiting on KTMB:
+ * What to say about a trip that waits on KTMB:
  * - 'awaiting': KTMB has not opened the date/direction yet;
  * - 'not-running': the date is open (confirmed, and other trains run that way),
  *   but KTMB does not list this train on it;
  * - null: nothing to say. Also when the timetable is unknown, because then an
  *   excluded time could mean either.
  */
+export function tripReleaseLabel(
+  trip: { date: string; time: string; direction?: string | null },
+  schedule: ScheduleByDate,
+  timetables: Timetables,
+): 'awaiting' | 'not-running' | null {
+  const { date, time, direction } = trip;
+  if (!isAwaitingRelease(schedule, date, time, direction)) return null;
+  if (schedule[date]?.confirmed !== true) return 'awaiting';
+  const timings = timetables[direction as ReleaseDirection] ?? [];
+  if (timings.length === 0) return null;
+  return isDirectionAwaitingRelease(schedule, date, direction, timings) ? 'awaiting' : 'not-running';
+}
+
+/** tripReleaseLabel for a booking: only Pending ones are labelled. */
 export function bookingReleaseLabel(
   booking: { status?: string | null; date?: string | null; time?: string | null; direction?: string | null },
   schedule: ScheduleByDate,
   timetables: Timetables,
 ): 'awaiting' | 'not-running' | null {
   if (!shouldLabelBooking(booking, schedule)) return null;
-  const date = booking.date as string;
-  if (schedule[date]?.confirmed !== true) return 'awaiting';
-  const timings = timetables[booking.direction as ReleaseDirection] ?? [];
-  if (timings.length === 0) return null;
-  return isDirectionAwaitingRelease(schedule, date, booking.direction, timings) ? 'awaiting' : 'not-running';
+  const { date, time, direction } = booking;
+  return tripReleaseLabel({ date: date as string, time: time as string, direction }, schedule, timetables);
 }
 
 /** Smallest and largest 'dd-mm-yyyy' dates, or null when there are none / none parse. */

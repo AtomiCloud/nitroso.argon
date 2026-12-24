@@ -787,6 +787,8 @@
     "release": {
       "badge": "等待 KTMB 开放",
       "notRunning": "KTMB 在此日期没有列出这班列车。您可以继续等待，KTMB 可能会加开；也可以取消并获得全额退款。",
+      "notRunningTitle": "KTMB 在此日期没有列出这班列车，因此无法预订",
+      "notRunningOther": "查看可预订的列车",
       "adminTitle": "{count, plural, other {# 个等待中的预订}}的列车未被 KTMB 列出",
       "adminShown": "仅显示前 {shown} 个。",
       "adminBought": "购买于 {date}",

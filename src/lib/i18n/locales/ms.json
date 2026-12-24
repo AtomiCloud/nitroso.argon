@@ -787,6 +787,8 @@
     "release": {
       "badge": "Menunggu pelepasan KTMB",
       "notRunning": "KTMB tidak menyenaraikan tren ini pada tarikh ini. Anda boleh terus menunggu sekiranya KTMB menambahnya, atau batalkan untuk bayaran balik penuh.",
+      "notRunningTitle": "KTMB tidak menyenaraikan tren ini pada tarikh ini, jadi ia tidak boleh ditempah",
+      "notRunningOther": "Lihat tren yang boleh ditempah",
       "adminTitle": "{count, plural, other {# tempahan menunggu}} untuk tren yang tidak disenaraikan KTMB",
       "adminShown": "Menunjukkan {shown} yang pertama.",
       "adminBought": "Dibeli {date}",
