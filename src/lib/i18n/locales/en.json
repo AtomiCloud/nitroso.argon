@@ -657,6 +657,32 @@
         "hours": "{count, plural, one {# hour ago} other {# hours ago}}",
         "days": "{count, plural, one {# day ago} other {# days ago}}"
       }
+    },
+    "ktmbCancel": {
+      "customerTitle": "We are checking your booking with KTMB",
+      "customerBody": "You don't need to do anything. We'll update this page.",
+      "customerToast": "We are checking this booking with KTMB. You don't need to do anything. We'll update this page.",
+      "adminChecking": "Checking KTMB first. If KTMB has a ticket, the booking is completed with it. If not, cancel again within 10 minutes.",
+      "adminFound": "KTMB's last answer: it has a ticket for this booking. We are checking again. If it still has one, the booking is completed with it. If not, cancel again within 10 minutes.",
+      "adminDeparted": "KTMB's last answer: this train has already left. We are checking again. Cancel again within 10 minutes if KTMB has no ticket.",
+      "adminError": "KTMB's last check failed. We are checking again. If KTMB has no ticket, cancel again within 10 minutes.",
+      "overrideButton": "Refund without KTMB check…",
+      "overrideTitle": "Refund without KTMB check",
+      "overrideWarningTitle": "Be careful",
+      "overrideWarning": "KTMB may hold a paid ticket for this booking. If it does, we lose its price unless someone gives the ticket back at KTMB.",
+      "overrideReasonLabel": "Reason",
+      "overrideReasonPlaceholder": "Why refund without a KTMB answer?",
+      "overrideReasonHint": "Required, 5 to 500 characters. It is saved in the audit trail.",
+      "overrideConfirm": "Refund without check",
+      "overrideClose": "Close",
+      "overrideSuccess": "Booking cancelled and refunded (no KTMB check)",
+      "overrideError": "Failed to refund the booking",
+      "afterRefundTitle": "Give this ticket back at KTMB",
+      "afterRefundBody": "These bookings were refunded, but KTMB still holds a ticket for them and the train has not left yet. Give each ticket back at KTMB.",
+      "afterRefundBodyOne": "This booking was refunded, but KTMB still holds a ticket for it and the train has not left yet. Give the ticket back at KTMB.",
+      "afterRefundBooking": "Open booking",
+      "afterRefundKtmbBooking": "KTMB booking {value}",
+      "afterRefundKtmbTicket": "ticket {value}"
     }
   },
   "bookings": {
@@ -3635,7 +3661,9 @@
       "role_grant": "Granted a staff role",
       "role_revoke": "Revoked a staff role",
       "cash_float_exclude": "Left a wallet out of the cash float",
-      "cash_float_include": "Put a wallet back into the cash float"
+      "cash_float_include": "Put a wallet back into the cash float",
+      "booking_cancel_override": "Refunded a booking without a KTMB check",
+      "booking_ticket_after_refund": "KTMB still holds a ticket for a refunded booking"
     },
     "linkBy": "Audit trail: this user's actions",
     "sent": {

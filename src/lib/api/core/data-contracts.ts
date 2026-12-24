@@ -119,6 +119,25 @@ export interface BookingPrincipalRes {
   recoveryRetries?: number | null;
   /** @format date-time */
   firstRecoveringAt?: string | null;
+  /** @format date-time */
+  paymentStartedAt?: string | null;
+}
+
+export interface BookingTicketAfterRefundRes {
+  /** @format uuid */
+  bookingId: string;
+  date: string;
+  time: string;
+  direction: string;
+  status: string;
+  ktmbBookingNo?: string | null;
+  ktmbTicketNo?: string | null;
+  /** @format date-time */
+  checkedAt: string;
+}
+
+export interface CancelOverrideReq {
+  reason: string;
 }
 
 export interface BookingKtmbCheckRes {

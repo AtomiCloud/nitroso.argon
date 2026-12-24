@@ -657,6 +657,32 @@
         "hours": "{count} jam lalu",
         "days": "{count} hari lalu"
       }
+    },
+    "ktmbCancel": {
+      "customerTitle": "Kami sedang menyemak tempahan anda dengan KTMB",
+      "customerBody": "Anda tidak perlu buat apa-apa. Kami akan kemas kini halaman ini.",
+      "customerToast": "Kami sedang menyemak tempahan ini dengan KTMB. Anda tidak perlu buat apa-apa. Kami akan kemas kini halaman ini.",
+      "adminChecking": "Menyemak KTMB dahulu. Jika KTMB ada tiket, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
+      "adminFound": "Jawapan terakhir KTMB: ada tiket untuk tempahan ini. Kami menyemak semula. Jika masih ada, tempahan disiapkan dengan tiket itu. Jika tiada, batalkan sekali lagi dalam masa 10 minit.",
+      "adminDeparted": "Jawapan terakhir KTMB: tren ini sudah berlepas. Kami menyemak semula. Batalkan sekali lagi dalam masa 10 minit jika KTMB tiada tiket.",
+      "adminError": "Semakan terakhir KTMB gagal. Kami menyemak semula. Jika KTMB tiada tiket, batalkan sekali lagi dalam masa 10 minit.",
+      "overrideButton": "Bayar balik tanpa semakan KTMB…",
+      "overrideTitle": "Bayar balik tanpa semakan KTMB",
+      "overrideWarningTitle": "Berhati-hati",
+      "overrideWarning": "KTMB mungkin menyimpan tiket berbayar untuk tempahan ini. Jika ya, kita rugi harganya kecuali seseorang memulangkan tiket itu di KTMB.",
+      "overrideReasonLabel": "Sebab",
+      "overrideReasonPlaceholder": "Mengapa bayar balik tanpa jawapan KTMB?",
+      "overrideReasonHint": "Wajib, 5 hingga 500 aksara. Ia disimpan dalam jejak audit.",
+      "overrideConfirm": "Bayar balik tanpa semakan",
+      "overrideClose": "Tutup",
+      "overrideSuccess": "Tempahan dibatalkan dan dibayar balik (tanpa semakan KTMB)",
+      "overrideError": "Gagal membayar balik tempahan",
+      "afterRefundTitle": "Pulangkan tiket ini di KTMB",
+      "afterRefundBody": "Tempahan ini sudah dibayar balik, tetapi KTMB masih menyimpan tiket dan tren belum berlepas. Pulangkan setiap tiket di KTMB.",
+      "afterRefundBodyOne": "Tempahan ini sudah dibayar balik, tetapi KTMB masih menyimpan tiketnya dan tren belum berlepas. Pulangkan tiket itu di KTMB.",
+      "afterRefundBooking": "Buka tempahan",
+      "afterRefundKtmbBooking": "Tempahan KTMB {value}",
+      "afterRefundKtmbTicket": "tiket {value}"
     }
   },
   "bookings": {
@@ -3635,7 +3661,9 @@
       "role_grant": "Memberi peranan kakitangan",
       "role_revoke": "Menarik balik peranan kakitangan",
       "cash_float_exclude": "Mengecualikan dompet daripada float tunai",
-      "cash_float_include": "Memasukkan semula dompet ke dalam float tunai"
+      "cash_float_include": "Memasukkan semula dompet ke dalam float tunai",
+      "booking_cancel_override": "Membayar balik tempahan tanpa semakan KTMB",
+      "booking_ticket_after_refund": "KTMB masih menyimpan tiket untuk tempahan yang dibayar balik"
     },
     "linkBy": "Jejak audit: tindakan pengguna ini",
     "sent": {

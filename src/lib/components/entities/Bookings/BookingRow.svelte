@@ -10,6 +10,8 @@
     import TerminateBooking from "$lib/components/entities/Bookings/TerminateBooking.svelte";
     import CancelBooking from "$lib/components/entities/Bookings/CancelBooking.svelte";
     import ManualInterventionActions from "$lib/components/entities/Bookings/ManualInterventionActions.svelte";
+    import KtmbReviewNotice from "$lib/components/entities/Bookings/KtmbReviewNotice.svelte";
+    import {bookingNoticeFor} from "$lib/ktmb_cancel";
     import QueuePosition from "$lib/components/entities/Bookings/QueuePosition.svelte";
     import PriorityBadge from "$lib/components/entities/Bookings/PriorityBadge.svelte";
     import ReleaseBadge from "$lib/components/entities/Bookings/ReleaseBadge.svelte";
@@ -37,6 +39,8 @@
     // admin list can hold 20 rows of other users' bookings, and admins read
     // queue order from the filtered, buy-time-sorted list instead.
     $: queued = ["Pending", "Buying", "Recovering"].includes(b.status ?? "");
+
+    $: notice = bookingNoticeFor(b.status, isAdmin);
 
     let reverting = false;
 
@@ -108,6 +112,9 @@
         </div>
     </Card.Header>
     <Card.Content class="bg-muted">
+        {#if notice === "customerChecking"}
+            <div class="pt-4"><KtmbReviewNotice/></div>
+        {/if}
         <div class="flex flex-wrap justify-end gap-4 pt-4 w-full">
             {#if !isAdmin && queued}
                 <div class="flex items-center mr-auto">
