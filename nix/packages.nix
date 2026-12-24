@@ -1,4 +1,4 @@
-{ pkgs, pkgs-2411, atomi }:
+{ pkgs, pkgs-2411, atomi, atomi-sdk }:
 let
 
   all = {
@@ -7,9 +7,14 @@ let
       {
         inherit
           mirrord
-          swagger_typescript_api
           sg
           pls;
+      }
+    );
+    atomipkgs-sdk = (
+      with atomi-sdk;
+      {
+        inherit swagger_typescript_api;
       }
     );
     nix-2411 = (
@@ -45,4 +50,5 @@ let
 in
 with all;
 nix-2411 //
-atomipkgs
+atomipkgs //
+atomipkgs-sdk
