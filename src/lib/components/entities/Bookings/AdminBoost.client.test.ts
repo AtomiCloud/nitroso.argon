@@ -219,6 +219,22 @@ describe('giving a boost', () => {
     expect(invalidateAll).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the price it showed when the numbers cannot be read again', async () => {
+    await mount(AdminBoost, { booking: booking() });
+    m.paidInfo.mockRejectedValue(problem(500));
+    await open('admin-boost-paid');
+    expect(text('admin-boost-dialog')).toContain('S$10 is taken');
+    expect(q('admin-boost-confirm')!.disabled).toBe(false);
+  });
+
+  it('cannot be confirmed, or priced at S$0, once the customer may no longer buy a boost', async () => {
+    await mount(AdminBoost, { booking: booking() });
+    m.paidInfo.mockResolvedValue(ok({ eligible: false, fee: null, free: false }));
+    await open('admin-boost-paid');
+    expect(text('admin-boost-dialog')).toContain('S$10 is taken');
+    expect(q('admin-boost-confirm')!.disabled).toBe(true);
+  });
+
   it('cannot be confirmed once the last slot went while the page was open', async () => {
     await mount(AdminBoost, { booking: booking() });
     m.giftInfo.mockResolvedValue(ok({ eligible: false, fee: 0, free: true, slotCap: 5, slotsLeft: 0 }));
