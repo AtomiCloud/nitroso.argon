@@ -160,6 +160,9 @@ describe('address clean-up in the page head', () => {
     expect(run(`${p}?userId=a&search=%2B65+0000+0077&page=2`)).toEqual([`${p}?userId=a&page=2`]),
   );
 
+  it('drops the id from old links to a payment', () =>
+    expect(run('/payments/search?ref=int_madeup')).toEqual(['/payments/search?']));
+
   it.each(['/withdrawals?userId=a', '/withdrawals/w-1?search=x', '/'])('leaves %s alone', p =>
     expect(run(p)).toEqual([]),
   );

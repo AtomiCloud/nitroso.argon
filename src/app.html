@@ -82,10 +82,15 @@
     <!-- Older links to these searches carry what was typed: drop it before anything below reads the address. -->
     <script id="typed-search-address">
       {
-        const typed = ['/withdrawals', '/transactions', '/discounts'].includes(location.pathname.replace(/\/+$/, ''));
+        const typed = {
+          '/withdrawals': 'search',
+          '/transactions': 'search',
+          '/discounts': 'search',
+          '/payments/search': 'ref',
+        }[location.pathname.replace(/\/+$/, '')];
         const query = new URLSearchParams(location.search);
-        if (typed && query.has('search')) {
-          query.delete('search');
+        if (typed && query.has(typed)) {
+          query.delete(typed);
           history.replaceState(history.state, '', `${location.pathname}?${query}`);
         }
       }
