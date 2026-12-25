@@ -21,6 +21,8 @@ export type ReleaseInfo = {
   directionAwaiting: boolean;
   // visible times ('HH:mm:ss') that are individually unreleased → badge the card
   awaitingTimes: string[];
+  // times left out because KTMB does not run them on that weekday → one line above the list
+  notSold: string[];
 };
 
 /**

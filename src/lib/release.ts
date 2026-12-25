@@ -1,4 +1,4 @@
-import type { SchedulePrincipalRes } from '$lib/api/core/data-contracts';
+import type { SchedulePrincipalRes, TimingRes } from '$lib/api/core/data-contracts';
 import { parse, format } from 'date-fns';
 
 /**
@@ -69,6 +69,17 @@ export function isAwaitingRelease(
   return excluded.includes(time);
 }
 
+/**
+ * Times zinc does not sell on a date KTMB has not opened yet, because KTMB does
+ * not run them on that weekday. Only the per-date detail endpoint says so.
+ */
+export function notSoldTimes(
+  row: SchedulePrincipalRes | null | undefined,
+  direction: string | null | undefined,
+): string[] {
+  return (direction === 'JToW' ? row?.jToWNotSold : direction === 'WToJ' ? row?.wToJNotSold : null) ?? [];
+}
+
 /** Only Pending bookings are labelled: later statuses are already past the wait. */
 export function shouldLabelBooking(
   booking: { status?: string | null; date?: string | null; time?: string | null; direction?: string | null },
@@ -76,6 +87,58 @@ export function shouldLabelBooking(
 ): boolean {
   if (booking.status !== 'Pending' || !booking.date || !booking.time) return false;
   return isAwaitingRelease(schedule, booking.date, booking.time, booking.direction);
+}
+
+/** Each direction's full standard timing list; a direction that could not be read is left out. */
+export type Timetables = Partial<Record<ReleaseDirection, string[]>>;
+
+/** Both directions' timetables. Never rejects: a failed read leaves that direction out. */
+export async function loadTimetables(api: {
+  vTimingDetail: (direction: string, version: string) => Promise<{ data: TimingRes }>;
+}): Promise<Timetables> {
+  const out: Timetables = {};
+  await Promise.all(
+    (['JToW', 'WToJ'] as const).map(async direction => {
+      try {
+        out[direction] = (await api.vTimingDetail(direction, '1')).data.principal.timings ?? [];
+      } catch (e) {
+        console.error(e);
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * What to say about a trip that waits on KTMB:
+ * - 'awaiting': KTMB has not opened the date/direction yet;
+ * - 'not-running': the date is open (confirmed, and other trains run that way),
+ *   but KTMB does not list this train on it;
+ * - null: nothing to say. Also when the timetable is unknown, because then an
+ *   excluded time could mean either.
+ */
+export function tripReleaseLabel(
+  trip: { date: string; time: string; direction?: string | null },
+  schedule: ScheduleByDate,
+  timetables: Timetables,
+): 'awaiting' | 'not-running' | null {
+  const { date, time, direction } = trip;
+  if (!isAwaitingRelease(schedule, date, time, direction)) return null;
+  if (schedule[date]?.confirmed !== true) return 'awaiting';
+  const timings = timetables[direction as ReleaseDirection] ?? [];
+  if (timings.length === 0) return null;
+  return isDirectionAwaitingRelease(schedule, date, direction, timings) ? 'awaiting' : 'not-running';
+}
+
+/** tripReleaseLabel for a booking: only Pending ones are labelled. */
+export function bookingReleaseLabel(
+  booking: { status?: string | null; date?: string | null; time?: string | null; direction?: string | null },
+  schedule: ScheduleByDate,
+  timetables: Timetables,
+): 'awaiting' | 'not-running' | null {
+  if (!shouldLabelBooking(booking, schedule)) return null;
+  const { date, time, direction } = booking;
+  return tripReleaseLabel({ date: date as string, time: time as string, direction }, schedule, timetables);
 }
 
 /** Smallest and largest 'dd-mm-yyyy' dates, or null when there are none / none parse. */

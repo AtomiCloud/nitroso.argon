@@ -11,7 +11,7 @@ import { loadError } from '$lib/i18n';
 import type { PageLoad } from './$types';
 import { Res } from '$lib/core/result';
 import { toSlotCount, type ReleaseInfo, type Timings } from './typing';
-import { detailSchedule, isAwaitingRelease, isDirectionAwaitingRelease } from '$lib/release';
+import { detailSchedule, isAwaitingRelease, isDirectionAwaitingRelease, notSoldTimes } from '$lib/release';
 import { redirect } from '@sveltejs/kit';
 import { filterTimesAtOrAfterBookingCutoff, parseZincDate, singaporeToday, toZincDate } from '$lib/time/singapore';
 import { LIVE_PRICING_DEPENDENCY } from '$lib/api/cost';
@@ -26,7 +26,8 @@ function getTiming(
   const excluded: string[] = (direction === 'JToW' ? schedule.jToWExcluded : schedule.wToJExcluded) ?? [];
 
   const t: string[] = timings.principal.timings ?? [];
-  const included = t.filter(t => !excluded.includes(t)) ?? [];
+  const notSold = notSoldTimes(schedule, direction);
+  const included = t.filter(t => !excluded.includes(t) && !notSold.includes(t)) ?? [];
   return filterTimesAtOrAfterBookingCutoff(date, included, now);
 }
 
@@ -94,6 +95,7 @@ export const load = (async ({
       release = {
         directionAwaiting: isDirectionAwaitingRelease(byDate, date, direction, t[1].principal.timings ?? []),
         awaitingTimes: Object.keys(result[1]).filter(time => isAwaitingRelease(byDate, date, time, direction)),
+        notSold: notSoldTimes(s[1], direction),
       };
     }
   }
