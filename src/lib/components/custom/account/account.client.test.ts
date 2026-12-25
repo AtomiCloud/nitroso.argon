@@ -93,6 +93,7 @@ describe('account menu by role', () => {
       ['bookings', '/bookings'],
       ['passengers', '/passengers'],
       ['users', '/users'],
+      ['serviceSwitches', '/service-switches'],
       ['searchPayments', '/payments/search'],
       ['wallets', '/wallets'],
       ['withdrawals', '/withdrawals'],
@@ -116,6 +117,7 @@ describe('account menu by role', () => {
       'bookings',
       'passengers',
       'users',
+      'serviceSwitches',
       'searchPayments',
       'wallets',
       'withdrawals',
@@ -137,6 +139,7 @@ describe('account menu by role', () => {
       'profile',
     ]);
     expect(Object.fromEntries(links)).toMatchObject({
+      serviceSwitches: '/service-switches',
       cashFloat: '/cash-float',
       pnl: '/pnl',
       audit: '/audit',

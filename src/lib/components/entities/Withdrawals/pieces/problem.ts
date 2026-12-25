@@ -133,6 +133,10 @@ export const ABUSE_PROBLEM_STATUS = {
   pay_by_hand_disabled: 409,
   refund_already_accounted: 409,
   refund_too_old: 409,
+  // service switches (zinc Payment:DepositsEnabled / Booking:NewBookingsEnabled): 409 on the
+  // create that STARTS a top-up / a booking; everything else stays open
+  deposits_disabled: 409,
+  bookings_disabled: 409,
 } as const;
 
 export type AbuseProblemCode = keyof typeof ABUSE_PROBLEM_STATUS;

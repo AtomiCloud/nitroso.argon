@@ -884,6 +884,14 @@
                                                                 paid: formatSgd(r.boostAmount),
                                                             },
                                                         })}
+                                                        {#if r.giftedBoostCount > 0}
+                                                            <div class="mt-1 text-[11px] font-normal text-muted-foreground">
+                                                                {$_("partners.pnl.cellBoostsGifted", {
+                                                                    locale: $lang,
+                                                                    values: { count: formatNumber(r.giftedBoostCount, $lang) },
+                                                                })}
+                                                            </div>
+                                                        {/if}
                                                     </Table.Cell>
                                                     <Table.Cell class="px-3 py-2 text-right tabular-nums">
                                                         {formatNumber(r.distinctPassengers, $lang)}
@@ -1048,6 +1056,14 @@
                                                             paid: formatSgd(pnlTotal.boostAmount),
                                                         },
                                                     })}
+                                                    {#if pnlTotal.giftedBoostCount > 0}
+                                                        <div class="mt-1 text-[11px] font-normal text-muted-foreground">
+                                                            {$_("partners.pnl.cellBoostsGifted", {
+                                                                locale: $lang,
+                                                                values: { count: formatNumber(pnlTotal.giftedBoostCount, $lang) },
+                                                            })}
+                                                        </div>
+                                                    {/if}
                                                 </Table.Cell>
                                                 <Table.Cell class="px-3 py-2.5 text-right tabular-nums font-semibold">
                                                     {formatNumber(pnlTotal.distinctPassengers, $lang)}

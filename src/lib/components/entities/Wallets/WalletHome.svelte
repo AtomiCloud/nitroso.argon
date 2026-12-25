@@ -10,23 +10,28 @@
     import TopUpSheet from "./TopUpSheet.svelte";
     import CreateWithdrawalEntry from "../Withdrawals/CreateWithdrawalEntry.svelte";
     import {withdrawalsHref} from "./wallet-home";
+    import {serviceStatus} from "$lib/api/service-status";
 
     export let wallet: WalletPrincipalRes;
     export let userId: string | null | undefined;
     export let admin = false;
     /** open the Top up sheet straight away (the /wallets/deposit link) */
     export let topUpOpen = false;
+    /** false: the caller (the deposit page) shows its own "Top-ups are closed" notice */
+    export let showClosedNote = true;
     let withdrawOpen = false;
 </script>
 
-<WalletHeader {wallet} {userId}
+<WalletHeader {wallet} {userId} {showClosedNote}
               withdrawHref={userId ? null : withdrawalsHref(userId)}
               on:topup={() => topUpOpen = true}
               on:withdraw={() => withdrawOpen = true}/>
 
 <RecentActivity {userId} {admin} walletId={wallet.id} refreshKey={JSON.stringify([wallet.usable, wallet.withdrawReserve, wallet.bookingReserve])}/>
 
-<TopUpSheet open={topUpOpen} on:close={() => topUpOpen = false}/>
+{#if $serviceStatus.depositsEnabled}
+    <TopUpSheet open={topUpOpen} on:close={() => topUpOpen = false}/>
+{/if}
 
 {#if userId}
     <CreateWithdrawalEntry {userId} {wallet} bind:open={withdrawOpen} showTrigger={false}/>

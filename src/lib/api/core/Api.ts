@@ -18,6 +18,7 @@ import type {
   BookingAnalysisProfitBucketRes,
   BookingAnalysisPnlRowRes,
   BookingBoostPageRes,
+  BookingBoostRes,
   BookingCountRes,
   BookingKtmbCheckRes,
   BookingTicketAfterRefundRes,
@@ -63,6 +64,10 @@ import type {
   MilestoneRes,
   PassengerPrincipalRes,
   PassengerRes,
+  BookingAvailabilityRes,
+  ServiceSwitchesRes,
+  ServiceSwitchesAdminRes,
+  SetServiceSwitchReq,
   PaymentLimitsRes,
   PaymentPrincipalRes,
   PaymentRes,
@@ -872,6 +877,23 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       ...params,
     });
   /**
+   * HAND-ADDED (zinc service switches) pending swagger regeneration —
+   * whether customers can start new bookings (any signed-in caller).
+   *
+   * @tags Booking
+   * @name VBookingAvailabilityList
+   * @request GET:/api/v{version}/Booking/availability
+   * @secure
+   */
+  vBookingAvailabilityList = (version: string, params: RequestParams = {}) =>
+    this.request<BookingAvailabilityRes, any>({
+      path: `/api/v${version}/Booking/availability`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
    * No description
    *
    * @tags Booking
@@ -1174,6 +1196,54 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       path: `/api/v${version}/Booking/${id}/prioritize`,
       method: 'POST',
       query: query,
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; slots left for a gift, whatever the customer's own rules say
+   *
+   * @tags Booking
+   * @name VBookingPrioritizeFreeDetail
+   * @request GET:/api/v{version}/Booking/{id}/prioritize/free
+   * @secure
+   */
+  vBookingPrioritizeFreeDetail = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<PriorityEligibilityRes, any>({
+      path: `/api/v${version}/Booking/${id}/prioritize/free`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; the customer pays nothing
+   *
+   * @tags Booking
+   * @name VBookingPrioritizeFreeCreate
+   * @request POST:/api/v{version}/Booking/{id}/prioritize/free
+   * @secure
+   */
+  vBookingPrioritizeFreeCreate = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingPrincipalRes, any>({
+      path: `/api/v${version}/Booking/${id}/prioritize/free`,
+      method: 'POST',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc free admin boost): admin only; the booking's own row of the boost ledger, 404 when not boosted
+   *
+   * @tags Booking
+   * @name VBookingBoostDetail
+   * @request GET:/api/v{version}/Booking/{id}/boost
+   * @secure
+   */
+  vBookingBoostDetail = (id: string, version: string, params: RequestParams = {}) =>
+    this.request<BookingBoostRes, any>({
+      path: `/api/v${version}/Booking/${id}/boost`,
+      method: 'GET',
       secure: true,
       format: 'json',
       ...params,
@@ -3399,6 +3469,56 @@ export class Api<SecurityDataType = unknown> extends HttpClient<SecurityDataType
       method: 'GET',
       query: query,
       secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc service switches, wire contract v2) pending swagger regeneration —
+   * what customers may do right now (anonymous).
+   *
+   * @tags Service
+   * @name VServiceSwitchesList
+   * @request GET:/api/v{version}/Service/switches
+   */
+  vServiceSwitchesList = (version: string, params: RequestParams = {}) =>
+    this.request<ServiceSwitchesRes, any>({
+      path: `/api/v${version}/Service/switches`,
+      method: 'GET',
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc service switches) — both switches plus the last flips. Admins and owners.
+   *
+   * @tags Service
+   * @name VServiceSwitchesHistoryList
+   * @request GET:/api/v{version}/Service/switches/history
+   * @secure
+   */
+  vServiceSwitchesHistoryList = (version: string, params: RequestParams = {}) =>
+    this.request<ServiceSwitchesAdminRes, any>({
+      path: `/api/v${version}/Service/switches/history`,
+      method: 'GET',
+      secure: true,
+      format: 'json',
+      ...params,
+    });
+  /**
+   * HAND-ADDED (zinc service switches) — pause or resume one switch (`deposits` | `new_bookings`).
+   * Admins and owners. 400 bad key / reason, 409 `unchanged` when it is already in that state.
+   *
+   * @tags Service
+   * @name VServiceSwitchesUpdate
+   * @request PUT:/api/v{version}/Service/switches/{key}
+   * @secure
+   */
+  vServiceSwitchesUpdate = (key: string, version: string, data: SetServiceSwitchReq, params: RequestParams = {}) =>
+    this.request<ServiceSwitchesAdminRes, any>({
+      path: `/api/v${version}/Service/switches/${key}`,
+      method: 'PUT',
+      body: data,
+      secure: true,
+      type: ContentType.Json,
       format: 'json',
       ...params,
     });

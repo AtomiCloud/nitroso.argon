@@ -18,7 +18,7 @@ export const LIST_BOOST_PRICE = 10;
 
 type PartnerSettlementInput = Pick<
   UserPartnerPnlRowRes,
-  'bookings' | 'collected' | 'boostCount' | 'boostAmount' | 'ktmbCost'
+  'bookings' | 'collected' | 'boostCount' | 'boostAmount' | 'giftedBoostCount' | 'ktmbCost'
 >;
 
 /** zinc's monthly bucket wire format, "MM-yyyy" → a sortable yyyyMM key.
@@ -53,9 +53,11 @@ export type PartnerPnlRow = {
   ticketMarginAtList: number;
   /** completed bookings that consumed a priority boost (FREE included) */
   boostCount: number;
+  /** the part of boostCount an admin gave for free: the partner collected nothing for it, so it has no list value */
+  giftedBoostCount: number;
   /** what the partner actually paid for those boosts */
   boostAmount: number;
-  /** boostCount × LIST_BOOST_PRICE */
+  /** (boostCount − giftedBoostCount) × LIST_BOOST_PRICE */
   boostListValue: number;
   /** boostListValue − boostAmount; positive is an arbitrage signal */
   boostListGap: number;
@@ -66,7 +68,7 @@ export type PartnerPnlRow = {
   /** collected + boostAmount */
   paidTotal: number;
   ktmbCost: number;
-  /** bookings × LIST_TICKET_PRICE + boostCount × LIST_BOOST_PRICE */
+  /** bookings × LIST_TICKET_PRICE + boostListValue */
   streetValue: number;
   /** paidTotal − ktmbCost */
   weEarned: number;
@@ -90,14 +92,14 @@ export function partnerTicketMarginAtList(bookings: number, collected: number): 
   return (LIST_TICKET_PRICE - partnerAverageTicketPaid(bookings, collected)) * bookings;
 }
 
-/** Public list value of the boosts consumed in a row. */
-export function partnerBoostListValue(boostCount: number): number {
-  return boostCount * LIST_BOOST_PRICE;
+/** Public list value of the boosts consumed in a row, leaving out those an admin gave for free. */
+export function partnerBoostListValue(boostCount: number, giftedBoostCount = 0): number {
+  return (boostCount - giftedBoostCount) * LIST_BOOST_PRICE;
 }
 
 /** How much higher list value is than what the partner actually paid. */
-export function partnerBoostListGap(boostCount: number, boostAmount: number): number {
-  return partnerBoostListValue(boostCount) - boostAmount;
+export function partnerBoostListGap(boostCount: number, boostAmount: number, giftedBoostCount = 0): number {
+  return partnerBoostListValue(boostCount, giftedBoostCount) - boostAmount;
 }
 
 /** Ticket booking payments plus separately reported boost payments. */
@@ -106,8 +108,10 @@ export function partnerPaidTotal(r: Pick<UserPartnerPnlRowRes, 'collected' | 'bo
 }
 
 /** Estimated resale proceeds when every ticket and boost sells at standard list. */
-export function partnerStreetValue(r: Pick<UserPartnerPnlRowRes, 'bookings' | 'boostCount'>): number {
-  return r.bookings * LIST_TICKET_PRICE + r.boostCount * LIST_BOOST_PRICE;
+export function partnerStreetValue(
+  r: Pick<UserPartnerPnlRowRes, 'bookings' | 'boostCount' | 'giftedBoostCount'>,
+): number {
+  return r.bookings * LIST_TICKET_PRICE + partnerBoostListValue(r.boostCount, r.giftedBoostCount);
 }
 
 /** What BunnyBooker earned before non-KTMB costs. */
@@ -133,9 +137,10 @@ export function toPartnerPnlRow(r: UserPartnerPnlRowRes): PartnerPnlRow {
     averageTicketPaid: partnerAverageTicketPaid(r.bookings, r.collected),
     ticketMarginAtList: partnerTicketMarginAtList(r.bookings, r.collected),
     boostCount: r.boostCount,
+    giftedBoostCount: r.giftedBoostCount ?? 0,
     boostAmount: r.boostAmount,
-    boostListValue: partnerBoostListValue(r.boostCount),
-    boostListGap: partnerBoostListGap(r.boostCount, r.boostAmount),
+    boostListValue: partnerBoostListValue(r.boostCount, r.giftedBoostCount),
+    boostListGap: partnerBoostListGap(r.boostCount, r.boostAmount, r.giftedBoostCount),
     distinctPassengers: r.distinctPassengers ?? 0,
     collected: r.collected,
     paidTotal: partnerPaidTotal(r),
@@ -157,6 +162,7 @@ function zeroPartnerPnlRow(month: string): PartnerPnlRow {
     averageTicketPaid: 0,
     ticketMarginAtList: 0,
     boostCount: 0,
+    giftedBoostCount: 0,
     boostAmount: 0,
     boostListValue: 0,
     boostListGap: 0,
@@ -212,19 +218,28 @@ export function partnerPnlTotals(rows: PartnerPnlRow[]): PartnerPnlRow {
   return rows.reduce<PartnerPnlRow>((s, r) => {
     const bookings = s.bookings + r.bookings;
     const boostCount = s.boostCount + r.boostCount;
+    const giftedBoostCount = s.giftedBoostCount + r.giftedBoostCount;
     const boostAmount = s.boostAmount + r.boostAmount;
     const collected = s.collected + r.collected;
     const ktmbCost = s.ktmbCost + r.ktmbCost;
-    const settlementInput: PartnerSettlementInput = { bookings, collected, boostCount, boostAmount, ktmbCost };
+    const settlementInput: PartnerSettlementInput = {
+      bookings,
+      collected,
+      boostCount,
+      boostAmount,
+      giftedBoostCount,
+      ktmbCost,
+    };
     return {
       month: '',
       bookings,
       averageTicketPaid: partnerAverageTicketPaid(bookings, collected),
       ticketMarginAtList: partnerTicketMarginAtList(bookings, collected),
       boostCount,
+      giftedBoostCount,
       boostAmount,
-      boostListValue: partnerBoostListValue(boostCount),
-      boostListGap: partnerBoostListGap(boostCount, boostAmount),
+      boostListValue: partnerBoostListValue(boostCount, giftedBoostCount),
+      boostListGap: partnerBoostListGap(boostCount, boostAmount, giftedBoostCount),
       distinctPassengers: s.distinctPassengers + r.distinctPassengers,
       collected,
       paidTotal: partnerPaidTotal(settlementInput),

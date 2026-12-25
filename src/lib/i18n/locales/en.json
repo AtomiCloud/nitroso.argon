@@ -39,7 +39,8 @@
     "groupPrices": "Prices",
     "groupReports": "Reports",
     "groupPartners": "Partners and access",
-    "groupMine": "My account"
+    "groupMine": "My account",
+    "serviceSwitches": "Service switches"
   },
   "theme": {
     "toggle": "Toggle theme"
@@ -615,6 +616,22 @@
       "upgradeConfirmFree": "Upgrade for free",
       "slotsLeft": "{left} of {cap} priority slots left for this timeslot",
       "queueFull": "This timeslot's priority queue is full — no more upgrades are available."
+    },
+    "adminBoost": {
+      "free": "Boost for free",
+      "paid": "Boost, customer pays {fee}",
+      "confirmPaid": "Charge the customer {fee} and boost",
+      "moves": "This booking moves ahead of everyone in the standard queue for this departure.",
+      "overtakes": "{n, plural, =0 {Right now it overtakes nobody.} one {Right now it overtakes # booking.} other {Right now it overtakes # bookings.}}",
+      "costFree": "The customer pays nothing.",
+      "costPaid": "{fee} is taken from the customer's wallet now.",
+      "full": "This booking cannot be boosted: all {cap} priority slots for this departure are taken.",
+      "successFree": "Boosted. The customer paid nothing.",
+      "successPaid": "Boosted. The customer was charged.",
+      "byAdminFree": "Boosted for free by",
+      "byAdminPaid": "Boosted at the customer's cost by",
+      "byCustomerFree": "Boosted by the customer, free",
+      "byCustomerPaid": "Boosted by the customer, paid"
     },
     "ktmbCheck": {
       "title": "KTMB account check",
@@ -1623,7 +1640,8 @@
       "cellTicketCount": "{count} tickets",
       "colBoosts": "Boosts",
       "cellBoosts": "{count} · {paid} paid",
-      "boostsHint": "Priority boosts consumed: count and what this partner actually paid.",
+      "cellBoostsGifted": "{count} given free by an admin",
+      "boostsHint": "Priority boosts consumed: count and what this partner actually paid. Boosts an admin gave for free are shown apart and left out of the resale estimate.",
       "colPassengers": "Distinct passengers",
       "passengersHint": "many different passenger passports on one account suggests reselling",
       "colCollected": "They paid us (total)",
@@ -1739,6 +1757,7 @@
       "recovery": "Charge the partners for out-of-system sales",
       "recoveryHint": "What the partners sold outside the system. Charged as an advance against their share, so their payable drops.",
       "recoveryBoosts": "Free boosts sold ({rate} each)",
+      "recoveryBoostsNote": "Leave out boosts an admin gave for free. Nobody paid the partner for those; the Partners page shows how many there were.",
       "recoveryTickets": "Tickets sold ({rate} each)"
     },
     "computed": {
@@ -2346,7 +2365,9 @@
         "refund_outcome_unknown": "Airwallex lists no refund for this request, so we cannot tell if one exists. It stays under watch. Check the Airwallex dashboard; only the owner can resolve this part without an answer.",
         "override_key_mismatch": "The request key you typed does not match the refund that is unknown. Reload and retype it.",
         "override_reason_required": "Write what you checked at Airwallex (at least 10 characters).",
-        "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again."
+        "refund_outcome_changed": "A refund of this part changed state while you were resolving it. The incident is still open. Reload, check the audit trail and Airwallex, then resolve again.",
+        "deposits_disabled": "Top-ups are paused for now. Your balance and bookings are not affected.",
+        "bookings_disabled": "New bookings are paused for now. Your existing bookings are not affected."
       },
       "detail": {
         "title": "Withdrawal of {amount}",
@@ -3754,5 +3775,71 @@
     "noTrend": "No trend by day: the ledger cannot split a day exactly into these three parts, so none is shown.",
     "walletsMoney": "{count, plural, one {# wallet holds money} other {# wallets hold money}}",
     "staleError": "Could not refresh. The numbers below are from the last successful load."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Top-ups are paused for now.",
+    "depositsBody": "Your balance and bookings are not affected.",
+    "bookingsTitle": "New bookings are paused for now.",
+    "bookingsBody": "Your existing bookings are not affected.",
+    "viewWallet": "Go to my wallet",
+    "viewBookings": "View my bookings"
+  },
+  "serviceSwitches": {
+    "title": "Service switches",
+    "loadError": "Could not load the service switches.",
+    "reload": "Reload",
+    "explainTitle": "What these switches do",
+    "explain": {
+      "stop": "Pausing stops NEW top-ups, or NEW bookings, for customers. It takes effect within seconds, with no release.",
+      "goes": "Everything already in motion keeps going: top-ups already started, refunds, withdrawals, cancellations, waiting bookings and anything an admin does by hand.",
+      "reason": "Every change needs a reason. It is saved with who changed it and when."
+    },
+    "state": {
+      "open": "Open",
+      "paused": "Paused"
+    },
+    "deposits": {
+      "title": "Deposits",
+      "description": "Customers adding money to their wallet."
+    },
+    "newBookings": {
+      "title": "New bookings",
+      "description": "Customers buying a new booking."
+    },
+    "neverChanged": "Never changed from here.",
+    "changedBy": "Changed by {by}",
+    "changedAt": "on {at}",
+    "why": "Why: {reason}",
+    "pause": "Pause",
+    "resume": "Resume",
+    "dialog": {
+      "pauseTitle": "Pause {name}?",
+      "resumeTitle": "Resume {name}?",
+      "pauseDescription": "Customers will no longer be able to start new ones. Existing ones are not affected.",
+      "resumeDescription": "Customers will be able to start new ones again.",
+      "reason": "Reason (required, {min}-{max} characters)",
+      "reasonShort": "Write at least {min} characters.",
+      "reasonLong": "Keep it to {max} characters or fewer.",
+      "count": "{count} / {max}",
+      "cancel": "Cancel",
+      "confirmPause": "Pause {name}",
+      "confirmResume": "Resume {name}"
+    },
+    "toast": {
+      "paused": "{name} paused.",
+      "resumed": "{name} resumed.",
+      "error": "Could not change the switch. Nothing was changed.",
+      "unknown": "We could not confirm the change. It may have been saved. The page shows the current state."
+    },
+    "errors": {
+      "unchanged": "It was already in that state. The page has been reloaded."
+    },
+    "history": {
+      "title": "Recent changes",
+      "empty": "No changes yet.",
+      "paused": "Paused",
+      "resumed": "Resumed",
+      "line": "{name}: {action} by {by} on {at}"
+    }
   }
 }

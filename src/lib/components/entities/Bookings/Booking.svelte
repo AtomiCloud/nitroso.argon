@@ -13,6 +13,8 @@
     import TerminateBooking from "$lib/components/entities/Bookings/TerminateBooking.svelte";
     import QueuePosition from "$lib/components/entities/Bookings/QueuePosition.svelte";
     import PrioritizeBooking from "$lib/components/entities/Bookings/PrioritizeBooking.svelte";
+    import AdminBoost from "$lib/components/entities/Bookings/AdminBoost.svelte";
+    import BoostedBy from "$lib/components/entities/Bookings/BoostedBy.svelte";
     import PriorityBadge from "$lib/components/entities/Bookings/PriorityBadge.svelte";
     import KtmbAccountCheck from "$lib/components/entities/Bookings/KtmbAccountCheck.svelte";
     import {isKtmbCheckProminent} from "$lib/ktmb_check";
@@ -107,6 +109,9 @@
                     {/if}
                     {#if b.priority}
                         <PriorityBadge/>
+                        {#if isAdmin}
+                            <BoostedBy bookingId={b.id}/>
+                        {/if}
                     {/if}
                     {#if queued}
                         <QueuePosition bookingId={b.id} priority={b.priority}/>
@@ -125,7 +130,11 @@
             <Card.Description>
                 <span class="flex flex-wrap justify-center gap-4 p-4 w-full">
                     {#if b.status === "Pending"}
-                        <PrioritizeBooking booking={b}/>
+                        {#if isAdmin}
+                            <AdminBoost booking={b}/>
+                        {:else}
+                            <PrioritizeBooking booking={b}/>
+                        {/if}
                         <CancelBooking booking={b}/>
                     {:else if b.status === "Completed" && canTerminate(b.date, b.time)}
                         <ViewTicket link={b.ticketLink}/>

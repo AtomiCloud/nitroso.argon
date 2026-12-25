@@ -37,6 +37,9 @@
     import {lang, formatMoney, formatNumber, formatClockTime, formatCalendarDate} from "$lib/i18n";
     import LivePricingRefresh from "$lib/components/entities/Costs/LivePricingRefresh.svelte";
     import {Hourglass} from "lucide-svelte";
+    import ServiceClosedNotice from "$lib/components/entities/ServiceClosedNotice.svelte";
+    import {serviceStatus, staffBuysForOther} from "$lib/api/service-status";
+    import {isAdmin} from "$lib/roles/roles";
     import {indexSchedule, isAwaitingRelease} from "$lib/release";
 
     export let data: PageData;
@@ -212,7 +215,14 @@
 
 <LivePricingRefresh/>
 
-<div class="flex flex-col">
+{#if !$serviceStatus.newBookingsEnabled && !staffBuysForOther(isAdmin($page.data.session), $page.data.user?.principal?.id, userId)}
+    <div class="flex flex-col">
+        <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
+            <ServiceClosedNotice kind="bookings" href="/bookings?userId={userId}"/>
+        </div>
+    </div>
+{:else}
+<div class="flex flex-col" data-testid="purchase-form">
     <div class="flex flex-col gap-4 w-11/12 max-w-[1200px] mx-auto my-12">
         <div class="flex flex-col gap-4 mb-12">
             <h1 class="text-2xl text-center md:text-start">{$_('bookings.purchase.title', { locale: $lang })}</h1>
@@ -450,11 +460,13 @@
                         <div class="text-sm font-light">{$_('bookings.purchase.yourBalance', { locale: $lang })}</div>
                         <div class="text-sm font-light {($page.data.user?.wallet?.usable ?? 0) >= cost.final + priorityFee ? 'hidden': '' }">
 
+                            {#if $serviceStatus.depositsEnabled}
                             <a id="deposit-link" class="underline text-blue-500 hover:text-sky-500"
                                href="/wallets/deposit">{$_('bookings.purchase.depositNow', { locale: $lang })}</a>
+                            {/if}
                             <script>
                                 window.addEventListener('load', (event) => {
-                                    document.getElementById('deposit-link').addEventListener('click', () => {
+                                    document.getElementById('deposit-link')?.addEventListener('click', () => {
                                         window?.fathom?.trackEvent('Deposit');
                                     });
                                 });
@@ -467,3 +479,4 @@
         {/if}
     </div>
 </div>
+{/if}

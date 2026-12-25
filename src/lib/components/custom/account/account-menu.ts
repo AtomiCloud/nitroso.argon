@@ -58,7 +58,16 @@ export function accountMenuGroups(
   }
 
   const groups: MenuGroup[] = [
-    { id: 'operations', heading: 'groupOperations', links: [bookings, passengers, link('users', '/users', 'users')] },
+    {
+      id: 'operations',
+      heading: 'groupOperations',
+      links: [
+        bookings,
+        passengers,
+        link('users', '/users', 'users'),
+        link('serviceSwitches', '/service-switches', 'serviceSwitches'),
+      ],
+    },
     {
       id: 'money',
       heading: 'groupMoney',

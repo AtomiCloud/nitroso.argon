@@ -16,7 +16,8 @@
     import {Button} from "$lib/components/ui/button";
     import BottomSheet from "$lib/components/core/BottomSheet.svelte";
     import InfoTip from "$lib/components/core/InfoTip.svelte";
-    import {describeProblem} from "$lib/components/entities/Withdrawals/pieces/problem";
+    import {applyLimits, applyRefusal} from "$lib/api/service-status";
+    import {describeProblem, problemCode} from "$lib/components/entities/Withdrawals/pieces/problem";
     import {toResult} from "$lib/utility";
     import {describeFee, isZeroFee, loadFee} from "$lib/api/fee";
     import type {FeeRes} from "$lib/api/core/data-contracts";
@@ -55,6 +56,8 @@
     async function loadMinimum() {
         await toResult(() => $api.vPaymentLimitsList("1.0"), "limits").match({
             ok: l => {
+                // service switch: a closed top-up closes the sheet (WalletHome unmounts it)
+                applyLimits(l);
                 const hardMinimum = resolveTopUpMin(l?.minDepositAmount);
                 // An older zinc can advertise S$1 without a card-specific field.
                 // Keep cards at least S$5 until it supplies an explicit minimum.
@@ -124,6 +127,7 @@
             .match({
                 err: e => {
                     submitting = false;
+                    applyRefusal(problemCode(e));
                     console.error(e);
                     toast.error(describeProblem(e, (k, v) => $_(k, { locale: $lang, values: v }), $_('wallets.deposit.initError', { locale: $lang })));
                 },

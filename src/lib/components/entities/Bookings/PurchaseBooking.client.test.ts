@@ -27,6 +27,9 @@ vi.mock('../../../../store', async () => {
 });
 
 import '$lib/i18n';
+import { toast } from 'svelte-sonner';
+import { get } from 'svelte/store';
+import { resetServiceStatus, serviceStatus } from '$lib/api/service-status';
 const { default: PurchaseBooking } = await import('./PurchaseBooking.svelte');
 
 type Comp = { $destroy(): void };
@@ -56,6 +59,8 @@ beforeAll(async () => {
   await waitLocale('en');
 });
 beforeEach(() => {
+  resetServiceStatus();
+  vi.mocked(toast.error).mockClear();
   goto.mockReset().mockResolvedValue(undefined);
   purchase.mockReset().mockResolvedValue({ ok: true, data: { id: 'booking-1' } });
 });
@@ -87,5 +92,45 @@ describe.each([false, true])('purchase form (save passenger: %s)', checked => {
     expect(goto).not.toHaveBeenCalled();
     await open();
     expect(confirmButton().disabled).toBe(false);
+  });
+});
+
+describe('purchase refused because new bookings are paused', () => {
+  const T = 'https://api.zinc.test/docs/nitroso/zinc/api/v1/bookings_disabled';
+  it('shows the paused sentence and closes the booking screens at once, whatever the status cache says', async () => {
+    mount();
+    purchase.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      data: null,
+      error: { type: T, title: 'Conflict', status: 409, detail: 'bookings_disabled' },
+    });
+    await open();
+    confirmButton().click();
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalledWith(
+      'New bookings are paused for now. Your existing bookings are not affected.',
+    );
+    expect(get(serviceStatus).newBookingsEnabled).toBe(false);
+    expect(get(serviceStatus).depositsEnabled).toBe(true);
+  });
+
+  it('any other refusal keeps the server text and changes no switch', async () => {
+    mount();
+    purchase.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      data: null,
+      error: {
+        type: 'https://api.zinc.test/docs/nitroso/zinc/api/v1/other',
+        title: 'Bad',
+        status: 400,
+        detail: 'Something else',
+      },
+    });
+    await open();
+    confirmButton().click();
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Something else'));
+    expect(get(serviceStatus)).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
   });
 });

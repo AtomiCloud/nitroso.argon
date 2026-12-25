@@ -39,7 +39,8 @@
     "groupPrices": "Harga",
     "groupReports": "Laporan",
     "groupPartners": "Rakan kongsi dan akses",
-    "groupMine": "Akaun saya"
+    "groupMine": "Akaun saya",
+    "serviceSwitches": "Suis perkhidmatan"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -615,6 +616,22 @@
       "upgradeConfirmFree": "Naik taraf secara percuma",
       "slotsLeft": "{left} daripada {cap} slot prioriti tinggal untuk slot masa ini",
       "queueFull": "Barisan prioriti slot masa ini sudah penuh — tiada naik taraf lagi tersedia."
+    },
+    "adminBoost": {
+      "free": "Boost secara percuma",
+      "paid": "Boost, pelanggan bayar {fee}",
+      "confirmPaid": "Caj pelanggan {fee} dan boost",
+      "moves": "Tempahan ini mendahului semua orang dalam barisan biasa untuk perjalanan ini.",
+      "overtakes": "{n, plural, =0 {Buat masa ini ia tidak memintas sesiapa.} other {Buat masa ini ia memintas # tempahan.}}",
+      "costFree": "Pelanggan tidak membayar apa-apa.",
+      "costPaid": "{fee} ditolak daripada dompet pelanggan sekarang.",
+      "full": "Tempahan ini tidak boleh diboost: semua {cap} slot keutamaan untuk perjalanan ini telah diambil.",
+      "successFree": "Telah diboost. Pelanggan tidak membayar apa-apa.",
+      "successPaid": "Telah diboost. Pelanggan telah dicaj.",
+      "byAdminFree": "Diboost secara percuma oleh",
+      "byAdminPaid": "Diboost atas kos pelanggan oleh",
+      "byCustomerFree": "Diboost oleh pelanggan, percuma",
+      "byCustomerPaid": "Diboost oleh pelanggan, berbayar"
     },
     "ktmbCheck": {
       "title": "Semakan akaun KTMB",
@@ -1623,7 +1640,8 @@
       "cellTicketCount": "{count} tiket",
       "colBoosts": "Lonjakan",
       "cellBoosts": "{count} · {paid} dibayar",
-      "boostsHint": "Lonjakan keutamaan yang digunakan: bilangan dan jumlah sebenar yang dibayar oleh rakan kongsi ini.",
+      "cellBoostsGifted": "{count} diberi percuma oleh pentadbir",
+      "boostsHint": "Lonjakan keutamaan yang digunakan: bilangan dan jumlah sebenar yang dibayar oleh rakan kongsi ini. Lonjakan yang diberi percuma oleh pentadbir ditunjukkan berasingan dan tidak dikira dalam anggaran jualan semula.",
       "colPassengers": "Penumpang berbeza",
       "passengersHint": "banyak pasport penumpang yang berbeza pada satu akaun menunjukkan kemungkinan penjualan semula",
       "colCollected": "Mereka bayar kami (jumlah)",
@@ -1739,6 +1757,7 @@
       "recovery": "Caj rakan kongsi bagi jualan di luar sistem",
       "recoveryHint": "Apa yang rakan kongsi jual di luar sistem. Dicaj sebagai pendahuluan terhadap bahagian mereka, jadi jumlah kena bayar berkurang.",
       "recoveryBoosts": "Boost percuma dijual ({rate} setiap satu)",
+      "recoveryBoostsNote": "Jangan kira boost yang diberi percuma oleh pentadbir. Tiada siapa membayar rakan kongsi untuknya; halaman Rakan kongsi menunjukkan bilangannya.",
       "recoveryTickets": "Tiket dijual ({rate} setiap satu)"
     },
     "computed": {
@@ -2346,7 +2365,9 @@
         "refund_outcome_unknown": "Airwallex tidak menyenaraikan bayaran balik untuk permintaan ini, jadi kami tidak pasti sama ada ia wujud. Ia terus dipantau. Semak papan pemuka Airwallex; hanya pemilik boleh menyelesaikan bahagian ini tanpa jawapan.",
         "override_key_mismatch": "Kunci permintaan yang anda taip tidak sepadan dengan bayaran balik yang tidak diketahui. Muat semula dan taip semula.",
         "override_reason_required": "Tulis apa yang anda semak di Airwallex (sekurang-kurangnya 10 aksara).",
-        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula."
+        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula.",
+        "deposits_disabled": "Tambah nilai dijeda buat sementara waktu. Baki dan tempahan anda tidak terjejas.",
+        "bookings_disabled": "Tempahan baharu dijeda buat sementara waktu. Tempahan sedia ada anda tidak terjejas."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -3754,5 +3775,71 @@
     "noTrend": "Tiada trend harian: lejar tidak dapat membahagikan sehari dengan tepat kepada tiga bahagian ini, jadi tiada dipaparkan.",
     "walletsMoney": "{count} dompet ada wang",
     "staleError": "Tidak dapat memuat semula. Angka di bawah daripada muatan berjaya yang terakhir."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Tambah nilai dijeda buat sementara waktu.",
+    "depositsBody": "Baki dan tempahan anda tidak terjejas.",
+    "bookingsTitle": "Tempahan baharu dijeda buat sementara waktu.",
+    "bookingsBody": "Tempahan sedia ada anda tidak terjejas.",
+    "viewWallet": "Pergi ke dompet saya",
+    "viewBookings": "Lihat tempahan saya"
+  },
+  "serviceSwitches": {
+    "title": "Suis perkhidmatan",
+    "loadError": "Tidak dapat memuatkan suis perkhidmatan.",
+    "reload": "Muat semula",
+    "explainTitle": "Apa yang dilakukan oleh suis ini",
+    "explain": {
+      "stop": "Menjeda akan menghentikan tambah nilai BAHARU atau tempahan BAHARU oleh pelanggan. Ia berkuat kuasa dalam beberapa saat, tanpa keluaran baharu.",
+      "goes": "Semua yang sudah berjalan diteruskan: tambah nilai yang sudah dimulakan, bayaran balik, pengeluaran, pembatalan, tempahan yang sedang menunggu dan apa-apa yang dilakukan admin secara manual.",
+      "reason": "Setiap perubahan memerlukan sebab. Ia disimpan bersama siapa yang mengubahnya dan bila."
+    },
+    "state": {
+      "open": "Dibuka",
+      "paused": "Dijeda"
+    },
+    "deposits": {
+      "title": "Tambah nilai",
+      "description": "Pelanggan menambah wang ke dompet mereka."
+    },
+    "newBookings": {
+      "title": "Tempahan baharu",
+      "description": "Pelanggan membeli tempahan baharu."
+    },
+    "neverChanged": "Tidak pernah diubah dari sini.",
+    "changedBy": "Diubah oleh {by}",
+    "changedAt": "pada {at}",
+    "why": "Sebab: {reason}",
+    "pause": "Jeda",
+    "resume": "Sambung semula",
+    "dialog": {
+      "pauseTitle": "Jeda {name}?",
+      "resumeTitle": "Sambung semula {name}?",
+      "pauseDescription": "Pelanggan tidak lagi boleh memulakan yang baharu. Yang sedia ada tidak terjejas.",
+      "resumeDescription": "Pelanggan boleh memulakan yang baharu sekali lagi.",
+      "reason": "Sebab (wajib, {min}-{max} aksara)",
+      "reasonShort": "Tulis sekurang-kurangnya {min} aksara.",
+      "reasonLong": "Hadkan kepada {max} aksara atau kurang.",
+      "count": "{count} / {max}",
+      "cancel": "Batal",
+      "confirmPause": "Jeda {name}",
+      "confirmResume": "Sambung semula {name}"
+    },
+    "toast": {
+      "paused": "{name} dijeda.",
+      "resumed": "{name} disambung semula.",
+      "error": "Tidak dapat menukar suis. Tiada apa-apa yang diubah.",
+      "unknown": "Kami tidak dapat mengesahkan perubahan itu. Ia mungkin telah disimpan. Halaman menunjukkan keadaan semasa."
+    },
+    "errors": {
+      "unchanged": "Ia sudah berada dalam keadaan itu. Halaman telah dimuat semula."
+    },
+    "history": {
+      "title": "Perubahan terkini",
+      "empty": "Belum ada perubahan.",
+      "paused": "Dijeda",
+      "resumed": "Disambung semula",
+      "line": "{name}: {action} oleh {by} pada {at}"
+    }
   }
 }
