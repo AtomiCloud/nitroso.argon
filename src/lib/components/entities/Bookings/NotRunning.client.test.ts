@@ -314,7 +314,10 @@ describe("the admins' list", () => {
   it('knows a sentence for every state, and shows an unknown one or an older server without it', async () => {
     const states = Object.keys(en.bookings.release.adminState);
     m.notRunning.mockResolvedValue(
-      ok({ total: states.length + 2, items: [...states, 'SomethingNew', undefined].map((state, i) => item(`b-${i}`, { state })) }),
+      ok({
+        total: states.length + 2,
+        items: [...states, 'SomethingNew', undefined].map((state, i) => item(`b-${i}`, { state })),
+      }),
     );
     await mount(NotRunningBookings);
     expect(all('not-running-state').map(e => said(e).trim())).toEqual(Object.values(en.bookings.release.adminState));
@@ -323,7 +326,11 @@ describe("the admins' list", () => {
   });
 
   it('says which trains KTMB never runs on that weekday', async () => {
-    const items = [item('b-1', { state: 'Due', weekly: true }), item('b-2', { state: 'Due', weekly: false }), item('b-3')];
+    const items = [
+      item('b-1', { state: 'Due', weekly: true }),
+      item('b-2', { state: 'Due', weekly: false }),
+      item('b-3'),
+    ];
     m.notRunning.mockResolvedValue(ok({ total: 3, items }));
     await mount(NotRunningBookings);
     expect(all('not-running-weekly').map(e => said(e).trim())).toEqual([en.bookings.release.adminWeekly]);
