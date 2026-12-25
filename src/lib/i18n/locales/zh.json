@@ -39,7 +39,8 @@
     "groupPrices": "价格",
     "groupReports": "报表",
     "groupPartners": "合作伙伴与权限",
-    "groupMine": "我的账户"
+    "groupMine": "我的账户",
+    "serviceSwitches": "服务开关"
   },
   "theme": {
     "toggle": "切换主题"
@@ -2364,7 +2365,9 @@
         "refund_outcome_unknown": "Airwallex 没有列出此请求的退款，所以我们无法确定它是否存在。系统会继续监视。请查看 Airwallex 后台；只有店主可以在没有答案的情况下处理这一部分。",
         "override_key_mismatch": "您输入的请求编号与未知的退款不一致。请重新加载后再输入。",
         "override_reason_required": "请写下您在 Airwallex 查看了什么（至少 10 个字符）。",
-        "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。"
+        "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。",
+        "deposits_disabled": "充值目前已暂停。您的余额和预订不受影响。",
+        "bookings_disabled": "新预订目前已暂停。您现有的预订不受影响。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -3772,5 +3775,71 @@
     "noTrend": "没有按日趋势：账本无法把每天精确拆成这三部分，所以不显示。",
     "walletsMoney": "{count} 个钱包有资金",
     "staleError": "无法刷新。下方数字来自上一次成功加载。"
+  },
+  "serviceClosed": {
+    "depositsTitle": "充值目前已暂停。",
+    "depositsBody": "您的余额和预订不受影响。",
+    "bookingsTitle": "新预订目前已暂停。",
+    "bookingsBody": "您现有的预订不受影响。",
+    "viewWallet": "前往我的钱包",
+    "viewBookings": "查看我的预订"
+  },
+  "serviceSwitches": {
+    "title": "服务开关",
+    "loadError": "无法加载服务开关。",
+    "reload": "重新加载",
+    "explainTitle": "这些开关的作用",
+    "explain": {
+      "stop": "暂停后，客户将无法发起新的充值或新的预订。几秒内即可生效，无需发布新版本。",
+      "goes": "已经在进行的事项不受影响：已开始的充值、退款、提现、取消、等待中的预订，以及管理员手动处理的操作。",
+      "reason": "每次更改都必须填写原因，并与操作人和时间一起保存。"
+    },
+    "state": {
+      "open": "开放",
+      "paused": "已暂停"
+    },
+    "deposits": {
+      "title": "充值",
+      "description": "客户向钱包充值。"
+    },
+    "newBookings": {
+      "title": "新预订",
+      "description": "客户购买新的预订。"
+    },
+    "neverChanged": "从未在此更改过。",
+    "changedBy": "操作人：{by}",
+    "changedAt": "时间：{at}",
+    "why": "原因：{reason}",
+    "pause": "暂停",
+    "resume": "恢复",
+    "dialog": {
+      "pauseTitle": "暂停{name}？",
+      "resumeTitle": "恢复{name}？",
+      "pauseDescription": "客户将无法再发起新的操作，已有的不受影响。",
+      "resumeDescription": "客户可以重新发起新的操作。",
+      "reason": "原因（必填，{min}-{max} 个字符）",
+      "reasonShort": "请至少填写 {min} 个字符。",
+      "reasonLong": "请控制在 {max} 个字符以内。",
+      "count": "{count} / {max}",
+      "cancel": "取消",
+      "confirmPause": "暂停{name}",
+      "confirmResume": "恢复{name}"
+    },
+    "toast": {
+      "paused": "{name}已暂停。",
+      "resumed": "{name}已恢复。",
+      "error": "无法更改开关，未做任何更改。",
+      "unknown": "无法确认此更改，它可能已经保存。页面显示的是当前状态。"
+    },
+    "errors": {
+      "unchanged": "它已经处于该状态，页面已重新加载。"
+    },
+    "history": {
+      "title": "最近的更改",
+      "empty": "暂无更改。",
+      "paused": "已暂停",
+      "resumed": "已恢复",
+      "line": "{name}：{by} 于 {at} {action}"
+    }
   }
 }

@@ -34,7 +34,12 @@ vi.mock('airwallex-payment-elements', () => ({
   default: { loadAirwallex: vi.fn(), redirectToCheckout: (...a: unknown[]) => redirectToCheckout(...a) },
 }));
 
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
+
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
+import { toast } from 'svelte-sonner';
+import { resetServiceStatus, serviceStatus } from '$lib/api/service-status';
 import { waitLocale } from 'svelte-i18n';
 import TopUpSheet from './TopUpSheet.svelte';
 import { config } from '../../../../config/client';
@@ -211,6 +216,34 @@ describe('Top up sheet: review fixes', () => {
     submit().click();
     await vi.waitFor(() => expect(submit().disabled).toBe(false));
     expect(redirectToCheckout).not.toHaveBeenCalled();
+  });
+
+  it('a 409 deposits_disabled shows the paused sentence and closes top-ups at once', async () => {
+    resetServiceStatus();
+    vi.mocked(toast.error).mockClear();
+    vPaymentCreate.mockResolvedValue({
+      ok: false,
+      status: 409,
+      data: null,
+      error: {
+        type: 'https://api.zinc.test/docs/nitroso/zinc/api/v1/deposits_disabled',
+        title: 'Conflict',
+        status: 409,
+        detail: 'deposits_disabled',
+      },
+    });
+    await open();
+    await tap('2', '0');
+    submit().click();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Top-ups are paused for now. Your balance and bookings are not affected.',
+      ),
+    );
+    expect(get(serviceStatus).depositsEnabled).toBe(false);
+    expect(get(serviceStatus).newBookingsEnabled).toBe(true);
+    expect(redirectToCheckout).not.toHaveBeenCalled();
+    resetServiceStatus();
   });
 
   it('Escape closes; the page scroll lock is undone, also if the sheet is destroyed while open', async () => {

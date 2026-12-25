@@ -39,7 +39,8 @@
     "groupPrices": "Harga",
     "groupReports": "Laporan",
     "groupPartners": "Rakan kongsi dan akses",
-    "groupMine": "Akaun saya"
+    "groupMine": "Akaun saya",
+    "serviceSwitches": "Suis perkhidmatan"
   },
   "theme": {
     "toggle": "Tukar tema"
@@ -2364,7 +2365,9 @@
         "refund_outcome_unknown": "Airwallex tidak menyenaraikan bayaran balik untuk permintaan ini, jadi kami tidak pasti sama ada ia wujud. Ia terus dipantau. Semak papan pemuka Airwallex; hanya pemilik boleh menyelesaikan bahagian ini tanpa jawapan.",
         "override_key_mismatch": "Kunci permintaan yang anda taip tidak sepadan dengan bayaran balik yang tidak diketahui. Muat semula dan taip semula.",
         "override_reason_required": "Tulis apa yang anda semak di Airwallex (sekurang-kurangnya 10 aksara).",
-        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula."
+        "refund_outcome_changed": "Satu bayaran balik bahagian ini berubah keadaan semasa anda menyelesaikannya. Insiden masih terbuka. Muat semula, semak jejak audit dan Airwallex, kemudian selesaikan semula.",
+        "deposits_disabled": "Tambah nilai dijeda buat sementara waktu. Baki dan tempahan anda tidak terjejas.",
+        "bookings_disabled": "Tempahan baharu dijeda buat sementara waktu. Tempahan sedia ada anda tidak terjejas."
       },
       "detail": {
         "title": "Pengeluaran {amount}",
@@ -3772,5 +3775,71 @@
     "noTrend": "Tiada trend harian: lejar tidak dapat membahagikan sehari dengan tepat kepada tiga bahagian ini, jadi tiada dipaparkan.",
     "walletsMoney": "{count} dompet ada wang",
     "staleError": "Tidak dapat memuat semula. Angka di bawah daripada muatan berjaya yang terakhir."
+  },
+  "serviceClosed": {
+    "depositsTitle": "Tambah nilai dijeda buat sementara waktu.",
+    "depositsBody": "Baki dan tempahan anda tidak terjejas.",
+    "bookingsTitle": "Tempahan baharu dijeda buat sementara waktu.",
+    "bookingsBody": "Tempahan sedia ada anda tidak terjejas.",
+    "viewWallet": "Pergi ke dompet saya",
+    "viewBookings": "Lihat tempahan saya"
+  },
+  "serviceSwitches": {
+    "title": "Suis perkhidmatan",
+    "loadError": "Tidak dapat memuatkan suis perkhidmatan.",
+    "reload": "Muat semula",
+    "explainTitle": "Apa yang dilakukan oleh suis ini",
+    "explain": {
+      "stop": "Menjeda akan menghentikan tambah nilai BAHARU atau tempahan BAHARU oleh pelanggan. Ia berkuat kuasa dalam beberapa saat, tanpa keluaran baharu.",
+      "goes": "Semua yang sudah berjalan diteruskan: tambah nilai yang sudah dimulakan, bayaran balik, pengeluaran, pembatalan, tempahan yang sedang menunggu dan apa-apa yang dilakukan admin secara manual.",
+      "reason": "Setiap perubahan memerlukan sebab. Ia disimpan bersama siapa yang mengubahnya dan bila."
+    },
+    "state": {
+      "open": "Dibuka",
+      "paused": "Dijeda"
+    },
+    "deposits": {
+      "title": "Tambah nilai",
+      "description": "Pelanggan menambah wang ke dompet mereka."
+    },
+    "newBookings": {
+      "title": "Tempahan baharu",
+      "description": "Pelanggan membeli tempahan baharu."
+    },
+    "neverChanged": "Tidak pernah diubah dari sini.",
+    "changedBy": "Diubah oleh {by}",
+    "changedAt": "pada {at}",
+    "why": "Sebab: {reason}",
+    "pause": "Jeda",
+    "resume": "Sambung semula",
+    "dialog": {
+      "pauseTitle": "Jeda {name}?",
+      "resumeTitle": "Sambung semula {name}?",
+      "pauseDescription": "Pelanggan tidak lagi boleh memulakan yang baharu. Yang sedia ada tidak terjejas.",
+      "resumeDescription": "Pelanggan boleh memulakan yang baharu sekali lagi.",
+      "reason": "Sebab (wajib, {min}-{max} aksara)",
+      "reasonShort": "Tulis sekurang-kurangnya {min} aksara.",
+      "reasonLong": "Hadkan kepada {max} aksara atau kurang.",
+      "count": "{count} / {max}",
+      "cancel": "Batal",
+      "confirmPause": "Jeda {name}",
+      "confirmResume": "Sambung semula {name}"
+    },
+    "toast": {
+      "paused": "{name} dijeda.",
+      "resumed": "{name} disambung semula.",
+      "error": "Tidak dapat menukar suis. Tiada apa-apa yang diubah.",
+      "unknown": "Kami tidak dapat mengesahkan perubahan itu. Ia mungkin telah disimpan. Halaman menunjukkan keadaan semasa."
+    },
+    "errors": {
+      "unchanged": "Ia sudah berada dalam keadaan itu. Halaman telah dimuat semula."
+    },
+    "history": {
+      "title": "Perubahan terkini",
+      "empty": "Belum ada perubahan.",
+      "paused": "Dijeda",
+      "resumed": "Disambung semula",
+      "line": "{name}: {action} oleh {by} pada {at}"
+    }
   }
 }
