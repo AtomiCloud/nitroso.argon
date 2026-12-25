@@ -795,9 +795,11 @@
       "adminBought": "Dibeli {date}",
       "adminAutoOn": "Bayaran balik automatik dihidupkan.",
       "adminAutoOff": "Bayaran balik automatik dimatikan.",
+      "adminMailNobody": "E-mel admin tentang tempahan yang dibayar balik tiada penerima. Beri setiap admin dan pemilik kebenaran di halaman \"Pentadbir & pemilik\"; ia dihantar pada semakan seterusnya.",
       "adminMissing": "Tidak disenaraikan sejak {since}, {reads, plural, other {# bacaan}}, terakhir {last}.",
       "adminRefundFrom": "Dibayar balik secara automatik paling awal dari {date}.",
       "adminRefundFromOff": "Boleh dibayar balik dari {date}.",
+      "adminWeekly": "KTMB tidak menjalankan tren pada masa ini pada hari ini dalam minggu.",
       "adminState": {
         "Due": "Sedia untuk dibayar balik.",
         "Counting": "Masih menyemak.",

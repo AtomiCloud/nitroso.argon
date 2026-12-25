@@ -240,6 +240,13 @@ describe('a booking refunded because KTMB does not list its train', () => {
     expect(said(all('not-running')[1])).toContain(why);
   });
 
+  it('says the same when KTMB never runs that time on that weekday', async () => {
+    const principal = booking({ ...gone, endReason: 'not_running_weekly' });
+    await mount(Booking, { booking: { principal, user: null } });
+    await mount(BookingRow, { b: principal });
+    expect(all('not-running').map(e => said(e).trim())).toEqual([why, why]);
+  });
+
   it('says nothing of the kind for any other refund', async () => {
     await mount(Booking, { booking: { principal: booking({ ...gone, endReason: null }), user: null } });
     await mount(BookingRow, { b: booking({ ...gone, endReason: undefined }) });
@@ -313,6 +320,25 @@ describe("the admins' list", () => {
     expect(all('not-running-state').map(e => said(e).trim())).toEqual(Object.values(en.bookings.release.adminState));
     expect(document.querySelectorAll('li').length).toBe(states.length + 2);
     expect(all('auto-refund')).toEqual([]);
+  });
+
+  it('says which trains KTMB never runs on that weekday', async () => {
+    const items = [item('b-1', { state: 'Due', weekly: true }), item('b-2', { state: 'Due', weekly: false }), item('b-3')];
+    m.notRunning.mockResolvedValue(ok({ total: 3, items }));
+    await mount(NotRunningBookings);
+    expect(all('not-running-weekly').map(e => said(e).trim())).toEqual([en.bookings.release.adminWeekly]);
+    expect(all('not-running-weekly')[0].closest('a')?.getAttribute('href')).toBe('/bookings/b-1');
+  });
+
+  it('says when nobody could be told by email, also with no booking left', async () => {
+    m.notRunning.mockResolvedValue(ok({ total: 0, items: [], adminMailNobody: true }));
+    await mount(NotRunningBookings);
+    expect(all('admin-mail-nobody').map(e => said(e).trim())).toEqual([en.bookings.release.adminMailNobody]);
+    expect(all('not-running-list')).toEqual([]);
+    m.notRunning.mockResolvedValue(ok({ total: 1, items: [item('b-1')], adminMailNobody: false }));
+    await mount(NotRunningBookings);
+    expect(all('admin-mail-nobody').length).toBe(1);
+    expect(all('not-running-list').length).toBe(1);
   });
 
   it('shows nothing when there are none, or the server does not have the list yet', async () => {

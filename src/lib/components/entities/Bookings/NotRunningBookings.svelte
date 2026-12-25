@@ -31,6 +31,11 @@
     $: place = (woodlands: boolean) => $_(woodlands ? 'bookingActions.card.woodlands' : 'bookingActions.card.jbSentral', {locale: $lang});
 </script>
 
+{#if list?.adminMailNobody}
+    <p class="mb-3 rounded-md bg-amber-100 px-4 py-3 text-sm text-amber-900 ring-1 ring-inset ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-700" data-testid="admin-mail-nobody">
+        {$_('bookings.release.adminMailNobody', {locale: $lang})}
+    </p>
+{/if}
 {#if list && list.total > 0}
     <details class="rounded-md border px-4 py-3 text-sm" data-testid="not-running-list">
         <summary class="min-h-6 cursor-pointer font-medium">
@@ -50,6 +55,9 @@
                         <span>{place(b.direction === "WToJ")} → {place(b.direction !== "WToJ")}</span>
                         <span>{$_(`status.booking.${b.status}`, {locale: $lang})}</span>
                         <span class="text-muted-foreground">{$_('bookings.release.adminBought', {locale: $lang, values: {date: formatEventDateTime(b.createdAt, $lang, $viewerTz)}})}</span>
+                        {#if b.weekly}
+                            <span class="w-full text-muted-foreground" data-testid="not-running-weekly">{$_('bookings.release.adminWeekly', {locale: $lang})}</span>
+                        {/if}
                         {#if b.state && STATES.includes(b.state)}
                             <span class="w-full text-muted-foreground" data-testid="not-running-state">
                                 {$_(`bookings.release.adminState.${b.state}`, {locale: $lang})}
