@@ -114,6 +114,8 @@ export interface BookingPrincipalRes {
   ticketNo?: string | null;
   bookingNo?: string | null;
   status?: string | null;
+  /** HAND-ADDED. "not_running" = refunded because KTMB does not list the train, "not_running_weekly" = nor on another such weekday (the customer reads the same); an older zinc never sends them */
+  endReason?: string | null;
   priority: boolean;
   /** @format int32 */
   recoveryRetries?: number | null;
@@ -559,6 +561,46 @@ export interface BookingBoostRes {
   /** @format date-time */
   boostedAt: string;
   grantedBy?: string | null;
+}
+
+/**
+ * HAND-ADDED pending swagger regeneration — one waiting booking (Pending /
+ * Buying / Recovering) whose train does not run. date is dd-MM-yyyy, time
+ * HH:mm:ss. Carries no passenger fields.
+ */
+export interface NotRunningBookingRes {
+  /** @format uuid */
+  id: string;
+  userId: string;
+  date: string;
+  time: string;
+  direction: string;
+  status: string;
+  /** @format date-time */
+  createdAt: string;
+  /** where it stands; the rest is what is known about the train. An older zinc sends none of these */
+  state?: string;
+  /** @format date-time */
+  missingSince?: string | null;
+  /** @format int32 */
+  reads?: number;
+  /** @format date-time */
+  lastReadAt?: string | null;
+  /** @format date-time */
+  refundFrom?: string | null;
+  /** KTMB does not run this time on another such weekday either */
+  weekly?: boolean;
+}
+
+/** HAND-ADDED. GET Booking/not-running response. */
+export interface NotRunningBookingPageRes {
+  /** @format int32 */
+  total: number;
+  items: NotRunningBookingRes[];
+  /** whether zinc refunds such bookings by itself */
+  autoRefund?: boolean;
+  /** bookings were refunded, but no admin or owner has a grant to be told at */
+  adminMailNobody?: boolean;
 }
 
 /** HAND-ADDED (zinc PR #39). GET Booking/analysis/boosts response. */

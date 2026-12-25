@@ -7,6 +7,8 @@
     import {api, problem} from "../../store";
     import {toResult} from "$lib/utility";
     import Loader from "$lib/components/complex/loader.svelte";
+    import NotRunningBookings from "$lib/components/entities/Bookings/NotRunningBookings.svelte";
+    import {loadTimetables, type Timetables} from "$lib/release";
     import {Input} from "$lib/components/ui/input";
     import {page} from "$app/stores";
     import {afterNavigate, goto} from "$app/navigation";
@@ -76,8 +78,9 @@
 
     // ---- "waiting for KTMB release" labels ----
     // ONE schedule range call covering the min..max dates of the Pending bookings shown
-    // (never one call per booking). Client-only via `mounted`; on failure no labels show.
+    // (never one call per booking), plus the two timetables. Client-only via `mounted`; on failure no labels show.
     let schedule: ScheduleByDate | null = null;
+    let timetables: Timetables = {};
     let scheduleSig = "";
     let scheduleRequest = 0; // identity of the latest request, so older responses are dropped
 
@@ -94,8 +97,11 @@
         schedule = null;
         if (span == null) return;
         try {
-            const r = await $api.vScheduleRangeDetail(span.from, span.to, "1");
-            if (scheduleRequest === request) schedule = indexSchedule(r.data);
+            const [r, t] = await Promise.all([$api.vScheduleRangeDetail(span.from, span.to, "1"), loadTimetables($api)]);
+            if (scheduleRequest === request) {
+                timetables = t;
+                schedule = indexSchedule(r.data);
+            }
         } catch (e) {
             console.error(e);
         }
@@ -429,13 +435,16 @@
                 {$_('bookings.list.queueHint', { locale: $lang })}
             </p>
         {/if}
+        {#if isAdmin}
+            <NotRunningBookings/>
+        {/if}
 
         {#await bookings}
             <Loader/>
         {:then bs}
             <Page notFoundMessage={$_('bookings.list.empty', { locale: $lang })} empty={bs.length === 0}>
                 {#each bs as b}
-                    <BookingRow {b} {schedule}/>
+                    <BookingRow {b} {schedule} {timetables}/>
                 {/each}
             </Page>
             <div class="flex flex-col items-center gap-3 my-4">
