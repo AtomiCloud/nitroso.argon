@@ -104,6 +104,8 @@ beforeAll(async () => {
   await waitLocale('en');
 });
 beforeEach(() => {
+  // the page only offers days to come; the timers stay real
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-15T03:00:00Z') });
   m.url = `http://localhost/schedules?date=${date}&direction=JToW`;
   m.detail = vi.fn().mockResolvedValue(ok(day()));
   m.asked = [];
@@ -113,6 +115,7 @@ afterEach(() => {
   while (mounted.length) mounted.pop()!.$destroy();
   document.body.innerHTML = '';
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 it('reads the times of the asked direction only, and none from an older zinc', () => {
