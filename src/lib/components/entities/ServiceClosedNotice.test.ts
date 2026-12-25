@@ -44,14 +44,14 @@ beforeAll(async () => {
 beforeEach(() => resetServiceStatus());
 afterEach(() => resetServiceStatus());
 
-describe('wind-down notices', () => {
+describe('service-paused notices', () => {
   it('say what is closed and what still works, in plain words', () => {
     const deposits = text(render(ServiceClosedNotice, { kind: 'deposits' }));
-    expect(deposits).toContain('Top-ups are closed');
-    expect(deposits).toContain('You can still withdraw your balance');
+    expect(deposits).toContain('Top-ups are paused for now.');
+    expect(deposits).toContain('Your balance and bookings are not affected.');
     const bookings = text(render(ServiceClosedNotice, { kind: 'bookings', href: '/bookings?userId=u-1' }));
-    expect(bookings).toContain('New bookings are closed');
-    expect(bookings).toContain('view and cancel your bookings');
+    expect(bookings).toContain('New bookings are paused for now.');
+    expect(bookings).toContain('Your existing bookings are not affected.');
     expect(render(ServiceClosedNotice, { kind: 'bookings', href: '/bookings?userId=u-1' })).toContain(
       'href="/bookings?userId=u-1"',
     );
@@ -79,10 +79,10 @@ describe('wind-down notices', () => {
     const t = (k: string) => k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)[p], en) as string;
     const T = (c: string) => `https://api.zinc.test/docs/nitroso/zinc/api/v1/${c}`;
     expect(describeProblem({ type: T('deposits_disabled'), status: 409 }, t, 'fallback')).toBe(
-      'Top-ups are closed. You can still withdraw your balance.',
+      'Top-ups are paused for now. Your balance and bookings are not affected.',
     );
     expect(describeProblem({ type: T('bookings_disabled'), status: 409 }, t, 'fallback')).toContain(
-      'New bookings are closed',
+      'New bookings are paused for now. Your existing bookings are not affected.',
     );
   });
 });
@@ -100,8 +100,8 @@ describe('Top up entry points', () => {
     expect(html).not.toContain('data-testid="wallet-topup"');
     expect(html).toContain('data-testid="wallet-withdraw"');
     expect(html).toContain('data-testid="wallet-topups-closed"');
-    expect(text(html)).toContain('Top-ups are closed');
-    expect(text(html)).toContain('You can still withdraw your balance');
+    expect(text(html)).toContain('Top-ups are paused for now.');
+    expect(text(html)).toContain('Your balance and bookings are not affected.');
   });
 
   it('a read-only staff header (someone else’s wallet) gets no closed note', () => {
@@ -128,6 +128,6 @@ describe('Top up entry points', () => {
     expect(html).not.toContain('data-testid="topup-submit"');
     expect(html).toContain('data-testid="wallet-withdraw"');
     // one notice, not two
-    expect(html.match(/Top-ups are closed/g)).toHaveLength(1);
+    expect(html.match(/Top-ups are paused for now\./g)).toHaveLength(1);
   });
 });

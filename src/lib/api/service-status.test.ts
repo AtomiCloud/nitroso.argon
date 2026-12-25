@@ -13,8 +13,11 @@ import {
 const ok = (data: unknown) => ({ ok: true, status: 200, data });
 const fail = (status: number) => ({ ok: false, status, json: async () => ({}), headers: new Headers() });
 
-function fakeApi(limits: () => unknown, availability: () => unknown) {
+// `switches` is the new anonymous Service/switches read; by default it is missing (an older zinc), so the two
+// older reads decide, exactly as before
+function fakeApi(limits: () => unknown, availability: () => unknown, switches: () => unknown = () => fail(404)) {
   return {
+    vServiceSwitchesList: vi.fn(async () => switches()),
     vPaymentLimitsList: vi.fn(async () => limits()),
     vBookingAvailabilityList: vi.fn(async () => availability()),
   };
@@ -23,7 +26,7 @@ const asApi = (a: ReturnType<typeof fakeApi>) => a as unknown as Parameters<type
 
 beforeEach(() => resetServiceStatus());
 
-describe('wind-down kill switches: reading the flags', () => {
+describe('service switches: reading the flags', () => {
   it('only an explicit false closes a switch; a missing, null or odd field means enabled', () => {
     expect(depositsEnabledOf({ depositsEnabled: false })).toBe(false);
     expect(depositsEnabledOf({ depositsEnabled: true })).toBe(true);
@@ -80,7 +83,7 @@ describe('refreshServiceStatus', () => {
     expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
   });
 
-  it('is cached for a minute and runs one request at a time', async () => {
+  it('is cached for 10 seconds and runs one request at a time', async () => {
     let t = 1_000_000;
     const api = fakeApi(
       () => ok({ minDepositAmount: 5, currency: 'SGD' }),
@@ -92,13 +95,75 @@ describe('refreshServiceStatus', () => {
     ]);
     expect(a).toEqual(b);
     expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(1);
-    t += 59_000;
+    t += 9_000;
     await refreshServiceStatus(asApi(api), () => t);
     expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(1);
     t += 2_000;
     await refreshServiceStatus(asApi(api), () => t);
     expect(api.vPaymentLimitsList).toHaveBeenCalledTimes(2);
     expect(api.vBookingAvailabilityList).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Service/switches (one anonymous read)', () => {
+  const never = () => {
+    throw new Error('the older reads must not run when Service/switches answered');
+  };
+
+  it('publishes both switches from the one read and does not touch the older reads', async () => {
+    const api = fakeApi(never, never, () => ok({ depositsEnabled: false, newBookingsEnabled: true }));
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+    expect(api.vPaymentLimitsList).not.toHaveBeenCalled();
+    expect(api.vBookingAvailabilityList).not.toHaveBeenCalled();
+  });
+
+  it('a missing field in the answer means enabled', async () => {
+    const api = fakeApi(never, never, () => ok({ newBookingsEnabled: false }));
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: true, newBookingsEnabled: false });
+  });
+
+  it('falls back to the older reads when the route is missing (404), and to open when those fail too', async () => {
+    const old = fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: false }),
+      () => ok({ newBookingsEnabled: false }),
+      () => fail(404),
+    );
+    expect(await refreshServiceStatus(asApi(old))).toEqual({ depositsEnabled: false, newBookingsEnabled: false });
+    resetServiceStatus();
+    const down = fakeApi(
+      () => fail(500),
+      () => fail(500),
+      () => {
+        throw new Error('network');
+      },
+    );
+    expect(await refreshServiceStatus(asApi(down))).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
+  });
+
+  it('resuming: a later read reopens a switch that was closed', async () => {
+    let t = 1_000_000;
+    let deposits = false;
+    const api = fakeApi(never, never, () => ok({ depositsEnabled: deposits, newBookingsEnabled: true }));
+    expect((await refreshServiceStatus(asApi(api), () => t)).depositsEnabled).toBe(false);
+    deposits = true;
+    t += 11_000;
+    expect((await refreshServiceStatus(asApi(api), () => t)).depositsEnabled).toBe(true);
+  });
+
+  it('a refusal closes the switch at once, even inside the 10 s cache, and beats a read that started before it', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(r => (release = r));
+    const api = fakeApi(never, never, async () => {
+      await gate;
+      return ok({ depositsEnabled: true, newBookingsEnabled: true });
+    });
+    const pending = refreshServiceStatus(asApi(api));
+    applyRefusal('deposits_disabled');
+    release();
+    expect(await pending).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+    expect(get(serviceStatus).depositsEnabled).toBe(false);
+    // still inside the cache: the stored answer is the refusal, not the older "open"
+    expect((await refreshServiceStatus(asApi(api), () => Date.now())).depositsEnabled).toBe(false);
   });
 });
 

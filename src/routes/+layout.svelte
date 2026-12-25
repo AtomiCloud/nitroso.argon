@@ -37,21 +37,34 @@
         if (from?.route.id !== to?.route.id) loading.set(true);
     });
 
+    // service switches (pause deposits / new bookings): the shared cache keeps this to one read per 10 s
+    const readServiceSwitches = () => {
+        if ($page.data.session && !$page.data.auth.signIn) void refreshServiceStatus($api);
+    };
+
     afterNavigate(() => {
+        readServiceSwitches();
         stale.arrived();
         problem.set(null);
         loading.set(false);
     });
     onMount(() => {
         detectViewerTimeZone();
-        // wind-down kill switches: read once per minute at most; a failed read leaves everything open
-        if ($page.data.session && !$page.data.auth.signIn) void refreshServiceStatus($api);
+        // a failed read leaves everything open; a tab that stays open on one page still sees a pause or a
+        // resume within ~10 s (the tick only asks while the tab is visible)
+        readServiceSwitches();
+        const tick = setInterval(() => {
+            if (document.visibilityState === "visible") readServiceSwitches();
+        }, 10_000);
         if ($page.data.auth.signIn) {
             signIn("descope");
         }
 
         window.addEventListener("unhandledrejection", stale.onRejection);
-        return () => window.removeEventListener("unhandledrejection", stale.onRejection);
+        return () => {
+            clearInterval(tick);
+            window.removeEventListener("unhandledrejection", stale.onRejection);
+        };
     });
 
 </script>

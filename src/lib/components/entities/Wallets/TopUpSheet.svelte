@@ -56,7 +56,7 @@
     async function loadMinimum() {
         await toResult(() => $api.vPaymentLimitsList("1.0"), "limits").match({
             ok: l => {
-                // wind-down kill switch: a closed top-up closes the sheet (WalletHome unmounts it)
+                // service switch: a closed top-up closes the sheet (WalletHome unmounts it)
                 applyLimits(l);
                 const hardMinimum = resolveTopUpMin(l?.minDepositAmount);
                 // An older zinc can advertise S$1 without a card-specific field.

@@ -145,7 +145,7 @@
     }
 
     // zinc answers 409 bookings_disabled when new bookings are switched off: say so in the customer's
-    // language and close the booking screens right away (the status read may be a minute old)
+    // language and close the booking screens right away (the status read may be a few seconds old)
     function reportPurchaseError(e: Parameters<typeof describeProblem>[0] & {detail?: string | null; type?: string | null}) {
         const code = problemCode(e);
         applyRefusal(code);

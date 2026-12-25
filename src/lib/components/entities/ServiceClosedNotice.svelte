@@ -1,8 +1,8 @@
 <script lang="ts">
     /**
-     * Wind-down notice: top-ups or new bookings are closed. Plain words, and what still works
+     * Service-paused notice: top-ups or new bookings are closed. Plain words, and what still works
      * (withdrawing, viewing and cancelling bookings). Used instead of the top-up form / booking
-     * flow when zinc's kill switch is off.
+     * flow when zinc has paused it.
      */
     import {Ban} from "lucide-svelte";
     import {_} from "svelte-i18n";

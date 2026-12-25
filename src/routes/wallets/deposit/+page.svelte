@@ -3,7 +3,7 @@
      * /wallets/deposit (linked from checkout and "Try again"): the wallet home
      * with the Top up sheet already open. The payment itself is started by
      * TopUpSheet with the same API call and Airwallex redirect as before.
-     * When zinc has top-ups switched off (wind-down kill switch) the page shows a short
+     * When zinc has top-ups switched off (service switch) the page shows a short
      * notice instead of the form; the balance and Withdraw stay.
      */
     import {page} from "$app/stores";

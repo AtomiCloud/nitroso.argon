@@ -1,7 +1,9 @@
 /**
- * BunnyBooker wind-down kill switches, as the browser sees them.
+ * BunnyBooker service switches (pause deposits / pause new bookings), as the browser sees them.
  *
- * zinc has two config switches (both default on, so nothing changes until they are set):
+ * zinc answers both in one anonymous read, GET Service/switches {depositsEnabled, newBookingsEnabled}: the
+ * effective value, i.e. the config flag AND the admin's database switch. An older zinc has no such route; then
+ * the same two values come from the reads it always had (config only):
  *   - Payment:DepositsEnabled     -> GET Payment/limits    `depositsEnabled`
  *   - Booking:NewBookingsEnabled  -> GET Booking/availability `newBookingsEnabled`
  * When off, zinc refuses a NEW top-up (409 `deposits_disabled`) / NEW booking (409 `bookings_disabled`).
@@ -10,11 +12,12 @@
  *
  * A missing field (an older zinc) means ENABLED, and so does a failed read: the screen must never
  * lock a customer out because a status read hiccuped (zinc enforces the real rule on every request).
- * The status is shared and cached for a minute, so every page can ask without hammering the API.
+ * The status is shared and cached for 10 seconds, so every page can ask without hammering the API; a
+ * refusal (409) closes the switch at once, whatever the cache says.
  */
 import { get, writable } from 'svelte/store';
 import type { Api } from '$lib/api/core/Api';
-import type { BookingAvailabilityRes, PaymentLimitsRes } from '$lib/api/core/data-contracts';
+import type { BookingAvailabilityRes, PaymentLimitsRes, ServiceSwitchesRes } from '$lib/api/core/data-contracts';
 import { toResult } from '$lib/utility';
 
 export interface ServiceStatus {
@@ -27,6 +30,12 @@ export const OPEN: ServiceStatus = { depositsEnabled: true, newBookingsEnabled: 
 /** Only an explicit `false` closes a switch: a missing / null / malformed field is "enabled". */
 export const depositsEnabledOf = (limits: Pick<PaymentLimitsRes, 'depositsEnabled'> | null | undefined): boolean =>
   limits?.depositsEnabled !== false;
+
+/** The public `Service/switches` answer: same rule, a missing field is enabled. */
+export const switchesOf = (res: ServiceSwitchesRes | null | undefined): ServiceStatus => ({
+  depositsEnabled: res?.depositsEnabled !== false,
+  newBookingsEnabled: res?.newBookingsEnabled !== false,
+});
 
 export const newBookingsEnabledOf = (
   res: Pick<BookingAvailabilityRes, 'newBookingsEnabled'> | null | undefined,
@@ -60,7 +69,8 @@ export function applyRefusal(code: string | null | undefined): void {
   }
 }
 
-const TTL_MS = 60_000;
+/** How long a status read is reused (a pause shows on screens within this, plus zinc's own short cache). */
+export const TTL_MS = 10_000;
 let fetchedAt = 0;
 let inFlight: Promise<ServiceStatus> | null = null;
 
@@ -71,34 +81,50 @@ export function resetServiceStatus(): void {
   serviceStatus.set({ ...OPEN });
 }
 
+type StatusApi = Pick<Api, 'vServiceSwitchesList' | 'vPaymentLimitsList' | 'vBookingAvailabilityList'>;
+
 /**
- * Read both switches (cached for a minute, one request in flight at a time) and publish them.
+ * One read of the two switches. `undefined` = that value could not be read (keep what we knew).
+ * Service/switches first; if it fails (an older zinc has no such route), the two older reads.
+ */
+async function readSwitches(api: StatusApi): Promise<{ depositsEnabled?: boolean; newBookingsEnabled?: boolean }> {
+  const fresh = await toResult(() => api.vServiceSwitchesList('1.0'), 'switches').match({
+    ok: r => r,
+    err: () => undefined,
+  });
+  if (fresh !== undefined && fresh !== null) return switchesOf(fresh);
+  const [limits, availability] = await Promise.all([
+    toResult(() => api.vPaymentLimitsList('1.0'), 'limits').match({ ok: l => l, err: () => undefined }),
+    toResult(() => api.vBookingAvailabilityList('1.0'), 'availability').match({ ok: a => a, err: () => undefined }),
+  ]);
+  return {
+    depositsEnabled: limits === undefined ? undefined : depositsEnabledOf(limits),
+    newBookingsEnabled: availability === undefined ? undefined : newBookingsEnabledOf(availability),
+  };
+}
+
+/**
+ * Read both switches (cached for 10 s, one request in flight at a time) and publish them.
  * Never throws: each failed read leaves that switch as it was (enabled until zinc says otherwise).
  */
-export function refreshServiceStatus(
-  api: Pick<Api, 'vPaymentLimitsList' | 'vBookingAvailabilityList'>,
-  now: () => number = Date.now,
-): Promise<ServiceStatus> {
+export function refreshServiceStatus(api: StatusApi, now: () => number = Date.now): Promise<ServiceStatus> {
   if (inFlight) return inFlight;
   if (fetchedAt !== 0 && now() - fetchedAt < TTL_MS) return Promise.resolve(get(serviceStatus));
   inFlight = (async () => {
     const started = { ...gen };
-    const [limits, availability] = await Promise.all([
-      toResult(() => api.vPaymentLimitsList('1.0'), 'limits').match({ ok: l => l, err: () => undefined }),
-      toResult(() => api.vBookingAvailabilityList('1.0'), 'availability').match({ ok: a => a, err: () => undefined }),
-    ]);
+    const read = await readSwitches(api);
     const current = get(serviceStatus);
     // a failed read (undefined) keeps what we knew; a field a screen learned first-hand since this
     // read started (a refusal, a limits read) also wins over this older answer; otherwise the answer decides
     const status: ServiceStatus = {
       depositsEnabled:
-        limits === undefined || gen.depositsEnabled !== started.depositsEnabled
+        read.depositsEnabled === undefined || gen.depositsEnabled !== started.depositsEnabled
           ? current.depositsEnabled
-          : depositsEnabledOf(limits),
+          : read.depositsEnabled,
       newBookingsEnabled:
-        availability === undefined || gen.newBookingsEnabled !== started.newBookingsEnabled
+        read.newBookingsEnabled === undefined || gen.newBookingsEnabled !== started.newBookingsEnabled
           ? current.newBookingsEnabled
-          : newBookingsEnabledOf(availability),
+          : read.newBookingsEnabled,
     };
     serviceStatus.set(status);
     fetchedAt = now();

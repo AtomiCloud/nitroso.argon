@@ -1157,14 +1157,14 @@ export interface PaymentLimitsRes {
   minDepositAmountPayNow?: number | null;
   currency: string;
   /**
-   * Payment:DepositsEnabled (wind-down kill switch). false = new top-ups are refused with 409
+   * Payment:DepositsEnabled (service switch). false = new top-ups are refused with 409
    * `deposits_disabled`. Older zinc omits it: treat a missing field as enabled.
    */
   depositsEnabled?: boolean | null;
 }
 
 /**
- * HAND-ADDED (zinc wind-down kill switches) pending swagger regeneration —
+ * HAND-ADDED (zinc service switches) pending swagger regeneration —
  * GET Booking/availability: whether customers can start new bookings.
  */
 export interface BookingAvailabilityRes {
@@ -2449,4 +2449,51 @@ export interface AdminWithdrawalListRes {
   limit: number;
   skip: number;
   rows: AdminWithdrawalListRowRes[];
+}
+
+/**
+ * HAND-ADDED (zinc service switches, wire contract v2) pending swagger regeneration — swap these for the
+ * generated types later. GET Service/switches (anonymous): what customers may do right now.
+ */
+export interface ServiceSwitchesRes {
+  /** false = new top-ups are refused (409 `deposits_disabled`). A missing field means enabled. */
+  depositsEnabled?: boolean | null;
+  /** false = new bookings are refused (409 `bookings_disabled`). A missing field means enabled. */
+  newBookingsEnabled?: boolean | null;
+}
+
+/** HAND-ADDED: one switch as the admin page shows it (a missing database row = enabled + nulls). */
+export interface ServiceSwitchStateRes {
+  enabled: boolean;
+  /** ISO-8601 UTC */
+  changedAt?: string | null;
+  /** username, else user id */
+  changedBy?: string | null;
+  reason?: string | null;
+}
+
+export type ServiceSwitchKey = 'deposits' | 'new_bookings';
+
+/** HAND-ADDED: one flip, newest first in the history. */
+export interface ServiceSwitchHistoryItemRes {
+  key: ServiceSwitchKey;
+  enabled: boolean;
+  action: 'paused' | 'resumed';
+  /** ISO-8601 UTC */
+  changedAt: string;
+  changedBy: string;
+  reason: string;
+}
+
+/** HAND-ADDED: GET Service/switches/history and the answer of PUT Service/switches/{key} (admins + owners). */
+export interface ServiceSwitchesAdminRes {
+  deposits: ServiceSwitchStateRes;
+  newBookings: ServiceSwitchStateRes;
+  history: ServiceSwitchHistoryItemRes[];
+}
+
+/** HAND-ADDED: PUT Service/switches/{key}. `reason` is required, 3-500 characters. */
+export interface SetServiceSwitchReq {
+  enabled: boolean;
+  reason: string;
 }
