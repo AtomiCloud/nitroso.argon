@@ -203,6 +203,27 @@ describe('the purchase page', () => {
       data: { result: ['err', [{ status: 500 }]], eligibility: { eligible: false, fee: null }, booked: [] },
     });
   const promise = en.bookings.release.noticeBody;
+  const buyButtons = () =>
+    [...document.querySelectorAll('button')].filter(b => said(b).trim() === en.bookingActions.purchase.trigger);
+
+  it('has no buy button for a train KTMB does not list, and one for the others', async () => {
+    const data: Record<string, unknown> = {
+      result: [
+        'ok',
+        [[], { baseCost: 20, subtotal: 20, final: 20, policyLines: [] as string[], discounts: [] as string[] }],
+      ],
+      eligibility: { eligible: false, fee: null as number | null },
+      booked: [] as string[],
+    };
+    await mount(PurchasePage, { data });
+    expect(all('not-running')).toHaveLength(1);
+    expect(buyButtons()).toEqual([]);
+    mounted.pop()!.$destroy();
+    m.schedule.mockResolvedValue(ok([day({ jToWExcluded: [] })]));
+    await mount(PurchasePage, { data });
+    expect(all('not-running')).toEqual([]);
+    expect(buyButtons()).toHaveLength(1);
+  });
 
   it('does not promise to buy a train KTMB does not list, and points to the others', async () => {
     await buy();

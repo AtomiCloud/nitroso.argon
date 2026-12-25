@@ -37,7 +37,7 @@
     import {lang, formatMoney, formatNumber, formatClockTime, formatCalendarDate} from "$lib/i18n";
     import LivePricingRefresh from "$lib/components/entities/Costs/LivePricingRefresh.svelte";
     import {Hourglass} from "lucide-svelte";
-    import {indexSchedule, loadTimetables, tripReleaseLabel} from "$lib/release";
+    import {indexSchedule, loadTimetables, notSoldTimes, tripReleaseLabel} from "$lib/release";
 
     export let data: PageData;
 
@@ -189,6 +189,8 @@
     // On an open date whose train KTMB does not list, zinc refuses the purchase:
     // say so instead of promising to buy.
     let notRunning = false;
+    // the same on a date KTMB has not opened, for a train it never runs on that weekday
+    let notSold = false;
 
     // ---- pre-order notice: KTMB has not released this date/time yet ----
     // Informational only — purchase stays allowed. Client-side only (onMount never runs
@@ -206,6 +208,10 @@
             const label = tripReleaseLabel({date, time, direction}, indexSchedule(r.data), timetables);
             awaitingRelease = label === "awaiting";
             notRunning = label === "not-running";
+            if (awaitingRelease) {
+                const day = await $api.vScheduleDetail(date, "1");
+                notSold = notSoldTimes(day.data, direction).includes(time);
+            }
         } catch (e) {
             console.error(e);
         }
@@ -229,13 +235,13 @@
             </div>
         </div>
 
-        {#if notRunning}
+        {#if notRunning || notSold}
             <div role="status" class="flex flex-col items-start gap-1 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100" data-testid="not-running">
-                <div class="font-semibold">{$_('bookings.release.notRunningTitle', { locale: $lang })}</div>
+                <div class="font-semibold">{$_(notSold ? 'bookings.release.notSoldTitle' : 'bookings.release.notRunningTitle', { locale: $lang })}</div>
                 <a class="inline-flex min-h-11 items-center text-sm underline" href="/schedules?date={date}&direction={direction}">{$_('bookings.release.notRunningOther', { locale: $lang })}</a>
             </div>
         {/if}
-        {#if awaitingRelease}
+        {#if awaitingRelease && !notSold}
             <div role="status" class="flex items-start gap-3 rounded-md border border-sky-300 bg-sky-50 p-4 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
                 <Hourglass class="h-5 w-5 mt-0.5 shrink-0"/>
                 <div class="flex flex-col gap-1">
@@ -439,7 +445,7 @@
                                 <div class="text-sm text-muted-foreground">{$_('bookings.purchase.alreadyBookedBody', { locale: $lang })}</div>
                                 <Button href="/bookings/{existing.id}">{$_('bookings.purchase.alreadyBookedView', { locale: $lang })}</Button>
                             </div>
-                        {:else}
+                        {:else if !(notRunning || notSold)}
                         <PurchaseBooking
                                 {errors}
                                 {taints}

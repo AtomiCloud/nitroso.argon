@@ -246,7 +246,7 @@ describe('the Singapore clock when the device time zone cannot be read', () => {
         ],
         slotSummaries: prices,
         slotPricingFailed: false,
-        release: { directionAwaiting: true, awaitingTimes: ['08:30:00', '13:45:00'] },
+        release: { directionAwaiting: true, awaitingTimes: ['08:30:00', '13:45:00'], notSold: [] },
       });
       expect(api.vScheduleDetail).toHaveBeenCalledWith('01-01-2035', '1');
       expect(api.vCostSummaryBatchDetail).toHaveBeenCalledWith('1', {

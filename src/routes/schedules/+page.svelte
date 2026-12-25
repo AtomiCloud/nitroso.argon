@@ -118,6 +118,7 @@
     // stays hidden when the schedule/timing loads failed (page shows that error).
     $: directionAwaiting = data.release?.directionAwaiting ?? false;
     $: awaitingTimes = data.release?.awaitingTimes ?? [];
+    $: notSold = data.release?.notSold ?? [];
 
     function signedDelta(delta: number): string {
         const sign = delta >= 0 ? "+" : "−";
@@ -279,6 +280,14 @@
                     <div class="text-sm">{$_('bookings.release.noticeBody', { locale: $lang })}</div>
                 </div>
             </div>
+        {/if}
+        {#if notSold.length > 0 && slotCal}
+            <p class="text-sm text-muted-foreground" data-testid="not-sold">
+                {$_('schedules.notSold', { locale: $lang, values: {
+                    times: notSold.map(displayTime).join(', '),
+                    weekday: formatCalendarDate(calendarDateForDisplay(slotCal), $lang, {weekday: "long"}),
+                } })}
+            </p>
         {/if}
         {#await schedules}
             <Loader/>
