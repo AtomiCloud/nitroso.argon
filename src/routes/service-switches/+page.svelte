@@ -5,7 +5,7 @@
     import {onMount} from "svelte";
     import {api} from "../../store";
     import {toResult} from "$lib/utility";
-    import {problemMessage} from "$lib/problem-message";
+    import {isServerRejection, problemMessage} from "$lib/problem-message";
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
     import EventTime from "$lib/time/EventTime.svelte";
     import type {ServiceSwitchesAdminRes} from "$lib/api/core/data-contracts";
@@ -51,6 +51,8 @@
     onMount(load);
 
     const name = (c: SwitchCard) => $_(`serviceSwitches.${c.i18n}.title`, {locale: $lang});
+    // inside a sentence ("Pause new bookings?") the name is lower case
+    const midName = (c: SwitchCard) => name(c).toLocaleLowerCase($lang);
     const at = (v: string, zone: string | null) => formatEventDateTime(v, $lang, zone);
 
     // ---- the flip dialog: one reason, required ----
@@ -91,8 +93,16 @@
             err: (e) => {
                 console.error(e);
                 const key = flipErrorKey(e);
-                toast.error(key ? $_(key, {locale: $lang}) : problemMessage(e, $_("serviceSwitches.toast.error", {locale: $lang})));
                 if (key) {
+                    toast.error($_(key, {locale: $lang}));
+                } else if (isServerRejection(e)) {
+                    // zinc said no: nothing was changed
+                    toast.error(problemMessage(e, $_("serviceSwitches.toast.error", {locale: $lang})));
+                } else {
+                    // a lost answer or a server error: the flip may have been saved, so say so and show the truth
+                    toast.error($_("serviceSwitches.toast.unknown", {locale: $lang}));
+                }
+                if (key || !isServerRejection(e)) {
                     if (gen === dialogGen) dialogOpen = false;
                     load();
                 }
@@ -189,7 +199,7 @@
     <Dialog.Content class="max-w-md">
         {#if target}
             <Dialog.Header>
-                <Dialog.Title>{$_(toEnabled ? "serviceSwitches.dialog.resumeTitle" : "serviceSwitches.dialog.pauseTitle", {locale: $lang, values: {name: name(target)}})}</Dialog.Title>
+                <Dialog.Title>{$_(toEnabled ? "serviceSwitches.dialog.resumeTitle" : "serviceSwitches.dialog.pauseTitle", {locale: $lang, values: {name: midName(target)}})}</Dialog.Title>
                 <Dialog.Description>{$_(toEnabled ? "serviceSwitches.dialog.resumeDescription" : "serviceSwitches.dialog.pauseDescription", {locale: $lang})}</Dialog.Description>
             </Dialog.Header>
             <div class="flex flex-col gap-1">
@@ -206,7 +216,7 @@
             <Dialog.Footer>
                 <Button variant="outline" on:click={() => (dialogOpen = false)}>{$_("serviceSwitches.dialog.cancel", {locale: $lang})}</Button>
                 <Button variant={toEnabled ? "default" : "destructive"} disabled={!canConfirm} data-testid="switch-confirm" on:click={confirm}>
-                    {$_(toEnabled ? "serviceSwitches.dialog.confirmResume" : "serviceSwitches.dialog.confirmPause", {locale: $lang, values: {name: name(target)}})}
+                    {$_(toEnabled ? "serviceSwitches.dialog.confirmResume" : "serviceSwitches.dialog.confirmPause", {locale: $lang, values: {name: midName(target)}})}
                 </Button>
             </Dialog.Footer>
         {/if}

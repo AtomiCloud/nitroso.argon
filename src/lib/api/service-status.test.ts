@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
 import {
+  READ_LIMIT_MS,
+  TTL_MS,
+  staffBuysForOther,
   applyLimits,
   applyRefusal,
   depositsEnabledOf,
@@ -221,5 +224,122 @@ describe('a refusal wins over an older status read', () => {
       () => ok({ newBookingsEnabled: true }),
     );
     expect((await refreshServiceStatus(asApi(api))).newBookingsEnabled).toBe(true);
+  });
+});
+
+describe('the fallback to the older reads (signed-in calls) is careful', () => {
+  const never = () => {
+    throw new Error('this read must not run');
+  };
+  const older = () =>
+    fakeApi(
+      () => ok({ minDepositAmount: 5, currency: 'SGD', depositsEnabled: false }),
+      () => ok({ newBookingsEnabled: false }),
+      () => fail(404),
+    );
+
+  it('a failed Service/switches that is NOT a 404 (500, network) keeps what was known and makes no signed-in read', async () => {
+    applyRefusal('deposits_disabled');
+    for (const failing of [
+      () => fail(500),
+      () => fail(503),
+      () => {
+        throw new Error('network');
+      },
+      () => ok(null),
+    ]) {
+      resetServiceStatus();
+      applyRefusal('deposits_disabled');
+      const api = fakeApi(never, never, failing);
+      expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: true });
+      expect(api.vPaymentLimitsList).not.toHaveBeenCalled();
+      expect(api.vBookingAvailabilityList).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a 404 thrown by the client (it throws the failed response) also counts as "no such route"', async () => {
+    const api = older();
+    api.vServiceSwitchesList = vi.fn(async (): Promise<unknown> => {
+      throw { ok: false, status: 404, error: { status: 404 }, data: null };
+    });
+    expect(await refreshServiceStatus(asApi(api))).toEqual({ depositsEnabled: false, newBookingsEnabled: false });
+  });
+
+  it('with a 404 but no usable sign-in the older reads are not made (an expired token would run signIn)', async () => {
+    const api = older();
+    const s = await refreshServiceStatus(asApi(api), Date.now, () => false);
+    expect(s).toEqual({ depositsEnabled: true, newBookingsEnabled: true });
+    expect(api.vPaymentLimitsList).not.toHaveBeenCalled();
+    expect(api.vBookingAvailabilityList).not.toHaveBeenCalled();
+  });
+
+  it('with a 404 and a usable sign-in the older reads decide', async () => {
+    const api = older();
+    expect(await refreshServiceStatus(asApi(api), Date.now, () => true)).toEqual({
+      depositsEnabled: false,
+      newBookingsEnabled: false,
+    });
+  });
+
+  it('Service/switches itself is read without a sign-in check', async () => {
+    const api = fakeApi(never, never, () => ok({ depositsEnabled: true, newBookingsEnabled: true }));
+    await refreshServiceStatus(asApi(api), Date.now, () => false);
+    expect(api.vServiceSwitchesList).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the read time limit and the cache age', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a read that never answers is given up after the limit, keeps what was known, and does not block the next read', async () => {
+    vi.useFakeTimers();
+    applyRefusal('bookings_disabled');
+    const silent = fakeApi(
+      () => fail(500),
+      () => fail(500),
+      () => new Promise(() => {}),
+    );
+    const pending = refreshServiceStatus(asApi(silent));
+    await vi.advanceTimersByTimeAsync(READ_LIMIT_MS + 1);
+    expect(await pending).toEqual({ depositsEnabled: true, newBookingsEnabled: false });
+    // nothing stays in flight: once the cache window is over, the next read goes out and decides
+    await vi.advanceTimersByTimeAsync(TTL_MS);
+    const good = fakeApi(
+      () => fail(500),
+      () => fail(500),
+      () => ok({ depositsEnabled: true, newBookingsEnabled: true }),
+    );
+    await refreshServiceStatus(asApi(good));
+    expect(good.vServiceSwitchesList).toHaveBeenCalledTimes(1);
+  });
+
+  it('the 10 s age counts from the START of a read, so a 10 s timer reads every 10 s even when a read takes 3 s', async () => {
+    let t = 1_000_000;
+    const api = fakeApi(
+      () => fail(404),
+      () => fail(404),
+      async () => {
+        t += 3_000; // the answer takes 3 s
+        return ok({ depositsEnabled: true, newBookingsEnabled: true });
+      },
+    );
+    await refreshServiceStatus(asApi(api), () => t);
+    expect(api.vServiceSwitchesList).toHaveBeenCalledTimes(1);
+    t = 1_000_000 + 10_000; // the next tick, 10 s after the START of the first read
+    await refreshServiceStatus(asApi(api), () => t);
+    expect(api.vServiceSwitchesList).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('staff buying for someone else while new bookings are paused', () => {
+  it('only an admin, with a target user who is not themselves', () => {
+    expect(staffBuysForOther(true, 'staff-1', 'customer-1')).toBe(true);
+    expect(staffBuysForOther(true, 'staff-1', 'staff-1')).toBe(false); // for themselves: the notice
+    expect(staffBuysForOther(true, 'staff-1', null)).toBe(false); // no target: their own booking
+    expect(staffBuysForOther(true, 'staff-1', '')).toBe(false);
+    expect(staffBuysForOther(false, 'cust-1', 'customer-2')).toBe(false); // a customer: the notice
+    expect(staffBuysForOther(false, 'cust-1', 'cust-1')).toBe(false);
   });
 });

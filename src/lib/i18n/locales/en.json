@@ -3819,7 +3819,7 @@
       "resumeDescription": "Customers will be able to start new ones again.",
       "reason": "Reason (required, {min}-{max} characters)",
       "reasonShort": "Write at least {min} characters.",
-      "reasonLong": "Keep it under {max} characters.",
+      "reasonLong": "Keep it to {max} characters or fewer.",
       "count": "{count} / {max}",
       "cancel": "Cancel",
       "confirmPause": "Pause {name}",
@@ -3828,7 +3828,8 @@
     "toast": {
       "paused": "{name} paused.",
       "resumed": "{name} resumed.",
-      "error": "Could not change the switch. Nothing was changed."
+      "error": "Could not change the switch. Nothing was changed.",
+      "unknown": "We could not confirm the change. It may have been saved. The page shows the current state."
     },
     "errors": {
       "unchanged": "It was already in that state. The page has been reloaded."

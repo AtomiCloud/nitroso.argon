@@ -75,6 +75,17 @@ describe('service-paused notices', () => {
     expect(ms.serviceClosed.depositsTitle).not.toBe(en.serviceClosed.depositsTitle);
   });
 
+  it('the Chinese sentences say "for now" (目前) in the notice and in the refusal text', () => {
+    const p = zh.withdrawals.pieces.problem as Record<string, string>;
+    for (const text of [
+      zh.serviceClosed.depositsTitle,
+      zh.serviceClosed.bookingsTitle,
+      p.deposits_disabled,
+      p.bookings_disabled,
+    ])
+      expect(text).toContain('目前');
+  });
+
   it('a 409 deposits_disabled / bookings_disabled from zinc reads as the closed notice, not a generic failure', () => {
     const t = (k: string) => k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)[p], en) as string;
     const T = (c: string) => `https://api.zinc.test/docs/nitroso/zinc/api/v1/${c}`;

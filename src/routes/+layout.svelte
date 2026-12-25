@@ -10,6 +10,7 @@
     import Error from "$lib/components/complex/error.svelte";
     import {api, loading, problem, showContent, showLoading, showProblem} from "../store";
     import {refreshServiceStatus, serviceStatus} from "$lib/api/service-status";
+    import {expired} from "$lib/utility";
     import {afterNavigate, beforeNavigate} from "$app/navigation";
     import Loader from "$lib/components/complex/loader.svelte";
     import {Toaster} from "$lib/components/ui/sonner";
@@ -37,9 +38,20 @@
         if (from?.route.id !== to?.route.id) loading.set(true);
     });
 
-    // service switches (pause deposits / new bookings): the shared cache keeps this to one read per 10 s
+    // service switches (pause deposits / new bookings): the shared cache keeps this to one read per 10 s.
+    // The older signed-in reads (used only for a zinc without Service/switches) run only with a usable token:
+    // a background read must never send the customer to the sign-in page.
+    const usableToken = () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const t = ($page.data.session as any)?.access_token;
+        try {
+            return t != null && !expired(t, new Date());
+        } catch {
+            return false;
+        }
+    };
     const readServiceSwitches = () => {
-        if ($page.data.session && !$page.data.auth.signIn) void refreshServiceStatus($api);
+        if ($page.data.session && !$page.data.auth.signIn) void refreshServiceStatus($api, Date.now, usableToken);
     };
 
     afterNavigate(() => {
@@ -50,12 +62,17 @@
     });
     onMount(() => {
         detectViewerTimeZone();
-        // a failed read leaves everything open; a tab that stays open on one page still sees a pause or a
-        // resume within ~10 s (the tick only asks while the tab is visible)
+        // a failed read leaves everything as it was; a tab that stays open on one page still sees a pause or a
+        // resume within ~10 s. The tick is shorter than the cache window so a read happens every 10 s, not every
+        // 20 s, and it only asks while the tab is visible (and once when the tab comes back).
         readServiceSwitches();
         const tick = setInterval(() => {
             if (document.visibilityState === "visible") readServiceSwitches();
-        }, 10_000);
+        }, 5_000);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") readServiceSwitches();
+        };
+        document.addEventListener("visibilitychange", onVisible);
         if ($page.data.auth.signIn) {
             signIn("descope");
         }
@@ -63,6 +80,7 @@
         window.addEventListener("unhandledrejection", stale.onRejection);
         return () => {
             clearInterval(tick);
+            document.removeEventListener("visibilitychange", onVisible);
             window.removeEventListener("unhandledrejection", stale.onRejection);
         };
     });

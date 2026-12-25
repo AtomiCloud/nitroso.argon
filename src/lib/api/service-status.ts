@@ -37,6 +37,16 @@ export const switchesOf = (res: ServiceSwitchesRes | null | undefined): ServiceS
   newBookingsEnabled: res?.newBookingsEnabled !== false,
 });
 
+/**
+ * Staff may still buy a booking FOR another customer while new bookings are paused (zinc keeps that open so
+ * staff can help): an admin, with a target user that is not themselves.
+ */
+export const staffBuysForOther = (
+  admin: boolean,
+  viewerId: string | null | undefined,
+  userId: string | null | undefined,
+): boolean => admin && !!userId && userId !== viewerId;
+
 export const newBookingsEnabledOf = (
   res: Pick<BookingAvailabilityRes, 'newBookingsEnabled'> | null | undefined,
 ): boolean => res?.newBookingsEnabled !== false;
@@ -69,7 +79,8 @@ export function applyRefusal(code: string | null | undefined): void {
   }
 }
 
-/** How long a status read is reused (a pause shows on screens within this, plus zinc's own short cache). */
+/** How long a status read is reused (a pause shows on screens within this, plus zinc's own short cache).
+ *  The age counts from the START of a read, so a timer that ticks every TTL really reads every TTL. */
 export const TTL_MS = 10_000;
 let fetchedAt = 0;
 let inFlight: Promise<ServiceStatus> | null = null;
@@ -83,19 +94,60 @@ export function resetServiceStatus(): void {
 
 type StatusApi = Pick<Api, 'vServiceSwitchesList' | 'vPaymentLimitsList' | 'vBookingAvailabilityList'>;
 
+/** A read that has not answered after this long is given up, so it cannot block every later read. */
+export const READ_LIMIT_MS = 8_000;
+
+async function limited<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('status read timed out'));
+    }, READ_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([read(controller.signal), gaveUp]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type Fresh = { kind: 'ok'; value: ServiceSwitchesRes } | { kind: 'missing' } | { kind: 'failed' };
+
+/** GET Service/switches (anonymous). Only a 404 means "this zinc has no such route". */
+async function readFresh(api: StatusApi): Promise<Fresh> {
+  try {
+    const r = await limited(signal => api.vServiceSwitchesList('1.0', { signal }));
+    if (r.ok) return r.data == null ? { kind: 'failed' } : { kind: 'ok', value: r.data };
+    return r.status === 404 ? { kind: 'missing' } : { kind: 'failed' };
+  } catch (e) {
+    return (e as { status?: number } | null)?.status === 404 ? { kind: 'missing' } : { kind: 'failed' };
+  }
+}
+
 /**
  * One read of the two switches. `undefined` = that value could not be read (keep what we knew).
- * Service/switches first; if it fails (an older zinc has no such route), the two older reads.
+ * Service/switches first. Only when this zinc has no such route (404) are the two older reads used, and only
+ * with a usable sign-in: they are signed-in calls, and a call with an expired token would send the customer
+ * to the sign-in page from a background timer.
  */
-async function readSwitches(api: StatusApi): Promise<{ depositsEnabled?: boolean; newBookingsEnabled?: boolean }> {
-  const fresh = await toResult(() => api.vServiceSwitchesList('1.0'), 'switches').match({
-    ok: r => r,
-    err: () => undefined,
-  });
-  if (fresh !== undefined && fresh !== null) return switchesOf(fresh);
+async function readSwitches(
+  api: StatusApi,
+  canReadSecure: () => boolean,
+): Promise<{ depositsEnabled?: boolean; newBookingsEnabled?: boolean }> {
+  const fresh = await readFresh(api);
+  if (fresh.kind === 'ok') return switchesOf(fresh.value);
+  if (fresh.kind === 'failed' || !canReadSecure()) return {};
   const [limits, availability] = await Promise.all([
-    toResult(() => api.vPaymentLimitsList('1.0'), 'limits').match({ ok: l => l, err: () => undefined }),
-    toResult(() => api.vBookingAvailabilityList('1.0'), 'availability').match({ ok: a => a, err: () => undefined }),
+    toResult(() => limited(signal => api.vPaymentLimitsList('1.0', { signal })), 'limits').match({
+      ok: l => l,
+      err: () => undefined,
+    }),
+    toResult(() => limited(signal => api.vBookingAvailabilityList('1.0', { signal })), 'availability').match({
+      ok: a => a,
+      err: () => undefined,
+    }),
   ]);
   return {
     depositsEnabled: limits === undefined ? undefined : depositsEnabledOf(limits),
@@ -107,12 +159,17 @@ async function readSwitches(api: StatusApi): Promise<{ depositsEnabled?: boolean
  * Read both switches (cached for 10 s, one request in flight at a time) and publish them.
  * Never throws: each failed read leaves that switch as it was (enabled until zinc says otherwise).
  */
-export function refreshServiceStatus(api: StatusApi, now: () => number = Date.now): Promise<ServiceStatus> {
+export function refreshServiceStatus(
+  api: StatusApi,
+  now: () => number = Date.now,
+  canReadSecure: () => boolean = () => true,
+): Promise<ServiceStatus> {
   if (inFlight) return inFlight;
   if (fetchedAt !== 0 && now() - fetchedAt < TTL_MS) return Promise.resolve(get(serviceStatus));
   inFlight = (async () => {
     const started = { ...gen };
-    const read = await readSwitches(api);
+    const startedAt = now();
+    const read = await readSwitches(api, canReadSecure);
     const current = get(serviceStatus);
     // a failed read (undefined) keeps what we knew; a field a screen learned first-hand since this
     // read started (a refusal, a limits read) also wins over this older answer; otherwise the answer decides
@@ -127,7 +184,7 @@ export function refreshServiceStatus(api: StatusApi, now: () => number = Date.no
           : read.newBookingsEnabled,
     };
     serviceStatus.set(status);
-    fetchedAt = now();
+    fetchedAt = startedAt;
     return status;
   })().finally(() => {
     inFlight = null;

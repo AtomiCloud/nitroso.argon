@@ -36,6 +36,7 @@ const answer = (over: Partial<ServiceSwitchesAdminRes> = {}): ServiceSwitchesAdm
 let current: ServiceSwitchesAdminRes;
 let puts: { path: string; body: { enabled: boolean; reason: string } }[] = [];
 let putStatus = 200;
+let loads = 0;
 let component: InstanceType<typeof SwitchesPage> | undefined;
 
 const json = (body: unknown, status = 200) =>
@@ -45,9 +46,16 @@ async function fakeZinc(input: RequestInfo | URL, init?: RequestInit): Promise<R
   const url = new URL(String(input));
   if (init?.method === 'PUT') {
     puts.push({ path: url.pathname, body: JSON.parse(String(init.body)) });
+    if (putStatus === 502) return new Response('', { status: 502 }); // a gateway answer with no problem body
     if (putStatus !== 200) {
+      const type = putStatus === 409 ? 'unchanged' : 'bad_request';
       return json(
-        { type: 'https://api.zinc.test/docs/zinc/api/v1/unchanged', title: 'Conflict', status: putStatus, detail: 'x' },
+        {
+          type: `https://api.zinc.test/docs/zinc/api/v1/${type}`,
+          title: 'No',
+          status: putStatus,
+          detail: 'Reason is too short',
+        },
         putStatus,
       );
     }
@@ -74,7 +82,10 @@ async function fakeZinc(input: RequestInfo | URL, init?: RequestInit): Promise<R
     };
     return json(current);
   }
-  if (url.pathname.endsWith('/Service/switches/history')) return json(current);
+  if (url.pathname.endsWith('/Service/switches/history')) {
+    loads += 1;
+    return json(current);
+  }
   return json({}, 404);
 }
 
@@ -103,6 +114,7 @@ beforeAll(async () => {
 beforeEach(() => {
   current = answer();
   puts = [];
+  loads = 0;
   putStatus = 200;
   vi.mocked(toast.success).mockClear();
   vi.mocked(toast.error).mockClear();
@@ -208,8 +220,44 @@ describe('/service-switches', () => {
     await openDialog('deposits');
     await typeReason('some reason');
     confirm().click();
-    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Reason is too short'));
     expect(toast.success).not.toHaveBeenCalled();
     expect(q('[data-testid="switch-state-deposits"]')!.textContent!.trim()).toBe('Open');
+    expect(loads).toBe(1); // a real refusal changed nothing: no reload
+  });
+
+  it('a lost answer or a server error does NOT claim nothing was changed: it says the result is unknown and reloads', async () => {
+    putStatus = 502;
+    await mountPage();
+    expect(loads).toBe(1);
+    await openDialog('deposits');
+    await typeReason('some reason');
+    confirm().click();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'We could not confirm the change. It may have been saved. The page shows the current state.',
+      ),
+    );
+    await vi.waitFor(() => expect(loads).toBe(2));
+    expect(vi.mocked(toast.error).mock.calls.flat().join(' ')).not.toContain('Nothing was changed');
+  });
+
+  it('409 unchanged says it was already in that state and reloads', async () => {
+    putStatus = 409;
+    await mountPage();
+    await openDialog('deposits');
+    await typeReason('some reason');
+    confirm().click();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('It was already in that state. The page has been reloaded.'),
+    );
+    await vi.waitFor(() => expect(loads).toBe(2));
+  });
+
+  it('the dialog names the switch in lower case inside the sentence', async () => {
+    await mountPage();
+    await openDialog('new_bookings');
+    expect(document.body.textContent).toContain('Pause new bookings?');
+    expect(confirm().textContent!.trim()).toBe('Pause new bookings');
   });
 });

@@ -18,8 +18,7 @@
     import type {CostSummaryRes} from "$lib/api/core/data-contracts";
     import {LIVE_PRICING_DEPENDENCY, priceQuote, samePriceQuote} from "$lib/api/cost";
     import {lastPurchase} from "./last-purchase";
-    import {applyRefusal} from "$lib/api/service-status";
-    import {describeProblem, problemCode} from "$lib/components/entities/Withdrawals/pieces/problem";
+    import {purchaseErrorText} from "./purchase-error";
 
 
     export let checked: boolean;
@@ -144,16 +143,6 @@
         return false;
     }
 
-    // zinc answers 409 bookings_disabled when new bookings are switched off: say so in the customer's
-    // language and close the booking screens right away (the status read may be a few seconds old)
-    function reportPurchaseError(e: Parameters<typeof describeProblem>[0] & {detail?: string | null; type?: string | null}) {
-        const code = problemCode(e);
-        applyRefusal(code);
-        toast.error(code === 'bookings_disabled'
-            ? describeProblem(e, (k, v) => $_(k, {locale: $lang, values: v}), '')
-            : e.detail ?? e.type);
-    }
-
     async function buy() {
         if (submitting) return;
         submitting = true;
@@ -183,7 +172,7 @@
                     },
                     err: async (e) => {
                         console.error(e);
-                        reportPurchaseError(e);
+                        toast.error(purchaseErrorText(e, (k, v) => $_(k, {locale: $lang, values: v})));
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
                         submitting = false;
@@ -204,7 +193,7 @@
                     },
                     err: async (e) => {
                         console.error(e);
-                        reportPurchaseError(e);
+                        toast.error(purchaseErrorText(e, (k, v) => $_(k, {locale: $lang, values: v})));
                         dialogOpen = false;
                         await invalidate(LIVE_PRICING_DEPENDENCY);
                         submitting = false;

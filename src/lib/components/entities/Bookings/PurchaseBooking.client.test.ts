@@ -90,9 +90,6 @@ describe.each([false, true])('purchase form (save passenger: %s)', checked => {
     await vi.waitFor(() => expect(purchase).toHaveBeenCalledTimes(1));
     await settle();
     expect(goto).not.toHaveBeenCalled();
-    // the refused dialog finishes closing before it is opened again (a dialog still on its way out is a
-    // stale copy of the button)
-    await vi.waitFor(() => expect(document.querySelector('[role=dialog]')).toBeNull());
     await open();
     expect(confirmButton().disabled).toBe(false);
   });

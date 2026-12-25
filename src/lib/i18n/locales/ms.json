@@ -3819,7 +3819,7 @@
       "resumeDescription": "Pelanggan boleh memulakan yang baharu sekali lagi.",
       "reason": "Sebab (wajib, {min}-{max} aksara)",
       "reasonShort": "Tulis sekurang-kurangnya {min} aksara.",
-      "reasonLong": "Hadkan kepada kurang daripada {max} aksara.",
+      "reasonLong": "Hadkan kepada {max} aksara atau kurang.",
       "count": "{count} / {max}",
       "cancel": "Batal",
       "confirmPause": "Jeda {name}",
@@ -3828,7 +3828,8 @@
     "toast": {
       "paused": "{name} dijeda.",
       "resumed": "{name} disambung semula.",
-      "error": "Tidak dapat menukar suis. Tiada apa-apa yang diubah."
+      "error": "Tidak dapat menukar suis. Tiada apa-apa yang diubah.",
+      "unknown": "Kami tidak dapat mengesahkan perubahan itu. Ia mungkin telah disimpan. Halaman menunjukkan keadaan semasa."
     },
     "errors": {
       "unchanged": "Ia sudah berada dalam keadaan itu. Halaman telah dimuat semula."

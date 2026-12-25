@@ -2366,8 +2366,8 @@
         "override_key_mismatch": "您输入的请求编号与未知的退款不一致。请重新加载后再输入。",
         "override_reason_required": "请写下您在 Airwallex 查看了什么（至少 10 个字符）。",
         "refund_outcome_changed": "您处理该部分时，其中一笔退款的状态发生了变化。该事件仍未关闭。请刷新页面，查看审计记录和 Airwallex，然后再次处理。",
-        "deposits_disabled": "充值已暂停。您的余额和预订不受影响。",
-        "bookings_disabled": "新预订已暂停。您现有的预订不受影响。"
+        "deposits_disabled": "充值目前已暂停。您的余额和预订不受影响。",
+        "bookings_disabled": "新预订目前已暂停。您现有的预订不受影响。"
       },
       "detail": {
         "title": "提现 {amount}",
@@ -3777,9 +3777,9 @@
     "staleError": "无法刷新。下方数字来自上一次成功加载。"
   },
   "serviceClosed": {
-    "depositsTitle": "充值已暂停。",
+    "depositsTitle": "充值目前已暂停。",
     "depositsBody": "您的余额和预订不受影响。",
-    "bookingsTitle": "新预订已暂停。",
+    "bookingsTitle": "新预订目前已暂停。",
     "bookingsBody": "您现有的预订不受影响。",
     "viewWallet": "前往我的钱包",
     "viewBookings": "查看我的预订"
@@ -3828,7 +3828,8 @@
     "toast": {
       "paused": "{name}已暂停。",
       "resumed": "{name}已恢复。",
-      "error": "无法更改开关，未做任何更改。"
+      "error": "无法更改开关，未做任何更改。",
+      "unknown": "无法确认此更改，它可能已经保存。页面显示的是当前状态。"
     },
     "errors": {
       "unchanged": "它已经处于该状态，页面已重新加载。"
