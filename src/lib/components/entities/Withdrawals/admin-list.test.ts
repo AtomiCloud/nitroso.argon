@@ -52,13 +52,13 @@ const cardLeg = (id: string, brand: string, last4: string | null, net: number, o
 });
 
 describe('adminListQuery', () => {
-  const q = (s: string) => adminListQuery(new URL(`https://example.test/withdrawals?${s}`));
+  const q = (s: string, search?: string) => adminListQuery(new URL(`https://example.test/withdrawals?${s}`), search);
   it('is the first page of 50 with no filters', () => {
     expect(q('')).toEqual({ Limit: ADMIN_PAGE_SIZE, Skip: 0 });
     expect(ADMIN_PAGE_SIZE).toBe(50);
   });
   it('maps the page, the filters and the search', () => {
-    expect(q('page=3&status=Completed&userId=%20u1%20&min=5&max=9.5&after=01-12-2026&search=%20ali%20&id=x')).toEqual({
+    expect(q('page=3&status=Completed&userId=%20u1%20&min=5&max=9.5&after=01-12-2026&id=x', ' ali ')).toEqual({
       Limit: 50,
       Skip: 100,
       Status: 'Completed',

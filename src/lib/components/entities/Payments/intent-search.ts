@@ -21,11 +21,6 @@ export function parseRef(raw: string | null | undefined): RefParse {
   return { kind: 'ok', ref };
 }
 
-export function searchHref(ref: string): string {
-  const p = parseRef(ref);
-  return p.kind === 'ok' ? `/payments/search?ref=${encodeURIComponent(p.ref)}` : '/payments/search';
-}
-
 export type Customer = UserPrincipalRes | null;
 
 export type SearchResult =

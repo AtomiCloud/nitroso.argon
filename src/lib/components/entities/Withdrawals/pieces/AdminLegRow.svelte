@@ -10,6 +10,7 @@
     import {Landmark, CreditCard} from "lucide-svelte";
     import type {WithdrawalLegRes, WithdrawalRes} from "$lib/api/core/data-contracts";
     import {_} from "svelte-i18n";
+    import {keepLink} from "$lib/keep-link";
     import {lang, formatMoney, formatEventDate, formatEventDateTime} from "$lib/i18n";
     import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N} from "../payout";
     import {legBeneficiary, legReceiptUrl, legView} from "./legs";
@@ -124,7 +125,7 @@
         <p class="text-xs text-muted-foreground"><EventTime value={v.completedAt} reserve={reserveEventTime($_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, null)}}))}>{$_('withdrawals.pieces.leg.completedAt', {locale: $lang, values: {at: formatEventDateTime(v.completedAt, $lang, $viewerTz)}})}</EventTime></p>
     {/if}
     {#if receipt}
-        <a href={receipt} target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full lg:max-w-64 {buttonVariants({ variant: 'outline' })}" data-testid="leg-receipt">
+        <a href={receipt} use:keepLink target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full lg:max-w-64 {buttonVariants({ variant: 'outline' })}" data-testid="leg-receipt">
             {$_('withdrawals.payout.downloadReceipt', {locale: $lang})}
         </a>
     {/if}

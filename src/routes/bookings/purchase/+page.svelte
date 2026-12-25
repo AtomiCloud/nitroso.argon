@@ -1,5 +1,6 @@
 <script lang="ts">
     import {page} from "$app/stores";
+    import {preloadCode} from "$app/navigation";
 
     //@ts-ignore
     import * as Select from "$lib/components/ui/select";
@@ -30,6 +31,7 @@
     import * as Card from "$lib/components/ui/card";
     import {Zap} from "lucide-svelte";
     import PurchaseBooking from "$lib/components/entities/Bookings/PurchaseBooking.svelte";
+    import {bookingFor, standingBookings} from "$lib/components/entities/Bookings/active-bookings";
     import {discountSteps, priceQuote} from "$lib/api/cost";
     import {_} from "svelte-i18n";
     import {lang, formatMoney, formatNumber, formatClockTime, formatCalendarDate} from "$lib/i18n";
@@ -111,6 +113,10 @@
         onChange("passportExpiry")()
     }
 
+    // always listed, so a buyer whose confirmation never opened sees the booking
+    $: standing = standingBookings(data.booked);
+    $: existing = bookingFor(data.booked, passenger.passportNumber);
+
     let errors: ZodIssue[] = [];
 
     let taints: Record<string, boolean> = {}
@@ -188,6 +194,11 @@
     // Informational only — purchase stays allowed. Client-side only (onMount never runs
     // during SSR); if the schedule call fails we stay quiet and show nothing.
     let awaitingRelease = false;
+    // Fetch the confirmation page's code up front: a release that lands while
+    // this page is open removes the files the tab would otherwise need.
+    onMount(() => {
+        preloadCode("/bookings/purchase/success").catch(() => {});
+    });
     onMount(async () => {
         if (!date || !time || !direction) return;
         try {
@@ -231,6 +242,15 @@
                     <div class="font-semibold">{$_('bookings.release.noticeTitle', { locale: $lang })}</div>
                     <div class="text-sm">{$_('bookings.release.noticeBody', { locale: $lang })}</div>
                 </div>
+            </div>
+        {/if}
+
+        {#if standing.length > 0}
+            <div role="status" class="flex flex-col items-start gap-1 rounded-md border border-green-300 bg-green-50 p-4 text-green-900 dark:border-green-700 dark:bg-green-950 dark:text-green-100">
+                <div class="font-semibold">{$_('bookings.purchase.standingTitle', { locale: $lang })}</div>
+                {#each standing as b (b.id)}
+                    <a class="text-sm underline" href="/bookings/{b.id}">{b.passenger.fullName}</a>
+                {/each}
             </div>
         {/if}
 
@@ -413,6 +433,13 @@
 
                 <div class="my-6 w-full flex justify-between ">
                     <div class="flex flex-col gap-2">
+                        {#if existing}
+                            <div role="status" class="flex flex-col items-start gap-2 max-w-md mr-4">
+                                <div class="font-semibold">{$_('bookings.purchase.alreadyBookedTitle', { locale: $lang })}</div>
+                                <div class="text-sm text-muted-foreground">{$_('bookings.purchase.alreadyBookedBody', { locale: $lang })}</div>
+                                <Button href="/bookings/{existing.id}">{$_('bookings.purchase.alreadyBookedView', { locale: $lang })}</Button>
+                            </div>
+                        {:else}
                         <PurchaseBooking
                                 {errors}
                                 {taints}
@@ -423,6 +450,7 @@
                                 priority={priorityOptIn && priorityOffered}
                                 priorityFee={priorityFee}
                         />
+                        {/if}
                         <div class="{($page.data.user?.wallet?.usable ?? 0) >= cost.final + priorityFee ? 'opacity-0': '' } text-left">
                             <div class="text-sm text-red-500">{$_('bookings.purchase.insufficientBalance', { locale: $lang })}</div>
                         </div>

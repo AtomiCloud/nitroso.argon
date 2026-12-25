@@ -1,5 +1,6 @@
 <script lang="ts">
     import {format, isAfter, parse, sub} from "date-fns";
+    import ViewTicket from "./ViewTicket.svelte";
     import {ArrowRight} from "lucide-svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -124,7 +125,7 @@
             {#if b.status === "Pending"}
                 <CancelBooking booking={b}/>
             {:else if b.status === "Completed" && canTerminate(b.date, b.time)}
-                <Button class="w-full sm:max-w-40" href="{b.ticketLink}">{$_('bookingActions.card.viewTicket', { locale: $lang })}</Button>
+                <ViewTicket link={b.ticketLink}/>
                 <TerminateBooking booking={b}/>
             {/if}
             {#if b.status === "Buying" && isAdmin}

@@ -7,14 +7,16 @@ import {
   type IntentSearchDeps,
   type SearchResult,
 } from '$lib/components/entities/Payments/intent-search';
+import { TYPED_FILTERS, typedFilter } from '$lib/typed-filters';
 import type { PageLoad } from './$types';
 
-// The id lives in the URL (?ref=int_...) so a link can be shared. READ ONLY: never the DELETE-by-reference route.
+// The id is typed, never part of the URL (see typed-filters). READ ONLY: never the DELETE-by-reference route.
 export const load = (async ({
   parent,
-  url,
   fetch,
+  depends,
 }): Promise<{ ref: string; isOwner: boolean; result: SearchResult }> => {
+  depends(TYPED_FILTERS);
   const { session, locale } = await parent();
   const api = NewApi({ data: { session }, fetch });
   const msg = await loadError(locale, 'errors.load.payments');
@@ -26,6 +28,6 @@ export const load = (async ({
       return r[0] === 'ok' ? ['ok', r[1]?.principal ?? null] : r;
     },
   };
-  const ref = url.searchParams.get('ref') ?? '';
+  const ref = typedFilter('payment');
   return { ref, isOwner: isOwner(session), result: await runIntentSearch(ref, deps) };
 }) satisfies PageLoad;

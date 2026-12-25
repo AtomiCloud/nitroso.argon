@@ -1,5 +1,6 @@
 <script lang="ts">
     import {viewerTz, reserveEventTime} from "$lib/time/viewer-store";
+    import ViewTicket from "./ViewTicket.svelte";
     import EventTime from "$lib/time/EventTime.svelte";
     //@ts-ignore
     import * as Card from "$lib/components/ui/card";
@@ -9,7 +10,6 @@
     import {Badge} from "$lib/components/ui/badge";
     import {BOOKING_STATUS} from "../../../../routes/bookings/book_status";
     import CancelBooking from "$lib/components/entities/Bookings/CancelBooking.svelte";
-    import {Button} from "$lib/components/ui/button";
     import TerminateBooking from "$lib/components/entities/Bookings/TerminateBooking.svelte";
     import QueuePosition from "$lib/components/entities/Bookings/QueuePosition.svelte";
     import PrioritizeBooking from "$lib/components/entities/Bookings/PrioritizeBooking.svelte";
@@ -135,7 +135,7 @@
                         {/if}
                         <CancelBooking booking={b}/>
                     {:else if b.status === "Completed" && canTerminate(b.date, b.time)}
-                        <Button class="w-full sm:max-w-40" href="{b.ticketLink}">{$_('bookingActions.card.viewTicket', { locale: $lang })}</Button>
+                        <ViewTicket link={b.ticketLink}/>
                         <TerminateBooking booking={b}/>
                     {/if}
                 </span>
@@ -201,9 +201,7 @@
             </Card.Header>
             <Card.Content>
                 <div class="flex flex-col">
-                    <Button class="w-full sm:max-w-40" href={booking.principal.ticketLink}>
-                        {$_('bookingActions.card.viewTicket', { locale: $lang })}
-                    </Button>
+                    <ViewTicket link={booking.principal.ticketLink}/>
                     <div class="text-muted-foreground text-sm">
                         <EventTime value={new Date(booking.principal.completedAt)} reserve={reserveEventTime($_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, null) } }))}>{$_('bookingActions.card.completedOn', { locale: $lang, values: { datetime: formatEventDateTime(new Date(booking.principal.completedAt), $lang, $viewerTz) } })}</EventTime>
                     </div>
