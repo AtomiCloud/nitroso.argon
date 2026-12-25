@@ -762,9 +762,11 @@
       "adminBought": "购买于 {date}",
       "adminAutoOn": "自动退款已开启。",
       "adminAutoOff": "自动退款已关闭。",
+      "adminMailNobody": "关于已退款预订的管理员邮件没有收件人。请在“管理员与所有者”页面为每位管理员和所有者授权；下次检查时会发送。",
       "adminMissing": "自 {since} 起未列出，已读取 {reads, plural, other {# 次}}，最近一次 {last}。",
       "adminRefundFrom": "最早于 {date} 自动退款。",
       "adminRefundFromOff": "最早可于 {date} 退款。",
+      "adminWeekly": "KTMB 在每周的这一天不开行这个时间的列车。",
       "adminState": {
         "Due": "可以退款。",
         "Counting": "仍在核实。",

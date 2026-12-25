@@ -114,7 +114,7 @@ export interface BookingPrincipalRes {
   ticketNo?: string | null;
   bookingNo?: string | null;
   status?: string | null;
-  /** HAND-ADDED. "not_running" = refunded because KTMB does not list the train; an older zinc never sends it */
+  /** HAND-ADDED. "not_running" = refunded because KTMB does not list the train, "not_running_weekly" = nor on another such weekday (the customer reads the same); an older zinc never sends them */
   endReason?: string | null;
   priority: boolean;
   /** @format int32 */
@@ -588,6 +588,8 @@ export interface NotRunningBookingRes {
   lastReadAt?: string | null;
   /** @format date-time */
   refundFrom?: string | null;
+  /** KTMB does not run this time on another such weekday either */
+  weekly?: boolean;
 }
 
 /** HAND-ADDED. GET Booking/not-running response. */
@@ -597,6 +599,8 @@ export interface NotRunningBookingPageRes {
   items: NotRunningBookingRes[];
   /** whether zinc refunds such bookings by itself */
   autoRefund?: boolean;
+  /** bookings were refunded, but no admin or owner has a grant to be told at */
+  adminMailNobody?: boolean;
 }
 
 /** HAND-ADDED (zinc PR #39). GET Booking/analysis/boosts response. */

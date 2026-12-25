@@ -762,9 +762,11 @@
       "adminBought": "Bought {date}",
       "adminAutoOn": "Automatic refund is on.",
       "adminAutoOff": "Automatic refund is off.",
+      "adminMailNobody": "The admin email about refunded bookings had no recipients. Give every admin and owner a grant on the \"Admins & owners\" page; it is sent with the next check.",
       "adminMissing": "Not listed since {since}, {reads, plural, one {# read} other {# reads}}, last {last}.",
       "adminRefundFrom": "Refunded automatically from {date} at the earliest.",
       "adminRefundFromOff": "Could be refunded from {date}.",
+      "adminWeekly": "KTMB does not run this time on this weekday.",
       "adminState": {
         "Due": "Ready to refund.",
         "Counting": "Still checking.",
