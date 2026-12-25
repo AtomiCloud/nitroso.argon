@@ -1212,6 +1212,9 @@ export interface SchedulePrincipalRes {
   confirmed: boolean;
   jToWExcluded?: string[] | null;
   wToJExcluded?: string[] | null;
+  /** HAND-ADDED. One date KTMB has not opened yet: times it does not run on that weekday, so zinc does not sell them. Null or missing = sold as usual */
+  jToWNotSold?: string[] | null;
+  wToJNotSold?: string[] | null;
 }
 
 export interface ScheduleRecordReq {

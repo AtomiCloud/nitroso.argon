@@ -69,6 +69,17 @@ export function isAwaitingRelease(
   return excluded.includes(time);
 }
 
+/**
+ * Times zinc does not sell on a date KTMB has not opened yet, because KTMB does
+ * not run them on that weekday. Only the per-date detail endpoint says so.
+ */
+export function notSoldTimes(
+  row: SchedulePrincipalRes | null | undefined,
+  direction: string | null | undefined,
+): string[] {
+  return (direction === 'JToW' ? row?.jToWNotSold : direction === 'WToJ' ? row?.wToJNotSold : null) ?? [];
+}
+
 /** Only Pending bookings are labelled: later statuses are already past the wait. */
 export function shouldLabelBooking(
   booking: { status?: string | null; date?: string | null; time?: string | null; direction?: string | null },
