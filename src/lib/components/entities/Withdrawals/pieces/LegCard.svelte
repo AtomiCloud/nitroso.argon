@@ -14,6 +14,7 @@
     import {PAYOUT_STAGE_BADGE, PAYOUT_STAGE_I18N} from "../payout";
     import {legReceiptUrl, legView} from "./legs";
     import {CARD_UNKNOWN_KEY} from "./badges";
+    import AirwallexTransferLink from "../AirwallexTransferLink.svelte";
 
     import WaitingStatus from "../WaitingStatus.svelte";
     import {createWaitingObserver} from "../waiting";
@@ -108,7 +109,8 @@
             <div class="rounded border border-dashed p-2 text-xs flex flex-col gap-0.5" data-testid="leg-diagnostics">
                 <div class="font-medium">{$_('withdrawals.pieces.leg.diagnostics', {locale: $lang})}</div>
                 {#if v.diagnostics.gatewayStatus}<div>{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{v.diagnostics.gatewayStatus}</span></div>{/if}
-                {#if v.diagnostics.transferId}<div>{$_('withdrawals.payout.transferId', {locale: $lang})} <span class="font-mono">{v.diagnostics.transferId}</span></div>{/if}
+                {#if v.diagnostics.transferId}<div>{$_('withdrawals.payout.transferId', {locale: $lang})} <span class="font-mono">{v.diagnostics.transferId}</span>
+                    <AirwallexTransferLink withdrawalId={withdrawal.principal.id} admin={admin && v.rail === "PayNow"}/></div>{/if}
                 {#if v.diagnostics.refundGatewayStatus}<div>{$_('withdrawals.payout.gatewayStatus', {locale: $lang})} <span class="font-mono">{v.diagnostics.refundGatewayStatus}</span></div>{/if}
                 {#if v.diagnostics.acquirerReferenceNumber}<div>{$_('withdrawals.pieces.leg.arn', {locale: $lang})} <span class="font-mono">{v.diagnostics.acquirerReferenceNumber}</span></div>{/if}
                 {#if v.diagnostics.lastError}<div class="break-words text-destructive">{$_('withdrawals.payout.lastError', {locale: $lang, values: {message: v.diagnostics.lastError}})}</div>{/if}
