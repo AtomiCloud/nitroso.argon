@@ -20,6 +20,7 @@
         payoutError,
         payoutStage,
     } from "./payout";
+    import AirwallexTransferLink from "./AirwallexTransferLink.svelte";
 
     export let withdrawal: WithdrawalPrincipalRes;
     // admins get the "Refresh status" button
@@ -77,6 +78,7 @@
             <div>
                 {$_('withdrawals.payout.transferId', {locale: $lang})}
                 <span class="font-mono break-all">{payout.transferId}</span>
+                <AirwallexTransferLink withdrawalId={withdrawal.id} {admin}/>
             </div>
         {/if}
         {#if payout?.reference}

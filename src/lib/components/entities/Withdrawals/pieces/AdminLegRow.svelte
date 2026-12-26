@@ -21,6 +21,7 @@
     import HandPaidLine from "./HandPaidLine.svelte";
     import {readablePhone} from "./where-money";
     import {isHeldStale} from "./pay-by-hand";
+    import AirwallexTransferLink from "../AirwallexTransferLink.svelte";
 
     import WaitingStatus from "../WaitingStatus.svelte";
     import {createWaitingObserver} from "../waiting";
@@ -137,7 +138,8 @@
     {#if hasDiagnostics}
         <div class="flex flex-col gap-0.5 rounded-lg border border-dashed p-2 text-xs" data-testid="leg-diagnostics">
             <div class="font-medium">{$_('withdrawals.pieces.leg.diagnostics', {locale: $lang})}</div>
-            {#if v.diagnostics.transferId}<div class="break-all">{$_('withdrawals.payout.transferId', {locale: $lang})} <span class="font-mono">{v.diagnostics.transferId}</span></div>{/if}
+            {#if v.diagnostics.transferId}<div class="break-all">{$_('withdrawals.payout.transferId', {locale: $lang})} <span class="font-mono">{v.diagnostics.transferId}</span>
+                <AirwallexTransferLink withdrawalId={withdrawal.principal.id} admin={v.rail === "PayNow"}/></div>{/if}
             {#if v.diagnostics.acquirerReferenceNumber}<div class="break-all">{$_('withdrawals.pieces.leg.arn', {locale: $lang})} <span class="font-mono">{v.diagnostics.acquirerReferenceNumber}</span></div>{/if}
             {#if v.diagnostics.lastError}<div class="break-words text-destructive">{$_('withdrawals.payout.lastError', {locale: $lang, values: {message: v.diagnostics.lastError}})}</div>{/if}
             {#if v.diagnostics.refundLastError}<div class="break-words text-destructive">{$_('withdrawals.payout.lastError', {locale: $lang, values: {message: v.diagnostics.refundLastError}})}</div>{/if}
