@@ -2189,6 +2189,7 @@
       },
       "awaitingHint": "The transfer exists in Airwallex but someone must approve it in the Airwallex portal before it is sent.",
       "transferId": "Transfer ID:",
+      "openInAirwallex": "Open in Airwallex",
       "reference": "Reference:",
       "gatewayStatus": "Airwallex status:",
       "checkedAt": "Last checked {at}",

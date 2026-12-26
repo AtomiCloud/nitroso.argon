@@ -2189,6 +2189,7 @@
       },
       "awaitingHint": "转账已在 Airwallex 创建，但需要有人在 Airwallex 后台批准后才会发出。",
       "transferId": "转账编号：",
+      "openInAirwallex": "在 Airwallex 中打开",
       "reference": "参考编号：",
       "gatewayStatus": "Airwallex 状态：",
       "checkedAt": "上次检查时间 {at}",

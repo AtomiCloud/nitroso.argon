@@ -2189,6 +2189,7 @@
       },
       "awaitingHint": "Pemindahan wujud di Airwallex tetapi seseorang mesti meluluskannya di portal Airwallex sebelum dihantar.",
       "transferId": "ID pemindahan:",
+      "openInAirwallex": "Buka dalam Airwallex",
       "reference": "Rujukan:",
       "gatewayStatus": "Status Airwallex:",
       "checkedAt": "Disemak kali terakhir {at}",
